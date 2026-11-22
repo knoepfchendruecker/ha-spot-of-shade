@@ -1,0 +1,60 @@
+"""Compact storage codec for the heatmap arrays.
+
+The heatmap of a one-degree grid holds 34 560 cells.  Storing that as JSON
+numbers would bloat ``.storage``; instead the maxima (uint32, ``0xFFFFFFFF``
+marks "no data") and the counts (uint16) are packed, deflated and base64
+encoded into a single string.
+
+Free of Home Assistant imports so it can be unit tested standalone.
+"""
+
+from __future__ import annotations
+
+import base64
+import struct
+import zlib
+
+CODEC_NAME = "u32u16-zlib-b64"
+NO_VALUE_U32 = 0xFFFFFFFF
+MAX_CATALOGUED_VALUE = NO_VALUE_U32 - 1
+MAX_COUNT = 65535
+_MAX_CELLS = 2_000_000
+
+
+def encode(maxima: list[int], counts: list[int]) -> str:
+    """Pack maxima and counts into a base64 string."""
+    if len(maxima) != len(counts):
+        raise ValueError("maxima and counts must have the same length")
+    if len(maxima) > _MAX_CELLS:
+        raise ValueError(f"refusing to encode {len(maxima)} cells")
+
+    packed_maxima = struct.pack(
+        f"<{len(maxima)}I",
+        *(
+            NO_VALUE_U32
+            if value < 0
+            else min(int(value), MAX_CATALOGUED_VALUE)
+            for value in maxima
+        ),
+    )
+    packed_counts = struct.pack(
+        f"<{len(counts)}H",
+        *(min(int(count), MAX_COUNT) for count in counts),
+    )
+    return base64.b64encode(zlib.compress(packed_maxima + packed_counts, 9)).decode(
+        "ascii"
+    )
+
+
+def decode(payload: str, size: int) -> tuple[list[int], list[int]]:
+    """Unpack a payload created by :func:`encode`."""
+    raw = zlib.decompress(base64.b64decode(payload.encode("ascii")))
+    expected = size * 4 + size * 2
+    if len(raw) != expected:
+        raise ValueError(f"expected {expected} bytes, got {len(raw)}")
+    maxima = list(struct.unpack_from(f"<{size}I", raw, 0))
+    counts = list(struct.unpack_from(f"<{size}H", raw, size * 4))
+    return (
+        [-1 if value == NO_VALUE_U32 else value for value in maxima],
+        counts,
+    )

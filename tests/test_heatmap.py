@@ -1,0 +1,208 @@
+"""Tests for grid geometry, binning and rendering."""
+
+from __future__ import annotations
+
+import pytest
+
+from wattmap.heatmap import NO_VALUE, Grid, Heatmap, round_degrees
+
+
+def test_round_degrees_halves_away_from_zero() -> None:
+    assert round_degrees(359.4) == 359
+    assert round_degrees(359.5) == 360
+    assert round_degrees(-0.5) == -1
+    assert round_degrees(-4.5) == -5
+    assert round_degrees(12.49) == 12
+
+
+def test_default_grid_is_360_by_96() -> None:
+    grid = Grid()
+    assert grid.columns == 360
+    assert grid.rows == 96
+    assert grid.size == 34_560
+
+
+def test_grid_columns_and_rows_per_bin_size() -> None:
+    assert Grid(bin_size=2).columns == 180
+    assert Grid(bin_size=2).rows == 48
+    assert Grid(bin_size=5).columns == 72
+    assert Grid(bin_size=5).rows == 20
+    assert Grid(bin_size=3).columns == 120
+    assert Grid(bin_size=3).rows == 32
+
+
+def test_deeper_elevation_window_is_higher_image() -> None:
+    shallow = Grid(elevation_min=-5)
+    deep = Grid(elevation_min=-90)
+    assert deep.rows == 181
+    assert deep.rows > shallow.rows
+
+
+def test_from_bounds_full_circle_and_wrap() -> None:
+    assert Grid.from_bounds(
+        azimuth_min=0, azimuth_max=360, elevation_min=-5, bin_size=1
+    ) == Grid()
+    wrapped = Grid.from_bounds(
+        azimuth_min=300, azimuth_max=60, elevation_min=-5, bin_size=1
+    )
+    assert wrapped.azimuth_span == 120
+    assert wrapped.columns == 120
+    assert wrapped.azimuth_max == 60
+
+
+def test_cell_maps_degrees_to_flat_index() -> None:
+    grid = Grid()
+    assert grid.cell(0, -5) == 0
+    assert grid.cell(359.4, 89.4) == 94 * 360 + 359
+    # 359.6 rounds up to 360, which wraps to 0
+    assert grid.cell(359.6, 0) == 5 * 360
+    assert grid.cell(180, 90) == 95 * 360 + 180
+
+
+def test_cell_rejects_positions_outside_the_window() -> None:
+    grid = Grid(elevation_min=-5)
+    assert grid.cell(100, -5.6) is None
+    assert grid.cell(100, 90.6) is None
+    wrapped = Grid.from_bounds(
+        azimuth_min=90, azimuth_max=270, elevation_min=-5, bin_size=1
+    )
+    assert wrapped.cell(90, 10) is not None
+    assert wrapped.cell(270, 10) is None
+    assert wrapped.cell(0, 10) is None
+    assert wrapped.cell(269.4, 10) is not None
+
+
+def test_coordinates_is_cell_centre() -> None:
+    grid = Grid()
+    index = grid.cell(180, 20)
+    assert index is not None
+    azimuth, elevation = grid.coordinates(index)
+    assert azimuth == 180.5
+    assert elevation == 20.5
+
+
+def test_invalid_geometry_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        Grid(azimuth_min=360)
+    with pytest.raises(ValueError):
+        Grid(azimuth_span=0)
+    with pytest.raises(ValueError):
+        Grid(bin_size=0)
+    with pytest.raises(ValueError):
+        Grid(bin_size=6)
+    with pytest.raises(ValueError):
+        Grid(elevation_min=90)
+
+
+def test_add_keeps_maximum_and_counts_every_sample() -> None:
+    heatmap = Heatmap.empty(Grid())
+    assert heatmap.add(180, 20, 400) is True
+    assert heatmap.add(180, 20, 120) is True  # count changes
+    assert heatmap.maxima[heatmap.grid.cell(180, 20)] == 400
+    assert heatmap.counts[heatmap.grid.cell(180, 20)] == 2
+    assert heatmap.add(180, -30, 999) is False  # outside the window
+    assert heatmap.filled_cells == 1
+    assert heatmap.sample_count == 2
+    assert heatmap.reference == 400
+
+
+def test_negative_measurements_are_stored_as_zero() -> None:
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(180, 20, -350)
+    index = heatmap.grid.cell(180, 20)
+    assert heatmap.maxima[index] == 0
+    assert heatmap.counts[index] == 1
+
+
+def pixel_index(heatmap: Heatmap, azimuth: float, elevation: float) -> int:
+    """Index of a sun position inside the rendered image (rows flipped)."""
+    cell = heatmap.grid.cell(azimuth, elevation)
+    assert cell is not None
+    row, column = divmod(cell, heatmap.grid.columns)
+    return (heatmap.grid.rows - 1 - row) * heatmap.grid.columns + column
+
+
+def test_brightness_is_normalised_to_reference() -> None:
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+    heatmap.add(180, 20, 1000)
+    heatmap.add(90, 40, 500)
+    pixels = heatmap.brightness()
+    assert pixels[pixel_index(heatmap, 180, 20)] == 255
+    assert pixels[pixel_index(heatmap, 90, 40)] == 128
+    assert pixels[pixel_index(heatmap, 0, 0)] == 0
+
+
+def test_brightness_rows_are_flipped() -> None:
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+    heatmap.add(180, 90, 500)  # zenith
+    pixels = heatmap.brightness()
+    assert pixel_index(heatmap, 180, 90) == 180  # top image row, column 180
+    assert pixels[180] == 255
+    assert pixels[-1] == 0
+
+
+def test_measured_zero_is_visible_but_low() -> None:
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(180, 20, 0)
+    heatmap.add(180, 30, 800)
+    pixels = heatmap.brightness()
+    assert pixels[pixel_index(heatmap, 180, 20)] == 1
+
+
+def test_all_black_without_data() -> None:
+    heatmap = Heatmap.empty(Grid())
+    assert set(heatmap.brightness()) == {0}
+    assert heatmap.reference == NO_VALUE
+
+
+def test_reset_forgets_everything() -> None:
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(180, 20, 100)
+    assert heatmap.reset() is True
+    assert heatmap.filled_cells == 0
+    assert heatmap.reset() is False
+
+
+def test_remap_to_coarser_grid_merges_max_and_counts() -> None:
+    fine = Heatmap.empty(Grid())
+    fine.add(180, 20, 300)
+    fine.add(181, 21, 500)
+    coarse = fine.remap(Grid(bin_size=3))
+    assert coarse.filled_cells >= 1
+    assert coarse.reference == 500
+    assert coarse.sample_count == 2
+
+
+def test_remap_to_finer_grid_does_not_duplicate() -> None:
+    coarse = Heatmap.empty(Grid(bin_size=5))
+    coarse.add(180, 20, 400)
+    fine = coarse.remap(Grid())
+    assert fine.filled_cells == 1
+    assert fine.sample_count == 1
+
+
+def test_remap_drops_cells_outside_new_bounds() -> None:
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(10, 20, 300)
+    heatmap.add(200, 20, 500)
+    narrow = heatmap.remap(
+        Grid.from_bounds(
+            azimuth_min=90, azimuth_max=270, elevation_min=-5, bin_size=1
+        )
+    )
+    assert narrow.reference == 500
+    assert narrow.sample_count == 1
+
+
+def test_export_rows_round_trip() -> None:
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(180, 20, 420)
+    rows = list(heatmap.export_rows())
+    assert len(rows) == 1
+    azimuth, elevation, watt, count = rows[0]
+    assert 179 <= azimuth <= 181
+    assert 20 <= elevation <= 21
+    assert watt == 420
+    assert count == 1
