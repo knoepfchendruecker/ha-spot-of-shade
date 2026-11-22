@@ -40,13 +40,9 @@
           "elevation_min": "Unterkante des Bildes. Unter 0° gehen, wenn der Sensor auch nachts etwas meldet."
         }
       },
-      "cadence": {
-        "title": "Messrate",
-        "description": "Gemessen über die letzten **{days} Tage**: dein Sensor `{sensor}` hat im Median alle **{median}** gemeldet, zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°** (größter Sprung {jumpmax}°).\n\nDaraus folgt ein Raster von **{recommendation}** – im nächsten Schritt vorausgewählt.\n\nWattMap übernimmt jeden neuen Messwert; häufiger als der Sensor meldet geht es nicht."
-      },
       "resolution": {
         "title": "Auflösung",
-        "description": "Die Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; die Liste zeigt die Pixelgröße jeder Breite.\n\n**Empfehlung: {recommendation}** (vorausgewählt), gemessen aus der Messrate deines Sensors. Mit diesem Raster ist das Bild {size} Pixel groß vor der Skalierung; die zweite Liste zeigt, wie groß die Datei je Faktor wird.\n\nOhne auswertbare Recorder-Daten: 1° bei minutengenauen Sensoren, 2–3° bei 5-Minuten-Werten, 4–5° bei trägeren.",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**. **Empfehlung: {recommendation}** (vorausgewählt).\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation} ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\nOhne auswertbare Recorder-Daten: 1° bei minutengenauen Sensoren, 2–3° bei 5-Minuten-Werten, 4–5° bei trägeren.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"

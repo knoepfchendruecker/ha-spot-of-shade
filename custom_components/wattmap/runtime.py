@@ -52,6 +52,7 @@ class WattMapRuntime:
         self.config = config
         self.sun = sun
         self.data = WattMapData(hass, entry.entry_id, config.grid)
+        self.version = "unknown"
         self.import_task: asyncio.Task[Any] | None = None
         self.progress: dict[str, Any] | None = None
         self._listeners: list[Callable[[], None]] = []

@@ -74,6 +74,7 @@ class WattMapStatusSensor(SensorEntity):
         data = self._runtime.data
         grid = data.grid
         attributes: dict[str, Any] = {
+            "version": self._runtime.version,
             "source_sensor": self._runtime.config.power_sensor,
             "grid": {
                 "azimuth_min": grid.azimuth_min,

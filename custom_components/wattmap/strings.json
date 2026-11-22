@@ -40,13 +40,9 @@
           "elevation_min": "Lower edge of the image. Go below 0° if the sensor also reports something at night."
         }
       },
-      "cadence": {
-        "title": "Measurement cadence",
-        "description": "Measured over the last **{days} days**: your sensor `{sensor}` reported every **{median}** (median), and the sun travelled about **{jump}°** in azimuth between two values (largest jump {jumpmax}°).\n\nThat calls for a grid of **{recommendation}** – preselected in the next step.\n\nWattMap takes every new measurement as it arrives; it cannot be more often than the sensor reports."
-      },
       "resolution": {
         "title": "Resolution",
-        "description": "The grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture, and the list shows the resulting pixel size of each width.\n\n**Recommendation: {recommendation}** (preselected), measured from your sensor's cadence. With that grid the image is {size} pixels before scaling; the scaling list shows how large the file becomes.\n\nWithout usable recorder data: 1° for a sensor reporting every minute, 2–3° for five-minute values, 4–5° for slower ones.",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth. **Recommendation: {recommendation}** (preselected).\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation} the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\nWithout usable recorder data: 1° for a sensor reporting every minute, 2–3° for five-minute values, 4–5° for slower ones.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"

@@ -104,6 +104,7 @@ async def test_setup_creates_entities(hass: HomeAssistant) -> None:
     assert status.state == "empty"
     assert status.attributes["cells"] == 34_560
     assert status.attributes["heartbeat"] == 60
+    assert status.attributes["version"] == "0.1.0"
 
 
 async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
@@ -219,12 +220,9 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
             CONF_ELEVATION_MIN: -5,
         },
     )
-    assert result["step_id"] == "cadence"
+    assert result["step_id"] == "resolution"
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
-
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["step_id"] == "resolution"
     assert result["description_placeholders"]["size"] == "360×96"
 
     result = await hass.config_entries.flow.async_configure(
@@ -505,9 +503,6 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
             CONF_ELEVATION_MIN: -5,
         },
     )
-    assert result["step_id"] == "cadence"
-
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
 
     result = await hass.config_entries.flow.async_configure(

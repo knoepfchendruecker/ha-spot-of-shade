@@ -87,7 +87,6 @@ _LOGGER = logging.getLogger(__name__)
 STEP_USER = "user"
 STEP_LOCATION = "location"
 STEP_BOUNDS = "bounds"
-STEP_CADENCE = "cadence"
 STEP_RESOLUTION = "resolution"
 STEP_HISTORY = "history"
 
@@ -164,7 +163,7 @@ def _retention_placeholders(hass: Any) -> dict[str, str]:
 
 
 class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Ask for one PV system in six steps."""
+    """Ask for one PV system in five steps."""
 
     VERSION = 1
 
@@ -371,7 +370,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input.get(CONF_AZIMUTH_MAX), DEFAULT_AZIMUTH_MAX
                 )
                 self._collected[CONF_ELEVATION_MIN] = elevation_min
-                return await self.async_step_cadence()
+                return await self.async_step_resolution()
         return self.async_show_form(
             step_id=STEP_BOUNDS,
             data_schema=vol.Schema(
@@ -419,41 +418,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    # -- step 4: measurement cadence ------------------------------------------
-    async def async_step_cadence(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Pure information: what the sensor's cadence means for the grid."""
-        defaults = self._merged()
-        analysis = await self._async_load_analysis()
-        if user_input is not None:
-            return await self.async_step_resolution()
-
-        recommended = self._recommended_bin_size(defaults, analysis)
-        return self.async_show_form(
-            step_id=STEP_CADENCE,
-            data_schema=vol.Schema({}),
-            description_placeholders={
-                "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
-                "days": str(ANALYSIS_DAYS),
-                "median": format_seconds(
-                    analysis.median_interval if analysis is not None else None
-                ),
-                "jump": (
-                    "-"
-                    if analysis is None or analysis.azimuth_jump_p95 is None
-                    else f"{analysis.azimuth_jump_p95:.1f}"
-                ),
-                "jumpmax": (
-                    "-"
-                    if analysis is None or analysis.azimuth_jump_max is None
-                    else f"{analysis.azimuth_jump_max:.1f}"
-                ),
-                "recommendation": f"{recommended}°",
-            },
-        )
-
-    # -- step 5: resolution ---------------------------------------------------
+    # -- step 4: resolution ---------------------------------------------------
     async def async_step_resolution(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -499,6 +464,16 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             description_placeholders={
+                "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
+                "days": str(ANALYSIS_DAYS),
+                "median": format_seconds(
+                    analysis.median_interval if analysis is not None else None
+                ),
+                "jump": (
+                    "-"
+                    if analysis is None or analysis.azimuth_jump_p95 is None
+                    else f"{analysis.azimuth_jump_p95:.1f}"
+                ),
                 "recommendation": f"{recommended}°",
                 "size": f"{grid.columns}×{grid.rows}",
             },

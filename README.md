@@ -50,7 +50,7 @@ restart Home Assistant.
 
 ## Configuration
 
-*Settings → Devices & services → Add integration → WattMap*, six steps:
+*Settings → Devices & services → Add integration → WattMap*, five steps:
 
 1. **PV system** — name, the power sensor and an optional upper limit. The
    picker only offers power sensors (device class `power`, or a unit of W/kW).
@@ -61,15 +61,14 @@ restart Home Assistant.
 3. **Bounds** — azimuth from/to (a maximum below the minimum wraps over north,
    e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
    horizon the image should reach (default `-5°`). The top is always `90°`.
-4. **Measurement cadence** — pure information: WattMap reads the last two days
-   of the sensor's history from the recorder and reports its median update
-   interval and how far the sun travels between two values. That distance is what
-   the grid has to absorb, so the step names the grid it implies.
-5. **Resolution** — the grid width (1° to 5°) and the image scaling (1x to 10x).
-   Every option is labelled with the pixel size it produces; the grid
-   recommendation from step 4 is preselected, and so is the smallest scaling
-   factor that reaches 500 px width or 250 px height.
-6. **Import history** — optionally read the existing measurements once, starting
+4. **Resolution** — the step first reports the measured cadence: WattMap reads
+   the last two days of the sensor's history from the recorder and shows the
+   median update interval and how far the sun travels between two values. That
+   distance is what the grid has to absorb, so the recommended grid width is
+   preselected. Then come the grid width (1° to 5°) and the image scaling
+   (1x to 10x), every option labelled with the pixel size it produces; the scale
+   default reaches 500 px width or 250 px height.
+5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back. The step shows how far the recorder actually reaches.
    Can be skipped and repeated later from the entry's options.
 
@@ -181,7 +180,7 @@ data:
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty` or `sensor_missing`; attributes carry the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
+| `sensor.<name>_status` | `recording`, `importing`, `empty` or `sensor_missing`; attributes carry the integration version, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
 
 ## Notes and limits
 
@@ -191,8 +190,8 @@ data:
   the sun position of the arrival time, which shifts the ridge slightly
   westward. Nothing compensates for it.
 * A sensor that publishes only every five minutes cannot fill one-degree bins
-  near the horizon, where the azimuth changes fast. The cadence analysis in step
-  4 measures exactly that.
+  near the horizon, where the azimuth changes fast. The cadence analysis in the
+  resolution step measures exactly that.
 * The scaling factor only changes the rendered PNG, never the stored grid. It
   keeps the image sharp when the card is wider than the native pixel count;
   1x is fine for a small tile.

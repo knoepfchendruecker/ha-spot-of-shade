@@ -14,6 +14,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .analysis import build_sun_positioner
@@ -70,6 +71,11 @@ async def async_setup_entry(
     runtime = WattMapRuntime(
         hass, entry, config, build_sun_positioner(hass, config)
     )
+    try:
+        integration = await async_get_integration(hass, DOMAIN)
+        runtime.version = integration.version or "unknown"
+    except Exception:  # noqa: BLE001 - the version is informational only
+        _LOGGER.debug("Could not read the WattMap version", exc_info=True)
     entry.runtime_data = runtime
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
     await runtime.async_setup()

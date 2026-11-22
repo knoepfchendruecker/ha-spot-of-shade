@@ -26,8 +26,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
 | `runtime.py` | `WattMapRuntime`: sampler, listeners, repair issues, import tasks, notifications, download token |
-| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic) |
-| `config_flow.py` | wizard (six steps: sensor, location, bounds, cadence, resolution, history), reconfigure, options menu; `recommended_scale`, option labels with the pixel size |
+| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
+| `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure, options menu; `recommended_scale`, option labels with the pixel size |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
@@ -53,6 +53,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   maximum, adds the counts, and drops everything outside the new bounds.
 - Scaling: `recommended_scale` picks the smallest factor that reaches 500 px width
   or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP.
+- The resolution step carries the cadence measurement: an information step of its
+  own had nothing to fill in and only added a Submit button between the analysis
+  and the choice it informs.
 - Hourly statistics values are spread along the arc of their hour by default
   (2-minute steps) and documented as an estimate; switchable per import. Each
   cell is written once per hour, so `lts_samples` equals the cells touched.

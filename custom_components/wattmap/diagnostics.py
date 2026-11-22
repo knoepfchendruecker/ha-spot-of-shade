@@ -18,11 +18,12 @@ async def async_get_config_entry_diagnostics(
     runtime = entry.runtime_data
     data = runtime.data
     return {
+        "integration_version": runtime.version,
         "config": runtime.config.as_dict(),
         "grid": data.heatmap.summary(),
         "stats": data.stats,
         "progress": runtime.progress,
         "import_running": runtime.import_running,
-        "version": data.version,
+        "data_version": data.version,
         "domain": DOMAIN,
     }
