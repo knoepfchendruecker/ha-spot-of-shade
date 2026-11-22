@@ -221,7 +221,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
         try:
             start = _parse_start(call.data.get(CONF_START))
         except ValueError as err:
-            raise ServiceValidationError(str(err)) from err
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_start"
+            ) from err
         try:
             runtime.start_import_history(
                 start,

@@ -29,6 +29,7 @@ from .const import (
     STALE_AFTER_HOURS,
 )
 from .data import WattMapData
+from .heatmap import Heatmap
 from .model import WattMapConfig
 from .sunpos import SunPositioner
 from .values import power_to_watts
@@ -132,11 +133,10 @@ class WattMapRuntime:
         if stamp == self._last_stamp:
             # no new measurement since the last sample
             return
-        moment = dt_util.utcnow()
+        now = dt_util.utcnow()
         if (
             self._last_sample_at is not None
-            and moment - self._last_sample_at
-            < timedelta(seconds=SAMPLE_MIN_SPACING)
+            and now - self._last_sample_at < timedelta(seconds=SAMPLE_MIN_SPACING)
         ):
             # faster than the sun can cross a cell: skip, the next sample of the
             # same cell would only increment its counter
@@ -147,9 +147,13 @@ class WattMapRuntime:
         self._last_stamp = stamp
         if self.config.max_power and watt > self.config.max_power:
             return
+        # The value belongs to the moment the state was recorded, not to now:
+        # a restored or delayed state must neither land at the current sun
+        # position nor make a dead sensor look alive.
+        moment = dt_util.as_utc(stamp)
         azimuth, elevation = self.sun.at(moment)
         if self.data.add_sample(azimuth, elevation, watt, at=moment):
-            self._last_sample_at = moment
+            self._last_sample_at = now
             self.async_notify()
 
     @property
@@ -288,7 +292,9 @@ class WattMapRuntime:
             self._async_notify_user(
                 "import_failed",
                 name=self.config.name,
-                error=messages.exception(self.hass, key),
+                error=messages.exception(
+                    self.hass, key, **getattr(err, "placeholders", {})
+                ),
             )
         else:
             result = dict(self.data.stats.get("last_import") or {})
@@ -303,7 +309,6 @@ class WattMapRuntime:
                 raw=result.get("raw_samples", 0),
                 lts=result.get("lts_samples", 0),
                 lts_hours=result.get("lts_hours", 0),
-                spread=result.get("spread_cells", 0),
                 rows=result.get("csv_rows", 0),
                 outside=result.get("outside", 0),
                 limit=result.get("limit", 0),
@@ -336,17 +341,24 @@ class WattMapRuntime:
 
     async def async_export_csv(self) -> tuple[str, str]:
         """Write the CSV and return (path, short-lived download url)."""
-        path = await backfill.async_export_csv(self)
+        snapshot, filename = self.csv_snapshot()
+        path = await backfill.async_export_csv(self, snapshot, filename)
         return path, self.issue_download_url()
 
-    def csv_payload(self) -> tuple[bytes, str]:
-        """CSV bytes and a file name for the download view."""
-        from .csvimport import encode_rows  # noqa: PLC0415
+    @callback
+    def csv_snapshot(self) -> tuple[Heatmap, str]:
+        """Copy the arrays and build the file name, on the event loop.
 
-        content = encode_rows(self.data.heatmap.export_rows())
+        The copy keeps a running sampler from changing the data while the CSV is
+        rendered in a worker thread (the same reason the image entity snapshots).
+        """
+        heatmap = self.data.heatmap
+        snapshot = Heatmap.from_arrays(
+            heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
+        )
         stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
         name = f"{backfill.slugify(self.config.name)}-{stamp}.csv"
-        return content.encode("utf-8"), name
+        return snapshot, name
 
     def issue_download_url(self) -> str:
         """Create a ten minute token for the CSV download view."""

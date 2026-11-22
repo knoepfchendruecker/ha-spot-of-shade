@@ -12,6 +12,7 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
@@ -577,6 +578,8 @@ class WattMapOptionsFlow(OptionsFlow):
 
     @property
     def _loaded_runtime(self) -> WattMapRuntime | None:
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return None
         return getattr(self.config_entry, "runtime_data", None)
 
     @property
@@ -589,6 +592,8 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_import_history(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        if self._loaded_runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
             start = _iso_date(user_input.get(CONF_START))
@@ -631,6 +636,8 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_import_csv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        if self._loaded_runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
             upload_id = user_input.get(CONF_FILE)
@@ -664,12 +671,13 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_export_csv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        if self._loaded_runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
         try:
             path, url = await self._runtime.async_export_csv()
-        except OSError as err:
-            return self.async_abort(
-                reason="export_failed", description_placeholders={"error": str(err)}
-            )
+        except OSError:
+            _LOGGER.exception("WattMap export failed")
+            return self.async_abort(reason="export_failed")
         return self.async_abort(
             reason="csv_exported",
             description_placeholders={
@@ -681,6 +689,8 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_reset(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        if self._loaded_runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
         if user_input is not None:
             if not user_input.get(CONF_CONFIRM):
                 return self.async_abort(reason="reset_cancelled")

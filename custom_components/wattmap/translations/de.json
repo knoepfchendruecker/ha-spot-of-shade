@@ -129,7 +129,7 @@
       "import_started": "Der Import läuft im Hintergrund.",
       "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
       "csv_exported": "Geschrieben nach {path}. Download: {download}",
-      "export_failed": "Export fehlgeschlagen: {error}",
+      "export_failed": "Export fehlgeschlagen; Einzelheiten stehen im Log.",
       "data_reset": "Alle Messwerte wurden gelöscht.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
       "reset_cancelled": "Es wurde nichts gelöscht.",
@@ -178,6 +178,9 @@
     },
     "unknown_error": {
       "message": "Der Import wurde abgebrochen."
+    },
+    "invalid_start": {
+      "message": "Der Startwert konnte nicht als Datum gelesen werden."
     }
   },
   "issues": {
@@ -252,7 +255,7 @@
   "notifications": {
     "import_finished_history": {
       "title": "WattMap-Import abgeschlossen",
-      "message": "{name}: {raw} Rohwerte, {lts} Stundenwerte ({lts_hours} Stunden) übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s.\n\nDownload: {download}"
+      "message": "{name}: {raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s.\n\nDownload: {download}"
     },
     "import_finished_csv": {
       "title": "WattMap-CSV-Import abgeschlossen",

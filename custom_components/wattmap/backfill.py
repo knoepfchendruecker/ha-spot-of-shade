@@ -215,32 +215,44 @@ def _merge_hour(
     watt: float,
     *,
     spread: bool,
-) -> int:
+) -> tuple[int, str]:
     """Merge one hourly statistics value, optionally along the hour's arc.
 
     An hourly value belongs to one unknown moment of that hour; the sun moves up
     to 15 degrees in azimuth meanwhile.  Writing it into every cell the sun
     crosses keeps the ridge continuous instead of leaving a dot every fifth
-    cell, at the price of being an estimate.
+    cell, at the price of being an estimate.  Each cell is written once per hour,
+    so the counter stays comparable to a real measurement per cell.
     """
     midpoint = hour_start + timedelta(minutes=30)
     if not spread:
         azimuth, elevation = runtime.sun.at(midpoint)
-        if classify(runtime, azimuth, elevation, watt) != "ok":
-            return 0
+        verdict = classify(runtime, azimuth, elevation, watt)
+        if verdict != "ok":
+            return 0, verdict
         runtime.add_measurement(azimuth, elevation, watt, at=midpoint)
-        return 1
+        return 1, "ok"
 
+    seen: set[int] = set()
     written = 0
+    verdict = "outside"
     moment = hour_start
     while moment < hour_start + timedelta(hours=1):
         azimuth, elevation = runtime.sun.at(moment)
-        if classify(runtime, azimuth, elevation, watt) == "ok" and (
-            runtime.add_measurement(azimuth, elevation, watt, at=midpoint)
-        ):
-            written += 1
+        cell = runtime.grid.cell(azimuth, elevation)
+        if cell is not None and cell not in seen:
+            seen.add(cell)
+            cell_verdict = classify(runtime, azimuth, elevation, watt)
+            if cell_verdict == "ok":
+                verdict = "ok"
+                if runtime.add_measurement(azimuth, elevation, watt, at=midpoint):
+                    written += 1
+            else:
+                verdict = cell_verdict
         moment += LTS_SPREAD_STEP
-    return written
+    if written:
+        verdict = "ok"
+    return written, verdict
 
 
 def _hour_bucket(moment: datetime) -> datetime:
@@ -361,7 +373,7 @@ async def async_import_history(
                 if bucket in hours_with_raw:
                     continue
                 watt = value * unit
-                written = _merge_hour(
+                written, verdict = _merge_hour(
                     runtime, bucket, watt, spread=spread_hours
                 )
                 if written:
@@ -369,6 +381,8 @@ async def async_import_history(
                     lts_hours.add(bucket)
                     if spread_hours:
                         spread_cells += written
+                elif verdict == "limit":
+                    over_limit += 1
                 else:
                     outside += 1
 
@@ -469,16 +483,22 @@ async def async_import_csv(
     return dict(runtime.data.stats.get("last_import") or {})
 
 
-async def async_export_csv(runtime: WattMapRuntime) -> str:
-    """Write the current heatmap as CSV and return the path."""
+def csv_bytes(heatmap: Any) -> bytes:
+    """Render a heatmap snapshot as CSV bytes (run this off the event loop)."""
+    return encode_rows(heatmap.export_rows()).encode("utf-8")
+
+
+async def async_export_csv(
+    runtime: WattMapRuntime, heatmap: Any, filename: str
+) -> str:
+    """Write a heatmap snapshot as CSV and return the path."""
     directory = Path(runtime.hass.config.path(*EXPORT_SUBDIR))
-    stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
-    target = directory / f"{slugify(runtime.config.name)}-{stamp}.csv"
-    content = encode_rows(runtime.data.heatmap.export_rows())
+    target = directory / filename
+    content = csv_bytes(heatmap)
 
     def _write() -> str:
         directory.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_bytes(content)
         return str(target)
 
     return await runtime.hass.async_add_executor_job(_write)

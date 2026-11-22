@@ -13,6 +13,7 @@ from aiohttp import hdrs, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
+from . import backfill
 from .const import DOMAIN
 
 TOKEN_PARAM = "token"
@@ -37,8 +38,9 @@ class WattMapExportView(HomeAssistantView):
         if not runtime.download_allowed(request.query.get(TOKEN_PARAM)):
             raise web.HTTPUnauthorized()
 
-        payload, filename = await self._hass.async_add_executor_job(
-            runtime.csv_payload
+        snapshot, filename = runtime.csv_snapshot()
+        payload = await self._hass.async_add_executor_job(
+            backfill.csv_bytes, snapshot
         )
         return web.Response(
             body=payload,

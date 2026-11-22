@@ -129,7 +129,7 @@
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
       "csv_exported": "Written to {path}. Download: {download}",
-      "export_failed": "Export failed: {error}",
+      "export_failed": "Export failed; see the log for details.",
       "data_reset": "All measurements were deleted.",
       "reset_empty": "There was no data to delete.",
       "reset_cancelled": "Nothing was deleted.",
@@ -178,6 +178,9 @@
     },
     "unknown_error": {
       "message": "The import was aborted."
+    },
+    "invalid_start": {
+      "message": "The start value could not be read as a date."
     }
   },
   "issues": {
@@ -252,7 +255,7 @@
   "notifications": {
     "import_finished_history": {
       "title": "WattMap import finished",
-      "message": "{name}: {raw} raw values, {lts} hourly values ({lts_hours} hours) merged, {outside} night values skipped, {limit} above the limit. {duration} s.\n\nDownload: {download}"
+      "message": "{name}: {raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} night values skipped, {limit} above the limit. {duration} s.\n\nDownload: {download}"
     },
     "import_finished_csv": {
       "title": "WattMap CSV import finished",

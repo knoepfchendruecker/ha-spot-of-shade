@@ -13,6 +13,11 @@ import_history:
       default: true
       selector:
         boolean:
+    spread_hours:
+      required: false
+      default: true
+      selector:
+        boolean:
 import_csv:
   fields:
     entry_id:

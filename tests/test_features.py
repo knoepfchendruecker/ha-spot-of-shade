@@ -177,10 +177,14 @@ def test_hours_are_spread_along_the_arc() -> None:
     runtime = _FreshRuntime(None, BERLIN)
 
     hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
-    written = backfill._merge_hour(runtime, hour, 500.0, spread=True)
-    single = backfill._merge_hour(runtime, hour + timedelta(hours=1), 500.0, spread=False)
+    written, verdict = backfill._merge_hour(runtime, hour, 500.0, spread=True)
+    single, single_verdict = backfill._merge_hour(
+        runtime, hour + timedelta(hours=1), 500.0, spread=False
+    )
 
     assert single == 1
+    assert (written, verdict) == (written, "ok")
+    assert single_verdict == "ok"
     assert written > 5  # the arc of one hour covers several 1° cells
     assert all(watt == 500.0 for _, _, watt in runtime.added)
 
@@ -309,3 +313,78 @@ async def test_notifications_follow_the_instance_language(
     assert "lines read" in english
     assert messages.title(hass, "import_finished_csv") == "WattMap CSV import finished"
 
+
+
+def test_notification_and_exception_placeholders_match_across_languages() -> None:
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/wattmap")
+    files = ["strings.json", "translations/en.json", "translations/de.json"]
+    loaded = {
+        name: json.loads((base / name).read_text(encoding="utf-8")) for name in files
+    }
+
+    def fields(text: str) -> set[str]:
+        return {
+            name
+            for _, name, _, _ in __import__("string").Formatter().parse(text)
+            if name is not None
+        }
+
+    for section in ("notifications", "exceptions"):
+        keys = set(loaded["strings.json"][section])
+        assert keys == set(loaded["translations/de.json"][section]), section
+        for key in keys:
+            for part in ("message", "title"):
+                texts = {
+                    name: data[section][key].get(part)
+                    for name, data in loaded.items()
+                    if data[section][key].get(part) is not None
+                }
+                if len(texts) < 2:
+                    continue
+                reference = fields(next(iter(texts.values())))
+                for name, text in texts.items():
+                    assert fields(text) == reference, f"{section}.{key}.{part} in {name}"
+
+
+def test_services_yaml_matches_the_service_schemas() -> None:
+    import pathlib
+
+    import yaml
+
+    import custom_components.wattmap as integration
+    from custom_components.wattmap.const import (
+        SERVICE_EXPORT_CSV,
+        SERVICE_IMPORT_CSV,
+        SERVICE_IMPORT_HISTORY,
+        SERVICE_RESET,
+    )
+
+    schema = yaml.safe_load(
+        (pathlib.Path("custom_components/wattmap") / "services.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    declared = {
+        "import_history": integration.SERVICE_SCHEMA_IMPORT_HISTORY,
+        "import_csv": integration.SERVICE_SCHEMA_IMPORT_CSV,
+        "export_csv": integration.SERVICE_SCHEMA_ENTRY,
+        "reset": integration.SERVICE_SCHEMA_RESET,
+    }
+    assert set(schema) == {
+        SERVICE_IMPORT_HISTORY,
+        SERVICE_IMPORT_CSV,
+        SERVICE_EXPORT_CSV,
+        SERVICE_RESET,
+    }
+    for name, service_schema in declared.items():
+        fields = set(schema[name].get("fields") or {})
+        expected = {
+            str(getattr(key, "schema", key))
+            for key in service_schema.schema
+            if str(getattr(key, "schema", key)) != "entry_id"
+        }
+        missing = expected - fields
+        assert not missing, f"{name}: services.yaml misses {sorted(missing)}"

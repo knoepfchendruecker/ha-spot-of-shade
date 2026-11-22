@@ -54,7 +54,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - Scaling: `recommended_scale` picks the smallest factor that reaches 500 px width
   or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP.
 - Hourly statistics values are spread along the arc of their hour by default
-  (2-minute steps) and documented as an estimate; switchable per import.
+  (2-minute steps) and documented as an estimate; switchable per import. Each
+  cell is written once per hour, so `lts_samples` equals the cells touched.
 - Rebuild the image only when the pixels really changed: `async_update_token()`
   rotates the URL, otherwise the frontend keeps showing the old picture. The image
   listener compares `data.version` for that, so import progress does not throw the
@@ -62,7 +63,12 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - `requirements: []` in the manifest is deliberate: `astral` is a Core dependency
   and a pin of our own could make Home Assistant install a different version.
 - Measurement times belong in `add_sample(..., at=...)`: only that keeps
-  `last_sample` honest (an old import must not hide a dead sensor).
+  `last_sample` honest (an old import must not hide a dead sensor). The live
+  sampler uses `state.last_updated`, not the wall clock, so a restored or
+  delayed state lands at the sun position it belongs to.
+- Exports work on a snapshot (`runtime.csv_snapshot()`): the arrays are copied
+  on the event loop before a worker thread renders the CSV, exactly like the
+  image entity does.
 
 ## Home Assistant mechanics that cost time
 
@@ -104,6 +110,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - The update listener reloads only when `WattMapConfig` really changed —
   bookkeeping writes (clearing the initial-import marker) must not trigger a
   reload, otherwise it kills the running import.
+- Every service field must be declared in `services.yaml` (a test compares it
+  with the voluptuous schemas), otherwise the UI form cannot set it.
 - Tests: `tests/conftest.py` registers the integration directory as the package
   `wattmap` so the Home Assistant free modules stay importable without
   `homeassistant`. `tests/test_integration.py` and `tests/test_features.py` need
@@ -117,7 +125,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 102 tests with HA
+.venv-ha/bin/python -m pytest tests             # 109 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

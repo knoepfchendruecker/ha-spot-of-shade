@@ -716,3 +716,148 @@ async def test_options_csv_import_with_bad_upload_reports_an_error(
     assert result["type"] == "form"
     assert result["errors"] == {"base": "csv_failed"}
     assert result["step_id"] == "import_csv"
+
+
+async def test_stale_state_is_not_refreshed_to_now(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    # a sensor whose last value is three hours old when the entry is set up
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    recorded_at = dt_util.utcnow()
+    freezer.tick(timedelta(hours=3))
+
+    entry = MockConfigEntry(domain=DOMAIN, data=dict(ENTRY_DATA), title="Ost")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.filled_cells == 1
+    assert runtime.data.last_sample_at == recorded_at
+
+
+async def test_image_throttle_publishes_the_final_state(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.wattmap.const import IMAGE_THROTTLE
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+    start = hass.states.get(image_id).attributes["entity_picture"]
+
+    runtime.add_measurement(120, 40, 100, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    first = hass.states.get(image_id).attributes["entity_picture"]
+    assert first != start
+
+    freezer.tick(timedelta(seconds=5))
+    runtime.add_measurement(130, 41, 120, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(image_id).attributes["entity_picture"] == first
+
+    freezer.tick(timedelta(seconds=IMAGE_THROTTLE + 1))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert hass.states.get(image_id).attributes["entity_picture"] != first
+
+
+async def test_download_token_expiry_and_rotation(
+    hass: HomeAssistant, hass_client, freezer
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "250", _power(250))
+    await hass.async_block_till_done()
+
+    client = await hass_client()
+    _, url = await runtime.async_export_csv()
+    assert (await client.get(url)).status == 200
+
+    freezer.tick(timedelta(minutes=11))
+    assert (await client.get(url)).status == 401
+
+    _, fresh = await runtime.async_export_csv()
+    assert (await client.get(fresh)).status == 200
+    assert (await client.get(url)).status == 401  # the old token is gone
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await client.get(fresh)).status == 404
+
+
+async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.wattmap import backfill
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def no_raw(hass_, entity_id, start, end):
+        return []
+
+    async def two_hours(hass_, statistic_id, start, end):
+        return [
+            {
+                "start": day.replace(hour=hour),
+                "end": day.replace(hour=hour + 1),
+                "max": 300 + hour,
+            }
+            for hour in (10, 11)
+        ]
+
+    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "_async_raw_states", no_raw)
+    monkeypatch.setattr(backfill, "_async_statistics", two_hours)
+
+    result = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=True,
+    )
+
+    assert result["lts_hours"] == 2
+    assert result["lts_samples"] > result["lts_hours"]  # cells, not hours
+    assert result["spread_cells"] == result["lts_samples"]
+    # each cell is written once per hour, so writes and filled cells agree
+    assert runtime.data.heatmap.filled_cells == result["lts_samples"]
+    # every write belonged to the midpoint of its hour, not to the last minute
+    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+
+    again = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=True,
+    )
+    assert again["lts_hours"] == 2
+    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+
+
+async def test_options_flow_aborts_when_the_entry_is_unloaded(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == "abort"
+    assert result["reason"] == "entry_not_loaded"
