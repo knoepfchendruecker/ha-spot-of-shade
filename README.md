@@ -119,6 +119,12 @@ were skipped because the sun was below the lower bound, and how many exceeded th
 configured maximum. Long term statistics exist only for sensors with a
 `state_class`.
 
+Uploads are copied to `/config/wattmap/imports/` while the import runs and the
+copy is removed once it succeeded; a failed import keeps it for diagnosis. Files
+you place in that folder yourself are never touched, so they can be imported with
+the service (below) and stay where they are. Exports accumulate in
+`/config/wattmap/exports/` — one file per export, kept deliberately.
+
 An hourly value belongs to one unknown moment of its hour, while the sun moves up
 to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
 the value is written into every cell the sun crossed during that hour, which keeps

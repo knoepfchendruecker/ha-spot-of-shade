@@ -648,7 +648,7 @@ class WattMapOptionsFlow(OptionsFlow):
                     upload_id,
                     self.config_entry.title,
                 )
-                self._runtime.start_import_csv(stored)
+                self._runtime.start_import_csv(stored, cleanup=True)
             except BackfillError as err:
                 errors["base"] = err.translation_key
             except (OSError, ValueError):

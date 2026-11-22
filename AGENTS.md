@@ -75,6 +75,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - `FileSelector` returns the **UUID of an upload**, not a path;
   `process_uploaded_file(self.hass, upload_id)` yields a temporary `Path` that
   disappears after the context → copy it to `/config/wattmap/imports/` first.
+  The upload flow passes `cleanup=True` so the copy is removed after a
+  successful import; a path handed in by the user must never be deleted.
 - Recorder queries **must** run through
   `get_instance(hass).async_add_executor_job`; `hass.async_add_executor_job`
   triggers the warning "accesses the database without the database executor" and

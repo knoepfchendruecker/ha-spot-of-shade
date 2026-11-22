@@ -257,7 +257,13 @@ class WattMapRuntime:
             name=f"{DOMAIN} import history",
         )
 
-    def start_import_csv(self, path: Path) -> None:
+    def start_import_csv(self, path: Path, *, cleanup: bool = False) -> None:
+        """Start a CSV import.
+
+        ``cleanup`` removes the file once the import succeeded; the upload flow
+        uses it for the copy it made, so no leftovers stay behind. A file the
+        user placed itself is never touched.
+        """
         if self.import_running:
             raise backfill.BackfillError("already_running")
         self.progress = {"phase": "queued", "source": "csv"}
@@ -265,7 +271,8 @@ class WattMapRuntime:
         self.import_task = self.entry.async_create_background_task(
             self.hass,
             self._async_run_import(
-                backfill.async_import_csv(self, path, progress=self._async_progress)
+                backfill.async_import_csv(self, path, progress=self._async_progress),
+                cleanup_path=path if cleanup else None,
             ),
             name=f"{DOMAIN} import csv",
         )
@@ -275,7 +282,9 @@ class WattMapRuntime:
         self.progress = payload
         self.async_notify()
 
-    async def _async_run_import(self, coroutine: Any) -> None:
+    async def _async_run_import(
+        self, coroutine: Any, cleanup_path: Path | None = None
+    ) -> None:
         try:
             await coroutine
         except asyncio.CancelledError:
@@ -301,6 +310,8 @@ class WattMapRuntime:
             self.progress = None
             await self._async_flush_partial()
             self.async_notify()
+            if cleanup_path is not None:
+                await self._async_remove_file(cleanup_path)
             self._async_notify_user(
                 "import_finished_history"
                 if result.get("kind") == "history"
@@ -316,6 +327,17 @@ class WattMapRuntime:
                 download=f"[CSV]({self.issue_download_url()})",
             )
             await self._async_refresh_analysis()
+
+    async def _async_remove_file(self, path: Path) -> None:
+        """Drop a file the import consumed (the copy of an upload)."""
+
+        def _remove() -> None:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                _LOGGER.debug("Could not remove %s", path, exc_info=True)
+
+        await self.hass.async_add_executor_job(_remove)
 
     async def _async_flush_partial(self) -> None:
         """Persist whatever the import already merged, also when it failed."""

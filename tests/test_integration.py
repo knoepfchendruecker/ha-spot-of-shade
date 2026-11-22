@@ -861,3 +861,35 @@ async def test_options_flow_aborts_when_the_entry_is_unloaded(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "abort"
     assert result["reason"] == "entry_not_loaded"
+
+
+async def test_upload_copy_is_removed_after_a_successful_import(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    ours = directory / "bkw-20261122-210000.csv"
+    ours.write_text("180,30,100\n", encoding="utf-8")
+
+    runtime.start_import_csv(ours, cleanup=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is None
+    assert not ours.exists()
+
+    # a file the user placed itself survives
+    theirs = directory / "merged_data.csv"
+    theirs.write_text("190,20,200\n", encoding="utf-8")
+    runtime.start_import_csv(theirs)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert theirs.exists()
