@@ -122,7 +122,7 @@
       },
       "import_csv": {
         "title": "Import CSV",
-        "description": "File content: one azimuth, elevation and watt value per line — an optional timestamp column in front is fine, and so is a header line. Values are merged by maximum, so repeating an import changes nothing.",
+        "description": "File content: one azimuth, elevation and watt value per line — an optional timestamp column in front is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
         "data": {
           "file": "CSV file"
         },
@@ -146,7 +146,8 @@
       "invalid_range": "The start date is after the end date.",
       "already_running": "An import is already running.",
       "file_missing": "The file does not exist.",
-      "csv_failed": "The file could not be read."
+      "csv_failed": "The file could not be read.",
+      "unit_unknown": "The unit of the power sensor cannot be determined; the sensor is unavailable and has no statistics to read it from."
     },
     "abort": {
       "import_started": "The import runs in the background.",
@@ -204,6 +205,9 @@
     },
     "invalid_start": {
       "message": "The start value could not be read as a date."
+    },
+    "unit_unknown": {
+      "message": "The unit of the power sensor cannot be determined; the sensor is unavailable and has no statistics to read it from."
     }
   },
   "issues": {

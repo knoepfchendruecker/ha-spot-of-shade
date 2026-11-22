@@ -92,8 +92,9 @@ editor is needed to get the data out.
   is white, everything else is scaled linearly. A measured `0 W` cell is drawn
   with brightness 1 so it stays distinguishable from "never measured" — those
   cells are pure black.
-* Nothing decays. A single outlier keeps its cell bright until the data is
-  reset or re-imported, which is why the export exists.
+* Nothing decays. A single outlier keeps its cell bright until the data is reset
+  (or an import runs with "delete existing data first"), which is why the export
+  exists.
 
 ## Sun position
 
@@ -225,6 +226,10 @@ data:
 The heatmap lives in `.storage/wattmap.<entry_id>` as deflated base64 (uint32
 maximum plus uint16 count per cell; about 40–80 KiB for a one-degree grid).
 Deleting the entry deletes the file.
+
+An export file is named `<entry>-<timestamp>-<id>.csv`: the entry id keeps two
+entries with the same name apart, and the download link serves exactly that
+file, not a fresh snapshot.
 
 ## Development
 

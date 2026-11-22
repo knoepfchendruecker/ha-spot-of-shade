@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, time
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -104,6 +105,22 @@ async def async_unload_entry(
     return unloaded
 
 
+async def async_remove_entry(
+    hass: HomeAssistant, entry: WattMapConfigEntry
+) -> None:
+    """Delete the stored heatmap together with the entry."""
+    runtime = getattr(entry, "runtime_data", None)
+    path = Path(hass.config.path(".storage", f"{DOMAIN}.{entry.entry_id}"))
+
+    def _remove() -> None:
+        path.unlink(missing_ok=True)
+
+    if runtime is not None:
+        runtime.removing = True
+        await runtime.data.async_remove_store()
+    await hass.async_add_executor_job(_remove)
+
+
 async def _async_start_pending_import(
     hass: HomeAssistant, entry: WattMapConfigEntry, pending: dict[str, Any]
 ) -> None:
@@ -153,7 +170,7 @@ async def _async_update_listener(
 SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Optional(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
+        vol.Required(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
         vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
         vol.Optional(CONF_SPREAD_HOURS, default=True): cv.boolean,
         vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
@@ -268,7 +285,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
         except BackfillError as err:
             raise _service_error(err) from err
 
-    hass.services.async_register(
+    # admin-only like reset: reset_first can erase the same data
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_IMPORT_HISTORY,
         _import_history,

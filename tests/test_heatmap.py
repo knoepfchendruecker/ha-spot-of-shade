@@ -205,3 +205,82 @@ def test_export_rows_round_trip() -> None:
     assert 20 <= elevation <= 21
     assert watt == 420
     assert count == 1
+
+
+def test_export_round_trip_keeps_every_cell() -> None:
+    """Export → import must land in the same cell, not the neighbour."""
+    grid = Grid.from_bounds(
+        azimuth_min=350, azimuth_max=20, elevation_min=-10, bin_size=2
+    )
+    heatmap = Heatmap.empty(grid)
+    for index in range(0, grid.size, 37):
+        azimuth, elevation = grid.coordinates(index)
+        heatmap.add(azimuth, elevation, 100 + index % 500)
+        heatmap.add(azimuth, elevation, 50)
+    heatmap.add(359.6, -9.4, 999)
+
+    restored = Heatmap.empty(grid)
+    for azimuth, elevation, watt, count in heatmap.export_rows():
+        restored.add(azimuth, elevation, watt)
+        for _ in range(count - 1):
+            restored.add(azimuth, elevation, watt)
+
+    assert restored.maxima == heatmap.maxima
+    assert restored.counts == heatmap.counts
+
+
+def test_partial_last_column_survives_a_regrid() -> None:
+    """A short arc with wide bins has a partial column; its cell must not vanish."""
+    for span in (1, 2, 4):
+        for bin_size in (1, 2, 3, 5):
+            grid = Grid.from_bounds(
+                azimuth_min=10,
+                azimuth_max=10 + span,
+                elevation_min=-5,
+                bin_size=bin_size,
+            )
+            heatmap = Heatmap.empty(grid)
+            heatmap.add(*grid.coordinates(grid.size - 1), 400)
+            assert heatmap.filled_cells == 1, (span, bin_size)
+
+            finer = Grid.from_bounds(
+                azimuth_min=10,
+                azimuth_max=10 + span,
+                elevation_min=-5,
+                bin_size=1,
+            )
+            assert heatmap.remap(finer).filled_cells == 1, (span, bin_size)
+
+
+def test_all_zero_heatmap_still_marks_measured_cells() -> None:
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(180, 20, 0)
+
+    pixels = heatmap.brightness()
+    assert pixels[pixel_index(heatmap, 180, 20)] == 1
+    assert set(pixels) == {0, 1}
+
+
+def test_non_finite_measurements_are_rejected() -> None:
+    heatmap = Heatmap.empty(Grid())
+    assert heatmap.add(float("nan"), 20, 100) is False
+    assert heatmap.add(180, float("inf"), 100) is False
+    assert heatmap.add(180, 20, float("nan")) is False
+    assert heatmap.add(180, 20, float("-inf")) is False
+    assert heatmap.filled_cells == 0
+
+
+def test_inconsistent_arrays_are_rejected() -> None:
+    grid = Grid(bin_size=5)
+    with pytest.raises(ValueError):
+        Heatmap.from_arrays(
+            grid,
+            [NO_VALUE] + [-1] * (grid.size - 1),
+            [3] + [0] * (grid.size - 1),
+        )
+    with pytest.raises(ValueError):
+        Heatmap.from_arrays(
+            grid,
+            [100] + [-1] * (grid.size - 1),
+            [0] * grid.size,
+        )

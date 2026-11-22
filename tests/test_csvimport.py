@@ -83,3 +83,8 @@ def test_quoted_decimal_comma_with_comma_delimiter() -> None:
 def test_timestamp_and_decimal_comma_with_semicolon() -> None:
     text = "2026-06-21T12:00:00+02:00;180,5;30,25;420,5\n"
     assert list(parse_rows(text)) == [(180.5, 30.25, 420.5)]
+
+
+def test_non_finite_numbers_are_skipped() -> None:
+    text = "180,30,nan\n180,30,inf\n180,30,-inf\n180,30,100\n"
+    assert list(parse_rows(text)) == [(180.0, 30.0, 100.0)]

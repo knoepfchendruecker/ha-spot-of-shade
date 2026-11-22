@@ -147,7 +147,13 @@ def analyze(
 
     azimuth_p95 = _percentile(azimuth_jumps, P95) if azimuth_jumps else None
     elevation_p95 = _percentile(elevation_jumps, P95) if elevation_jumps else None
-    recommendation = recommend_bin_size(azimuth_p95, elevation_p95)
+    # Without a single usable gap there is nothing measured to recommend from;
+    # the caller then falls back to the static rule of thumb.
+    recommendation = (
+        recommend_bin_size(azimuth_p95, elevation_p95)
+        if azimuth_jumps or elevation_jumps
+        else None
+    )
 
     window_start = samples[0][0]
     window_end = samples[-1][0]

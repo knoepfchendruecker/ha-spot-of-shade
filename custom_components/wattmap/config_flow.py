@@ -256,7 +256,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             # Write the data and let the update listener schedule the reload:
             # Home Assistant 2026.12 drops reloads scheduled by the flow itself
             # when an update listener is registered.
-            self.hass.config_entries.async_update_entry(entry, data=data)
+            self.hass.config_entries.async_update_entry(
+                entry, data=data, title=config.name
+            )
             return self.async_abort(reason="reconfigure_successful")
         return self.async_create_entry(title=config.name, data=data)
 
@@ -674,6 +676,7 @@ class WattMapOptionsFlow(OptionsFlow):
                 )
                 self._runtime.start_import_csv(stored, cleanup=True)
             except BackfillError as err:
+                await self._runtime.async_discard_file(stored)
                 errors["base"] = err.translation_key
             except (OSError, ValueError):
                 _LOGGER.exception("Reading the uploaded CSV failed")

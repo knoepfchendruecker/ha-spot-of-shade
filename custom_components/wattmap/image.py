@@ -58,7 +58,7 @@ class WattMapHeatmapImage(ImageEntity):
         self._unsub: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
-        self._last_version = self._runtime.data.version
+        self._last_version = self._runtime.data.pixel_version
         self._attr_image_last_updated = dt_util.utcnow()
         self._unsub = self._runtime.add_listener(self._async_refresh)
 
@@ -78,7 +78,7 @@ class WattMapHeatmapImage(ImageEntity):
         token for every change would make the browser refetch the PNG all the
         time (the visible flicker) and burn CPU for nothing.
         """
-        version = self._runtime.data.version
+        version = self._runtime.data.pixel_version
         if version == self._last_version:
             self.async_write_ha_state()
             return
@@ -119,7 +119,7 @@ class WattMapHeatmapImage(ImageEntity):
 
     async def async_image(self) -> bytes | None:
         """Render (or return the cached) PNG."""
-        version = self._runtime.data.version
+        version = self._runtime.data.pixel_version
         scale = self._runtime.config.scale
         if self._cached is not None:
             cached_version, cached_scale, payload = self._cached

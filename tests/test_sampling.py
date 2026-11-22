@@ -144,3 +144,12 @@ def test_static_fallback() -> None:
 def test_azimuth_gap_helper() -> None:
     assert azimuth_gap_for(1, 60) == 0.25
     assert azimuth_gap_for(1, 900) == 3.75
+
+
+def test_no_measured_recommendation_without_intervals() -> None:
+    """Twenty samples that are hours apart must not produce a measured value."""
+    series = stamps(START, 20, 3 * 3600)
+    analysis = analyze(series, make_position(), Grid(elevation_min=-5))
+    assert analysis.enough_data is True
+    assert analysis.median_interval is None
+    assert analysis.recommendation is None

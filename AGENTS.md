@@ -71,7 +71,25 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   delayed state lands at the sun position it belongs to.
 - Exports work on a snapshot (`runtime.csv_snapshot()`): the arrays are copied
   on the event loop before a worker thread renders the CSV, exactly like the
-  image entity does.
+  image entity does. The file name carries the entry id (two entries may share
+  a name) and the download view streams that file, not a new snapshot.
+- `data.pixel_version` bumps only when a maximum changes; the image compares
+  that, while counters and import records use `data.version`. Otherwise a
+  count-only change would rotate the image token.
+- A measurement belongs to `state.last_updated`; `_last_seen` tracks the
+  sensor's health independently of the heatmap, so a reset cannot hide a dead
+  sensor and a sensor that never delivered still gets the stale issue.
+- Validation happens before any reset (`backfill.validate_import_window`), so a
+  refused import never leaves an empty heatmap; `import_history` is admin-only
+  because `reset_first` can erase data.
+- Recorder queries run with `include_start_time_state=False` and the import
+  drops stamps outside its chunk: the recorder otherwise prepends the state
+  from before the window (duplicates across chunk boundaries).
+- `Heatmap.from_arrays` validates that counts and maxima agree; arrays from a
+  damaged payload are rejected instead of shown wrong.
+- Exports use `Grid.anchor` (a corner), regridding uses `Grid.coordinates` (a
+  point inside the cell). A corner survives CSV plus rounding; a centre does
+  not, and the centre of a narrow last column would fall outside the arc.
 
 ## Home Assistant mechanics that cost time
 
@@ -132,11 +150,11 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 63 logic tests, no HA
+.venv/bin/python -m pytest                     # 70 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 123 tests with HA
+.venv-ha/bin/python -m pytest tests             # 140 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

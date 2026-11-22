@@ -149,14 +149,32 @@ class Grid:
         return row * self.columns + column
 
     def coordinates(self, index: int) -> tuple[float, float]:
-        """Centre of a cell in degrees (azimuth, elevation)."""
+        """A point inside the cell, close to its centre.
+
+        The last column of a short arc can be narrower than a full bin, so its
+        centre would fall outside the arc and ``cell()`` would reject the point
+        it just produced - regridding would drop that cell.
+        """
         row, column = divmod(index, self.columns)
-        azimuth = (self.azimuth_min + column * self.bin_size) % 360
-        azimuth += self.bin_size / 2
-        azimuth %= 360
+        offset = column * self.bin_size + self.bin_size / 2
+        offset = min(offset, max(0, self.azimuth_span - 1))
+        azimuth = (self.azimuth_min + offset) % 360
         elevation = self.elevation_min + row * self.bin_size + self.bin_size / 2
         elevation = min(elevation, self.elevation_max)
         return round(azimuth, 2), round(elevation, 2)
+
+    def anchor(self, index: int) -> tuple[float, float]:
+        """Lower-left corner of a cell; always inside it after rounding.
+
+        Used for exports: a corner survives a trip through CSV and the
+        measurement rounding unchanged, a centre does not.
+        """
+        row, column = divmod(index, self.columns)
+        azimuth = (self.azimuth_min + column * self.bin_size) % 360
+        elevation = min(
+            self.elevation_min + row * self.bin_size, self.elevation_max
+        )
+        return azimuth, elevation
 
     def iter_cells(self) -> Iterator[int]:
         yield from range(self.size)
@@ -190,11 +208,26 @@ class Heatmap:
     def from_arrays(
         cls, grid: Grid, maxima: list[int], counts: list[int]
     ) -> Heatmap:
-        return cls(grid=grid, maxima=maxima, counts=counts)
+        heatmap = cls(grid=grid, maxima=maxima, counts=counts)
+        heatmap.validate_consistency()
+        return heatmap
+
+    def validate_consistency(self) -> None:
+        """Reject arrays that contradict each other (damaged storage)."""
+        for index, count in enumerate(self.counts):
+            value = self.maxima[index]
+            if count and value == NO_VALUE:
+                raise ValueError(f"cell {index} counts but has no value")
+            if value != NO_VALUE and not count:
+                raise ValueError(f"cell {index} has a value but never counted")
 
     # -- sampling -------------------------------------------------------------
     def add(self, azimuth: float, elevation: float, watt: float) -> bool:
         """Merge one measurement.  Returns True if anything changed."""
+        if not math.isfinite(azimuth) or not math.isfinite(elevation):
+            return False
+        if not math.isfinite(watt):
+            return False
         index = self.grid.cell(azimuth, elevation)
         if index is None:
             return False
@@ -235,7 +268,8 @@ class Heatmap:
         """Grey-scale values, row 0 = highest elevation, 0 = no data."""
         wanted = self.reference if reference is None else reference
         buffer = bytearray(self.grid.size)
-        if wanted <= 0:
+        if wanted < 0:
+            # nothing measured at all
             return bytes(buffer)
         columns = self.grid.columns
         rows = self.grid.rows
@@ -247,8 +281,9 @@ class Heatmap:
                 value = self.maxima[source_base + column]
                 if value == NO_VALUE:
                     continue
-                # A measured 0 W pixel must stay distinguishable from "no data"
-                scaled = int(round(MAX_BRIGHTNESS * value / wanted))
+                # A measured 0 W pixel must stay distinguishable from "no data";
+                # when every measurement is 0 W (wanted == 0) it stays at 1 too.
+                scaled = 0 if wanted == 0 else int(round(MAX_BRIGHTNESS * value / wanted))
                 buffer[target_base + column] = min(MAX_BRIGHTNESS, max(1, scaled))
         return bytes(buffer)
 
@@ -257,7 +292,7 @@ class Heatmap:
         for index, count in enumerate(self.counts):
             if not count:
                 continue
-            azimuth, elevation = self.grid.coordinates(index)
+            azimuth, elevation = self.grid.anchor(index)
             yield azimuth, elevation, self.maxima[index], count
 
     # -- regridding -----------------------------------------------------------

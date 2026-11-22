@@ -30,7 +30,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import EXPORT_SUBDIR, IMPORT_SUBDIR, RECORDER_DOMAIN
 from .csvimport import encode_rows, parse_rows
-from .values import state_timestamp, state_value, unit_factor
+from .values import state_timestamp, state_value, unit_factor, unit_is_supported
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .runtime import WattMapRuntime
@@ -54,6 +54,19 @@ class BackfillError(HomeAssistantError):
 
 def recorder_available(hass: HomeAssistant) -> bool:
     return RECORDER_DOMAIN in hass.config.components
+
+
+def validate_import_window(
+    hass: HomeAssistant, start: datetime, end: datetime | None = None
+) -> tuple[datetime, datetime]:
+    """Check an import can run at all, without touching any data."""
+    if not recorder_available(hass):
+        raise BackfillError("recorder_unavailable")
+    start_utc = dt_util.as_utc(start)
+    end_utc = dt_util.as_utc(end or dt_util.utcnow())
+    if start_utc >= end_utc:
+        raise BackfillError("invalid_range")
+    return start_utc, end_utc
 
 
 def purge_keep_days(hass: HomeAssistant) -> int | None:
@@ -125,7 +138,12 @@ def _query_raw_states(
     )
 
     result = state_changes_during_period(
-        hass, start, end, entity_id, no_attributes=True
+        hass,
+        start,
+        end,
+        entity_id,
+        no_attributes=True,
+        include_start_time_state=False,
     )
     if not isinstance(result, dict):
         return []
@@ -182,6 +200,8 @@ def _statistics_point(row: dict[str, Any]) -> tuple[datetime, float] | None:
     try:
         numeric = float(value)
     except (TypeError, ValueError):
+        return None
+    if not math.isfinite(numeric):
         return None
     end = _as_datetime(row.get("end"))
     if end is not None and end > start:
@@ -260,9 +280,14 @@ def _hour_bucket(moment: datetime) -> datetime:
     return moment.replace(minute=0, second=0, microsecond=0)
 
 
-def _hours_in_chunk(start: datetime, end: datetime) -> int:
-    """How many whole hours a chunk spans (at least one)."""
-    return max(1, math.ceil((end - start).total_seconds() / 3600))
+def _intersecting_hours(start: datetime, end: datetime) -> set[datetime]:
+    """UTC hour buckets a chunk touches, including partial ones at its edges."""
+    hours = {_hour_bucket(start)}
+    moment = _hour_bucket(start) + timedelta(hours=1)
+    while moment < end:
+        hours.add(moment)
+        moment += timedelta(hours=1)
+    return hours
 
 
 class _Progress:
@@ -312,16 +337,9 @@ async def async_import_history(
 ) -> dict[str, Any]:
     """Import recorder history and, where missing, long term statistics."""
     hass = runtime.hass
-    if not recorder_available(hass):
-        raise BackfillError("recorder_unavailable")
-
-    start = dt_util.as_utc(start)
-    end = dt_util.as_utc(end or dt_util.utcnow())
-    if start >= end:
-        raise BackfillError("invalid_range")
-
+    start, end = validate_import_window(hass, start, end)
     sensor = runtime.config.power_sensor
-    unit = _unit_of(runtime)
+    unit = await async_unit_factor(hass, sensor)
     chunks = list(_chunks(start, end))
     tracker = _Progress(progress, len(chunks), "history")
     tracker.update(force=True)
@@ -341,7 +359,8 @@ async def async_import_history(
             if state_value(row) in UNUSABLE_STATES:
                 continue
             stamp = state_timestamp(row)
-            if stamp is None:
+            if stamp is None or not chunk_start <= stamp < chunk_end:
+                # the recorder may hand back a little more than asked for
                 continue
             watt = _state_watts(row, unit)
             if watt is None:
@@ -360,9 +379,7 @@ async def async_import_history(
 
         # Statistics only fill the hours the recorder no longer holds (a day is
         # usually partly retained at the purge boundary).
-        if include_lts and len(hours_with_raw) < _hours_in_chunk(
-            chunk_start, chunk_end
-        ):
+        if include_lts and _intersecting_hours(chunk_start, chunk_end) - hours_with_raw:
             statistics = await _async_statistics(hass, sensor, chunk_start, chunk_end)
             for row in statistics:
                 point = _statistics_point(row)
@@ -494,11 +511,10 @@ async def async_export_csv(
     """Write a heatmap snapshot as CSV and return the path."""
     directory = Path(runtime.hass.config.path(*EXPORT_SUBDIR))
     target = directory / filename
-    content = csv_bytes(heatmap)
 
     def _write() -> str:
         directory.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
+        target.write_bytes(csv_bytes(heatmap))
         return str(target)
 
     return await runtime.hass.async_add_executor_job(_write)
@@ -558,19 +574,61 @@ async def async_collect_timestamps(
     end = dt_util.utcnow()
     start = end - timedelta(days=days)
     rows = await _async_raw_states(hass, entity_id, start, end)
-    stamps = [
-        stamp for stamp in (state_timestamp(row) for row in rows) if stamp is not None
-    ]
+    stamps = []
+    for row in rows:
+        if state_value(row) in UNUSABLE_STATES:
+            continue
+        try:
+            value = float(state_value(row))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(value):
+            continue
+        stamp = state_timestamp(row)
+        if stamp is not None:
+            stamps.append(stamp)
     if len(stamps) > max_rows > 0:
         stride = math.ceil(len(stamps) / max_rows)
         stamps = stamps[::stride]
     return sorted(stamps)
 
 
-def _unit_of(runtime: WattMapRuntime) -> float:
-    state = runtime.hass.states.get(runtime.config.power_sensor)
+async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
+    """Factor that turns the sensor's unit into watts.
+
+    Falls back to the unit stored in the statistics metadata while the sensor
+    itself is unavailable; refuses to guess, because guessing would store
+    kilowatts as watts.
+    """
+    state = hass.states.get(entity_id)
     unit = None if state is None else state.attributes.get("unit_of_measurement")
-    return unit_factor(unit)
+    if not unit_is_supported(unit):
+        raise BackfillError("unit_unknown", entity=entity_id)
+    if unit is not None:
+        return unit_factor(unit)
+
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    metadata = await get_instance(hass).async_add_executor_job(
+        _query_statistic_unit, hass, entity_id
+    )
+    if metadata is None:
+        raise BackfillError("unit_unknown", entity=entity_id)
+    return unit_factor(metadata)
+
+
+def _query_statistic_unit(
+    hass: HomeAssistant, entity_id: str
+) -> str | None:
+    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+        get_metadata,
+    )
+
+    metadata = get_metadata(hass, statistic_ids={entity_id})
+    entry = metadata.get(entity_id)
+    if entry is None:
+        return None
+    return entry[1].get("unit_of_measurement")
 
 
 def _state_watts(row: Any, unit: float) -> float | None:

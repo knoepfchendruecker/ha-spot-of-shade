@@ -7,7 +7,7 @@ First release.
 - grey-scale heatmap of a power sensor over the sun's azimuth and elevation,
   one config entry per PV system
 - configurable bounds (azimuth arc including wrap over north, lower elevation
-  bound), bin size 1–5° and image scaling 1–5x
+  bound), bin size 1–5° and image scaling 1–10x
 - bin size recommendation measured from the sensor's real update cadence in the
   recorder
 - history import from recorder states, hourly long term statistics and CSV, all

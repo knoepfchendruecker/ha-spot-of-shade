@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 from collections.abc import Iterator
 
 BOM = "\ufeff"
@@ -75,9 +76,10 @@ def _number(value: str) -> float | None:
     elif "," in candidate:
         candidate = candidate.replace(",", ".")
     try:
-        return float(candidate)
+        number = float(candidate)
     except ValueError:
         return None
+    return number if math.isfinite(number) else None
 
 
 def parse_rows(text: str) -> Iterator[tuple[float, float, float]]:

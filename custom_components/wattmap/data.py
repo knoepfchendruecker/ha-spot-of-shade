@@ -24,6 +24,9 @@ class WattMapData:
         self.hass = hass
         self.heatmap = Heatmap.empty(grid)
         self.version = 0
+        # bumps only when a maximum changes, so the image does not rotate its
+        # token for a counter that changed
+        self.pixel_version = 0
         self.stats: dict[str, Any] = {
             "samples": 0,
             "last_sample": None,
@@ -57,6 +60,7 @@ class WattMapData:
             )
             heatmap = heatmap.remap(grid)
         self.heatmap = heatmap
+        self.pixel_version += 1
         for key, value in (stored.get("stats") or {}).items():
             if key in self.stats:
                 self.stats[key] = value
@@ -78,6 +82,14 @@ class WattMapData:
     async def async_save(self) -> None:
         await self._store.async_save(self._as_dict())
 
+    async def async_remove_store(self) -> None:
+        """Delete the storage file of this entry (used when the entry is removed).
+
+        It has to be the same Store instance that filled it: a fresh one cannot
+        cancel a delayed write that is still pending.
+        """
+        await self._store.async_remove()
+
     # -- content --------------------------------------------------------------
     def add_sample(
         self,
@@ -96,8 +108,12 @@ class WattMapData:
         old data must not look like a fresh measurement, otherwise it would
         hide a dead sensor.
         """
+        index = self.heatmap.grid.cell(azimuth, elevation)
+        previous = None if index is None else self.heatmap.maxima[index]
         if not self.heatmap.add(azimuth, elevation, watt):
             return False
+        if index is not None and self.heatmap.maxima[index] != previous:
+            self.pixel_version += 1
         self.stats["samples"] = int(self.stats.get("samples") or 0) + 1
         if at is not None:
             previous = self.last_sample_at
@@ -119,6 +135,7 @@ class WattMapData:
             return False
         self.heatmap = self.heatmap.remap(grid)
         self.version += 1
+        self.pixel_version += 1
         self.async_schedule_save()
         return True
 
@@ -137,6 +154,7 @@ class WattMapData:
         self.stats["last_import"] = None
         if had_data or had_stats:
             self.version += 1
+            self.pixel_version += 1
             self.async_schedule_save()
             return True
         return False

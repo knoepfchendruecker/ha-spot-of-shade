@@ -60,6 +60,8 @@ class WattMapRuntime:
         self._issues: set[str] = set()
         self._last_stamp: datetime | None = None
         self._last_sample_at: datetime | None = None
+        self._last_seen: datetime | None = None
+        self.removing = False
         self._download_token: str | None = None
         self._download_expires: datetime | None = None
         self._download_path: str | None = None
@@ -79,6 +81,8 @@ class WattMapRuntime:
                 timedelta(seconds=SAMPLE_MIN_SPACING),
             )
         )
+        if self.hass.states.get(self.config.power_sensor) is not None:
+            self._last_seen = dt_util.utcnow()
         self._check_issues()
         self.entry.async_create_background_task(
             self.hass, self._async_refresh_analysis(), name=f"{DOMAIN} analysis"
@@ -99,7 +103,9 @@ class WattMapRuntime:
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._issues.clear()
-        await self.data.async_save()
+        if not self.removing:
+            # a removed entry must not write its file back after the delete
+            await self.data.async_save()
 
     # -- listeners ------------------------------------------------------------
     def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -146,6 +152,7 @@ class WattMapRuntime:
         watt = power_to_watts(state)
         if watt is None:
             return
+        self._last_seen = dt_util.utcnow()
         self._last_stamp = stamp
         if self.config.max_power and watt > self.config.max_power:
             return
@@ -185,10 +192,13 @@ class WattMapRuntime:
             ISSUE_SENSOR_MISSING,
             self.hass.states.get(self.config.power_sensor) is None,
         )
-        last_sample = self.data.last_sample_at
+        # Health of the *sensor*, not of the heatmap: a reset must not hide a
+        # sensor that has been silent for days, and a sensor that never produced
+        # an accepted sample must still be reported.
+        seen = self._last_seen or self.data.last_sample_at
         stale = (
-            last_sample is not None
-            and dt_util.utcnow() - last_sample > timedelta(hours=STALE_AFTER_HOURS)
+            seen is not None
+            and dt_util.utcnow() - seen > timedelta(hours=STALE_AFTER_HOURS)
         )
         self._async_set_issue(ISSUE_SENSOR_STALE, stale)
 
@@ -243,6 +253,9 @@ class WattMapRuntime:
     ) -> None:
         if self.import_running:
             raise backfill.BackfillError("already_running")
+        # Validate before touching anything: a refused import must not leave an
+        # empty heatmap behind.
+        backfill.validate_import_window(self.hass, start, end)
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.
@@ -337,6 +350,10 @@ class WattMapRuntime:
             )
             await self._async_refresh_analysis()
 
+    async def async_discard_file(self, path: Path) -> None:
+        """Public cleanup for a copy that never became an import."""
+        await self._async_remove_file(path)
+
     async def _async_remove_file(self, path: Path) -> None:
         """Drop a file the import consumed (the copy of an upload)."""
 
@@ -388,7 +405,12 @@ class WattMapRuntime:
             heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
         )
         stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
-        name = f"{backfill.slugify(self.config.name)}-{stamp}.csv"
+        # the entry id keeps two entries with the same name apart; without it one
+        # entry's download token could serve the other entry's file
+        name = (
+            f"{backfill.slugify(self.config.name)}-{stamp}-"
+            f"{self.entry.entry_id[:8]}.csv"
+        )
         return snapshot, name
 
     def issue_download_url(self, path: str) -> str:

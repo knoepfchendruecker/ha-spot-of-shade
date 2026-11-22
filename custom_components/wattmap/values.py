@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime
 from typing import Any
 
@@ -47,6 +48,8 @@ def power_to_watts(state: State | None) -> float | None:
     try:
         value = float(state.state)
     except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value):
         return None
     return value * unit_factor(state.attributes.get("unit_of_measurement"))
 

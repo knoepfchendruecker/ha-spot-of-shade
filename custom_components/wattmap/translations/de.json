@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – preselected below.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -122,7 +122,7 @@
       },
       "import_csv": {
         "title": "CSV importieren",
-        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt, ein zweiter Import ändert daher nichts.",
+        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei"
         },
@@ -146,7 +146,8 @@
       "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
       "already_running": "Es läuft bereits ein Import.",
       "file_missing": "Die Datei existiert nicht.",
-      "csv_failed": "Die Datei konnte nicht gelesen werden."
+      "csv_failed": "Die Datei konnte nicht gelesen werden.",
+      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; der Sensor ist nicht verfügbar und hat keine Statistiken, aus denen sie käme."
     },
     "abort": {
       "import_started": "Der Import läuft im Hintergrund.",
@@ -204,6 +205,9 @@
     },
     "invalid_start": {
       "message": "Der Startwert konnte nicht als Datum gelesen werden."
+    },
+    "unit_unknown": {
+      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; der Sensor ist nicht verfügbar und hat keine Statistiken, aus denen sie käme."
     }
   },
   "issues": {
