@@ -104,6 +104,10 @@ That is the same calculation the `sun` integration uses, but without its
 
 ## History import
 
+Imports run in the background; progress and result appear on the status sensor and
+in a notification. There is one notification per entry, so the next import
+replaces the previous result.
+
 | Source | Range | Accuracy |
 | --- | --- | --- |
 | Recorder states | `purge_keep_days` (default 10 days) | exact timestamps |
