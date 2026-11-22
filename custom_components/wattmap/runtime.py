@@ -1,0 +1,302 @@
+"""Runtime object of one WattMap config entry."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from datetime import datetime, timedelta
+import logging
+from pathlib import Path
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
+from homeassistant.util import dt as dt_util
+
+from . import backfill
+from .const import (
+    DOMAIN,
+    ISSUE_SENSOR_MISSING,
+    ISSUE_SENSOR_STALE,
+    STALE_AFTER_HOURS,
+)
+from .data import WattMapData
+from .model import WattMapConfig
+from .sunpos import SunPositioner
+from .values import power_to_watts
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class WattMapRuntime:
+    """Sampling, storage, imports and listeners of one PV system."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        config: WattMapConfig,
+        sun: SunPositioner,
+    ) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.config = config
+        self.sun = sun
+        self.data = WattMapData(hass, entry.entry_id, config.grid)
+        self.import_task: asyncio.Task[Any] | None = None
+        self.progress: dict[str, Any] | None = None
+        self._listeners: list[Callable[[], None]] = []
+        self._unsubscribers: list[CALLBACK_TYPE] = []
+        self._issues: set[str] = set()
+        self._last_stamp: datetime | None = None
+
+    # -- lifecycle ------------------------------------------------------------
+    async def async_setup(self) -> None:
+        await self.data.async_load(self.config.grid)
+        self._unsubscribers.append(
+            async_track_state_change_event(
+                self.hass, [self.config.power_sensor], self._async_state_changed
+            )
+        )
+        self._unsubscribers.append(
+            async_track_time_interval(
+                self.hass,
+                self._async_interval,
+                timedelta(seconds=self.config.sample_interval),
+            )
+        )
+        self._check_issues()
+        self.entry.async_create_background_task(
+            self.hass, self._async_refresh_analysis(), name=f"{DOMAIN} analysis"
+        )
+
+    async def async_unload(self) -> None:
+        for unsubscriber in self._unsubscribers:
+            unsubscriber()
+        self._unsubscribers.clear()
+        if self.import_task is not None and not self.import_task.done():
+            self.import_task.cancel()
+        for issue_id in list(self._issues):
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        self._issues.clear()
+        await self.data.async_save()
+
+    # -- listeners ------------------------------------------------------------
+    def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return _remove
+
+    @callback
+    def async_notify(self) -> None:
+        for listener in list(self._listeners):
+            listener()
+
+    # -- sampling -------------------------------------------------------------
+    @callback
+    def _async_state_changed(self, _event: Any) -> None:
+        self._async_sample()
+
+    @callback
+    def _async_interval(self, _now: datetime) -> None:
+        self._async_sample()
+        self._check_issues()
+
+    @callback
+    def _async_sample(self) -> None:
+        state = self.hass.states.get(self.config.power_sensor)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        stamp = state.last_updated
+        if stamp == self._last_stamp:
+            # no new measurement since the last sample
+            return
+        watt = power_to_watts(state)
+        if watt is None:
+            return
+        self._last_stamp = stamp
+        if self.config.max_power and watt > self.config.max_power:
+            return
+        azimuth, elevation = self.sun.at(dt_util.utcnow())
+        if self.data.add_sample(azimuth, elevation, watt):
+            self.async_notify()
+
+    def add_measurement(self, azimuth: float, elevation: float, watt: float) -> bool:
+        """Merge a measurement (used by the live sampler and the imports)."""
+        if self.config.max_power and watt > self.config.max_power:
+            return False
+        return self.data.add_sample(
+            azimuth, elevation, watt, schedule_save=False
+        )
+
+    # -- repair issues --------------------------------------------------------
+    @callback
+    def _check_issues(self) -> None:
+        self._async_set_issue(
+            ISSUE_SENSOR_MISSING,
+            self.hass.states.get(self.config.power_sensor) is None,
+        )
+        last_sample = self.data.last_sample_at
+        stale = (
+            last_sample is not None
+            and dt_util.utcnow() - last_sample > timedelta(hours=STALE_AFTER_HOURS)
+        )
+        self._async_set_issue(ISSUE_SENSOR_STALE, stale)
+
+    @callback
+    def _async_set_issue(self, key: str, active: bool) -> None:
+        issue_id = f"{key}_{self.entry.entry_id}"
+        if active and issue_id not in self._issues:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key=key,
+                translation_placeholders={
+                    "name": self.config.name,
+                    "entity": self.config.power_sensor,
+                    "hours": str(STALE_AFTER_HOURS),
+                },
+            )
+            self._issues.add(issue_id)
+        elif not active and issue_id in self._issues:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            self._issues.discard(issue_id)
+
+    # -- analysis -------------------------------------------------------------
+    async def _async_refresh_analysis(self) -> None:
+        from .analysis import async_analyze  # noqa: PLC0415
+
+        try:
+            analysis = await async_analyze(self.hass, self.config)
+        except Exception:  # noqa: BLE001 - analysis is a convenience
+            _LOGGER.debug("Sampling analysis failed", exc_info=True)
+            return
+        if analysis is None:
+            return
+        self.data.record_analysis(analysis.summary())
+        self.async_notify()
+
+    # -- imports --------------------------------------------------------------
+    @property
+    def import_running(self) -> bool:
+        return self.import_task is not None and not self.import_task.done()
+
+    def start_import_history(
+        self,
+        start: datetime,
+        end: datetime | None = None,
+        include_lts: bool = True,
+    ) -> None:
+        if self.import_running:
+            raise backfill.BackfillError("another import is already running")
+        self.progress = {"phase": "queued", "source": "history"}
+        self.async_notify()
+        self.import_task = self.entry.async_create_background_task(
+            self.hass,
+            self._async_run_import(
+                backfill.async_import_history(
+                    self,
+                    start=start,
+                    end=end,
+                    include_lts=include_lts,
+                    progress=self._async_progress,
+                )
+            ),
+            name=f"{DOMAIN} import history",
+        )
+
+    def start_import_csv(self, path: Path) -> None:
+        if self.import_running:
+            raise backfill.BackfillError("another import is already running")
+        self.progress = {"phase": "queued", "source": "csv"}
+        self.async_notify()
+        self.import_task = self.entry.async_create_background_task(
+            self.hass,
+            self._async_run_import(
+                backfill.async_import_csv(self, path, progress=self._async_progress)
+            ),
+            name=f"{DOMAIN} import csv",
+        )
+
+    @callback
+    def _async_progress(self, payload: dict[str, Any]) -> None:
+        self.progress = payload
+        self.async_notify()
+
+    async def _async_run_import(self, coroutine: Any) -> None:
+        try:
+            await coroutine
+        except asyncio.CancelledError:
+            self.progress = {"phase": "cancelled"}
+            self.async_notify()
+            raise
+        except Exception as err:  # noqa: BLE001 - reported to the user
+            _LOGGER.exception("WattMap import failed")
+            self.progress = {"phase": "failed", "error": str(err)}
+            self.async_notify()
+            self._async_notify_user(
+                "WattMap-Import fehlgeschlagen",
+                f"{self.config.name}: {err}",
+            )
+        else:
+            result = dict(self.data.stats.get("last_import") or {})
+            self.progress = None
+            self.async_notify()
+            self._async_notify_user(
+                "WattMap-Import abgeschlossen",
+                self._describe_import(result),
+            )
+            await self._async_refresh_analysis()
+
+    def _describe_import(self, result: dict[str, Any]) -> str:
+        parts = [f"{self.config.name}:"]
+        if result.get("kind") == "csv":
+            parts.append(f"{result.get('csv_rows', 0)} CSV-Zeilen,")
+            parts.append(f"{result.get('raw_samples', 0)} übernommen")
+        else:
+            parts.append(f"{result.get('raw_samples', 0)} Rohwerte,")
+            parts.append(
+                f"{result.get('lts_samples', 0)} Stundenstatistiken"
+                f" ({result.get('lts_hours', 0)} Stunden ohne Rohdaten),"
+            )
+        if result.get("rejected"):
+            parts.append(f"{result['rejected']} verworfen (Grenzen/Maximum).")
+        parts.append(f"Dauer {result.get('duration', 0)} s.")
+        return " ".join(parts)
+
+    @callback
+    def _async_notify_user(self, title: str, message: str) -> None:
+        from homeassistant.components import persistent_notification  # noqa: PLC0415
+
+        try:
+            persistent_notification.async_create(
+                self.hass,
+                message,
+                title=title,
+                notification_id=f"{DOMAIN}_{self.entry.entry_id}",
+            )
+        except Exception:  # noqa: BLE001 - a notification must never fail the import
+            _LOGGER.debug("Could not create the WattMap notification", exc_info=True)
+
+    async def async_export_csv(self) -> str:
+        return await backfill.async_export_csv(self)
+
+    def reset(self) -> bool:
+        changed = self.data.reset()
+        if changed:
+            self.async_notify()
+        return changed
+

@@ -1,0 +1,254 @@
+"""The WattMap integration: heatmap of PV power over sun position."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time
+import logging
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
+
+from .analysis import build_sun_positioner
+from .backfill import BackfillError
+from .const import (
+    ATTR_ENTRY_ID,
+    CONF_CONFIRM,
+    CONF_INCLUDE_LTS,
+    CONF_INITIAL_IMPORT,
+    CONF_PATH,
+    CONF_START,
+    DOMAIN,
+    SERVICE_EXPORT_CSV,
+    SERVICE_IMPORT_CSV,
+    SERVICE_IMPORT_HISTORY,
+    SERVICE_RESET,
+)
+from .model import WattMapConfig
+from .runtime import WattMapRuntime
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [Platform.IMAGE, Platform.SENSOR]
+
+type WattMapConfigEntry = ConfigEntry[WattMapRuntime]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the integration (services are registered per entry)."""
+    hass.data.setdefault(DOMAIN, {})
+    return True
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: WattMapConfigEntry
+) -> bool:
+    """Set up one PV system."""
+    try:
+        config = WattMapConfig.from_dict(entry.data)
+    except (KeyError, TypeError, ValueError) as err:
+        _LOGGER.error("Invalid WattMap configuration: %s", err)
+        return False
+
+    runtime = WattMapRuntime(
+        hass, entry, config, build_sun_positioner(hass, config)
+    )
+    await runtime.async_setup()
+    entry.runtime_data = runtime
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    _async_register_services(hass)
+
+    pending = entry.data.get(CONF_INITIAL_IMPORT)
+    if isinstance(pending, dict):
+        await _async_start_pending_import(hass, entry, pending)
+    return True
+
+
+async def async_unload_entry(
+    hass: HomeAssistant, entry: WattMapConfigEntry
+) -> bool:
+    """Unload one PV system."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        runtime = entry.runtime_data
+        await runtime.async_unload()
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    return unloaded
+
+
+async def _async_start_pending_import(
+    hass: HomeAssistant, entry: WattMapConfigEntry, pending: dict[str, Any]
+) -> None:
+    """Run the history import requested during the initial setup."""
+    runtime = entry.runtime_data
+    try:
+        start = _parse_start(pending.get(CONF_START))
+    except ValueError as err:
+        _LOGGER.warning("Ignoring invalid initial import: %s", err)
+        start = None
+    # Clear the marker first: the update listener ignores writes that do not
+    # change the configuration, so this does not reload the entry.
+    data = {key: value for key, value in entry.data.items() if key != CONF_INITIAL_IMPORT}
+    hass.config_entries.async_update_entry(entry, data=data)
+    if start is None:
+        return
+    try:
+        runtime.start_import_history(
+            start, include_lts=bool(pending.get(CONF_INCLUDE_LTS, True))
+        )
+    except BackfillError as err:
+        _LOGGER.warning("Initial import did not start: %s", err)
+
+
+@callback
+def _async_update_listener(
+    hass: HomeAssistant, entry: WattMapConfigEntry
+) -> None:
+    """Reload when the configuration changed, not for bookkeeping writes."""
+    runtime = entry.runtime_data
+    try:
+        config = WattMapConfig.from_dict(entry.data)
+    except (KeyError, TypeError, ValueError):
+        config = None
+    if runtime is not None and config is not None and config == runtime.config:
+        return
+    hass.async_create_task(
+        hass.config_entries.async_reload(entry.entry_id),
+        f"{DOMAIN} reload",
+    )
+
+
+# --- services ---------------------------------------------------------------
+SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Optional(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
+        vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
+    }
+)
+SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Required(CONF_PATH): cv.string,
+    }
+)
+SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
+SERVICE_SCHEMA_RESET = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Required(CONF_CONFIRM, default=False): cv.boolean,
+    }
+)
+
+
+def _parse_start(value: Any) -> datetime:
+    """Turn a date, datetime or ISO string into an aware datetime."""
+    if value is None:
+        raise ValueError("no start date given")
+    if isinstance(value, datetime):
+        return dt_util.as_utc(value)
+    if isinstance(value, date):
+        return dt_util.as_utc(datetime.combine(value, time.min))
+    if isinstance(value, str):
+        parsed = dt_util.parse_datetime(value)
+        if parsed is not None:
+            return dt_util.as_utc(parsed)
+        parsed_date = dt_util.parse_date(value)
+        if parsed_date is not None:
+            return dt_util.as_utc(datetime.combine(parsed_date, time.min))
+    raise ValueError(f"cannot parse start {value!r}")
+
+
+def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> WattMapRuntime:
+    entry_id = call.data[ATTR_ENTRY_ID]
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_entry",
+            translation_placeholders={"entry_id": entry_id},
+        )
+    runtime: WattMapRuntime | None = getattr(entry, "runtime_data", None)
+    if runtime is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="entry_not_loaded",
+            translation_placeholders={"entry_id": entry_id},
+        )
+    return runtime
+
+
+@callback
+def _async_register_services(hass: HomeAssistant) -> None:
+    if hass.services.has_service(DOMAIN, SERVICE_IMPORT_HISTORY):
+        return
+
+    async def _import_history(call: ServiceCall) -> None:
+        runtime = _runtime_from_call(hass, call)
+        try:
+            start = _parse_start(call.data.get(CONF_START))
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+        try:
+            runtime.start_import_history(
+                start,
+                include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
+            )
+        except BackfillError as err:
+            raise ServiceValidationError(str(err)) from err
+
+    async def _import_csv(call: ServiceCall) -> None:
+        runtime = _runtime_from_call(hass, call)
+        path = hass.config.path(call.data[CONF_PATH])
+        try:
+            runtime.start_import_csv(path)
+        except BackfillError as err:
+            raise ServiceValidationError(str(err)) from err
+
+    async def _export_csv(call: ServiceCall) -> ServiceResponse:
+        runtime = _runtime_from_call(hass, call)
+        target = await runtime.async_export_csv()
+        return {"path": target}
+
+    async def _reset(call: ServiceCall) -> None:
+        runtime = _runtime_from_call(hass, call)
+        if not call.data.get(CONF_CONFIRM):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="confirm_required",
+            )
+        runtime.reset()
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_IMPORT_HISTORY,
+        _import_history,
+        schema=SERVICE_SCHEMA_IMPORT_HISTORY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_IMPORT_CSV,
+        _import_csv,
+        schema=SERVICE_SCHEMA_IMPORT_CSV,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        _export_csv,
+        schema=SERVICE_SCHEMA_ENTRY,
+        supports_response=True,
+    )
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_RESET, _reset, schema=SERVICE_SCHEMA_RESET
+    )
