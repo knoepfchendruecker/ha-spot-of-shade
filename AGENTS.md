@@ -2,8 +2,10 @@
 
 Custom integration **WattMap** for Home Assistant: a grey-scale heatmap of PV
 power over the sun's position (x = azimuth, y = elevation, cell = maximum).
-Workspace counterpart: `../AGENTS.md` (environment, decisions) and
-`../MEMORY.md` (session state) — both in German, like the rest of the workspace.
+
+These notes are for people changing the code. Installation and usage live in
+`README.md`; the invariants and the Home Assistant mechanics below explain why
+the code looks the way it does, including the parts that are easy to break.
 
 Tested against HA 2026.11 (the manifest requires `2026.11.0`). Home Assistant
 2026.3+ runs on Python 3.14, so the HA test harness needs a 3.14 virtualenv
@@ -124,18 +126,19 @@ Both virtualenvs are in `.gitignore`.
 
 ## Git
 
-- Branch `feat/…`; `main` only carries the scaffold.
-- Author: `Anders Henke <6894621+knoepfchendruecker@users.noreply.github.com>`.
-- LLM-written commits end with `Co-Authored-By: <model-id>`.
-- Commit order: data/core → logic → presentation → docs.
-- No push without the owner's explicit consent.
+- Changes land on a feature branch and are merged through a pull request;
+  `main` is the release branch.
+- Commits written with a model carry a `Co-Authored-By: <model-id>` trailer.
+- Commit order: data/core → logic → presentation → docs, so the history reads like
+  the build-up of the change.
 
 ## Known limits
 
 - Maxima are monotone; one outlier stays bright forever (reset and CSV export are
   the way out). No time window, no decay.
-- Cloud sensors report with minutes of delay → the ridge drifts slightly west,
-  deliberately not compensated (no offset in the UI, owner's decision).
+- Cloud sensors report with minutes of delay → the ridge drifts slightly west.
+  That is deliberately not compensated: there is no offset setting, because a
+  user has no reference to determine their own delay.
 - At 52° N the image stays black above ~62° (the top is fixed at 90°).
 - The cadence step needs recorder data; without it a static rule of thumb applies
   (`sampling.static_recommendation`).
