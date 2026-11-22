@@ -430,3 +430,23 @@ def test_config_step_placeholders_match_the_code() -> None:
             assert (
                 fields(loaded[name][step]["description"]) == wanted
             ), f"{name}: {step}"
+
+
+def test_every_field_has_a_description() -> None:
+    """HA shows data_description under the field; missing ones read like a bug."""
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/wattmap")
+    loaded = {
+        name: json.loads((base / name).read_text(encoding="utf-8"))
+        for name in ("strings.json", "translations/en.json", "translations/de.json")
+    }
+
+    for name, data in loaded.items():
+        for section in ("config", "options"):
+            for step_id, step in data[section]["step"].items():
+                fields = set(step.get("data") or {})
+                described = set(step.get("data_description") or {})
+                missing = fields - described
+                assert not missing, f"{name} {section}.{step_id}: {sorted(missing)}"

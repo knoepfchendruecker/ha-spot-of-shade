@@ -40,7 +40,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from . import backfill
-from .analysis import async_analyze
+from .analysis import analysis_days, async_analyze
 from .backfill import BackfillError, store_uploaded_file
 from .const import (
     ANALYSIS_DAYS,
@@ -174,6 +174,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         self._pending_import: dict[str, Any] | None = None
         self._analysis: SamplingAnalysis | None = None
         self._analysis_loaded = False
+        self._analysis_days = ANALYSIS_DAYS
 
     # -- helpers --------------------------------------------------------------
     @property
@@ -206,23 +207,31 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._analysis_loaded:
             return self._analysis
         self._analysis_loaded = True
+        self._analysis_days = analysis_days(self.hass)
         try:
-            self._analysis = await async_analyze(self.hass, self._partial_config())
+            self._analysis = await async_analyze(
+                self.hass, self._partial_config(), self._analysis_days
+            )
         except Exception:  # noqa: BLE001 - the step must always render
             _LOGGER.debug("Cadence analysis unavailable", exc_info=True)
             self._analysis = None
         return self._analysis
 
-    def _recommended_bin_size(
-        self, defaults: dict[str, Any], analysis: SamplingAnalysis | None
-    ) -> int:
-        if defaults.get(CONF_BIN_SIZE) is not None:
-            return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
+    def _measured_bin_size(self, analysis: SamplingAnalysis | None) -> int:
+        """What the measured cadence suggests, independent of stored config."""
         if analysis is not None and analysis.recommendation is not None:
             return analysis.recommendation
         if analysis is not None and analysis.median_interval:
             return static_recommendation(analysis.median_interval)
         return DEFAULT_BIN_SIZE
+
+    def _preselected_bin_size(
+        self, defaults: dict[str, Any], measured: int
+    ) -> int:
+        """The value the selector starts with: the stored one when reconfiguring."""
+        if defaults.get(CONF_BIN_SIZE) is not None:
+            return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
+        return measured
 
     def _grid_for(self, defaults: dict[str, Any], bin_size: int) -> Grid:
         return WattMapConfig.from_dict(
@@ -450,15 +459,16 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self._async_finish()
             return await self.async_step_history()
 
-        recommended = self._recommended_bin_size(defaults, analysis)
-        grid = self._grid_for(defaults, recommended)
+        measured = self._measured_bin_size(analysis)
+        selected = self._preselected_bin_size(defaults, measured)
+        grid = self._grid_for(defaults, selected)
         scale = defaults.get(CONF_SCALE)
         if scale is None:
             scale = recommended_scale(grid.columns, grid.rows)
         scale = min(MAX_SCALE, max(MIN_SCALE, _as_int(scale, DEFAULT_SCALE)))
         placeholders = {
             "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
-            "days": str(ANALYSIS_DAYS),
+            "days": str(self._analysis_days),
             "median": format_seconds(
                 analysis.median_interval if analysis is not None else None
             ),
@@ -467,7 +477,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 if analysis is None or analysis.azimuth_jump_p95 is None
                 else f"{analysis.azimuth_jump_p95:.1f}"
             ),
-            "recommendation": f"{recommended}°",
+            "recommendation": f"{measured}°",
             "size": f"{grid.columns}×{grid.rows}",
         }
         if step_id != STEP_RESOLUTION:
@@ -477,7 +487,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Optional(
-                        CONF_BIN_SIZE, default=str(recommended)
+                        CONF_BIN_SIZE, default=str(selected)
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=_bin_options(grid),
@@ -705,18 +715,24 @@ class WattMapOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         if self._loaded_runtime is None:
             return self.async_abort(reason="entry_not_loaded")
+        errors: dict[str, str] = {}
         if user_input is not None:
             if not user_input.get(CONF_CONFIRM):
                 return self.async_abort(reason="reset_cancelled")
-            changed = self._runtime.reset()
-            return self.async_abort(
-                reason="data_reset" if changed else "reset_empty"
-            )
+            try:
+                changed = self._runtime.reset()
+            except BackfillError as err:
+                errors["base"] = err.translation_key
+            else:
+                return self.async_abort(
+                    reason="data_reset" if changed else "reset_empty"
+                )
         filled = self._runtime.data.heatmap.filled_cells
         return self.async_show_form(
             step_id="reset",
             data_schema=vol.Schema(
                 {vol.Optional(CONF_CONFIRM, default=False): BooleanSelector()}
             ),
+            errors=errors,
             description_placeholders={"filled": str(filled)},
         )

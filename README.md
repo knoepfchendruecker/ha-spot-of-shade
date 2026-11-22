@@ -121,7 +121,9 @@ The three sources produce visibly different pictures, which is expected:
 Switching to a finer grid does not add detail: the stored maxima keep their
 coarse placement and stay brighter than their new neighbours. Either import the
 history again afterwards (there is a "delete existing data first" switch for
-exactly that) or accept the dots until new measurements fill the gaps.
+exactly that) or accept the dots until new measurements fill the gaps. Resetting
+drops the counters and the last-import record with the pixels, and it refuses to
+run while an import is in progress.
 
 Per one-day window the import prefers the raw states and falls back to the
 hourly statistics for exactly the hours the recorder no longer holds. Both are

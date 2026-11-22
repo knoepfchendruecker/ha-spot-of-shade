@@ -123,11 +123,23 @@ class WattMapData:
         return True
 
     def reset(self) -> bool:
+        """Forget every measurement, including the counters behind it.
+
+        Leaving ``last_sample`` or ``last_import`` behind would describe data
+        that no longer exists (and keep the stale-sensor check quiet).
+        """
         had_data = self.heatmap.reset()
-        if had_data:
+        had_stats = bool(
+            self.stats.get("samples") or self.stats.get("last_sample")
+        )
+        self.stats["samples"] = 0
+        self.stats["last_sample"] = None
+        self.stats["last_import"] = None
+        if had_data or had_stats:
             self.version += 1
             self.async_schedule_save()
-        return had_data
+            return True
+        return False
 
     def record_import(self, result: dict[str, Any]) -> None:
         self.stats["last_import"] = result

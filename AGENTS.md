@@ -136,7 +136,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 116 tests with HA
+.venv-ha/bin/python -m pytest tests             # 123 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
@@ -160,6 +160,12 @@ Both virtualenvs are in `.gitignore`.
   user has no reference to determine their own delay.
 - At 52° N the image stays black above ~62° (the top is fixed at 90°).
 - The cadence measurement in the resolution step needs recorder data; without it a
-  static rule of thumb applies. The window is seven days so a single cloudy day
-  cannot flip the recommendation.
+  static rule of thumb applies. The window is seven days - or less when the
+  recorder keeps less (`analysis.analysis_days`); `{days}` must always name the
+  window that was really analysed.
+- The recommendation shown in the flow is the *measured* one
+  (`_measured_bin_size`); the stored bin size only preselects the selector
+  (`_preselected_bin_size`). Never let stored config masquerade as a measurement.
+- `reset()` refuses while an import runs (the import would refill the grid) and
+  clears the counters together with the pixels.
   (`sampling.static_recommendation`).

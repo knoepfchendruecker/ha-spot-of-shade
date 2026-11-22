@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation} ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – preselected below.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation} ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -112,6 +112,12 @@
           "include_lts": "Langzeitstatistiken nutzen",
           "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen",
           "reset_first": "Vorhandene Daten zuerst löschen"
+        },
+        "data_description": {
+          "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
+          "include_lts": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber: ein Wert je Stunde).",
+          "spread_hours": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend.",
+          "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
       "import_csv": {
@@ -119,6 +125,9 @@
         "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt, ein zweiter Import ändert daher nichts.",
         "data": {
           "file": "CSV-Datei"
+        },
+        "data_description": {
+          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt."
         }
       },
       "reset": {
@@ -126,6 +135,9 @@
         "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieser Instanz (das Bild wird schwarz). Vorher ggf. eine CSV exportieren.",
         "data": {
           "confirm": "Wirklich löschen"
+        },
+        "data_description": {
+          "confirm": "Muss aktiviert sein, sonst passiert nichts."
         }
       }
     },

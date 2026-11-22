@@ -16,6 +16,20 @@ from .sunpos import SunPositioner
 _LOGGER = logging.getLogger(__name__)
 
 
+def analysis_days(hass: HomeAssistant) -> int:
+    """Days worth of history the cadence analysis may look at.
+
+    Never more than the recorder keeps: the text tells the user which window was
+    measured, so the number has to be the truth.
+    """
+    from .backfill import purge_keep_days  # noqa: PLC0415
+
+    keep = purge_keep_days(hass)
+    if keep is None or keep <= 0:
+        return ANALYSIS_DAYS
+    return max(1, min(ANALYSIS_DAYS, keep))
+
+
 def build_sun_positioner(
     hass: HomeAssistant, config: WattMapConfig
 ) -> SunPositioner:
@@ -29,17 +43,18 @@ def build_sun_positioner(
 
 
 async def async_analyze(
-    hass: HomeAssistant, config: WattMapConfig
+    hass: HomeAssistant, config: WattMapConfig, days: int | None = None
 ) -> SamplingAnalysis | None:
     """Measure the sensor cadence and recommend a bin size.
 
     Returns None when there is nothing to analyse (no recorder, no history).
     """
+    window = days if days and days > 0 else analysis_days(hass)
     try:
         stamps = await async_collect_timestamps(
             hass,
             config.power_sensor,
-            days=ANALYSIS_DAYS,
+            days=window,
             max_rows=ANALYSIS_MAX_CHUNK,
         )
     except Exception:  # noqa: BLE001 - recorder problems must not break a flow

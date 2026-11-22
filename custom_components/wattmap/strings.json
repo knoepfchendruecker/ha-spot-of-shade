@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation} the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation} the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\n**The measurements you already have were recorded on a {stored_bin}° grid.** On a finer grid they appear as single dots: nothing is lost, but the gaps only close once you re-import the history **or** new measurements arrive.",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}**; your current grid of {stored_bin}° stays selected.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {stored_bin}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\n**The measurements you already have were recorded on a {stored_bin}° grid.** On a finer grid they appear as single dots: nothing is lost, but the gaps only close once you re-import the history **or** new measurements arrive.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"
@@ -112,6 +112,12 @@
           "include_lts": "Use long term statistics",
           "spread_hours": "Spread hourly values along the sun path",
           "reset_first": "Delete existing data first"
+        },
+        "data_description": {
+          "start": "Day the import starts; older data is left untouched.",
+          "include_lts": "Fill periods without raw data from the hourly statistics (coarser: one hour per value).",
+          "spread_hours": "Write an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell.",
+          "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
       "import_csv": {
@@ -119,6 +125,9 @@
         "description": "File content: one azimuth, elevation and watt value per line — an optional timestamp column in front is fine, and so is a header line. Values are merged by maximum, so repeating an import changes nothing.",
         "data": {
           "file": "CSV file"
+        },
+        "data_description": {
+          "file": "CSV file, one azimuth, elevation and watt value per line."
         }
       },
       "reset": {
@@ -126,6 +135,9 @@
         "description": "{filled} cells contain data. Resetting deletes every measurement of this entry (the image turns black). Export a CSV first if you want to keep the result.",
         "data": {
           "confirm": "Really delete"
+        },
+        "data_description": {
+          "confirm": "Must be enabled, otherwise nothing happens."
         }
       }
     },

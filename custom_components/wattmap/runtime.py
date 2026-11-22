@@ -62,6 +62,7 @@ class WattMapRuntime:
         self._last_sample_at: datetime | None = None
         self._download_token: str | None = None
         self._download_expires: datetime | None = None
+        self._download_path: str | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -373,7 +374,7 @@ class WattMapRuntime:
         """Write the CSV and return (path, short-lived download url)."""
         snapshot, filename = self.csv_snapshot()
         path = await backfill.async_export_csv(self, snapshot, filename)
-        return path, self.issue_download_url()
+        return path, self.issue_download_url(path)
 
     @callback
     def csv_snapshot(self) -> tuple[Heatmap, str]:
@@ -390,14 +391,22 @@ class WattMapRuntime:
         name = f"{backfill.slugify(self.config.name)}-{stamp}.csv"
         return snapshot, name
 
-    def issue_download_url(self) -> str:
-        """Create a ten minute token for the CSV download view."""
+    def issue_download_url(self, path: str) -> str:
+        """Create a ten minute token for the CSV download view of ``path``."""
         self._download_token = secrets.token_hex(16)
+        self._download_path = path
         self._download_expires = dt_util.utcnow() + timedelta(minutes=10)
         return (
             f"/api/{DOMAIN}/export/{self.entry.entry_id}"
             f"?token={self._download_token}"
         )
+
+    def download_file(self) -> tuple[bytes, str]:
+        """Read the exported file the outstanding token points at."""
+        if self._download_path is None:
+            raise backfill.BackfillError("file_missing", path="-")
+        path = Path(self._download_path)
+        return path.read_bytes(), path.name
 
     def download_allowed(self, token: str | None) -> bool:
         if not token or not self._download_token or self._download_expires is None:
@@ -407,6 +416,9 @@ class WattMapRuntime:
         return secrets.compare_digest(token, self._download_token)
 
     def reset(self) -> bool:
+        if self.import_running:
+            # clearing the grid under a running import would silently refill it
+            raise backfill.BackfillError("already_running")
         changed = self.data.reset()
         if changed:
             self.async_notify()

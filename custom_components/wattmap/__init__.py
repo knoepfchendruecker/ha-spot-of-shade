@@ -263,7 +263,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN,
                 translation_key="confirm_required",
             )
-        runtime.reset()
+        try:
+            runtime.reset()
+        except BackfillError as err:
+            raise _service_error(err) from err
 
     hass.services.async_register(
         DOMAIN,
