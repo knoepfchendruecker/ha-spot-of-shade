@@ -1,1 +1,3 @@
-pytest-homeassistant-custom-component
+# Home Assistant test harness - 0.13.375 pins homeassistant==2026.10.4
+# and requires Python >= 3.14 (Home Assistant 2026.3+ moved to 3.14).
+pytest-homeassistant-custom-component==0.13.375

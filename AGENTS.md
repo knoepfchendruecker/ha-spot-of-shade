@@ -5,7 +5,10 @@ PV-Leistung über Sonnenstand (x = Azimut, y = Elevation, Pixel = Maximum).
 Gegenstück im Workspace: `../AGENTS.md` (Umgebung, Entscheidungen),
 `../MEMORY.md` (Sitzungsstand).
 
-Getestet gegen HA 2026.11 (Manifest verlangt `2026.11.0`), Python 3.13.
+Getestet gegen HA 2026.11 (Manifest verlangt `2026.11.0`). Home Assistant
+2026.3+ läuft auf Python 3.14, deshalb braucht die HA-Testharness ein
+3.14-venv (`requirements_test.txt` pinnt `pytest-homeassistant-custom-component`
+auf die Version mit HA 2026.10.4); die HA-freien Module laufen auch auf 3.13.
 
 ## Aufbau
 
@@ -74,8 +77,8 @@ liefert Config + Zähler ohne Pixelmatrix.
 uv venv --python 3.13 .venv && uv pip install pytest
 .venv/bin/python -m pytest                     # 53 Logiktests, ohne HA
 
-uv venv --python 3.13 .venv-ha
-uv pip install pytest-homeassistant-custom-component
+uv venv --python 3.14 .venv-ha
+uv pip install -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests/test_integration.py
 
 python scripts/make_brand.py                   # brand/icon.png + logo.png neu

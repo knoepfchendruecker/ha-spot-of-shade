@@ -16,10 +16,13 @@ pytest.importorskip(
     reason="install pytest-homeassistant-custom-component (see README)",
 )
 
+from datetime import timedelta  # noqa: E402
+
 from homeassistant.config_entries import ConfigEntryState  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
+from homeassistant.util import dt as dt_util  # noqa: E402
 from pytest_homeassistant_custom_component.common import (  # noqa: E402
     MockConfigEntry,
 )
@@ -28,6 +31,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
+    CONF_CONFIRM,
     CONF_ELEVATION_MIN,
     CONF_MAX_POWER,
     CONF_NAME,
@@ -303,3 +307,139 @@ async def test_regrid_on_configuration_change(hass: HomeAssistant) -> None:
     assert runtime.data.heatmap.grid.bin_size == 3
     assert runtime.data.heatmap.filled_cells == 1
     assert runtime.data.heatmap.reference == 700
+
+
+async def test_wrapping_bounds(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_AZIMUTH_MIN] = 300
+    data[CONF_AZIMUTH_MAX] = 60
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    assert runtime.data.heatmap.grid.columns == 120
+
+    # a sample outside the arc must not be recorded
+    runtime.add_measurement(180, 30, 500)
+    assert runtime.data.heatmap.filled_cells == 0
+
+    runtime.add_measurement(10, 30, 500)  # inside, after the wrap
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_deep_elevation_window(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_ELEVATION_MIN] = -90
+    entry = await _setup_entry(hass, data)
+    grid = entry.runtime_data.data.heatmap.grid
+    assert grid.rows == 181
+    assert grid.size == 360 * 181
+
+
+async def test_repair_issue_when_sensor_disappears(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    hass.states.async_remove("sensor.pv")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}")
+
+    hass.states.async_set("sensor.pv", "100", _power(100))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}") is None
+
+
+async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "200", _power(200))
+    await hass.async_block_till_done()
+
+    runtime.data.stats["last_sample"] = {
+        "at": (dt_util.utcnow() - timedelta(hours=48)).isoformat(),
+        "azimuth": 180,
+        "elevation": 20,
+        "watt": 200,
+    }
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+
+
+async def test_options_reset_and_export(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "650", _power(650))
+    await hass.async_block_till_done()
+
+    export = await hass.config_entries.options.async_init(entry.entry_id)
+    assert export["type"] == "menu"
+    exported = await hass.config_entries.options.async_configure(
+        export["flow_id"], {"next_step_id": "export_csv"}
+    )
+    assert exported["type"] == "abort"
+    assert exported["reason"] == "csv_exported"
+
+    reset = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        reset["flow_id"], {"next_step_id": "reset"}
+    )
+    assert form["type"] == "form"
+    done = await hass.config_entries.options.async_configure(
+        form["flow_id"], {CONF_CONFIRM: True}  # type: ignore[dict-item]
+    )
+    assert done["type"] == "abort"
+    assert done["reason"] == "data_reset"
+    assert runtime.data.heatmap.filled_cells == 0
+
+
+async def test_service_rejects_unknown_entry(hass: HomeAssistant) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    await _setup_entry(hass)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_history",
+            {"entry_id": "does-not-exist"},
+            blocking=True,
+        )
+
+
+async def test_initial_import_marker_is_consumed(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data["initial_import"] = {"start": "2026-11-01", "include_lts": True}
+    entry = await _setup_entry(hass, data)
+    await hass.async_block_till_done()
+
+    assert "initial_import" not in entry.data
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) -> None:
+    import struct
+
+    await _setup_entry(hass)
+    hass.states.async_set("sensor.pv", "820", _power(820))
+    await hass.async_block_till_done()
+
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+
+    client = await hass_client()
+    response = await client.get(f"/api/image_proxy/{image_id}")
+    assert response.status == 200
+    assert response.content_type == "image/png"
+
+    payload = await response.read()
+    assert payload[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", payload[16:24])
+    assert (width, height) == (360, 96)

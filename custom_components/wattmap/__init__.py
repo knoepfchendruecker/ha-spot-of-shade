@@ -114,8 +114,7 @@ async def _async_start_pending_import(
         _LOGGER.warning("Initial import did not start: %s", err)
 
 
-@callback
-def _async_update_listener(
+async def _async_update_listener(
     hass: HomeAssistant, entry: WattMapConfigEntry
 ) -> None:
     """Reload when the configuration changed, not for bookkeeping writes."""
@@ -126,10 +125,7 @@ def _async_update_listener(
         config = None
     if runtime is not None and config is not None and config == runtime.config:
         return
-    hass.async_create_task(
-        hass.config_entries.async_reload(entry.entry_id),
-        f"{DOMAIN} reload",
-    )
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 # --- services ---------------------------------------------------------------

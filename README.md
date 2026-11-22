@@ -26,12 +26,12 @@ entity, so any card that shows an image works:
 
 ```yaml
 type: image
-entity: image.wattmap_ost
+entity: image.ost_heatmap   # <entry name>_heatmap
 name: Ost
 ```
 
 A `picture-elements` card can put axis labels on top of it; the picture URL is
-`/api/image_proxy/image.wattmap_ost?token=…`, which Home Assistant fills in when
+`/api/image_proxy/image.ost_heatmap?token=…`, which Home Assistant fills in when
 you use the image entity as the card's `image`.
 
 ## Installation
@@ -155,7 +155,7 @@ data:
 
 | Entity | Meaning |
 | --- | --- |
-| `image.<name>` | the heatmap |
+| `image.<name>_heatmap` | the heatmap |
 | `sensor.<name>_status` | number of filled cells; attributes carry the grid, the last sample, the cadence analysis and the last import |
 
 ## Notes and limits
@@ -182,11 +182,12 @@ Deleting the entry deletes the file.
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install pytest                 # pure logic tests
+uv pip install pytest                 # pure logic tests, no Home Assistant
 .venv/bin/python -m pytest
 
-uv venv --python 3.13 .venv-ha        # integration tests
-uv pip install pytest-homeassistant-custom-component
+# integration tests: Home Assistant 2026.x runs on Python 3.14
+uv venv --python 3.14 .venv-ha
+uv pip install -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests/test_integration.py
 ```
 
