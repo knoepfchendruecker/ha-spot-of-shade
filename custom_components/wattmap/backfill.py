@@ -521,14 +521,25 @@ def store_uploaded_file(hass: HomeAssistant, upload_id: str, name: str) -> Path:
     )
 
     with process_uploaded_file(hass, upload_id) as source:
-        return _copy_upload(hass, source, name)
+        return _copy_upload(hass, source, name, upload_id)
 
 
-def _copy_upload(hass: HomeAssistant, source: Path, name: str) -> Path:
+def _copy_upload(
+    hass: HomeAssistant, source: Path, name: str, upload_id: str
+) -> Path:
+    """Copy an upload next to the imports.
+
+    The name carries a slice of the upload id: two uploads within the same second
+    must not resolve to the same file, otherwise the first import would delete the
+    second one's data when it cleans up.
+    """
     import shutil  # noqa: PLC0415
 
     directory = Path(hass.config.path(*IMPORT_SUBDIR))
-    target = directory / f"{slugify(name)}-{dt_util.utcnow():%Y%m%d-%H%M%S}.csv"
+    suffix = upload_id.replace("-", "")[:8] or "import"
+    target = (
+        directory / f"{slugify(name)}-{dt_util.utcnow():%Y%m%d-%H%M%S}-{suffix}.csv"
+    )
     directory.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     return target

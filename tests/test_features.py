@@ -383,3 +383,43 @@ def test_services_yaml_matches_the_service_schemas() -> None:
         }
         missing = expected - fields
         assert not missing, f"{name}: services.yaml misses {sorted(missing)}"
+
+
+def test_config_step_placeholders_match_the_code() -> None:
+    """The resolution step is the only one with placeholders - lock that in."""
+    import json
+    import pathlib
+    import string
+
+    base = pathlib.Path("custom_components/wattmap")
+    languages = ["strings.json", "translations/en.json", "translations/de.json"]
+    loaded = {
+        name: json.loads((base / name).read_text(encoding="utf-8"))["config"]["step"]
+        for name in languages
+    }
+
+    def fields(text: str) -> set[str]:
+        return {
+            name
+            for _, name, _, _ in string.Formatter().parse(text)
+            if name is not None
+        }
+
+    reference = loaded["strings.json"]
+    assert "cadence" not in reference  # the information step is gone
+    expected = {
+        "user": set(),
+        "location": {"latitude", "longitude"},
+        "bounds": set(),
+        "resolution": {"sensor", "days", "median", "jump", "recommendation", "size"},
+        "history": {"retention_days", "retention_date"},
+    }
+    assert set(reference) == set(expected)
+
+    for step, wanted in expected.items():
+        description = reference[step]["description"]
+        assert fields(description) == wanted, step
+        for name in languages:
+            assert (
+                fields(loaded[name][step]["description"]) == wanted
+            ), f"{name}: {step}"

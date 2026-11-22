@@ -312,7 +312,10 @@ class WattMapRuntime:
             await self._async_flush_partial()
             self.async_notify()
             if cleanup_path is not None:
-                await self._async_remove_file(cleanup_path)
+                try:
+                    await self._async_remove_file(cleanup_path)
+                except Exception:  # noqa: BLE001 - never lose the report
+                    _LOGGER.debug("Cleanup failed", exc_info=True)
             self._async_notify_user(
                 "import_finished_history"
                 if result.get("kind") == "history"

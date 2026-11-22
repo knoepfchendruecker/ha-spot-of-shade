@@ -888,3 +888,87 @@ async def test_upload_copy_is_removed_after_a_successful_import(
             break
 
     assert theirs.exists()
+
+
+async def test_failed_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    ours = directory / "bkw-20261122-211500-abcd1234.csv"
+    ours.write_text("180,30,100\n190,20,200\n", encoding="utf-8")
+
+    original = runtime.add_measurement
+    seen = {"count": 0}
+
+    def flaky(*args, **kwargs):
+        seen["count"] += 1
+        if seen["count"] > 1:
+            raise RuntimeError("boom")
+        return original(*args, **kwargs)
+
+    runtime.add_measurement = flaky  # type: ignore[method-assign]
+    runtime.start_import_csv(ours, cleanup=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert ours.exists()  # kept for diagnosis
+
+
+async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    ours = directory / "bkw-20261122-211600-abcd5678.csv"
+    rows = "\n".join(f"{170 + i % 30},30,100" for i in range(20_000))
+    ours.write_text(rows + "\n", encoding="utf-8")
+
+    runtime.start_import_csv(ours, cleanup=True)
+    runtime.import_task.cancel()
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert ours.exists()
+
+
+async def test_options_upload_is_cleaned_up(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    entry = await _setup_entry(hass)
+    from custom_components.wattmap import config_flow
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    copy = directory / "bkw-20261122-211700-abcd9999.csv"
+    copy.write_text("180,30,100\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        config_flow, "store_uploaded_file", lambda hass_, upload, name: copy
+    )
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"file": "00000000-0000-0000-0000-000000000001"}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "csv_import_started"
+
+    runtime = entry.runtime_data
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert not copy.exists()

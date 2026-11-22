@@ -118,8 +118,10 @@ were skipped because the sun was below the lower bound, and how many exceeded th
 configured maximum. Long term statistics exist only for sensors with a
 `state_class`.
 
-Uploads are copied to `/config/wattmap/imports/` while the import runs and the
-copy is removed once it succeeded; a failed import keeps it for diagnosis. Files
+Uploads are copied to `/config/wattmap/imports/` while the import runs (the file
+name carries a slice of the upload id, so two uploads never collide) and the copy
+is removed once it succeeded; a failed or cancelled import keeps it for
+diagnosis. Files
 you place in that folder yourself are never touched, so they can be imported with
 the service (below) and stay where they are. Exports accumulate in
 `/config/wattmap/exports/` — one file per export, kept deliberately.

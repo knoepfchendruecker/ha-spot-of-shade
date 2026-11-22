@@ -479,7 +479,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
-    # -- step 6: initial import ----------------------------------------------
+    # -- step 5: initial import ----------------------------------------------
     async def async_step_history(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:

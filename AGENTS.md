@@ -130,7 +130,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 109 tests with HA
+.venv-ha/bin/python -m pytest tests             # 114 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
@@ -153,5 +153,6 @@ Both virtualenvs are in `.gitignore`.
   That is deliberately not compensated: there is no offset setting, because a
   user has no reference to determine their own delay.
 - At 52° N the image stays black above ~62° (the top is fixed at 90°).
-- The cadence step needs recorder data; without it a static rule of thumb applies
+- The cadence measurement in the resolution step needs recorder data; without it a
+  static rule of thumb applies
   (`sampling.static_recommendation`).
