@@ -1,0 +1,418 @@
+"""History backfill: recorder states, long term statistics, CSV files.
+
+Three sources, tried in this order per time window:
+
+1. the raw state history of the power sensor (exact timestamps, but limited by
+   the recorder's ``purge_keep_days``),
+2. the hourly long term statistics (available forever, but each value is an
+   aggregation of a whole hour, so the position is smeared by up to +-7.5°),
+3. a CSV file uploaded by the user (azimuth, elevation, watt per line).
+
+All sources merge into the same heatmap with "maximum wins", so an import can
+be repeated safely.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta
+import logging
+import math
+from pathlib import Path
+import time
+from typing import TYPE_CHECKING, Any
+
+import asyncio
+
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+
+from .const import EXPORT_SUBDIR, IMPORT_SUBDIR, RECORDER_DOMAIN
+from .csvimport import encode_rows, parse_rows
+from .values import power_to_watts, state_timestamp, state_value, unit_factor
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from .runtime import WattMapRuntime
+
+_LOGGER = logging.getLogger(__name__)
+
+CHUNK = timedelta(days=1)
+PROGRESS_MIN_INTERVAL = 0.4
+UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "none", ""}
+STATISTIC_TYPES = {"max", "mean"}
+
+
+class BackfillError(HomeAssistantError):
+    """Raised when an import cannot run."""
+
+
+def recorder_available(hass: HomeAssistant) -> bool:
+    return RECORDER_DOMAIN in hass.config.components
+
+
+def slugify(value: str) -> str:
+    characters = [
+        character if (character.isalnum() or character in "-_") else "-"
+        for character in value.strip().lower()
+    ]
+    slug = "".join(characters).strip("-")
+    while "--" in slug:
+        slug = slug.replace("--", "-")
+    return slug or "wattmap"
+
+
+# --- recorder access ---------------------------------------------------------
+def _as_datetime(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return dt_util.as_utc(value)
+    if isinstance(value, (int, float)):
+        seconds = value / 1000 if value > 1e11 else value
+        return dt_util.utc_from_timestamp(seconds)
+    if isinstance(value, str):
+        parsed = dt_util.parse_datetime(value)
+        return None if parsed is None else dt_util.as_utc(parsed)
+    return None
+
+
+def _query_raw_states(
+    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+) -> list[Any]:
+    from homeassistant.components.recorder.history import (  # noqa: PLC0415
+        state_changes_during_period,
+    )
+
+    result = state_changes_during_period(
+        hass, start, end, entity_id, no_attributes=True
+    )
+    if not isinstance(result, dict):
+        return []
+    for key in (entity_id, entity_id.lower()):
+        if key in result:
+            return list(result[key])
+    for rows in result.values():
+        return list(rows)
+    return []
+
+
+def _query_statistics(
+    hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
+) -> list[dict[str, Any]]:
+    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+        statistics_during_period,
+    )
+
+    try:
+        result = statistics_during_period(
+            hass,
+            start,
+            end,
+            {statistic_id},
+            "hour",
+            None,
+            STATISTIC_TYPES,
+        )
+    except TypeError:
+        # older signature without the units argument
+        result = statistics_during_period(
+            hass, start, end, {statistic_id}, "hour", STATISTIC_TYPES
+        )
+    if not isinstance(result, dict):
+        return []
+    for key in (statistic_id, statistic_id.lower()):
+        if key in result:
+            return list(result[key])
+    for rows in result.values():
+        return list(rows)
+    return []
+
+
+def _statistics_point(row: dict[str, Any]) -> tuple[datetime, float] | None:
+    """Place a statistics bucket value at the middle of its hour."""
+    start = _as_datetime(row.get("start"))
+    if start is None:
+        return None
+    value = row.get("max")
+    if value is None:
+        value = row.get("mean")
+    if value is None:
+        return None
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return None
+    end = _as_datetime(row.get("end"))
+    if end is not None and end > start:
+        return start + (end - start) / 2, numeric
+    return start + timedelta(minutes=30), numeric
+
+
+def _chunks(start: datetime, end: datetime) -> Iterator[tuple[datetime, datetime]]:
+    cursor = start
+    while cursor < end:
+        following = min(cursor + CHUNK, end)
+        yield cursor, following
+        cursor = following
+
+
+class _Progress:
+    """Throttled progress reporting towards the status sensor."""
+
+    def __init__(
+        self,
+        report: Callable[[dict[str, Any]], None] | None,
+        total: int,
+        source: str,
+    ) -> None:
+        self._report = report
+        self._total = total
+        self._source = source
+        self._last = 0.0
+        self.payload: dict[str, Any] = {
+            "phase": source,
+            "source": source,
+            "processed": 0,
+            "total": total,
+            "raw_samples": 0,
+            "lts_samples": 0,
+            "csv_rows": 0,
+            "started": dt_util.utcnow().isoformat(),
+        }
+
+    def update(self, *, processed: int | None = None, force: bool = False) -> None:
+        if processed is not None:
+            self.payload["processed"] = processed
+        self.payload["updated"] = dt_util.utcnow().isoformat()
+        now = time.monotonic()
+        if not force and now - self._last < PROGRESS_MIN_INTERVAL:
+            return
+        self._last = now
+        if self._report is not None:
+            self._report(dict(self.payload))
+
+
+async def async_import_history(
+    runtime: WattMapRuntime,
+    *,
+    start: datetime,
+    end: datetime | None = None,
+    include_lts: bool = True,
+    progress: Callable[[dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
+    """Import recorder history and, where missing, long term statistics."""
+    hass = runtime.hass
+    if not recorder_available(hass):
+        raise BackfillError("recorder is not available")
+
+    start = dt_util.as_utc(start)
+    end = dt_util.as_utc(end or dt_util.utcnow())
+    if start >= end:
+        raise BackfillError("start must be before end")
+
+    sensor = runtime.config.power_sensor
+    unit = _unit_of(runtime)
+    chunks = list(_chunks(start, end))
+    tracker = _Progress(progress, len(chunks), "history")
+    tracker.update(force=True)
+
+    raw_samples = 0
+    lts_samples = 0
+    rejected = 0
+    lts_chunks = 0
+    began = time.monotonic()
+
+    for index, (chunk_start, chunk_end) in enumerate(chunks, start=1):
+        rows = await hass.async_add_executor_job(
+            _query_raw_states, hass, sensor, chunk_start, chunk_end
+        )
+        used_lts = False
+        if rows:
+            for row in rows:
+                if state_value(row) in UNUSABLE_STATES:
+                    continue
+                stamp = state_timestamp(row)
+                if stamp is None:
+                    continue
+                watt = _state_watts(row, unit)
+                if watt is None:
+                    continue
+                if runtime.add_measurement(*runtime.sun.at(stamp), watt):
+                    raw_samples += 1
+                else:
+                    rejected += 1
+        elif include_lts:
+            statistics = await hass.async_add_executor_job(
+                _query_statistics, hass, sensor, chunk_start, chunk_end
+            )
+            for row in statistics:
+                point = _statistics_point(row)
+                if point is None:
+                    continue
+                stamp, value = point
+                watt = value * unit
+                if runtime.add_measurement(*runtime.sun.at(stamp), watt):
+                    lts_samples += 1
+                    used_lts = True
+                else:
+                    rejected += 1
+            if used_lts:
+                lts_chunks += 1
+
+        tracker.payload["raw_samples"] = raw_samples
+        tracker.payload["lts_samples"] = lts_samples
+        tracker.payload["rejected"] = rejected
+        tracker.payload["current"] = chunk_end.isoformat()
+        tracker.update(processed=index)
+        # let the event loop breathe between chunks
+        await asyncio.sleep(0)
+
+    runtime.data.record_import(
+        {
+            "kind": "history",
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "raw_samples": raw_samples,
+            "lts_samples": lts_samples,
+            "lts_hours": lts_chunks,
+            "rejected": rejected,
+            "chunks": len(chunks),
+            "include_lts": include_lts,
+            "duration": round(time.monotonic() - began, 1),
+            "finished": dt_util.utcnow().isoformat(),
+        }
+    )
+    tracker.payload.update({"phase": "done", "processed": len(chunks)})
+    tracker.update(force=True)
+    return dict(runtime.data.stats.get("last_import") or {})
+
+
+async def async_import_csv(
+    runtime: WattMapRuntime,
+    path: Path,
+    *,
+    progress: Callable[[dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
+    """Merge a CSV file with azimuth, elevation and watt per line."""
+    if not path.exists():
+        raise BackfillError(f"{path} does not exist")
+
+    text = await runtime.hass.async_add_executor_job(
+        _read_text, path
+    )
+    tracker = _Progress(progress, 0, "csv")
+    tracker.update(force=True)
+
+    rows = 0
+    accepted = 0
+    rejected = 0
+    began = time.monotonic()
+    for azimuth, elevation, watt in parse_rows(text):
+        rows += 1
+        if runtime.add_measurement(azimuth, elevation, watt):
+            accepted += 1
+        else:
+            rejected += 1
+        if rows % 2_000 == 0:
+            tracker.payload.update(
+                {"csv_rows": rows, "raw_samples": accepted, "rejected": rejected}
+            )
+            tracker.update(processed=rows)
+            await asyncio.sleep(0)
+
+    runtime.data.record_import(
+        {
+            "kind": "csv",
+            "file": path.name,
+            "csv_rows": rows,
+            "raw_samples": accepted,
+            "rejected": rejected,
+            "duration": round(time.monotonic() - began, 1),
+            "finished": dt_util.utcnow().isoformat(),
+        }
+    )
+    tracker.payload.update(
+        {"phase": "done", "csv_rows": rows, "raw_samples": accepted}
+    )
+    tracker.update(force=True)
+    return dict(runtime.data.stats.get("last_import") or {})
+
+
+async def async_export_csv(runtime: WattMapRuntime) -> str:
+    """Write the current heatmap as CSV and return the path."""
+    directory = Path(runtime.hass.config.path(*EXPORT_SUBDIR))
+    stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
+    target = directory / f"{slugify(runtime.config.name)}-{stamp}.csv"
+    content = encode_rows(runtime.data.heatmap.export_rows())
+
+    def _write() -> str:
+        directory.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        return str(target)
+
+    return await runtime.hass.async_add_executor_job(_write)
+
+
+# --- helpers -----------------------------------------------------------------
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
+
+
+async def async_store_upload(
+    hass: HomeAssistant, source: Path, name: str
+) -> Path:
+    """Keep an uploaded CSV so the background import can read it later."""
+    import shutil  # noqa: PLC0415
+
+    directory = Path(hass.config.path(*IMPORT_SUBDIR))
+    target = directory / f"{slugify(name)}-{dt_util.utcnow():%Y%m%d-%H%M%S}.csv"
+
+    def _copy() -> str:
+        directory.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        return str(target)
+
+    return Path(await hass.async_add_executor_job(_copy))
+
+
+async def async_collect_timestamps(
+    hass: HomeAssistant,
+    entity_id: str,
+    *,
+    days: int,
+    max_rows: int,
+) -> list[datetime]:
+    """Timestamps of the sensor's recent state changes, downsampled if needed."""
+    if not recorder_available(hass):
+        return []
+    end = dt_util.utcnow()
+    start = end - timedelta(days=days)
+    rows = await hass.async_add_executor_job(
+        _query_raw_states, hass, entity_id, start, end
+    )
+    stamps = [
+        stamp for stamp in (state_timestamp(row) for row in rows) if stamp is not None
+    ]
+    if len(stamps) > max_rows > 0:
+        stride = math.ceil(len(stamps) / max_rows)
+        stamps = stamps[::stride]
+    return sorted(stamps)
+
+
+def _unit_of(runtime: WattMapRuntime) -> float:
+    state = runtime.hass.states.get(runtime.config.power_sensor)
+    unit = None if state is None else state.attributes.get("unit_of_measurement")
+    return unit_factor(unit)
+
+
+def _state_watts(row: Any, unit: float) -> float | None:
+    """Numerical value of a recorded state scaled to watts."""
+    try:
+        value = float(state_value(row))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value):
+        return None
+    return value * unit

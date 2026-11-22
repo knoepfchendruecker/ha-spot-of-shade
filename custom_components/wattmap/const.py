@@ -56,6 +56,7 @@ ANALYSIS_MAX_CHUNK: Final = 50_000  # downsample above this many history rows
 # --- files ------------------------------------------------------------------
 SUBDIR: Final = "wattmap"
 EXPORT_SUBDIR: Final = ("wattmap", "exports")
+IMPORT_SUBDIR: Final = ("wattmap", "imports")
 
 # --- entities ---------------------------------------------------------------
 SIGNAL_DEVICE_NAME: Final = "PV heatmap"

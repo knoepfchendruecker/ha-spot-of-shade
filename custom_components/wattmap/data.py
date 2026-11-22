@@ -1,0 +1,140 @@
+"""Persistent heatmap data of one WattMap instance."""
+
+from __future__ import annotations
+
+from datetime import datetime
+import logging
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .codec import CODEC_NAME, decode, encode
+from .const import DOMAIN, SAVE_DELAY, STORAGE_VERSION
+from .heatmap import Grid, Heatmap
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class WattMapData:
+    """Bundles the heatmap with its storage file and runtime statistics."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str, grid: Grid) -> None:
+        self.hass = hass
+        self.heatmap = Heatmap.empty(grid)
+        self.version = 0
+        self.stats: dict[str, Any] = {
+            "samples": 0,
+            "last_sample": None,
+            "last_import": None,
+            "analysis": None,
+        }
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}"
+        )
+
+    # -- persistence ----------------------------------------------------------
+    async def async_load(self, grid: Grid) -> None:
+        """Load the stored heatmap and carry it into the current grid."""
+        stored = await self._store.async_load()
+        if not stored:
+            return
+        try:
+            payload = stored["data"]
+            if payload.get("codec") != CODEC_NAME:
+                raise ValueError(f"unknown codec {payload.get('codec')!r}")
+            stored_grid = Grid.from_dict(payload["grid"])
+            maxima, counts = decode(payload["payload"], stored_grid.size)
+            heatmap = Heatmap.from_arrays(stored_grid, maxima, counts)
+        except (KeyError, TypeError, ValueError) as err:
+            _LOGGER.warning("Ignoring unreadable WattMap data: %s", err)
+            return
+
+        if stored_grid != grid:
+            _LOGGER.debug(
+                "Regridding stored heatmap %s -> %s", stored_grid, grid
+            )
+            heatmap = heatmap.remap(grid)
+        self.heatmap = heatmap
+        for key, value in (stored.get("stats") or {}).items():
+            if key in self.stats:
+                self.stats[key] = value
+        self.version += 1
+
+    def _as_dict(self) -> dict[str, Any]:
+        return {
+            "data": {
+                "codec": CODEC_NAME,
+                "grid": self.heatmap.grid.as_dict(),
+                "payload": encode(self.heatmap.maxima, self.heatmap.counts),
+            },
+            "stats": self.stats,
+        }
+
+    def async_schedule_save(self) -> None:
+        self._store.async_delay_save(self._as_dict, SAVE_DELAY)
+
+    async def async_save(self) -> None:
+        await self._store.async_save(self._as_dict())
+
+    # -- content --------------------------------------------------------------
+    def add_sample(
+        self,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        schedule_save: bool = True,
+    ) -> bool:
+        """Merge one measurement into the heatmap."""
+        if not self.heatmap.add(azimuth, elevation, watt):
+            return False
+        self.stats["samples"] = int(self.stats.get("samples") or 0) + 1
+        self.stats["last_sample"] = {
+            "at": dt_util.utcnow().isoformat(),
+            "azimuth": round(azimuth, 1),
+            "elevation": round(elevation, 1),
+            "watt": int(round(watt)),
+        }
+        self.version += 1
+        if schedule_save:
+            self.async_schedule_save()
+        return True
+
+    def regrid(self, grid: Grid) -> bool:
+        """Move the data into a new grid (configuration change)."""
+        if grid == self.heatmap.grid:
+            return False
+        self.heatmap = self.heatmap.remap(grid)
+        self.version += 1
+        self.async_schedule_save()
+        return True
+
+    def reset(self) -> bool:
+        had_data = self.heatmap.reset()
+        if had_data:
+            self.version += 1
+            self.async_schedule_save()
+        return had_data
+
+    def record_import(self, result: dict[str, Any]) -> None:
+        self.stats["last_import"] = result
+        self.version += 1
+        self.async_schedule_save()
+
+    def record_analysis(self, analysis: dict[str, Any] | None) -> None:
+        self.stats["analysis"] = analysis
+        self.async_schedule_save()
+
+    @property
+    def grid(self) -> Grid:
+        return self.heatmap.grid
+
+    @property
+    def last_sample_at(self) -> datetime | None:
+        sample = self.stats.get("last_sample") or {}
+        stamp = sample.get("at")
+        if not isinstance(stamp, str):
+            return None
+        return dt_util.parse_datetime(stamp)
