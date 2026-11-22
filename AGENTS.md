@@ -1,144 +1,141 @@
-# ha-wattmap — Entwicklerhinweise
+# ha-wattmap — developer notes
 
-Custom Integration **WattMap** für Home Assistant: eine Graustufen-Heatmap der
-PV-Leistung über Sonnenstand (x = Azimut, y = Elevation, Pixel = Maximum).
-Gegenstück im Workspace: `../AGENTS.md` (Umgebung, Entscheidungen),
-`../MEMORY.md` (Sitzungsstand).
+Custom integration **WattMap** for Home Assistant: a grey-scale heatmap of PV
+power over the sun's position (x = azimuth, y = elevation, cell = maximum).
+Workspace counterpart: `../AGENTS.md` (environment, decisions) and
+`../MEMORY.md` (session state) — both in German, like the rest of the workspace.
 
-Getestet gegen HA 2026.11 (Manifest verlangt `2026.11.0`). Home Assistant
-2026.3+ läuft auf Python 3.14, deshalb braucht die HA-Testharness ein
-3.14-venv (`requirements_test.txt` pinnt `pytest-homeassistant-custom-component`
-auf die Version mit HA 2026.10.4); die HA-freien Module laufen auch auf 3.13.
+Tested against HA 2026.11 (the manifest requires `2026.11.0`). Home Assistant
+2026.3+ runs on Python 3.14, so the HA test harness needs a 3.14 virtualenv
+(`requirements_test.txt` pins `pytest-homeassistant-custom-component` to the
+version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13.
 
-## Aufbau
+## Layout
 
-| Datei | Aufgabe |
+| File | Purpose |
 | --- | --- |
-| `heatmap.py` | `Grid` (Azimut-Bogen mit Wrap, Elevations-Bins an der Untergrenze verankert, Bin 1–5°) und `Heatmap` (Maximum + Zähler je Zelle, Helligkeit, Remap, Export-Zeilen) |
-| `codec.py` | Speicherformat: uint32-Maxima (Sentinel `0xFFFFFFFF`) + uint16-Zähler, zlib + base64 |
-| `png.py` | 8-Bit-Graustufen-PNG mit nearest-neighbour-Skalierung, nur stdlib |
-| `sampling.py` | Messraten-Analyse: Median-Intervall, p95-Azimutsprung, Abdeckungssimulation → Bin-Empfehlung |
+| `heatmap.py` | `Grid` (azimuth arc with wrap, elevation bins anchored at the lower bound, bin width 1–5°) and `Heatmap` (maximum plus count per cell, brightness, regridding, export rows) |
+| `codec.py` | storage format: uint32 maxima (sentinel `0xFFFFFFFF`) plus uint16 counts, zlib and base64 |
+| `png.py` | 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
+| `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
 | `sunpos.py` | `SunPositioner` (astral) |
-| `model.py` | `WattMapConfig` (validiert, parst `entry.data`) |
-| `data.py` | `WattMapData`: Store, Laden/Regrid beim Start, Statistik |
-| `analysis.py` | Observer-Bau + `async_analyze` (Recorder-Timestamps → `sampling.analyze`) |
-| `backfill.py` | Rohhistorie → Stunden-LTS → CSV, Export, Upload-Ablage |
-| `runtime.py` | `WattMapRuntime`: Sampler, Listener, Repair-Issues, Import-Tasks, Notifications |
-| `image.py`, `sensor.py` | `image.<name>` (Heatmap) und `sensor.<name>_status` (Diagnose) |
-| `config_flow.py` | Wizard (6 Schritte: Sensor, Standort, Grenzen, Messrate, Auflösung, Historie), Reconfigure, Options-Menü; `recommended_scale`, Options-Labels mit Pixelgröße |
-| `http.py` | signierter CSV-Download (`/api/wattmap/export/<entry_id>?token=…`, 10 min gültig) |
-| `messages.py` | liest `translations/<sprache>.json` für Texte, die HA nicht selbst übersetzt (Notifications) |
-| `csvimport.py` | toleranter CSV-Parser (BOM, CRLF, `;`, Dezimalkomma, Zeitstempel-Spalte) |
-| `values.py` | Zustand → Watt (W/kW), Zeitstempel aus State-Objekten |
+| `model.py` | `WattMapConfig` (validated, parses `entry.data`) |
+| `data.py` | `WattMapData`: store, load/regrid at startup, statistics |
+| `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
+| `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
+| `runtime.py` | `WattMapRuntime`: sampler, listeners, repair issues, import tasks, notifications, download token |
+| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic) |
+| `config_flow.py` | wizard (six steps: sensor, location, bounds, cadence, resolution, history), reconfigure, options menu; `recommended_scale`, option labels with the pixel size |
+| `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
+| `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
+| `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
+| `values.py` | state → watts (W/kW), timestamps out of state objects |
 
-`__init__.py` registriert Services und lädt/entlädt Einträge; `diagnostics.py`
-liefert Config + Zähler ohne Pixelmatrix.
+`__init__.py` registers the services and sets entries up and down;
+`diagnostics.py` returns configuration plus counters, but not the pixel matrix.
 
-## Invarianten (nicht versehentlich ändern)
+## Invariants (do not change by accident)
 
-- **Sonnenstand nur per astral**, nie aus `sun.sun`-Attributen: die Entität
-  rechnet nur alle 2–4 min neu (`_PHASE_UPDATES`), das ist für 1°-Bins zu grob.
-  Observer = `hass.config.latitude/longitude/elevation` (wie die sun-Integration)
-  oder die im Eintrag konfigurierte Position.
-- Rundung auf ganze Grad vor der Grenzprüfung, Azimut `360° → 0°`.
-- Azimut-Bogen beginnt bei `azimuth_min` und läuft aufsteigend über 360/0 bis
-  `azimuth_max`; gleiche Grenzen bedeuten den vollen Kreis.
-- Elevation endet immer bei 90°, nur die Untergrenze ist konfigurierbar.
-- Zelle speichert das **Maximum** und die Anzahl der Messungen; „nie gesehen“ ist
-  kein Wert (Sentinel), gemessene 0 W werden mit Helligkeit 1 gezeichnet.
-- Bezugshelligkeit = größtes Maximum im Bild (nicht `max_power`).
-- Regrid beim Konfigurationswechsel: Zellen über ihre Mitte abbilden, Maximum
-  mitnehmen, Zähler addieren, alles außerhalb der neuen Grenzen fällt weg.
-- Skalierung: `recommended_scale` wählt den kleinsten Faktor, der ≥ 500 px breit
-  oder ≥ 250 px hoch wird (1–10x); die PNG-Grenzen sind 4096 px je Kante und
-  12 MP.
-- LTS-Stundenwerte werden per Default über den Bogen der Stunde verteilt
-  (2-Minuten-Schritte) und als Schätzung dokumentiert; abschaltbar per Import.
-- Bild nur bei echter Datenänderung neu bauen: `async_update_token()` rotiert die
-  URL, sonst zeigt das Frontend das alte Bild (die `ImageEntity` cached sonst).
-  Der Listener der Image-Entity vergleicht dafür `data.version`, damit
-  Fortschrittsmeldungen eines Imports nicht den Browser-Cache verwerfen.
-- `requirements: []` im Manifest ist Absicht: `astral` ist Core-Abhängigkeit,
-  eine eigene Pin würde Home Assistant beim Setup eine womöglich abweichende
-  Version nachinstallieren lassen.
-- Messzeitpunkte gehören in `add_sample(..., at=...)`: nur so bleibt
-  `last_sample` ehrlich (ein Alt-Import darf keinen toten Sensor verdecken).
+- **Sun position only from astral**, never from `sun.sun` attributes: that entity
+  recomputes every 2–4 minutes (`_PHASE_UPDATES`), which is too coarse for one
+  degree bins. The observer is `hass.config.latitude/longitude/elevation` (exactly
+  what the sun integration uses) or the location configured in the entry.
+- Round to whole degrees before the bounds check; azimuth `360° → 0°`.
+- The azimuth arc starts at `azimuth_min` and runs upward through 360/0 to
+  `azimuth_max`; equal bounds mean the full circle.
+- Elevation always ends at 90°, only the lower bound is configurable.
+- A cell stores the **maximum** and the number of measurements; "never seen" is no
+  value (sentinel), a measured 0 W is drawn with brightness 1.
+- Brightness reference is the largest maximum in the image (not `max_power`).
+- Regridding on a configuration change maps cells by their centre, keeps the
+  maximum, adds the counts, and drops everything outside the new bounds.
+- Scaling: `recommended_scale` picks the smallest factor that reaches 500 px width
+  or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP.
+- Hourly statistics values are spread along the arc of their hour by default
+  (2-minute steps) and documented as an estimate; switchable per import.
+- Rebuild the image only when the pixels really changed: `async_update_token()`
+  rotates the URL, otherwise the frontend keeps showing the old picture. The image
+  listener compares `data.version` for that, so import progress does not throw the
+  browser cache away.
+- `requirements: []` in the manifest is deliberate: `astral` is a Core dependency
+  and a pin of our own could make Home Assistant install a different version.
+- Measurement times belong in `add_sample(..., at=...)`: only that keeps
+  `last_sample` honest (an old import must not hide a dead sensor).
 
-## HA-Mechanik, die man sonst vergisst
+## Home Assistant mechanics that cost time
 
-- `FileSelector` liefert die **UUID eines Uploads**, nicht einen Pfad;
-  `process_uploaded_file(self.hass, upload_id)` gibt ein temporäres `Path`, das
-  nach dem Kontext verschwindet → vorher nach `/config/wattmap/imports/` kopieren.
-- Recorder-Abfragen immer über `hass.async_add_executor_job` bzw.
-  `get_instance(hass).async_add_executor_job`; `state_changes_during_period`
-  und `statistics_during_period` öffnen ihre Session selbst.
-- LTS existiert nur für Sensoren mit `state_class`; Stundenwert wird auf die
-  Bucket-Mitte gelegt (±7,5° Azimut Unschärfe) und als solcher gezählt.
-- Sampler dedupliziert über `state.last_updated` **und** hält `SAMPLE_MIN_SPACING`
-  (60 s) ein: häufiger als einmal pro Minute kann die Sonne keine Zelle
-  wechseln, weitere Werte würden nur den Zähler aufblähen. Es gibt bewusst
-  keinen Benutzer-Parameter dafür.
-- Die Image-Entity rotiert Token und PNG höchstens alle `IMAGE_THROTTLE` (30 s);
-  ein laufender Import ändert die Daten sonst sekündlich (sichtbares Flackern).
-- Update-Listener sind seit HA 2026.10 **Coroutinen**: HA hängt den Rückgabewert
-  in `async_create_task`. Ein `@callback`-Listener mit `return None` wirft
+- `FileSelector` returns the **UUID of an upload**, not a path;
+  `process_uploaded_file(self.hass, upload_id)` yields a temporary `Path` that
+  disappears after the context → copy it to `/config/wattmap/imports/` first.
+- Recorder queries **must** run through
+  `get_instance(hass).async_add_executor_job`; `hass.async_add_executor_job`
+  triggers the warning "accesses the database without the database executor" and
+  is slower. `state_changes_during_period` and `statistics_during_period` open
+  their own session.
+- `purge_keep_days` lives at `get_instance(hass).keep_days` (used for the
+  retention text in the wizard).
+- Long term statistics only exist for sensors with a `state_class`; an hourly
+  value is placed at the bucket midpoint (±7.5° azimuth blur) and counted as such.
+- The sampler deduplicates via `state.last_updated` **and** keeps
+  `SAMPLE_MIN_SPACING` (60 s): the sun cannot change a cell more than once a
+  minute, further values would only inflate the counter. There is deliberately no
+  user setting for this.
+- The image entity rotates token and PNG at most every `IMAGE_THROTTLE` (30 s); a
+  running import changes the data every second otherwise (the visible flicker).
+- Update listeners are **coroutines** since HA 2026.10: HA wraps the return value
+  in `async_create_task`. A `@callback` listener returning `None` raises
   `TypeError: a coroutine was expected`.
-- Reconfigure-Flows dürfen seit 2026.12 keinen eigenen Reload mehr planen, wenn
-  die Integration einen Update-Listener hat: Daten schreiben, Listener reladen
-  lassen (`async_update_entry` + `async_abort("reconfigure_successful")`).
-- `process_uploaded_file` muss samt `with`-Block im Executor laufen, sonst
-  löscht HA die Upload-Datei im Event-Loop.
-- LTS füllt nur Stunden ohne Rohdaten: `elif` über den ganzen Tages-Chunk wäre
-  falsch, weil am Purge-Rand Tage teilweise vorhanden sind.
-- Speichern über `Store.async_delay_save(..., 60)` plus `async_save()` beim
-  Unload; `_as_dict` läuft im Event-Loop (Standard von `Store`).
-- Recorder-Abfragen **müssen** über `get_instance(hass).async_add_executor_job`
-  laufen; `hass.async_add_executor_job` löst die Warnung „accesses the database
-  without the database executor" aus und ist langsamer.
-- `purge_keep_days` steht an `get_instance(hass).keep_days` (für den Retention-Text
-  im Wizard).
-- **Keine Prosa in Platzhaltern.** Flow-Texte und Notifications gehören in die
-  Übersetzungen; Platzhalter tragen nur Daten (Entity-ID, Zahl, Datum, `120×32`,
-  `-`, Download-Link). `tests/test_features.py` prüft das per Muster.
-- Notifications: `messages.message/title` liest die eigene `translations/`-Datei,
-  weil `persistent_notification` kein `translation_key` kennt.
-- Update-Listener lädt nur neu, wenn sich `WattMapConfig` wirklich geändert hat –
-  Buchhaltungs-Schreibvorgänge (z. B. das Löschen des Import-Markers) dürfen
-  keinen Reload auslösen, sonst killt er den laufenden Import.
-- Tests: `tests/conftest.py` registriert das Integrationsverzeichnis als
-  Paket `wattmap`, damit die HA-freien Module ohne `homeassistant` importierbar
-  bleiben. `tests/test_integration.py` und `tests/test_features.py` brauchen
+- Reconfigure flows must not schedule their own reload since 2026.12 when the
+  integration registers an update listener: write the data and let the listener
+  reload (`async_update_entry` + `async_abort("reconfigure_successful")`).
+- `process_uploaded_file` must run including its `with` block in the executor,
+  otherwise Home Assistant deletes the upload on the event loop.
+- Statistics fill only the hours without raw data: an `elif` over the whole day
+  chunk is wrong because days at the purge boundary are only partly retained.
+- Saving goes through `Store.async_delay_save(..., 60)` plus `async_save()` on
+  unload; `_as_dict` runs on the event loop (the `Store` default).
+- **No prose inside placeholders.** Flow texts and notifications belong in the
+  translations; placeholders carry data only (entity id, number, date, `120×32`,
+  `-`, download link). `tests/test_features.py` enforces that with patterns.
+- Notifications: `messages.message/title` read the integration's own
+  `translations/` file because `persistent_notification` has no `translation_key`.
+- The update listener reloads only when `WattMapConfig` really changed —
+  bookkeeping writes (clearing the initial-import marker) must not trigger a
+  reload, otherwise it kills the running import.
+- Tests: `tests/conftest.py` registers the integration directory as the package
+  `wattmap` so the Home Assistant free modules stay importable without
+  `homeassistant`. `tests/test_integration.py` and `tests/test_features.py` need
   `pytest-homeassistant-custom-component`.
 
-## Entwickeln
+## Development
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 63 Logiktests, ohne HA
+.venv/bin/python -m pytest                     # 63 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests              # 102 Tests mit HA
+.venv-ha/bin/python -m pytest tests             # 102 tests with HA
 
-python scripts/make_brand.py                   # brand/icon.png + logo.png neu
+python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
 
-Beide venvs sind in `.gitignore`.
+Both virtualenvs are in `.gitignore`.
 
 ## Git
 
-- Branch `feat/…`, `main` trägt nur den Scaffold.
-- Autor: `Anders Henke <6894621+knoepfchendruecker@users.noreply.github.com>`.
-- LLM-erzeugte Commits enden mit `Co-Authored-By: <model-id>`.
-- Commit-Reihenfolge: Daten/Kern → Logik → Darstellung → Doku.
-- Kein Push ohne ausdrückliche Zustimmung des Owners.
+- Branch `feat/…`; `main` only carries the scaffold.
+- Author: `Anders Henke <6894621+knoepfchendruecker@users.noreply.github.com>`.
+- LLM-written commits end with `Co-Authored-By: <model-id>`.
+- Commit order: data/core → logic → presentation → docs.
+- No push without the owner's explicit consent.
 
-## Bekannte Grenzen
+## Known limits
 
-- Maxima sind monoton; ein Ausreißer bleibt dauerhaft hell (Reset/Export als
-  Ausweg). Kein Zeitfenster, keine Alterung.
-- Cloud-Sensoren liefern mit Minuten Verzug → Grat wandert leicht nach Westen,
-  bewusst nicht kompensiert (kein Offset im UI, Owner-Entscheidung).
-- Bei 52° N bleibt das Bild oberhalb ~62° dauerhaft schwarz (Obergrenze fix 90°).
-- Der Wizard-Schritt „Messrate & Auflösung“ braucht Recorder-Daten; ohne sie
-  greift eine statische Faustregel (`sampling.static_recommendation`).
+- Maxima are monotone; one outlier stays bright forever (reset and CSV export are
+  the way out). No time window, no decay.
+- Cloud sensors report with minutes of delay → the ridge drifts slightly west,
+  deliberately not compensated (no offset in the UI, owner's decision).
+- At 52° N the image stays black above ~62° (the top is fixed at 90°).
+- The cadence step needs recorder data; without it a static rule of thumb applies
+  (`sampling.static_recommendation`).
