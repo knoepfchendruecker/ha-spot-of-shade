@@ -10,6 +10,7 @@ from wattmap.sampling import (
     analyze,
     azimuth_gap_for,
     format_seconds,
+    recommend_bin_size,
     static_recommendation,
 )
 
@@ -41,8 +42,8 @@ def test_five_minute_sensor_recommends_two_degrees() -> None:
     assert analysis.median_interval == 300
     assert analysis.azimuth_jump_p95 == 1.25
     assert analysis.coverage is not None
-    assert analysis.coverage[1] < 0.95
-    assert analysis.coverage[2] >= 0.95
+    assert 0 < analysis.coverage[1] < 1
+    assert analysis.coverage_at(1) == analysis.coverage[1]
     assert analysis.recommendation == 2
 
 
@@ -52,24 +53,49 @@ def test_one_minute_sensor_recommends_one_degree() -> None:
     )
     assert analysis.recommendation == 1
     assert analysis.coverage is not None
-    assert analysis.coverage[1] >= 0.95
+    assert analysis.coverage[1] == 1.0
 
 
 def test_fifteen_minute_sensor_needs_coarse_bins() -> None:
     analysis = analyze(
         stamps(START, 21, 900), make_position(), Grid(elevation_min=-5)
     )
-    assert analysis.recommendation is not None
-    assert analysis.recommendation >= 3
+    assert analysis.recommendation == 4
 
 
-def test_coverage_grows_with_bin_size() -> None:
+def test_steep_elevation_change_raises_the_bin_size() -> None:
+    """A path that climbs fast needs coarse bins even if the azimuth is calm."""
+
+    def position(moment: datetime) -> tuple[float, float]:
+        minutes = (moment - START).total_seconds() / 60
+        return 180.0, min(60.0, -4.0 + 0.4 * minutes)
+
+    analysis = analyze(
+        stamps(START, 60, 300), position, Grid(elevation_min=-5)
+    )
+    assert analysis.azimuth_jump_p95 == 0
+    assert analysis.elevation_jump_p95 == 2
+    assert analysis.recommendation == 2
+
+
+def test_coverage_is_reported_per_candidate() -> None:
     analysis = analyze(
         stamps(START, 20, 600), make_position(), Grid(elevation_min=-5)
     )
     assert analysis.coverage is not None
-    shares = [analysis.coverage[size] for size in sorted(analysis.coverage)]
-    assert shares == sorted(shares)
+    assert set(analysis.coverage) == {1, 2, 3, 4, 5}
+    assert all(0 <= share <= 1 for share in analysis.coverage.values())
+
+
+def test_recommend_bin_size() -> None:
+    assert recommend_bin_size(None) == 1
+    assert recommend_bin_size(0.25) == 1
+    assert recommend_bin_size(1.0) == 1
+    assert recommend_bin_size(1.01) == 2
+    assert recommend_bin_size(1.25) == 2
+    assert recommend_bin_size(3.75) == 4
+    assert recommend_bin_size(40) == 5
+    assert recommend_bin_size(0.4, 2.2) == 3
 
 
 def test_too_few_samples_is_reported() -> None:

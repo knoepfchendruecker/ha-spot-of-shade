@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Cadence and resolution",
-        "description": "The sensor reported every **{median}** recently; between two values the sun travels about **{jump}** in azimuth.\n\nPath coverage: {coverage}\n\n**Recommendation: {recommendation}** – that gives an image of {size} pixels before scaling.\n\nWithout usable recorder data the rule of thumb applies: {hint}.",
+        "description": "Measured over the last **{days} days**: the sensor reported every **{median}** (median) and the sun travelled about **{jump}** in azimuth between two values (largest jump {jumpmax}).\n\n**Recommendation: {recommendation}**; sun path coverage at that grid: {coverage}. The image becomes {size} pixels (before scaling).\n\nWithout usable recorder data the rule of thumb applies: {hint}.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling",

@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Messrate & Auflösung",
-        "description": "Der Sensor hat zuletzt im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}**.\n\nAbdeckung des Sonnenpfads: {coverage}\n\n**Empfehlung: {recommendation}** – das ergibt ein Bild von {size} Pixeln vor der Skalierung.\n\nOhne auswertbare Recorder-Daten gilt die Faustregel: {hint}.",
+        "description": "Gemessen über die letzten **{days} Tage**: der Sensor hat im Median alle **{median}** gemeldet, zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}** (größter Sprung {jumpmax}).\n\n**Empfehlung: {recommendation}**; Abdeckung des Sonnenpfads bei diesem Raster: {coverage}. Das Bild wird {size} Pixel groß (vor der Skalierung).\n\nOhne auswertbare Recorder-Daten gilt die Faustregel: {hint}.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung",

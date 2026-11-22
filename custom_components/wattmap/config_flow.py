@@ -38,6 +38,7 @@ from homeassistant.util import dt as dt_util
 from .analysis import async_analyze
 from .backfill import BackfillError, async_store_upload
 from .const import (
+    ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
@@ -404,6 +405,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         ).grid
         placeholders = {
             "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
+            "days": str(ANALYSIS_DAYS),
             "median": format_seconds(
                 analysis.median_interval if analysis is not None else None
             ),
@@ -412,8 +414,19 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 if analysis is None or analysis.azimuth_jump_p95 is None
                 else f"{analysis.azimuth_jump_p95:.2f}°"
             ),
+            "jumpmax": (
+                "-"
+                if analysis is None or analysis.azimuth_jump_max is None
+                else f"{analysis.azimuth_jump_max:.2f}°"
+            ),
             "coverage": (
-                "-" if analysis is None else (analysis.coverage_text() or "-")
+                "-"
+                if analysis is None
+                else (
+                    "-"
+                    if analysis.coverage_at(recommended) is None
+                    else f"{analysis.coverage_at(recommended) * 100:.0f} %"
+                )
             ),
             "recommendation": f"{recommended}°",
             "size": f"{grid.columns}×{grid.rows}",

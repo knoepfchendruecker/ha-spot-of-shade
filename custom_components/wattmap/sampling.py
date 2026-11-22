@@ -7,11 +7,10 @@ in azimuth (and much more near the horizon) between two values, so one-degree
 bins leave holes.
 
 Instead of guessing from the nominal interval, this module measures the actual
-timestamps of the last days (the caller reads them from the recorder) and then
-simulates the sun's path of the same window at one-minute resolution:
-
-* how far the azimuth jumped between two consecutive measurements,
-* which share of the path cells each candidate bin size would receive.
+timestamps of the last days (the caller reads them from the recorder) and looks
+at how far the sun travelled between two consecutive measurements.  The 95th
+percentile of that jump is the bin size that just covers the sensor's cadence;
+a "path coverage" figure is reported alongside as context.
 
 Free of Home Assistant imports so it can be unit tested standalone.
 """
@@ -26,13 +25,12 @@ from datetime import datetime, timedelta
 from .heatmap import Grid, round_degrees
 
 CANDIDATE_BIN_SIZES: tuple[int, ...] = (1, 2, 3, 4, 5)
-COVERAGE_TARGET = 0.95
 MIN_SAMPLES = 20
 MAX_GAP_SECONDS = 30 * 60
 PATH_STEP_SECONDS = 60
 MAX_PATH_STEPS = 6000
-MAX_CANDIDATE_SECONDS = 3600
 P95 = 0.95
+EPSILON = 1e-9  # a jump of exactly 1.0° still fits into 1° bins
 
 
 @dataclass(frozen=True)
@@ -45,10 +43,16 @@ class SamplingAnalysis:
     median_interval: float | None = None
     azimuth_jump_p95: float | None = None
     azimuth_jump_max: float | None = None
+    elevation_jump_p95: float | None = None
     coverage: dict[int, float] | None = None
     recommendation: int | None = None
     window_start: datetime | None = None
     window_end: datetime | None = None
+
+    def coverage_at(self, bin_size: int | None) -> float | None:
+        if not self.coverage or bin_size is None:
+            return None
+        return self.coverage.get(bin_size)
 
     def coverage_text(self) -> str:
         if not self.coverage:
@@ -63,6 +67,7 @@ class SamplingAnalysis:
             "median_interval": self.median_interval,
             "azimuth_jump_p95": self.azimuth_jump_p95,
             "azimuth_jump_max": self.azimuth_jump_max,
+            "elevation_jump_p95": self.elevation_jump_p95,
             "coverage": self.coverage,
             "recommendation": self.recommendation,
             "window_start": self.window_start.isoformat() if self.window_start else None,
@@ -104,9 +109,8 @@ def analyze(
     grid: Grid,
     *,
     candidates: Sequence[int] = CANDIDATE_BIN_SIZES,
-    target: float = COVERAGE_TARGET,
 ) -> SamplingAnalysis:
-    """Measure the cadence and simulate the coverage per candidate bin size."""
+    """Measure the cadence and simulate how much of the path each bin covers."""
     ordered = sorted({stamp for stamp in timestamps if stamp is not None})
     total_rows = len(ordered)
     if not ordered:
@@ -131,13 +135,19 @@ def analyze(
         )
 
     intervals: list[float] = []
-    jumps: list[float] = []
+    azimuth_jumps: list[float] = []
+    elevation_jumps: list[float] = []
     for previous, current in zip(samples, samples[1:], strict=False):
         gap = (current[0] - previous[0]).total_seconds()
         if not 0 < gap <= MAX_GAP_SECONDS:
             continue
         intervals.append(gap)
-        jumps.append(_azimuth_jump(previous[1], current[1]))
+        azimuth_jumps.append(_azimuth_jump(previous[1], current[1]))
+        elevation_jumps.append(abs(current[2] - previous[2]))
+
+    azimuth_p95 = _percentile(azimuth_jumps, P95) if azimuth_jumps else None
+    elevation_p95 = _percentile(elevation_jumps, P95) if elevation_jumps else None
+    recommendation = recommend_bin_size(azimuth_p95, elevation_p95)
 
     window_start = samples[0][0]
     window_end = samples[-1][0]
@@ -145,15 +155,9 @@ def analyze(
     length = (window_end - window_start).total_seconds()
     if length > 0:
         step = max(PATH_STEP_SECONDS, length / MAX_PATH_STEPS)
-        path_lengths: dict[int, int] = {}
-        hits: dict[int, int] = {}
         grids = {size: replace(grid, bin_size=size) for size in candidates}
-        for size, candidate_grid in grids.items():
-            path_lengths[size] = 0
-            hits[size] = 0
-        sample_cells: dict[int, set[int]] = {}
-        for size, candidate_grid in grids.items():
-            sample_cells[size] = {
+        sample_cells: dict[int, set[int]] = {
+            size: {
                 cell
                 for cell in (
                     candidate_grid.cell(azimuth, elevation)
@@ -161,7 +165,8 @@ def analyze(
                 )
                 if cell is not None
             }
-
+            for size, candidate_grid in grids.items()
+        }
         seen: dict[int, set[int]] = {size: set() for size in candidates}
         steps = int(length // step) + 1
         for index in range(steps):
@@ -169,39 +174,44 @@ def analyze(
             azimuth, elevation = position(moment)
             for size, candidate_grid in grids.items():
                 cell = candidate_grid.cell(azimuth, elevation)
-                if cell is None:
-                    continue
-                cells = seen[size]
-                if cell not in cells:
-                    cells.add(cell)
-                    path_lengths[size] += 1
-                    if cell in sample_cells[size]:
-                        hits[size] += 1
-
-        for size in candidates:
-            total = path_lengths[size]
-            coverage[size] = hits[size] / total if total else 0.0
-
-    recommendation = next(
-        (size for size in candidates if coverage.get(size, 0.0) >= target), None
-    )
-    if recommendation is None and coverage:
-        # Nothing reaches the target: the coarsest candidate is still the best
-        # advice available.
-        recommendation = max(candidates, key=lambda size: coverage.get(size, 0.0))
+                if cell is not None:
+                    seen[size].add(cell)
+        for size, cells in seen.items():
+            coverage[size] = (
+                len(cells & sample_cells[size]) / len(cells) if cells else 0.0
+            )
 
     return SamplingAnalysis(
         sample_count=len(samples),
         total_rows=total_rows,
         enough_data=True,
         median_interval=_percentile(intervals, 0.5) if intervals else None,
-        azimuth_jump_p95=_percentile(jumps, P95) if jumps else None,
-        azimuth_jump_max=max(jumps) if jumps else None,
+        azimuth_jump_p95=azimuth_p95,
+        azimuth_jump_max=max(azimuth_jumps) if azimuth_jumps else None,
+        elevation_jump_p95=elevation_p95,
         coverage=coverage or None,
         recommendation=recommendation,
         window_start=window_start,
         window_end=window_end,
     )
+
+
+def recommend_bin_size(
+    azimuth_p95: float | None, elevation_p95: float | None = None
+) -> int:
+    """Smallest bin that still catches the gap between two measurements.
+
+    A bin has to be at least as wide as the distance the sun travelled between
+    two values, otherwise cells between them stay empty forever.  The 95th
+    percentile is used instead of the maximum so that a single irregular gap
+    does not force the coarsest grid.
+    """
+    worst = max(azimuth_p95 or 0.0, elevation_p95 or 0.0)
+    return min(
+        CANDIDATE_BIN_SIZES[-1],
+        max(CANDIDATE_BIN_SIZES[0], math.ceil(worst - EPSILON)),
+    )
+
 
 
 def azimuth_gap_for(bin_size: int, seconds: float | None) -> float:
@@ -215,10 +225,7 @@ def static_recommendation(seconds: float | None) -> int:
     """Fallback without recorder data: the mean travel per measurement."""
     if not seconds:
         return 3
-    return min(
-        CANDIDATE_BIN_SIZES[-1],
-        max(CANDIDATE_BIN_SIZES[0], math.ceil(azimuth_gap_for(1, seconds))),
-    )
+    return recommend_bin_size(azimuth_gap_for(1, seconds))
 
 
 def describe_grid(grid: Grid) -> str:
