@@ -173,7 +173,8 @@
           "empty": "Noch keine Daten",
           "recording": "Zeichnet auf",
           "importing": "Importiert",
-          "sensor_missing": "Leistungssensor fehlt"
+          "sensor_missing": "Leistungssensor fehlt",
+          "sensor_unavailable": "Leistungssensor nicht verfügbar"
         }
       }
     }

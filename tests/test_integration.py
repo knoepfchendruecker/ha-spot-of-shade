@@ -1413,3 +1413,26 @@ async def test_failed_start_discards_the_upload_copy(
     assert result["type"] == "form"
     assert result["errors"] == {"base": "already_running"}
     assert not copy.exists()
+
+
+async def test_status_reports_an_unavailable_sensor(hass: HomeAssistant) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    await _setup_entry(hass)
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    hass.states.async_set("sensor.pv", "1", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor_id).state == "recording"
+
+    hass.states.async_set("sensor.pv", "unavailable")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "sensor_unavailable"
+
+    # and it recovers without a new measurement having to arrive
+    hass.states.async_set("sensor.pv", "5", {"unit_of_measurement": "W"})
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "recording"

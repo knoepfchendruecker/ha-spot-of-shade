@@ -61,6 +61,7 @@ class WattMapRuntime:
         self._last_stamp: datetime | None = None
         self._last_sample_at: datetime | None = None
         self._last_seen: datetime | None = None
+        self._health = "ok"
         self.removing = False
         self._download_token: str | None = None
         self._download_expires: datetime | None = None
@@ -187,11 +188,24 @@ class WattMapRuntime:
 
     # -- repair issues --------------------------------------------------------
     @callback
+    def sensor_health(self) -> str:
+        """missing, unavailable or ok - what the power sensor currently is."""
+        state = self.hass.states.get(self.config.power_sensor)
+        if state is None:
+            return "missing"
+        if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return "unavailable"
+        return "ok"
+
+    @callback
     def _check_issues(self) -> None:
-        self._async_set_issue(
-            ISSUE_SENSOR_MISSING,
-            self.hass.states.get(self.config.power_sensor) is None,
-        )
+        health = self.sensor_health()
+        if health != self._health:
+            # the status sensor derives its state from this, so tell the entities
+            # even when no measurement arrives
+            self._health = health
+            self.async_notify()
+        self._async_set_issue(ISSUE_SENSOR_MISSING, health == "missing")
         # Health of the *sensor*, not of the heatmap: a reset must not hide a
         # sensor that has been silent for days, and a sensor that never produced
         # an accepted sample must still be reported.

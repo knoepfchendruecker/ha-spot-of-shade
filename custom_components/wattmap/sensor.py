@@ -32,7 +32,13 @@ class WattMapStatusSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:chart-scatter-plot"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["empty", "recording", "importing", "sensor_missing"]
+    _attr_options = [
+        "empty",
+        "recording",
+        "importing",
+        "sensor_missing",
+        "sensor_unavailable",
+    ]
 
     def __init__(self, runtime: WattMapRuntime) -> None:
         self._runtime = runtime
@@ -61,8 +67,11 @@ class WattMapStatusSensor(SensorEntity):
     def native_value(self) -> str:
         """A readable state - the numbers live in the attributes."""
         runtime = self._runtime
-        if runtime.hass.states.get(runtime.config.power_sensor) is None:
+        health = runtime.sensor_health()
+        if health == "missing":
             return "sensor_missing"
+        if health == "unavailable":
+            return "sensor_unavailable"
         if runtime.import_running:
             return "importing"
         if runtime.data.heatmap.filled_cells == 0:

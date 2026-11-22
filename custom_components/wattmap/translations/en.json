@@ -173,7 +173,8 @@
           "empty": "No data yet",
           "recording": "Recording",
           "importing": "Importing",
-          "sensor_missing": "Power sensor missing"
+          "sensor_missing": "Power sensor missing",
+          "sensor_unavailable": "Power sensor unavailable"
         }
       }
     }

@@ -202,7 +202,7 @@ data:
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty` or `sensor_missing`; attributes carry the integration version, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
 
 ## Notes and limits
 

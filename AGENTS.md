@@ -73,6 +73,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   on the event loop before a worker thread renders the CSV, exactly like the
   image entity does. The file name carries the entry id (two entries may share
   a name) and the download view streams that file, not a new snapshot.
+- `runtime.sensor_health()` is the single source for the status sensor and the
+  missing-sensor issue; a health change notifies the entities, otherwise the
+  status would keep saying `recording` while the sensor is `unavailable`.
 - `data.pixel_version` bumps only when a maximum changes; the image compares
   that, while counters and import records use `data.version`. Otherwise a
   count-only change would rotate the image token.
@@ -154,7 +157,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 140 tests with HA
+.venv-ha/bin/python -m pytest tests             # 141 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
