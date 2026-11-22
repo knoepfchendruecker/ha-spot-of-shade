@@ -11,7 +11,13 @@ First release.
 - bin size recommendation measured from the sensor's real update cadence in the
   recorder
 - history import from recorder states, hourly long term statistics and CSV, all
-  merged by maximum
-- CSV export, reset, two services beyond the UI actions
+  merged by maximum; hourly values can be spread along the hour's sun path so a
+  coarse statistics series produces a continuous ridge instead of dots
+- CSV export that also offers a ten-minute download link, reset, and one service
+  per action for automations
+- the power sensor picker only lists power sensors, the status sensor reports a
+  state (`recording`, `importing`, `empty`, `sensor_missing`) instead of a bare
+  number, and the image scale goes up to 10x with the pixel size printed next to
+  every option
 - repair issues when the power sensor disappears or falls silent
 - German and English UI, dependency-free PNG rendering

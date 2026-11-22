@@ -1,0 +1,51 @@
+"""Signed, short-lived CSV download for WattMap.
+
+Home Assistant's own file downloads work through authenticated fetch calls; a
+plain link in a notification or a config flow message cannot carry a bearer
+token.  The image platform solves that with a token in the query string, and this
+view does the same: an export issues a random token that is valid for ten
+minutes and only for its own config entry.
+"""
+
+from __future__ import annotations
+
+from aiohttp import hdrs, web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+
+from .const import DOMAIN
+
+TOKEN_PARAM = "token"
+
+
+class WattMapExportView(HomeAssistantView):
+    """Serve the current heatmap as a CSV attachment."""
+
+    name = "api:wattmap:export"
+    url = f"/api/{DOMAIN}/export/{{entry_id}}"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(
+        self, request: web.Request, entry_id: str
+    ) -> web.StreamResponse:
+        runtime = self._hass.data.get(DOMAIN, {}).get(entry_id)
+        if runtime is None:
+            raise web.HTTPNotFound()
+        if not runtime.download_allowed(request.query.get(TOKEN_PARAM)):
+            raise web.HTTPUnauthorized()
+
+        payload, filename = await self._hass.async_add_executor_job(
+            runtime.csv_payload
+        )
+        return web.Response(
+            body=payload,
+            content_type="text/csv",
+            charset="utf-8",
+            headers={
+                hdrs.CONTENT_DISPOSITION: f'attachment; filename="{filename}"',
+                hdrs.CACHE_CONTROL: "no-store",
+            },
+        )

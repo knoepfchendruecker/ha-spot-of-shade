@@ -12,7 +12,6 @@ from wattmap.const import (
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
-    CONF_SAMPLE_INTERVAL,
     CONF_SCALE,
 )
 from wattmap.model import WattMapConfig
@@ -28,7 +27,6 @@ def test_defaults() -> None:
     assert config.grid.size == 34_560
     assert config.max_power == 0
     assert config.scale == 1
-    assert config.sample_interval == 60
     assert config.latitude is None
 
 
@@ -42,7 +40,6 @@ def test_round_trip() -> None:
         CONF_ELEVATION_MIN: -12,
         CONF_BIN_SIZE: 3,
         CONF_SCALE: 2,
-        CONF_SAMPLE_INTERVAL: 120,
         CONF_LOCATION: {"latitude": 52.5, "longitude": 13.4, "radius": 100},
     }
     config = WattMapConfig.from_dict(data)
@@ -76,12 +73,10 @@ def test_values_are_clamped() -> None:
         {
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_SCALE: 42,
-            CONF_SAMPLE_INTERVAL: 1,
             CONF_MAX_POWER: -10,
         }
     )
-    assert config.scale == 5
-    assert config.sample_interval == 10
+    assert config.scale == 10
     assert config.max_power == 0
 
 

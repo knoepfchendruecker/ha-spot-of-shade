@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Eintrag je PV-System. Ost- und Westdach am selben Haus sind zwei Einträge mit je eigenem Leistungssensor.",
+        "description": "Ein Eintrag je PV-System. Ost- und Westdach am selben Haus sind zwei Einträge mit je eigenem Leistungssensor. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -42,38 +42,34 @@
       },
       "cadence": {
         "title": "Messrate",
-        "description": "Gemessen über die letzten **{days} Tage**: der Sensor {sensor} hat im Median alle **{median}** gemeldet, zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}** (größter Sprung {jumpmax}).\n\nDaraus folgt ein Raster von **{recommendation}** – im nächsten Schritt vorausgewählt.\n\nDas Abtastintervall liest den Sensor zusätzlich zu seinen eigenen Meldungen; 60 Sekunden reichen für 1°-Raster.",
-        "data": {
-          "sample_interval": "Abtastintervall"
-        },
-        "data_description": {
-          "sample_interval": "Zusätzlich zu den eigenen Meldungen wird der Sensor in diesem Takt gelesen."
-        }
+        "description": "Gemessen über die letzten **{days} Tage**: dein Sensor `{sensor}` hat im Median alle **{median}** gemeldet, zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°** (größter Sprung {jumpmax}°).\n\nDaraus folgt ein Raster von **{recommendation}** – im nächsten Schritt vorausgewählt.\n\nWattMap übernimmt jeden neuen Messwert; häufiger als der Sensor meldet geht es nicht."
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Die Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild.\n\nMit **{recommendation}** wird das Bild {size} Pixel groß (vor der Skalierung); Abdeckung des Sonnenpfads bei diesem Raster: {coverage}.\n\nOhne auswertbare Recorder-Daten gilt die Faustregel: {hint}.",
+        "description": "Die Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; die Liste zeigt die Pixelgröße jeder Breite.\n\n**Empfehlung: {recommendation}** (vorausgewählt), gemessen aus der Messrate deines Sensors. Mit diesem Raster ist das Bild {size} Pixel groß vor der Skalierung; die zweite Liste zeigt, wie groß die Datei je Faktor wird.\n\nOhne auswertbare Recorder-Daten: 1° bei minutengenauen Sensoren, 2–3° bei 5-Minuten-Werten, 4–5° bei trägeren.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
         },
         "data_description": {
           "bin_size": "Breite eines Bildpunkts in Grad.",
-          "scale": "Jeder Bildpunkt wird so oft vervielfacht, 1 = Originalgröße."
+          "scale": "Native Pixel je Zelle. Größer bleibt in einer breiten Karte scharf und ändert nie die gespeicherten Daten."
         }
       },
       "history": {
         "title": "Historie importieren",
-        "description": "Optional vorhandene Messwerte einmalig einlesen. {retention}\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung.",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Eintrags lässt er sich später wiederholen.",
         "data": {
           "import_now": "Jetzt importieren",
           "start": "Startzeitpunkt",
-          "include_lts": "Langzeitstatistiken nutzen"
+          "include_lts": "Langzeitstatistiken nutzen",
+          "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen"
         },
         "data_description": {
           "import_now": "Ausschalten, um den Import zu überspringen.",
           "start": "Standard ist ein Jahr zurück.",
-          "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde)."
+          "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde).",
+          "spread_hours": "Schreibt einen Stundenwert in jede Zelle, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend statt ein Punkt je fünfter Zelle. Das ist eine Schätzung."
         }
       }
     },
@@ -100,15 +96,16 @@
       },
       "import_history": {
         "title": "Recorder-Historie importieren",
-        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\n{retention}",
+        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nRohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken, wenn eingeschaltet.",
         "data": {
           "start": "Startzeitpunkt",
-          "include_lts": "Langzeitstatistiken nutzen"
+          "include_lts": "Langzeitstatistiken nutzen",
+          "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen"
         }
       },
       "import_csv": {
         "title": "CSV importieren",
-        "description": "Dateiinhalt: {format}. Werte werden per Maximum zusammengeführt, ein zweiter Import ändert daher nichts.",
+        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt, ein zweiter Import ändert daher nichts.",
         "data": {
           "file": "CSV-Datei"
         }
@@ -122,39 +119,21 @@
       }
     },
     "error": {
-      "import_running": "Es läuft bereits ein Import.",
-      "no_recorder": "Der Recorder ist nicht verfügbar.",
+      "recorder_unavailable": "Der Recorder ist nicht verfügbar.",
+      "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
+      "already_running": "Es läuft bereits ein Import.",
+      "file_missing": "Die Datei existiert nicht.",
       "csv_failed": "Die Datei konnte nicht gelesen werden."
     },
     "abort": {
       "import_started": "Der Import läuft im Hintergrund.",
       "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
-      "csv_exported": "Geschrieben nach {path}.",
+      "csv_exported": "Geschrieben nach {path}. Download: {download}",
       "export_failed": "Export fehlgeschlagen: {error}",
       "data_reset": "Alle Messwerte wurden gelöscht.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
       "reset_cancelled": "Es wurde nichts gelöscht.",
       "entry_not_loaded": "Der Eintrag ist nicht geladen."
-    }
-  },
-  "selector": {
-    "bin_size": {
-      "options": {
-        "1": "1° – feinste Auflösung, braucht Meldungen im Minutentakt",
-        "2": "2° – gut für 2–3-Minuten-Werte",
-        "3": "3° – gut für 5-Minuten-Werte",
-        "4": "4° – für 10-Minuten-Werte",
-        "5": "5° – grob, für träge Sensoren"
-      }
-    },
-    "scale": {
-      "options": {
-        "1": "1x – Originalgröße",
-        "2": "2x",
-        "3": "3x",
-        "4": "4x",
-        "5": "5x – größte Darstellung"
-      }
     }
   },
   "entity": {
@@ -165,7 +144,13 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "empty": "Noch keine Daten",
+          "recording": "Zeichnet auf",
+          "importing": "Importiert",
+          "sensor_missing": "Leistungssensor fehlt"
+        }
       }
     }
   },
@@ -178,6 +163,21 @@
     },
     "confirm_required": {
       "message": "Zum Löschen muss confirm auf true gesetzt sein."
+    },
+    "recorder_unavailable": {
+      "message": "Der Recorder ist nicht verfügbar."
+    },
+    "invalid_range": {
+      "message": "Der Startzeitpunkt liegt nach dem Endzeitpunkt."
+    },
+    "already_running": {
+      "message": "Es läuft bereits ein Import."
+    },
+    "file_missing": {
+      "message": "Die Datei {path} existiert nicht."
+    },
+    "unknown_error": {
+      "message": "Der Import wurde abgebrochen."
     }
   },
   "issues": {
@@ -206,6 +206,10 @@
         "include_lts": {
           "name": "Langzeitstatistiken nutzen",
           "description": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber, ein Wert je Stunde)."
+        },
+        "spread_hours": {
+          "name": "Stundenwerte verteilen",
+          "description": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht."
         }
       }
     },
@@ -224,7 +228,7 @@
     },
     "export_csv": {
       "name": "CSV exportieren",
-      "description": "Aktuelle Heatmap als CSV nach /config/wattmap/exports/ schreiben.",
+      "description": "Aktuelle Heatmap nach /config/wattmap/exports/ schreiben und Pfad plus Download-Link zurückgeben.",
       "fields": {
         "entry_id": {
           "name": "Instanz"
@@ -243,6 +247,20 @@
           "description": "Muss aktiviert sein, sonst passiert nichts."
         }
       }
+    }
+  },
+  "notifications": {
+    "import_finished_history": {
+      "title": "WattMap-Import abgeschlossen",
+      "message": "{name}: {raw} Rohwerte, {lts} Stundenwerte ({lts_hours} Stunden) übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s.\n\nDownload: {download}"
+    },
+    "import_finished_csv": {
+      "title": "WattMap-CSV-Import abgeschlossen",
+      "message": "{name}: {rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s.\n\nDownload: {download}"
+    },
+    "import_failed": {
+      "title": "WattMap-Import fehlgeschlagen",
+      "message": "{name}: {error}"
     }
   }
 }

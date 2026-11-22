@@ -24,6 +24,7 @@ from .const import (
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
     CONF_PATH,
+    CONF_SPREAD_HOURS,
     CONF_START,
     DOMAIN,
     SERVICE_EXPORT_CSV,
@@ -31,6 +32,7 @@ from .const import (
     SERVICE_IMPORT_HISTORY,
     SERVICE_RESET,
 )
+from .http import WattMapExportView
 from .model import WattMapConfig
 from .runtime import WattMapRuntime
 
@@ -42,9 +44,17 @@ type WattMapConfigEntry = ConfigEntry[WattMapRuntime]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the integration (services are registered per entry)."""
+    """Set up the integration (services and view are registered per entry)."""
     hass.data.setdefault(DOMAIN, {})
     return True
+
+
+@callback
+def _async_register_view(hass: HomeAssistant) -> None:
+    if hass.data.get(f"{DOMAIN}_export_view"):
+        return
+    hass.http.register_view(WattMapExportView(hass))
+    hass.data[f"{DOMAIN}_export_view"] = True
 
 
 async def async_setup_entry(
@@ -67,6 +77,7 @@ async def async_setup_entry(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     _async_register_services(hass)
+    _async_register_view(hass)
 
     pending = entry.data.get(CONF_INITIAL_IMPORT)
     if isinstance(pending, dict):
@@ -108,10 +119,12 @@ async def _async_start_pending_import(
         return
     try:
         runtime.start_import_history(
-            start, include_lts=bool(pending.get(CONF_INCLUDE_LTS, True))
+            start,
+            include_lts=bool(pending.get(CONF_INCLUDE_LTS, True)),
+            spread_hours=bool(pending.get(CONF_SPREAD_HOURS, True)),
         )
     except BackfillError as err:
-        _LOGGER.warning("Initial import did not start: %s", err)
+        _LOGGER.warning("Initial import did not start: %s", err.translation_key)
 
 
 async def _async_update_listener(
@@ -134,6 +147,7 @@ SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Optional(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
         vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
+        vol.Optional(CONF_SPREAD_HOURS, default=True): cv.boolean,
     }
 )
 SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
@@ -149,6 +163,15 @@ SERVICE_SCHEMA_RESET = vol.Schema(
         vol.Required(CONF_CONFIRM, default=False): cv.boolean,
     }
 )
+
+
+def _service_error(err: BackfillError) -> ServiceValidationError:
+    """Turn an import error into a translated service error."""
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=err.translation_key,
+        translation_placeholders=err.placeholders,
+    )
 
 
 def _parse_start(value: Any) -> datetime:
@@ -203,9 +226,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
             runtime.start_import_history(
                 start,
                 include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
+                spread_hours=bool(call.data.get(CONF_SPREAD_HOURS, True)),
             )
         except BackfillError as err:
-            raise ServiceValidationError(str(err)) from err
+            raise _service_error(err) from err
 
     async def _import_csv(call: ServiceCall) -> None:
         runtime = _runtime_from_call(hass, call)
@@ -213,12 +237,12 @@ def _async_register_services(hass: HomeAssistant) -> None:
         try:
             runtime.start_import_csv(path)
         except BackfillError as err:
-            raise ServiceValidationError(str(err)) from err
+            raise _service_error(err) from err
 
     async def _export_csv(call: ServiceCall) -> ServiceResponse:
         runtime = _runtime_from_call(hass, call)
-        target = await runtime.async_export_csv()
-        return {"path": target}
+        path, url = await runtime.async_export_csv()
+        return {"path": path, "url": url}
 
     async def _reset(call: ServiceCall) -> None:
         runtime = _runtime_from_call(hass, call)

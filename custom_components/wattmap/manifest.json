@@ -1,9 +1,14 @@
 {
   "domain": "wattmap",
   "name": "WattMap",
-  "codeowners": ["@knoepfchendruecker"],
+  "codeowners": [
+    "@knoepfchendruecker"
+  ],
   "config_flow": true,
-  "dependencies": ["file_upload"],
+  "dependencies": [
+    "file_upload",
+    "http"
+  ],
   "documentation": "https://github.com/knoepfchendruecker/ha-wattmap",
   "integration_type": "service",
   "iot_class": "calculated",

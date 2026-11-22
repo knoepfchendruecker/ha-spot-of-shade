@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV system",
-        "description": "One entry per PV system. An east and a west roof on the same house are two entries, each with its own power sensor.",
+        "description": "One entry per PV system. An east and a west roof on the same house are two entries, each with its own power sensor. The list only offers power sensors: device class *power*, or a unit of W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
@@ -42,38 +42,34 @@
       },
       "cadence": {
         "title": "Measurement cadence",
-        "description": "Measured over the last **{days} days**: the sensor {sensor} reported every **{median}** (median) and the sun travelled about **{jump}** in azimuth between two values (largest jump {jumpmax}).\n\nThat calls for a grid of **{recommendation}** – preselected in the next step.\n\nThe sampling interval reads the sensor in addition to its own updates; 60 seconds is enough for one-degree grids.",
-        "data": {
-          "sample_interval": "Sampling interval"
-        },
-        "data_description": {
-          "sample_interval": "How often the sensor is read on top of its own updates."
-        }
+        "description": "Measured over the last **{days} days**: your sensor `{sensor}` reported every **{median}** (median), and the sun travelled about **{jump}°** in azimuth between two values (largest jump {jumpmax}°).\n\nThat calls for a grid of **{recommendation}** – preselected in the next step.\n\nWattMap takes every new measurement as it arrives; it cannot be more often than the sensor reports."
       },
       "resolution": {
         "title": "Resolution",
-        "description": "The grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture.\n\nWith **{recommendation}** the image becomes {size} pixels (before scaling); sun path coverage at that grid: {coverage}.\n\nWithout usable recorder data the rule of thumb applies: {hint}.",
+        "description": "The grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture, and the list shows the resulting pixel size of each width.\n\n**Recommendation: {recommendation}** (preselected), measured from your sensor's cadence. With that grid the image is {size} pixels before scaling; the scaling list shows how large the file becomes.\n\nWithout usable recorder data: 1° for a sensor reporting every minute, 2–3° for five-minute values, 4–5° for slower ones.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"
         },
         "data_description": {
           "bin_size": "Width of one pixel in degrees.",
-          "scale": "Each pixel is drawn as this many pixels, 1 = native size."
+          "scale": "Native pixels per cell. Larger stays sharp in a wide card and never changes the stored data."
         }
       },
       "history": {
         "title": "Import history",
-        "description": "Optionally read existing measurements once. {retention}\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification.",
+        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the hourly long term statistics.\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification. You can repeat it later from this entry's options.",
         "data": {
           "import_now": "Import now",
           "start": "Start date",
-          "include_lts": "Use long term statistics"
+          "include_lts": "Use long term statistics",
+          "spread_hours": "Spread hourly values along the sun path"
         },
         "data_description": {
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago.",
-          "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value)."
+          "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value).",
+          "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate."
         }
       }
     },
@@ -100,15 +96,16 @@
       },
       "import_history": {
         "title": "Import recorder history",
-        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\n{retention}",
+        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\nRaw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the hourly statistics when enabled.",
         "data": {
           "start": "Start date",
-          "include_lts": "Use long term statistics"
+          "include_lts": "Use long term statistics",
+          "spread_hours": "Spread hourly values along the sun path"
         }
       },
       "import_csv": {
         "title": "Import CSV",
-        "description": "File content: {format}. Values are merged by maximum, repeating an import therefore changes nothing.",
+        "description": "File content: one azimuth, elevation and watt value per line — an optional timestamp column in front is fine, and so is a header line. Values are merged by maximum, so repeating an import changes nothing.",
         "data": {
           "file": "CSV file"
         }
@@ -122,39 +119,21 @@
       }
     },
     "error": {
-      "import_running": "An import is already running.",
-      "no_recorder": "The recorder is not available.",
+      "recorder_unavailable": "The recorder is not available.",
+      "invalid_range": "The start date is after the end date.",
+      "already_running": "An import is already running.",
+      "file_missing": "The file does not exist.",
       "csv_failed": "The file could not be read."
     },
     "abort": {
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
-      "csv_exported": "Written to {path}.",
+      "csv_exported": "Written to {path}. Download: {download}",
       "export_failed": "Export failed: {error}",
       "data_reset": "All measurements were deleted.",
       "reset_empty": "There was no data to delete.",
       "reset_cancelled": "Nothing was deleted.",
       "entry_not_loaded": "The entry is not loaded."
-    }
-  },
-  "selector": {
-    "bin_size": {
-      "options": {
-        "1": "1° – finest, needs a sensor reporting every minute",
-        "2": "2° – good for 2–3 minute values",
-        "3": "3° – good for 5 minute values",
-        "4": "4° – for 10 minute values",
-        "5": "5° – coarse, for slow sensors"
-      }
-    },
-    "scale": {
-      "options": {
-        "1": "1x – native size",
-        "2": "2x",
-        "3": "3x",
-        "4": "4x",
-        "5": "5x – largest"
-      }
     }
   },
   "entity": {
@@ -165,7 +144,13 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "empty": "No data yet",
+          "recording": "Recording",
+          "importing": "Importing",
+          "sensor_missing": "Power sensor missing"
+        }
       }
     }
   },
@@ -178,6 +163,21 @@
     },
     "confirm_required": {
       "message": "Set confirm to true to delete the data."
+    },
+    "recorder_unavailable": {
+      "message": "The recorder is not available."
+    },
+    "invalid_range": {
+      "message": "The start date is after the end date."
+    },
+    "already_running": {
+      "message": "An import is already running."
+    },
+    "file_missing": {
+      "message": "The file {path} does not exist."
+    },
+    "unknown_error": {
+      "message": "The import was aborted."
     }
   },
   "issues": {
@@ -206,6 +206,10 @@
         "include_lts": {
           "name": "Use long term statistics",
           "description": "Fill periods without raw data from the hourly statistics (coarser, one hour per value)."
+        },
+        "spread_hours": {
+          "name": "Spread hourly values",
+          "description": "Write each hourly value into every cell the sun crossed during that hour."
         }
       }
     },
@@ -224,7 +228,7 @@
     },
     "export_csv": {
       "name": "Export CSV",
-      "description": "Writes the current heatmap to /config/wattmap/exports/.",
+      "description": "Writes the current heatmap to /config/wattmap/exports/ and returns its path and a download link.",
       "fields": {
         "entry_id": {
           "name": "Entry"
@@ -243,6 +247,20 @@
           "description": "Must be enabled, otherwise nothing happens."
         }
       }
+    }
+  },
+  "notifications": {
+    "import_finished_history": {
+      "title": "WattMap import finished",
+      "message": "{name}: {raw} raw values, {lts} hourly values ({lts_hours} hours) merged, {outside} night values skipped, {limit} above the limit. {duration} s.\n\nDownload: {download}"
+    },
+    "import_finished_csv": {
+      "title": "WattMap CSV import finished",
+      "message": "{name}: {rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s.\n\nDownload: {download}"
+    },
+    "import_failed": {
+      "title": "WattMap import failed",
+      "message": "{name}: {error}"
     }
   }
 }

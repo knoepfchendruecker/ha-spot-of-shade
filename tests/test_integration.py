@@ -37,7 +37,6 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
-    CONF_SAMPLE_INTERVAL,
     CONF_SCALE,
     DOMAIN,
 )
@@ -53,7 +52,6 @@ ENTRY_DATA = {
     CONF_ELEVATION_MIN: -5,
     CONF_BIN_SIZE: 1,
     CONF_SCALE: 1,
-    CONF_SAMPLE_INTERVAL: 60,
 }
 
 
@@ -103,11 +101,12 @@ async def test_setup_creates_entities(hass: HomeAssistant) -> None:
 
     status = hass.states.get(sensor_id)
     assert status is not None
-    assert status.state == "0"
+    assert status.state == "empty"
     assert status.attributes["cells"] == 34_560
+    assert status.attributes["heartbeat"] == 60
 
 
-async def test_sampling_records_maximum(hass: HomeAssistant) -> None:
+async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
@@ -116,14 +115,40 @@ async def test_sampling_records_maximum(hass: HomeAssistant) -> None:
     assert runtime.data.heatmap.filled_cells == 1
     assert runtime.data.heatmap.reference == 420
 
+    freezer.tick(timedelta(seconds=61))
     hass.states.async_set("sensor.pv", "260", _power(260))
     await hass.async_block_till_done()
-    assert runtime.data.heatmap.filled_cells == 1
-    assert runtime.data.heatmap.reference == 420  # maximum wins
+    # a minute of sun travel may reach the neighbouring cell, but the maximum
+    # of the first cell must survive
+    assert runtime.data.heatmap.reference == 420
     assert runtime.data.heatmap.sample_count == 2
 
     sensor_id = _entity_id(hass, "sensor", "testentry_status")
-    assert hass.states.get(sensor_id).state == "1"
+    assert hass.states.get(sensor_id).state == "recording"
+
+
+async def test_sampling_skips_values_faster_than_the_geometry(
+    hass: HomeAssistant, freezer
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=10))
+    hass.states.async_set("sensor.pv", "310", _power(310))
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.sample_count == 1
+
+
+async def test_status_reports_a_missing_sensor(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    hass.states.async_remove("sensor.pv")
+    entry.runtime_data.async_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor_id).state == "sensor_missing"
 
 
 async def test_max_power_discards_outliers(hass: HomeAssistant) -> None:
@@ -198,9 +223,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
 
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_SAMPLE_INTERVAL: 60}
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
     assert result["description_placeholders"]["size"] == "360×96"
 
@@ -268,8 +291,10 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     assert heatmap.reference == 300
     assert heatmap.sample_count == 3
 
-    target = await runtime.async_export_csv()
+    target, url = await runtime.async_export_csv()
     exported = Path(target)
+    assert url.startswith("/api/wattmap/export/")
+    assert "token=" in url
     assert exported.exists()
     lines = exported.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "azimuth,elevation,watt,count"
@@ -482,9 +507,7 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
     )
     assert result["step_id"] == "cadence"
 
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_SAMPLE_INTERVAL: 120}
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
 
     result = await hass.config_entries.flow.async_configure(
@@ -536,7 +559,7 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
         hour=0, minute=0, second=0, microsecond=0
     )
 
-    def fake_raw(hass_, entity_id, start, end):
+    async def fake_raw(hass_, entity_id, start, end):
         return [
             {
                 "state": "400",
@@ -548,7 +571,7 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
             },
         ]
 
-    def fake_statistics(hass_, statistic_id, start, end):
+    async def fake_statistics(hass_, statistic_id, start, end):
         return [
             {
                 "start": day.replace(hour=hour),
@@ -559,11 +582,15 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
         ]
 
     monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_query_raw_states", fake_raw)
-    monkeypatch.setattr(backfill, "_query_statistics", fake_statistics)
+    monkeypatch.setattr(backfill, "_async_raw_states", fake_raw)
+    monkeypatch.setattr(backfill, "_async_statistics", fake_statistics)
 
     result = await backfill.async_import_history(
-        runtime, start=day, end=day + timedelta(days=1), include_lts=True
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=False,
     )
 
     assert result["raw_samples"] == 2

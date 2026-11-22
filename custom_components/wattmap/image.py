@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from homeassistant.components.image import ImageEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN, IMAGE_THROTTLE, MANUFACTURER
 from .heatmap import Heatmap
 from .png import encode_gray
 from .runtime import WattMapRuntime
@@ -51,6 +53,8 @@ class WattMapHeatmapImage(ImageEntity):
         self._attr_device_info = _device_info(runtime)
         self._cached: tuple[int, int, bytes] | None = None
         self._last_version = -1
+        self._last_rotate = None
+        self._flush_handle: CALLBACK_TYPE | None = None
         self._unsub: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -62,20 +66,55 @@ class WattMapHeatmapImage(ImageEntity):
         if self._unsub is not None:
             self._unsub()
             self._unsub = None
+        if self._flush_handle is not None:
+            self._flush_handle()
+            self._flush_handle = None
 
     @callback
     def _async_refresh(self) -> None:
-        """Only touch the image when its pixels changed.
+        """Only touch the image when its pixels changed, and at most every 30 s.
 
-        Progress notifications (an import reporting its chunks) must not rotate
-        the token and throw the browser cache away.
+        A running import changes the data many times per second; rotating the
+        token for every change would make the browser refetch the PNG all the
+        time (the visible flicker) and burn CPU for nothing.
         """
         version = self._runtime.data.version
-        if version != self._last_version:
-            self._last_version = version
-            self._attr_image_last_updated = dt_util.utcnow()
-            self.async_update_token()
-            self._cached = None
+        if version == self._last_version:
+            self.async_write_ha_state()
+            return
+
+        now = dt_util.utcnow()
+        if (
+            self._last_rotate is not None
+            and now - self._last_rotate < timedelta(seconds=IMAGE_THROTTLE)
+        ):
+            self._schedule_flush(now)
+            self.async_write_ha_state()
+            return
+
+        self._publish(version, now)
+
+    @callback
+    def _async_flush(self, _now) -> None:
+        self._flush_handle = None
+        self._async_refresh()
+
+    @callback
+    def _schedule_flush(self, now) -> None:
+        if self._flush_handle is not None:
+            return
+        remaining = IMAGE_THROTTLE - (now - self._last_rotate).total_seconds()
+        self._flush_handle = async_call_later(
+            self.hass, max(1.0, remaining), self._async_flush
+        )
+
+    @callback
+    def _publish(self, version: int, now) -> None:
+        self._last_version = version
+        self._last_rotate = now
+        self._attr_image_last_updated = now
+        self.async_update_token()
+        self._cached = None
         self.async_write_ha_state()
 
     async def async_image(self) -> bytes | None:

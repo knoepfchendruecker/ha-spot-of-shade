@@ -18,13 +18,13 @@ CONF_AZIMUTH_MAX: Final = "azimuth_max"
 CONF_ELEVATION_MIN: Final = "elevation_min"
 CONF_BIN_SIZE: Final = "bin_size"
 CONF_SCALE: Final = "scale"
-CONF_SAMPLE_INTERVAL: Final = "sample_interval"
 CONF_INITIAL_IMPORT: Final = "initial_import"
 CONF_INCLUDE_LTS: Final = "include_lts"
 CONF_START: Final = "start"
 CONF_CONFIRM: Final = "confirm"
 CONF_PATH: Final = "path"
 CONF_FILE: Final = "file"
+CONF_SPREAD_HOURS: Final = "spread_hours"
 
 # --- defaults ---------------------------------------------------------------
 DEFAULT_AZIMUTH_MIN: Final = 0
@@ -32,17 +32,22 @@ DEFAULT_AZIMUTH_MAX: Final = 360
 DEFAULT_ELEVATION_MIN: Final = -5
 DEFAULT_BIN_SIZE: Final = 1
 DEFAULT_SCALE: Final = 1
-DEFAULT_SAMPLE_INTERVAL: Final = 60
 DEFAULT_MAX_POWER: Final = 0
 DEFAULT_INCLUDE_LTS: Final = True
+DEFAULT_SPREAD_HOURS: Final = True
+
+# One sample per minute is the finest cadence the sun geometry can use:
+# at 1 degree it needs roughly one to four minutes per cell, so anything
+# faster only repeats the same cell. Doubles as the heartbeat that catches
+# a plateau after a restart and runs the repair checks.
+SAMPLE_MIN_SPACING: Final = 60
+IMAGE_THROTTLE: Final = 30  # seconds between image re-renders
 
 # --- limits -----------------------------------------------------------------
 ELEVATION_TOP: Final = 90
 ELEVATION_MIN_ALLOWED: Final = -90
 MIN_SCALE: Final = 1
-MAX_SCALE: Final = 5
-MIN_SAMPLE_INTERVAL: Final = 10
-MAX_SAMPLE_INTERVAL: Final = 3600
+MAX_SCALE: Final = 10
 MAX_POWER_LIMIT: Final = 1_000_000
 
 # --- storage ----------------------------------------------------------------
@@ -51,6 +56,8 @@ SAVE_DELAY: Final = 60  # seconds between debounced store writes
 
 # --- analysis ---------------------------------------------------------------
 ANALYSIS_DAYS: Final = 2  # window used to recommend a bin size
+TARGET_IMAGE_WIDTH: Final = 500  # px, scale recommendation
+TARGET_IMAGE_HEIGHT: Final = 250  # px, scale recommendation
 ANALYSIS_MAX_CHUNK: Final = 50_000  # downsample above this many history rows
 
 # --- files ------------------------------------------------------------------

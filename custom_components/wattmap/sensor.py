@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN, MANUFACTURER, SAMPLE_MIN_SPACING
 from .runtime import WattMapRuntime
 
 PARALLEL_UPDATES = 0
@@ -31,6 +31,8 @@ class WattMapStatusSensor(SensorEntity):
     _attr_translation_key = "status"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:chart-scatter-plot"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["empty", "recording", "importing", "sensor_missing"]
 
     def __init__(self, runtime: WattMapRuntime) -> None:
         self._runtime = runtime
@@ -56,8 +58,16 @@ class WattMapStatusSensor(SensorEntity):
         self.async_write_ha_state()
 
     @property
-    def native_value(self) -> int:
-        return self._runtime.data.heatmap.filled_cells
+    def native_value(self) -> str:
+        """A readable state - the numbers live in the attributes."""
+        runtime = self._runtime
+        if runtime.hass.states.get(runtime.config.power_sensor) is None:
+            return "sensor_missing"
+        if runtime.import_running:
+            return "importing"
+        if runtime.data.heatmap.filled_cells == 0:
+            return "empty"
+        return "recording"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -67,7 +77,7 @@ class WattMapStatusSensor(SensorEntity):
             "source_sensor": self._runtime.config.power_sensor,
             "grid": {
                 "azimuth_min": grid.azimuth_min,
-                "azimuth_max": grid.azimuth_max,
+                "azimuth_span": grid.azimuth_span,
                 "elevation_min": grid.elevation_min,
                 "elevation_max": grid.elevation_max,
                 "bin_size": grid.bin_size,
@@ -83,7 +93,7 @@ class WattMapStatusSensor(SensorEntity):
             "last_sample": data.stats.get("last_sample"),
             "bin_size": grid.bin_size,
             "scale": self._runtime.config.scale,
-            "sample_interval": self._runtime.config.sample_interval,
+            "heartbeat": SAMPLE_MIN_SPACING,
             "analysis": data.stats.get("analysis"),
             "last_import": data.stats.get("last_import"),
         }

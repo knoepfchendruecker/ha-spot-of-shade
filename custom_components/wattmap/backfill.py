@@ -44,11 +44,29 @@ STATISTIC_TYPES = {"max", "mean"}
 
 
 class BackfillError(HomeAssistantError):
-    """Raised when an import cannot run."""
+    """Raised when an import cannot run, carrying a translation key."""
+
+    def __init__(self, translation_key: str, **placeholders: str) -> None:
+        super().__init__(translation_key)
+        self.translation_key = translation_key
+        self.placeholders = placeholders
 
 
 def recorder_available(hass: HomeAssistant) -> bool:
     return RECORDER_DOMAIN in hass.config.components
+
+
+def purge_keep_days(hass: HomeAssistant) -> int | None:
+    """How long the recorder keeps raw states, None when it is not loaded."""
+    if not recorder_available(hass):
+        return None
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    keep_days = getattr(get_instance(hass), "keep_days", None)
+    try:
+        return int(keep_days) if keep_days is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def slugify(value: str) -> str:
@@ -75,6 +93,28 @@ def _as_datetime(value: Any) -> datetime | None:
         parsed = dt_util.parse_datetime(value)
         return None if parsed is None else dt_util.as_utc(parsed)
     return None
+
+
+async def _async_raw_states(
+    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+) -> list[Any]:
+    """Query raw states on the recorder's executor (Home Assistant requires it)."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    return await get_instance(hass).async_add_executor_job(
+        _query_raw_states, hass, entity_id, start, end
+    )
+
+
+async def _async_statistics(
+    hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
+) -> list[dict[str, Any]]:
+    """Query statistics on the recorder's executor."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    return await get_instance(hass).async_add_executor_job(
+        _query_statistics, hass, statistic_id, start, end
+    )
 
 
 def _query_raw_states(
@@ -157,6 +197,52 @@ def _chunks(start: datetime, end: datetime) -> Iterator[tuple[datetime, datetime
         cursor = following
 
 
+LTS_SPREAD_STEP = timedelta(minutes=2)
+
+
+def classify(runtime: WattMapRuntime, azimuth: float, elevation: float, watt: float) -> str:
+    """Why a measurement is taken or dropped: ok, outside or limit."""
+    if not runtime.grid.contains(azimuth, elevation):
+        return "outside"
+    if runtime.config.max_power and watt > runtime.config.max_power:
+        return "limit"
+    return "ok"
+
+
+def _merge_hour(
+    runtime: WattMapRuntime,
+    hour_start: datetime,
+    watt: float,
+    *,
+    spread: bool,
+) -> int:
+    """Merge one hourly statistics value, optionally along the hour's arc.
+
+    An hourly value belongs to one unknown moment of that hour; the sun moves up
+    to 15 degrees in azimuth meanwhile.  Writing it into every cell the sun
+    crosses keeps the ridge continuous instead of leaving a dot every fifth
+    cell, at the price of being an estimate.
+    """
+    midpoint = hour_start + timedelta(minutes=30)
+    if not spread:
+        azimuth, elevation = runtime.sun.at(midpoint)
+        if classify(runtime, azimuth, elevation, watt) != "ok":
+            return 0
+        runtime.add_measurement(azimuth, elevation, watt, at=midpoint)
+        return 1
+
+    written = 0
+    moment = hour_start
+    while moment < hour_start + timedelta(hours=1):
+        azimuth, elevation = runtime.sun.at(moment)
+        if classify(runtime, azimuth, elevation, watt) == "ok" and (
+            runtime.add_measurement(azimuth, elevation, watt, at=midpoint)
+        ):
+            written += 1
+        moment += LTS_SPREAD_STEP
+    return written
+
+
 def _hour_bucket(moment: datetime) -> datetime:
     """Start of the UTC hour a point in time belongs to."""
     return moment.replace(minute=0, second=0, microsecond=0)
@@ -209,17 +295,18 @@ async def async_import_history(
     start: datetime,
     end: datetime | None = None,
     include_lts: bool = True,
+    spread_hours: bool = True,
     progress: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Import recorder history and, where missing, long term statistics."""
     hass = runtime.hass
     if not recorder_available(hass):
-        raise BackfillError("recorder is not available")
+        raise BackfillError("recorder_unavailable")
 
     start = dt_util.as_utc(start)
     end = dt_util.as_utc(end or dt_util.utcnow())
     if start >= end:
-        raise BackfillError("start must be before end")
+        raise BackfillError("invalid_range")
 
     sensor = runtime.config.power_sensor
     unit = _unit_of(runtime)
@@ -229,14 +316,14 @@ async def async_import_history(
 
     raw_samples = 0
     lts_samples = 0
+    spread_cells = 0
+    outside = 0
+    over_limit = 0
     lts_hours: set[datetime] = set()
-    rejected = 0
     began = time.monotonic()
 
     for index, (chunk_start, chunk_end) in enumerate(chunks, start=1):
-        rows = await hass.async_add_executor_job(
-            _query_raw_states, hass, sensor, chunk_start, chunk_end
-        )
+        rows = await _async_raw_states(hass, sensor, chunk_start, chunk_end)
         hours_with_raw: set[datetime] = set()
         for row in rows:
             if state_value(row) in UNUSABLE_STATES:
@@ -247,38 +334,53 @@ async def async_import_history(
             watt = _state_watts(row, unit)
             if watt is None:
                 continue
+            azimuth, elevation = runtime.sun.at(stamp)
+            verdict = classify(runtime, azimuth, elevation, watt)
+            if verdict == "outside":
+                outside += 1
+                continue
+            if verdict == "limit":
+                over_limit += 1
+                continue
             hours_with_raw.add(_hour_bucket(stamp))
-            if runtime.add_measurement(*runtime.sun.at(stamp), watt, at=stamp):
+            if runtime.add_measurement(azimuth, elevation, watt, at=stamp):
                 raw_samples += 1
-            else:
-                rejected += 1
 
         # Statistics only fill the hours the recorder no longer holds (a day is
         # usually partly retained at the purge boundary).
         if include_lts and len(hours_with_raw) < _hours_in_chunk(
             chunk_start, chunk_end
         ):
-            statistics = await hass.async_add_executor_job(
-                _query_statistics, hass, sensor, chunk_start, chunk_end
-            )
+            statistics = await _async_statistics(hass, sensor, chunk_start, chunk_end)
             for row in statistics:
                 point = _statistics_point(row)
                 if point is None:
                     continue
                 stamp, value = point
-                if _hour_bucket(stamp) in hours_with_raw:
+                bucket = _hour_bucket(stamp)
+                if bucket in hours_with_raw:
                     continue
                 watt = value * unit
-                if runtime.add_measurement(*runtime.sun.at(stamp), watt, at=stamp):
-                    lts_samples += 1
-                    lts_hours.add(_hour_bucket(stamp))
+                written = _merge_hour(
+                    runtime, bucket, watt, spread=spread_hours
+                )
+                if written:
+                    lts_samples += written
+                    lts_hours.add(bucket)
+                    if spread_hours:
+                        spread_cells += written
                 else:
-                    rejected += 1
+                    outside += 1
 
-        tracker.payload["raw_samples"] = raw_samples
-        tracker.payload["lts_samples"] = lts_samples
-        tracker.payload["rejected"] = rejected
-        tracker.payload["current"] = chunk_end.isoformat()
+        tracker.payload.update(
+            {
+                "raw_samples": raw_samples,
+                "lts_samples": lts_samples,
+                "outside": outside,
+                "limit": over_limit,
+                "current": chunk_end.isoformat(),
+            }
+        )
         tracker.update(processed=index)
         # let the event loop breathe between chunks
         await asyncio.sleep(0)
@@ -291,9 +393,12 @@ async def async_import_history(
             "raw_samples": raw_samples,
             "lts_samples": lts_samples,
             "lts_hours": len(lts_hours),
-            "rejected": rejected,
+            "spread_cells": spread_cells,
+            "outside": outside,
+            "limit": over_limit,
             "chunks": len(chunks),
             "include_lts": include_lts,
+            "spread_hours": spread_hours,
             "duration": round(time.monotonic() - began, 1),
             "finished": dt_util.utcnow().isoformat(),
         }
@@ -311,7 +416,7 @@ async def async_import_csv(
 ) -> dict[str, Any]:
     """Merge a CSV file with azimuth, elevation and watt per line."""
     if not path.exists():
-        raise BackfillError(f"{path} does not exist")
+        raise BackfillError("file_missing", path=str(path))
 
     text = await runtime.hass.async_add_executor_job(
         _read_text, path
@@ -321,17 +426,26 @@ async def async_import_csv(
 
     rows = 0
     accepted = 0
-    rejected = 0
+    outside = 0
+    over_limit = 0
     began = time.monotonic()
     for azimuth, elevation, watt in parse_rows(text):
         rows += 1
-        if runtime.add_measurement(azimuth, elevation, watt):
+        verdict = classify(runtime, azimuth, elevation, watt)
+        if verdict == "outside":
+            outside += 1
+        elif verdict == "limit":
+            over_limit += 1
+        elif runtime.add_measurement(azimuth, elevation, watt):
             accepted += 1
-        else:
-            rejected += 1
         if rows % 2_000 == 0:
             tracker.payload.update(
-                {"csv_rows": rows, "raw_samples": accepted, "rejected": rejected}
+                {
+                    "csv_rows": rows,
+                    "raw_samples": accepted,
+                    "outside": outside,
+                    "limit": over_limit,
+                }
             )
             tracker.update(processed=rows)
             await asyncio.sleep(0)
@@ -342,7 +456,8 @@ async def async_import_csv(
             "file": path.name,
             "csv_rows": rows,
             "raw_samples": accepted,
-            "rejected": rejected,
+            "outside": outside,
+            "limit": over_limit,
             "duration": round(time.monotonic() - began, 1),
             "finished": dt_util.utcnow().isoformat(),
         }
@@ -372,13 +487,6 @@ async def async_export_csv(runtime: WattMapRuntime) -> str:
 # --- helpers -----------------------------------------------------------------
 def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig")
-
-
-async def async_store_upload(
-    hass: HomeAssistant, source: Path, name: str
-) -> Path:
-    """Keep a CSV that is already unpacked so the import can read it later."""
-    return await hass.async_add_executor_job(_copy_upload, hass, source, name)
 
 
 def store_uploaded_file(hass: HomeAssistant, upload_id: str, name: str) -> Path:
@@ -418,9 +526,7 @@ async def async_collect_timestamps(
         return []
     end = dt_util.utcnow()
     start = end - timedelta(days=days)
-    rows = await hass.async_add_executor_job(
-        _query_raw_states, hass, entity_id, start, end
-    )
+    rows = await _async_raw_states(hass, entity_id, start, end)
     stamps = [
         stamp for stamp in (state_timestamp(row) for row in rows) if stamp is not None
     ]

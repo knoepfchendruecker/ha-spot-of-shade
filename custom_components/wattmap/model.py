@@ -15,19 +15,15 @@ from .const import (
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
-    CONF_SAMPLE_INTERVAL,
     CONF_SCALE,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
     DEFAULT_BIN_SIZE,
     DEFAULT_ELEVATION_MIN,
     DEFAULT_MAX_POWER,
-    DEFAULT_SAMPLE_INTERVAL,
     DEFAULT_SCALE,
     ELEVATION_TOP,
-    MAX_SAMPLE_INTERVAL,
     MAX_SCALE,
-    MIN_SAMPLE_INTERVAL,
     MIN_SCALE,
 )
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
@@ -44,7 +40,6 @@ class WattMapConfig:
     longitude: float | None
     grid: Grid
     scale: int
-    sample_interval: int
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WattMapConfig:
@@ -67,13 +62,8 @@ class WattMapConfig:
             latitude=None if latitude is None else float(latitude),
             longitude=None if longitude is None else float(longitude),
             grid=grid,
-            scale=min(MAX_SCALE, max(MIN_SCALE, int(data.get(CONF_SCALE, DEFAULT_SCALE)))),
-            sample_interval=min(
-                MAX_SAMPLE_INTERVAL,
-                max(
-                    MIN_SAMPLE_INTERVAL,
-                    int(data.get(CONF_SAMPLE_INTERVAL, DEFAULT_SAMPLE_INTERVAL)),
-                ),
+            scale=min(
+                MAX_SCALE, max(MIN_SCALE, int(data.get(CONF_SCALE, DEFAULT_SCALE)))
             ),
         )
 
@@ -87,7 +77,6 @@ class WattMapConfig:
             CONF_ELEVATION_MIN: self.grid.elevation_min,
             CONF_BIN_SIZE: self.grid.bin_size,
             CONF_SCALE: self.scale,
-            CONF_SAMPLE_INTERVAL: self.sample_interval,
         }
         if self.latitude is not None and self.longitude is not None:
             data[CONF_LOCATION] = {

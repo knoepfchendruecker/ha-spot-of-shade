@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import math
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -18,6 +20,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     DateSelector,
+    EntityFilterSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     FileSelector,
@@ -27,6 +30,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -34,6 +38,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
+from . import backfill
 from .analysis import async_analyze
 from .backfill import BackfillError, store_uploaded_file
 from .const import (
@@ -50,8 +55,8 @@ from .const import (
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
-    CONF_SAMPLE_INTERVAL,
     CONF_SCALE,
+    CONF_SPREAD_HOURS,
     CONF_START,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
@@ -59,18 +64,18 @@ from .const import (
     DEFAULT_ELEVATION_MIN,
     DEFAULT_INCLUDE_LTS,
     DEFAULT_MAX_POWER,
-    DEFAULT_SAMPLE_INTERVAL,
     DEFAULT_SCALE,
+    DEFAULT_SPREAD_HOURS,
     DOMAIN,
     ELEVATION_MIN_ALLOWED,
     ELEVATION_TOP,
     MAX_POWER_LIMIT,
-    MAX_SAMPLE_INTERVAL,
     MAX_SCALE,
-    MIN_SAMPLE_INTERVAL,
     MIN_SCALE,
+    TARGET_IMAGE_HEIGHT,
+    TARGET_IMAGE_WIDTH,
 )
-from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE
+from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 from .model import WattMapConfig
 from .runtime import WattMapRuntime
 from .sampling import SamplingAnalysis, format_seconds, static_recommendation
@@ -87,9 +92,7 @@ STEP_HISTORY = "history"
 
 CONF_IMPORT_NOW = "import_now"
 DEFAULT_IMPORT_DAYS = 365
-
-BIN_OPTIONS = [str(size) for size in range(MIN_BIN_SIZE, MAX_BIN_SIZE + 1)]
-SCALE_OPTIONS = [str(scale) for scale in range(MIN_SCALE, MAX_SCALE + 1)]
+LEGACY_KEYS = ("sample_interval",)
 
 
 def _as_int(value: Any, default: int) -> int:
@@ -114,30 +117,49 @@ def _iso_date(value: Any) -> str | None:
     return text or None
 
 
-def _select_bin(default: int) -> SelectSelector:
-    return SelectSelector(
-        SelectSelectorConfig(
-            options=BIN_OPTIONS,
-            mode=SelectSelectorMode.LIST,
-            translation_key="bin_size",
-            multiple=False,
-            custom_value=False,
-            sort=False,
-        )
-    )
+def recommended_scale(columns: int, rows: int) -> int:
+    """Smallest factor that reaches the target width or height."""
+    width = math.ceil(TARGET_IMAGE_WIDTH / columns) if columns else MAX_SCALE
+    height = math.ceil(TARGET_IMAGE_HEIGHT / rows) if rows else MAX_SCALE
+    return min(MAX_SCALE, max(MIN_SCALE, min(width, height)))
 
 
-def _select_scale(default: int) -> SelectSelector:
-    return SelectSelector(
-        SelectSelectorConfig(
-            options=SCALE_OPTIONS,
-            mode=SelectSelectorMode.LIST,
-            translation_key="scale",
-            multiple=False,
-            custom_value=False,
-            sort=False,
+def _bin_options(grid: Grid) -> list[SelectOptionDict]:
+    """One option per bin size, labelled with the pixel size it produces."""
+    options: list[SelectOptionDict] = []
+    for size in range(MIN_BIN_SIZE, MAX_BIN_SIZE + 1):
+        candidate = replace(grid, bin_size=size)
+        options.append(
+            {
+                "value": str(size),
+                "label": f"{size}° – {candidate.columns}×{candidate.rows} px",
+            }
         )
-    )
+    return options
+
+
+def _scale_options(columns: int, rows: int) -> list[SelectOptionDict]:
+    """One option per scaling factor, labelled with the resulting size."""
+    return [
+        {
+            "value": str(factor),
+            "label": f"{factor}x – {columns * factor}×{rows * factor} px",
+        }
+        for factor in range(MIN_SCALE, MAX_SCALE + 1)
+    ]
+
+
+def _retention_placeholders(hass: Any) -> dict[str, str]:
+    """The configured recorder retention as days and as a date."""
+    days = backfill.purge_keep_days(hass)
+    if days is None:
+        return {"retention_days": "-", "retention_date": "-"}
+    return {
+        "retention_days": str(days),
+        "retention_date": (
+            dt_util.now().date() - timedelta(days=days)
+        ).isoformat(),
+    }
 
 
 class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -162,19 +184,13 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             base = {
                 key: value
                 for key, value in self._get_reconfigure_entry().data.items()
-                if key != CONF_INITIAL_IMPORT
+                if key != CONF_INITIAL_IMPORT and key not in LEGACY_KEYS
             }
         base.update(self._collected)
         return base
 
     def _partial_config(self) -> WattMapConfig:
-        return WattMapConfig.from_dict(
-            {
-                CONF_NAME: "analysis",
-                CONF_POWER_SENSOR: self._merged()[CONF_POWER_SENSOR],
-                **self._merged(),
-            }
-        )
+        return WattMapConfig.from_dict(self._merged())
 
     def _default_name(self, sensor: str) -> str:
         state = self.hass.states.get(sensor)
@@ -195,11 +211,27 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             self._analysis = None
         return self._analysis
 
+    def _recommended_bin_size(
+        self, defaults: dict[str, Any], analysis: SamplingAnalysis | None
+    ) -> int:
+        if defaults.get(CONF_BIN_SIZE) is not None:
+            return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
+        if analysis is not None and analysis.recommendation is not None:
+            return analysis.recommendation
+        if analysis is not None and analysis.median_interval:
+            return static_recommendation(analysis.median_interval)
+        return DEFAULT_BIN_SIZE
+
+    def _grid_for(self, defaults: dict[str, Any], bin_size: int) -> Grid:
+        return WattMapConfig.from_dict(
+            {**defaults, **self._collected, CONF_BIN_SIZE: bin_size}
+        ).grid
+
     def _async_finish(self) -> ConfigFlowResult:
         data = {
             key: value
             for key, value in self._merged().items()
-            if key != CONF_INITIAL_IMPORT
+            if key != CONF_INITIAL_IMPORT and key not in LEGACY_KEYS
         }
         if self._pending_import is not None:
             data[CONF_INITIAL_IMPORT] = self._pending_import
@@ -249,7 +281,19 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_POWER_SENSOR,
                         default=defaults.get(CONF_POWER_SENSOR, vol.UNDEFINED),
                     ): EntitySelector(
-                        EntitySelectorConfig(domain="sensor", multiple=False)
+                        EntitySelectorConfig(
+                            domain="sensor",
+                            multiple=False,
+                            filter=[
+                                EntityFilterSelectorConfig(
+                                    domain="sensor", device_class="power"
+                                ),
+                                EntityFilterSelectorConfig(
+                                    domain="sensor",
+                                    unit_of_measurement=["W", "kW"],
+                                ),
+                            ],
+                        )
                     ),
                     vol.Optional(
                         CONF_MAX_POWER,
@@ -374,50 +418,20 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    def _recommended_bin_size(
-        self, defaults: dict[str, Any], analysis: SamplingAnalysis | None
-    ) -> int:
-        if defaults.get(CONF_BIN_SIZE) is not None:
-            return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
-        if analysis is not None and analysis.recommendation is not None:
-            return analysis.recommendation
-        if analysis is not None and analysis.median_interval:
-            return static_recommendation(analysis.median_interval)
-        return DEFAULT_BIN_SIZE
-
     # -- step 4: measurement cadence ------------------------------------------
     async def async_step_cadence(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Pure information: what the sensor's cadence means for the grid."""
         defaults = self._merged()
         analysis = await self._async_load_analysis()
         if user_input is not None:
-            self._collected[CONF_SAMPLE_INTERVAL] = _as_int(
-                user_input.get(CONF_SAMPLE_INTERVAL), DEFAULT_SAMPLE_INTERVAL
-            )
             return await self.async_step_resolution()
 
         recommended = self._recommended_bin_size(defaults, analysis)
         return self.async_show_form(
             step_id=STEP_CADENCE,
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(
-                        CONF_SAMPLE_INTERVAL,
-                        default=defaults.get(
-                            CONF_SAMPLE_INTERVAL, DEFAULT_SAMPLE_INTERVAL
-                        ),
-                    ): NumberSelector(
-                        NumberSelectorConfig(
-                            min=MIN_SAMPLE_INTERVAL,
-                            max=MAX_SAMPLE_INTERVAL,
-                            step=10,
-                            unit_of_measurement="s",
-                            mode=NumberSelectorMode.BOX,
-                        )
-                    ),
-                }
-            ),
+            data_schema=vol.Schema({}),
             description_placeholders={
                 "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
                 "days": str(ANALYSIS_DAYS),
@@ -427,12 +441,12 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 "jump": (
                     "-"
                     if analysis is None or analysis.azimuth_jump_p95 is None
-                    else f"{analysis.azimuth_jump_p95:.2f}°"
+                    else f"{analysis.azimuth_jump_p95:.1f}"
                 ),
                 "jumpmax": (
                     "-"
                     if analysis is None or analysis.azimuth_jump_max is None
-                    else f"{analysis.azimuth_jump_max:.2f}°"
+                    else f"{analysis.azimuth_jump_max:.1f}"
                 ),
                 "recommendation": f"{recommended}°",
             },
@@ -456,37 +470,40 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_history()
 
         recommended = self._recommended_bin_size(defaults, analysis)
-        grid = WattMapConfig.from_dict(
-            {**defaults, **self._collected, CONF_BIN_SIZE: recommended}
-        ).grid
-        coverage = None if analysis is None else analysis.coverage_at(recommended)
+        grid = self._grid_for(defaults, recommended)
+        scale = defaults.get(CONF_SCALE)
+        if scale is None:
+            scale = recommended_scale(grid.columns, grid.rows)
+        scale = min(MAX_SCALE, max(MIN_SCALE, _as_int(scale, DEFAULT_SCALE)))
         return self.async_show_form(
             step_id=STEP_RESOLUTION,
             data_schema=vol.Schema(
                 {
                     vol.Optional(
                         CONF_BIN_SIZE, default=str(recommended)
-                    ): _select_bin(recommended),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=_bin_options(grid),
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                     vol.Optional(
-                        CONF_SCALE,
-                        default=str(
-                            _as_int(defaults.get(CONF_SCALE), DEFAULT_SCALE)
-                        ),
-                    ): _select_scale(_as_int(defaults.get(CONF_SCALE), DEFAULT_SCALE)),
+                        CONF_SCALE, default=str(scale)
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=_scale_options(grid.columns, grid.rows),
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                 }
             ),
             description_placeholders={
                 "recommendation": f"{recommended}°",
-                "coverage": "-" if coverage is None else f"{coverage * 100:.0f} %",
                 "size": f"{grid.columns}×{grid.rows}",
-                "hint": (
-                    "1° bei Meldungen im Minutentakt, 2–3° bei 5-Minuten-Werten, "
-                    "4–5° bei noch trägeren Sensoren"
-                ),
             },
         )
 
-    # -- step 5: initial import ----------------------------------------------
+    # -- step 6: initial import ----------------------------------------------
     async def async_step_history(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -497,6 +514,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_START: start,
                     CONF_INCLUDE_LTS: bool(
                         user_input.get(CONF_INCLUDE_LTS, DEFAULT_INCLUDE_LTS)
+                    ),
+                    CONF_SPREAD_HOURS: bool(
+                        user_input.get(CONF_SPREAD_HOURS, DEFAULT_SPREAD_HOURS)
                     ),
                 }
             return self._async_finish()
@@ -509,13 +529,12 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Optional(
                         CONF_INCLUDE_LTS, default=DEFAULT_INCLUDE_LTS
                     ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                    ): BooleanSelector(),
                 }
             ),
-            description_placeholders={
-                "retention": "Die Rohhistorie reicht nur bis zur Recorder-Aufbewahrung "
-                "(purge_keep_days); älteres kommt aus den Stundenstatistiken "
-                "oder per CSV-Import."
-            },
+            description_placeholders=_retention_placeholders(self.hass),
         )
 
     # -- reconfigure ----------------------------------------------------------
@@ -524,7 +543,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         entry = self._get_reconfigure_entry()
         self._collected = {
-            key: value for key, value in entry.data.items() if key != CONF_INITIAL_IMPORT
+            key: value
+            for key, value in entry.data.items()
+            if key != CONF_INITIAL_IMPORT and key not in LEGACY_KEYS
         }
         return await self.async_step_user()
 
@@ -562,7 +583,7 @@ class WattMapOptionsFlow(OptionsFlow):
     def _runtime(self) -> WattMapRuntime:
         runtime = self._loaded_runtime
         if runtime is None:  # pragma: no cover - guarded by async_step_init
-            raise BackfillError("entry not loaded")
+            raise BackfillError("entry_not_loaded")
         return runtime
 
     async def async_step_import_history(
@@ -579,12 +600,17 @@ class WattMapOptionsFlow(OptionsFlow):
                     include_lts=bool(
                         user_input.get(CONF_INCLUDE_LTS, DEFAULT_INCLUDE_LTS)
                     ),
+                    spread_hours=bool(
+                        user_input.get(CONF_SPREAD_HOURS, DEFAULT_SPREAD_HOURS)
+                    ),
                 )
             except BackfillError as err:
-                errors["base"] = "import_running" if "already" in str(err) else "no_recorder"
+                errors["base"] = err.translation_key
             else:
                 return self.async_abort(reason="import_started")
         last = self._runtime.data.stats.get("last_import") or {}
+        placeholders = _retention_placeholders(self.hass)
+        placeholders["last"] = str(last.get("finished") or "-")
         return self.async_show_form(
             step_id="import_history",
             data_schema=vol.Schema(
@@ -593,14 +619,13 @@ class WattMapOptionsFlow(OptionsFlow):
                     vol.Optional(
                         CONF_INCLUDE_LTS, default=DEFAULT_INCLUDE_LTS
                     ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                    ): BooleanSelector(),
                 }
             ),
             errors=errors,
-            description_placeholders={
-                "last": str(last.get("finished") or "-"),
-                "retention": "Rohdaten nur innerhalb der Recorder-Aufbewahrung, "
-                "ältere Zeiträume aus den Stundenstatistiken.",
-            },
+            description_placeholders=placeholders,
         )
 
     async def async_step_import_csv(
@@ -618,9 +643,7 @@ class WattMapOptionsFlow(OptionsFlow):
                 )
                 self._runtime.start_import_csv(stored)
             except BackfillError as err:
-                errors["base"] = (
-                    "import_running" if "already" in str(err) else "csv_failed"
-                )
+                errors["base"] = err.translation_key
             except (OSError, ValueError):
                 _LOGGER.exception("Reading the uploaded CSV failed")
                 errors["base"] = "csv_failed"
@@ -636,23 +659,23 @@ class WattMapOptionsFlow(OptionsFlow):
                 }
             ),
             errors=errors,
-            description_placeholders={
-                "format": "je Zeile Azimut, Elevation, Watt – optional mit "
-                "Zeitstempel davor; Kopfzeile erlaubt"
-            },
         )
 
     async def async_step_export_csv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         try:
-            target = await self._runtime.async_export_csv()
+            path, url = await self._runtime.async_export_csv()
         except OSError as err:
             return self.async_abort(
                 reason="export_failed", description_placeholders={"error": str(err)}
             )
         return self.async_abort(
-            reason="csv_exported", description_placeholders={"path": target}
+            reason="csv_exported",
+            description_placeholders={
+                "path": path,
+                "download": f"[CSV]({url})",
+            },
         )
 
     async def async_step_reset(

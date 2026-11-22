@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -19,11 +20,12 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import backfill
+from . import backfill, messages
 from .const import (
     DOMAIN,
     ISSUE_SENSOR_MISSING,
     ISSUE_SENSOR_STALE,
+    SAMPLE_MIN_SPACING,
     STALE_AFTER_HOURS,
 )
 from .data import WattMapData
@@ -55,6 +57,9 @@ class WattMapRuntime:
         self._unsubscribers: list[CALLBACK_TYPE] = []
         self._issues: set[str] = set()
         self._last_stamp: datetime | None = None
+        self._last_sample_at: datetime | None = None
+        self._download_token: str | None = None
+        self._download_expires: datetime | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -68,7 +73,7 @@ class WattMapRuntime:
             async_track_time_interval(
                 self.hass,
                 self._async_interval,
-                timedelta(seconds=self.config.sample_interval),
+                timedelta(seconds=SAMPLE_MIN_SPACING),
             )
         )
         self._check_issues()
@@ -127,16 +132,30 @@ class WattMapRuntime:
         if stamp == self._last_stamp:
             # no new measurement since the last sample
             return
+        moment = dt_util.utcnow()
+        if (
+            self._last_sample_at is not None
+            and moment - self._last_sample_at
+            < timedelta(seconds=SAMPLE_MIN_SPACING)
+        ):
+            # faster than the sun can cross a cell: skip, the next sample of the
+            # same cell would only increment its counter
+            return
         watt = power_to_watts(state)
         if watt is None:
             return
         self._last_stamp = stamp
         if self.config.max_power and watt > self.config.max_power:
             return
-        moment = dt_util.utcnow()
         azimuth, elevation = self.sun.at(moment)
         if self.data.add_sample(azimuth, elevation, watt, at=moment):
+            self._last_sample_at = moment
             self.async_notify()
+
+    @property
+    def grid(self):
+        """The grid the heatmap currently uses."""
+        return self.data.heatmap.grid
 
     def add_measurement(
         self,
@@ -213,9 +232,10 @@ class WattMapRuntime:
         start: datetime,
         end: datetime | None = None,
         include_lts: bool = True,
+        spread_hours: bool = True,
     ) -> None:
         if self.import_running:
-            raise backfill.BackfillError("another import is already running")
+            raise backfill.BackfillError("already_running")
         self.progress = {"phase": "queued", "source": "history"}
         self.async_notify()
         self.import_task = self.entry.async_create_background_task(
@@ -226,6 +246,7 @@ class WattMapRuntime:
                     start=start,
                     end=end,
                     include_lts=include_lts,
+                    spread_hours=spread_hours,
                     progress=self._async_progress,
                 )
             ),
@@ -234,7 +255,7 @@ class WattMapRuntime:
 
     def start_import_csv(self, path: Path) -> None:
         if self.import_running:
-            raise backfill.BackfillError("another import is already running")
+            raise backfill.BackfillError("already_running")
         self.progress = {"phase": "queued", "source": "csv"}
         self.async_notify()
         self.import_task = self.entry.async_create_background_task(
@@ -260,12 +281,14 @@ class WattMapRuntime:
             raise
         except Exception as err:  # noqa: BLE001 - reported to the user
             _LOGGER.exception("WattMap import failed")
-            self.progress = {"phase": "failed", "error": str(err)}
+            key = getattr(err, "translation_key", None) or "unknown_error"
+            self.progress = {"phase": "failed", "error": key}
             self.async_notify()
             await self._async_flush_partial()
             self._async_notify_user(
-                "WattMap-Import fehlgeschlagen",
-                f"{self.config.name}: {err}",
+                "import_failed",
+                name=self.config.name,
+                error=messages.exception(self.hass, key),
             )
         else:
             result = dict(self.data.stats.get("last_import") or {})
@@ -273,8 +296,19 @@ class WattMapRuntime:
             await self._async_flush_partial()
             self.async_notify()
             self._async_notify_user(
-                "WattMap-Import abgeschlossen",
-                self._describe_import(result),
+                "import_finished_history"
+                if result.get("kind") == "history"
+                else "import_finished_csv",
+                name=self.config.name,
+                raw=result.get("raw_samples", 0),
+                lts=result.get("lts_samples", 0),
+                lts_hours=result.get("lts_hours", 0),
+                spread=result.get("spread_cells", 0),
+                rows=result.get("csv_rows", 0),
+                outside=result.get("outside", 0),
+                limit=result.get("limit", 0),
+                duration=result.get("duration", 0),
+                download=f"[CSV]({self.issue_download_url()})",
             )
             await self._async_refresh_analysis()
 
@@ -285,38 +319,50 @@ class WattMapRuntime:
         except Exception:  # noqa: BLE001 - a failed save must not mask the import
             _LOGGER.exception("Could not save the WattMap data")
 
-    def _describe_import(self, result: dict[str, Any]) -> str:
-        parts = [f"{self.config.name}:"]
-        if result.get("kind") == "csv":
-            parts.append(f"{result.get('csv_rows', 0)} CSV-Zeilen,")
-            parts.append(f"{result.get('raw_samples', 0)} übernommen")
-        else:
-            parts.append(f"{result.get('raw_samples', 0)} Rohwerte,")
-            parts.append(
-                f"{result.get('lts_samples', 0)} Stundenstatistiken"
-                f" ({result.get('lts_hours', 0)} Stunden ohne Rohdaten),"
-            )
-        if result.get("rejected"):
-            parts.append(f"{result['rejected']} verworfen (Grenzen/Maximum).")
-        parts.append(f"Dauer {result.get('duration', 0)} s.")
-        return " ".join(parts)
-
     @callback
-    def _async_notify_user(self, title: str, message: str) -> None:
+    def _async_notify_user(self, key: str, **placeholders: Any) -> None:
+        """Show a notification in the language of the instance."""
         from homeassistant.components import persistent_notification  # noqa: PLC0415
 
         try:
             persistent_notification.async_create(
                 self.hass,
-                message,
-                title=title,
+                messages.message(self.hass, key, **placeholders),
+                title=messages.title(self.hass, key),
                 notification_id=f"{DOMAIN}_{self.entry.entry_id}",
             )
         except Exception:  # noqa: BLE001 - a notification must never fail the import
             _LOGGER.debug("Could not create the WattMap notification", exc_info=True)
 
-    async def async_export_csv(self) -> str:
-        return await backfill.async_export_csv(self)
+    async def async_export_csv(self) -> tuple[str, str]:
+        """Write the CSV and return (path, short-lived download url)."""
+        path = await backfill.async_export_csv(self)
+        return path, self.issue_download_url()
+
+    def csv_payload(self) -> tuple[bytes, str]:
+        """CSV bytes and a file name for the download view."""
+        from .csvimport import encode_rows  # noqa: PLC0415
+
+        content = encode_rows(self.data.heatmap.export_rows())
+        stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
+        name = f"{backfill.slugify(self.config.name)}-{stamp}.csv"
+        return content.encode("utf-8"), name
+
+    def issue_download_url(self) -> str:
+        """Create a ten minute token for the CSV download view."""
+        self._download_token = secrets.token_hex(16)
+        self._download_expires = dt_util.utcnow() + timedelta(minutes=10)
+        return (
+            f"/api/{DOMAIN}/export/{self.entry.entry_id}"
+            f"?token={self._download_token}"
+        )
+
+    def download_allowed(self, token: str | None) -> bool:
+        if not token or not self._download_token or self._download_expires is None:
+            return False
+        if dt_util.utcnow() > self._download_expires:
+            return False
+        return secrets.compare_digest(token, self._download_token)
 
     def reset(self) -> bool:
         changed = self.data.reset()

@@ -52,7 +52,8 @@ restart Home Assistant.
 
 *Settings → Devices & services → Add integration → WattMap*, six steps:
 
-1. **PV system** — name, the power sensor (W or kW) and an optional upper limit.
+1. **PV system** — name, the power sensor and an optional upper limit. The
+   picker only offers power sensors (device class `power`, or a unit of W/kW).
    Measurements above the limit are discarded; `0` means no limit.
 2. **Sun position** — leave empty to use Home Assistant's home coordinates.
    Set a location only if the panels stand somewhere else; azimuth and elevation
@@ -60,25 +61,30 @@ restart Home Assistant.
 3. **Bounds** — azimuth from/to (a maximum below the minimum wraps over north,
    e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
    horizon the image should reach (default `-5°`). The top is always `90°`.
-4. **Measurement cadence** — WattMap reads the last two days of the sensor's
-   history from the recorder and reports its median update interval and how far
-   the sun travels in azimuth and elevation between two values. That distance is
-   what the grid has to absorb, so the resulting recommendation is shown here.
-   The step also sets the sampling interval, i.e. how often the sensor is read on
-   top of its own updates (default 60 s).
-5. **Resolution** — the grid width (1° to 5°, the recommendation is preselected)
-   and the image scaling (1x to 5x), together with the resulting pixel size and
-   the share of the sun's path that grid receives.
+4. **Measurement cadence** — pure information: WattMap reads the last two days
+   of the sensor's history from the recorder and reports its median update
+   interval and how far the sun travels between two values. That distance is what
+   the grid has to absorb, so the step names the grid it implies.
+5. **Resolution** — the grid width (1° to 5°) and the image scaling (1x to 10x).
+   Every option is labelled with the pixel size it produces; the grid
+   recommendation from step 4 is preselected, and so is the smallest scaling
+   factor that reaches 500 px width or 250 px height.
 6. **Import history** — optionally read the existing measurements once, starting
-   at a date one year back. Can be skipped and repeated later.
+   at a date one year back. The step shows how far the recorder actually reaches.
+   Can be skipped and repeated later from the entry's options.
 
 Later changes go through *Configure* on the entry (the grid is remapped: cells
 outside the new bounds are dropped, everything else is kept). *Configure → the
-entry's settings menu* holds the actions: import recorder history, import a CSV,
-export a CSV, reset the data.
+entry's settings menu* holds the actions: import recorder history, import a CSV
+(browser upload), export a CSV and reset the data. The export writes the file to
+`/config/wattmap/exports/` and offers a ten-minute download link, so no file
+editor is needed to get the data out.
 
 ## How a value is placed
 
+* Each new value of the sensor is recorded at the sun position of that moment,
+  at most once per minute — faster values would land in the same cell and only
+  inflate its counter.
 * Azimuth and elevation are rounded to whole degrees and then binned; azimuth
   `360°` is `0°`. Only positions inside the configured bounds are accepted.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
@@ -106,10 +112,18 @@ That is the same calculation the `sun` integration uses, but without its
 | CSV | whatever you provide | as exact as the file |
 
 Per one-day window the import prefers the raw states and falls back to the
-hourly statistics when the recorder no longer holds them. Both are merged with
-"maximum wins", so an import can be repeated without changing the result. The
-status sensor and the notification say how many samples came from which source.
-Long term statistics exist only for sensors with a `state_class`.
+hourly statistics for exactly the hours the recorder no longer holds. Both are
+merged with "maximum wins", so an import can be repeated without changing the
+result. The notification reports how many values came from which source, how many
+were skipped because the sun was below the lower bound, and how many exceeded the
+configured maximum. Long term statistics exist only for sensors with a
+`state_class`.
+
+An hourly value belongs to one unknown moment of its hour, while the sun moves up
+to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
+the value is written into every cell the sun crossed during that hour, which keeps
+the ridge continuous instead of leaving one dot every fifth cell at a 3° grid.
+That is an estimate and can be turned off per import.
 
 ### CSV format
 
@@ -143,7 +157,7 @@ data:
   entry_id: 01JABCDEF...
   path: wattmap/imports/pv-2026.csv
 
-# write the current heatmap as CSV, returns {"path": ...}
+# write the current heatmap as CSV, returns {"path": ..., "url": ...}
 action: wattmap.export_csv
 data:
   entry_id: 01JABCDEF...
@@ -161,7 +175,7 @@ data:
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | number of filled cells; attributes carry the grid, the last sample, the cadence analysis and the last import |
+| `sensor.<name>_status` | `recording`, `importing`, `empty` or `sensor_missing`; attributes carry the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
 
 ## Notes and limits
 
@@ -173,6 +187,9 @@ data:
 * A sensor that publishes only every five minutes cannot fill one-degree bins
   near the horizon, where the azimuth changes fast. The cadence analysis in step
   4 measures exactly that.
+* The scaling factor only changes the rendered PNG, never the stored grid. It
+  keeps the image sharp when the card is wider than the native pixel count;
+  1x is fine for a small tile.
 * Recorder retention applies to the raw part of an import. If you want a year of
   history, either raise `purge_keep_days`, use the long term statistics or
   import a CSV.
