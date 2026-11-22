@@ -100,3 +100,12 @@ def test_codec_rejects_wrong_size() -> None:
     payload = encode([1, 2, 3], [1, 1, 1])
     with pytest.raises(ValueError):
         decode(payload, 4)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    ["", "not base64 !!", "AAAA", "eJxjZgYAAAEAAQ=="],
+)
+def test_codec_reports_corruption_as_value_error(payload: str) -> None:
+    with pytest.raises(ValueError):
+        decode(payload, 4)

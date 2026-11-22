@@ -15,7 +15,8 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
 
 * one config entry per PV system (east and west roof on one house = two entries)
 * configured entirely in the UI, including an optional history import
-* no external dependencies: the PNG is written by the integration itself
+* no third-party dependencies of its own: the PNG is written with the standard
+  library, and the sun position uses `astral`, which ships with Home Assistant
 * German and English UI
 
 ## What it looks like

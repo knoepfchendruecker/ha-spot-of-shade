@@ -181,5 +181,60 @@
       "title": "Keine Messwerte für {name}",
       "description": "Der Sensor {entity} liefert seit mehr als {hours} Stunden keinen neuen Wert. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
     }
+  },
+  "services": {
+    "import_history": {
+      "name": "Historie importieren",
+      "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Stundenstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz",
+          "description": "ID des WattMap-Eintrags (eine Instanz je PV-System)."
+        },
+        "start": {
+          "name": "Startzeitpunkt",
+          "description": "Erster Tag des Imports."
+        },
+        "include_lts": {
+          "name": "Langzeitstatistiken nutzen",
+          "description": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber, ein Wert je Stunde)."
+        }
+      }
+    },
+    "import_csv": {
+      "name": "CSV importieren",
+      "description": "CSV-Datei mit Azimut, Elevation und Watt je Zeile einlesen und per Maximum zusammenführen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        },
+        "path": {
+          "name": "Datei",
+          "description": "Pfad relativ zum HA-Konfigurationsverzeichnis, z. B. wattmap/imports/daten.csv"
+        }
+      }
+    },
+    "export_csv": {
+      "name": "CSV exportieren",
+      "description": "Aktuelle Heatmap als CSV nach /config/wattmap/exports/ schreiben.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        }
+      }
+    },
+    "reset": {
+      "name": "Daten zurücksetzen",
+      "description": "Alle Messwerte dieser Instanz löschen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        },
+        "confirm": {
+          "name": "Wirklich löschen",
+          "description": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      }
+    }
   }
 }

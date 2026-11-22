@@ -50,9 +50,11 @@ class WattMapHeatmapImage(ImageEntity):
         self._attr_unique_id = f"{runtime.entry.entry_id}_heatmap"
         self._attr_device_info = _device_info(runtime)
         self._cached: tuple[int, int, bytes] | None = None
+        self._last_version = -1
         self._unsub: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
+        self._last_version = self._runtime.data.version
         self._attr_image_last_updated = dt_util.utcnow()
         self._unsub = self._runtime.add_listener(self._async_refresh)
 
@@ -63,9 +65,17 @@ class WattMapHeatmapImage(ImageEntity):
 
     @callback
     def _async_refresh(self) -> None:
-        self._attr_image_last_updated = dt_util.utcnow()
-        self.async_update_token()
-        self._cached = None
+        """Only touch the image when its pixels changed.
+
+        Progress notifications (an import reporting its chunks) must not rotate
+        the token and throw the browser cache away.
+        """
+        version = self._runtime.data.version
+        if version != self._last_version:
+            self._last_version = version
+            self._attr_image_last_updated = dt_util.utcnow()
+            self.async_update_token()
+            self._cached = None
         self.async_write_ha_state()
 
     async def async_image(self) -> bytes | None:

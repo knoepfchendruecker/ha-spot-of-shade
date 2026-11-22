@@ -7,7 +7,6 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntry,
@@ -36,7 +35,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from .analysis import async_analyze
-from .backfill import BackfillError, async_store_upload
+from .backfill import BackfillError, store_uploaded_file
 from .const import (
     ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
@@ -209,9 +208,12 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.debug("Rejecting invalid WattMap data %s: %s", data, err)
             return self.async_abort(reason="invalid_config")
         if self._reconfiguring:
-            return self.async_update_reload_and_abort(
-                self._get_reconfigure_entry(), data=data
-            )
+            entry = self._get_reconfigure_entry()
+            # Write the data and let the update listener schedule the reload:
+            # Home Assistant 2026.12 drops reloads scheduled by the flow itself
+            # when an update listener is registered.
+            self.hass.config_entries.async_update_entry(entry, data=data)
+            return self.async_abort(reason="reconfigure_successful")
         return self.async_create_entry(title=config.name, data=data)
 
     # -- step 1: sensor -------------------------------------------------------
@@ -591,13 +593,17 @@ class WattMapOptionsFlow(OptionsFlow):
         if user_input is not None:
             upload_id = user_input.get(CONF_FILE)
             try:
-                with process_uploaded_file(self.hass, upload_id) as source:
-                    stored = await async_store_upload(
-                        self.hass, source, self.config_entry.title
-                    )
+                stored = await self.hass.async_add_executor_job(
+                    store_uploaded_file,
+                    self.hass,
+                    upload_id,
+                    self.config_entry.title,
+                )
                 self._runtime.start_import_csv(stored)
             except BackfillError as err:
-                errors["base"] = "import_running" if "already" in str(err) else "csv_failed"
+                errors["base"] = (
+                    "import_running" if "already" in str(err) else "csv_failed"
+                )
             except (OSError, ValueError):
                 _LOGGER.exception("Reading the uploaded CSV failed")
                 errors["base"] = "csv_failed"

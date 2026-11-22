@@ -181,5 +181,60 @@
       "title": "No measurements for {name}",
       "description": "The sensor {entity} has not delivered a new value for more than {hours} hours. WattMap {name} keeps the last state; check the sensor."
     }
+  },
+  "services": {
+    "import_history": {
+      "name": "Import history",
+      "description": "Reads recorder states, and hourly statistics where they have been purged, from a start date and merges them by maximum.",
+      "fields": {
+        "entry_id": {
+          "name": "Entry",
+          "description": "ID of the WattMap config entry (one per PV system)."
+        },
+        "start": {
+          "name": "Start date",
+          "description": "First day of the import."
+        },
+        "include_lts": {
+          "name": "Use long term statistics",
+          "description": "Fill periods without raw data from the hourly statistics (coarser, one hour per value)."
+        }
+      }
+    },
+    "import_csv": {
+      "name": "Import CSV",
+      "description": "Merges a CSV file with azimuth, elevation and watt per line by maximum.",
+      "fields": {
+        "entry_id": {
+          "name": "Entry"
+        },
+        "path": {
+          "name": "File",
+          "description": "Path relative to the Home Assistant config directory, e.g. wattmap/imports/data.csv"
+        }
+      }
+    },
+    "export_csv": {
+      "name": "Export CSV",
+      "description": "Writes the current heatmap to /config/wattmap/exports/.",
+      "fields": {
+        "entry_id": {
+          "name": "Entry"
+        }
+      }
+    },
+    "reset": {
+      "name": "Reset data",
+      "description": "Deletes every measurement of this entry.",
+      "fields": {
+        "entry_id": {
+          "name": "Entry"
+        },
+        "confirm": {
+          "name": "Really delete",
+          "description": "Must be enabled, otherwise nothing happens."
+        }
+      }
+    }
   }
 }

@@ -60,3 +60,26 @@ def test_export_round_trip() -> None:
     text = encode_rows(rows)
     assert text.splitlines()[0] == "azimuth,elevation,watt,count"
     assert list(parse_rows(text)) == [(180.5, 30.5, 420.0), (181.5, 31.5, 410.0)]
+
+
+def test_headerless_semicolon_with_decimal_commas() -> None:
+    """The commas are decimal separators, the semicolon is the delimiter."""
+    assert list(parse_rows("180,5;30,25;420,5\n181,5;31,25;410,5\n")) == [
+        (180.5, 30.25, 420.5),
+        (181.5, 31.25, 410.5),
+    ]
+
+
+def test_header_with_decimal_commas_only_in_data() -> None:
+    text = "Azimut;Elevation;Watt\n180,5;30,25;420,5\n"
+    assert list(parse_rows(text)) == [(180.5, 30.25, 420.5)]
+
+
+def test_quoted_decimal_comma_with_comma_delimiter() -> None:
+    text = '"180,5","30,25","420,5"\n'
+    assert list(parse_rows(text)) == [(180.5, 30.25, 420.5)]
+
+
+def test_timestamp_and_decimal_comma_with_semicolon() -> None:
+    text = "2026-06-21T12:00:00+02:00;180,5;30,25;420,5\n"
+    assert list(parse_rows(text)) == [(180.5, 30.25, 420.5)]

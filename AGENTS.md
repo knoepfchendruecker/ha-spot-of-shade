@@ -49,6 +49,13 @@ liefert Config + Zähler ohne Pixelmatrix.
   mitnehmen, Zähler addieren, alles außerhalb der neuen Grenzen fällt weg.
 - Bild nur bei echter Datenänderung neu bauen: `async_update_token()` rotiert die
   URL, sonst zeigt das Frontend das alte Bild (die `ImageEntity` cached sonst).
+  Der Listener der Image-Entity vergleicht dafür `data.version`, damit
+  Fortschrittsmeldungen eines Imports nicht den Browser-Cache verwerfen.
+- `requirements: []` im Manifest ist Absicht: `astral` ist Core-Abhängigkeit,
+  eine eigene Pin würde Home Assistant beim Setup eine womöglich abweichende
+  Version nachinstallieren lassen.
+- Messzeitpunkte gehören in `add_sample(..., at=...)`: nur so bleibt
+  `last_sample` ehrlich (ein Alt-Import darf keinen toten Sensor verdecken).
 
 ## HA-Mechanik, die man sonst vergisst
 
@@ -62,6 +69,16 @@ liefert Config + Zähler ohne Pixelmatrix.
   Bucket-Mitte gelegt (±7,5° Azimut Unschärfe) und als solcher gezählt.
 - Sampler dedupliziert über `state.last_updated`: bei Wert-Plateaus entsteht kein
   neuer Messpunkt (Maximum-Binning gewinnt dort nichts).
+- Update-Listener sind seit HA 2026.10 **Coroutinen**: HA hängt den Rückgabewert
+  in `async_create_task`. Ein `@callback`-Listener mit `return None` wirft
+  `TypeError: a coroutine was expected`.
+- Reconfigure-Flows dürfen seit 2026.12 keinen eigenen Reload mehr planen, wenn
+  die Integration einen Update-Listener hat: Daten schreiben, Listener reladen
+  lassen (`async_update_entry` + `async_abort("reconfigure_successful")`).
+- `process_uploaded_file` muss samt `with`-Block im Executor laufen, sonst
+  löscht HA die Upload-Datei im Event-Loop.
+- LTS füllt nur Stunden ohne Rohdaten: `elif` über den ganzen Tages-Chunk wäre
+  falsch, weil am Purge-Rand Tage teilweise vorhanden sind.
 - Speichern über `Store.async_delay_save(..., 60)` plus `async_save()` beim
   Unload; `_as_dict` läuft im Event-Loop (Standard von `Store`).
 - Update-Listener lädt nur neu, wenn sich `WattMapConfig` wirklich geändert hat –

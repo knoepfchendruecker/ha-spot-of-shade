@@ -133,16 +133,24 @@ class WattMapRuntime:
         self._last_stamp = stamp
         if self.config.max_power and watt > self.config.max_power:
             return
-        azimuth, elevation = self.sun.at(dt_util.utcnow())
-        if self.data.add_sample(azimuth, elevation, watt):
+        moment = dt_util.utcnow()
+        azimuth, elevation = self.sun.at(moment)
+        if self.data.add_sample(azimuth, elevation, watt, at=moment):
             self.async_notify()
 
-    def add_measurement(self, azimuth: float, elevation: float, watt: float) -> bool:
+    def add_measurement(
+        self,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
         """Merge a measurement (used by the live sampler and the imports)."""
         if self.config.max_power and watt > self.config.max_power:
             return False
         return self.data.add_sample(
-            azimuth, elevation, watt, schedule_save=False
+            azimuth, elevation, watt, at=at, schedule_save=False
         )
 
     # -- repair issues --------------------------------------------------------
@@ -248,11 +256,13 @@ class WattMapRuntime:
         except asyncio.CancelledError:
             self.progress = {"phase": "cancelled"}
             self.async_notify()
+            await self._async_flush_partial()
             raise
         except Exception as err:  # noqa: BLE001 - reported to the user
             _LOGGER.exception("WattMap import failed")
             self.progress = {"phase": "failed", "error": str(err)}
             self.async_notify()
+            await self._async_flush_partial()
             self._async_notify_user(
                 "WattMap-Import fehlgeschlagen",
                 f"{self.config.name}: {err}",
@@ -260,12 +270,20 @@ class WattMapRuntime:
         else:
             result = dict(self.data.stats.get("last_import") or {})
             self.progress = None
+            await self._async_flush_partial()
             self.async_notify()
             self._async_notify_user(
                 "WattMap-Import abgeschlossen",
                 self._describe_import(result),
             )
             await self._async_refresh_analysis()
+
+    async def _async_flush_partial(self) -> None:
+        """Persist whatever the import already merged, also when it failed."""
+        try:
+            await self.data.async_save()
+        except Exception:  # noqa: BLE001 - a failed save must not mask the import
+            _LOGGER.exception("Could not save the WattMap data")
 
     def _describe_import(self, result: dict[str, Any]) -> str:
         parts = [f"{self.config.name}:"]

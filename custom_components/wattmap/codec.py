@@ -11,6 +11,7 @@ Free of Home Assistant imports so it can be unit tested standalone.
 from __future__ import annotations
 
 import base64
+import binascii
 import struct
 import zlib
 
@@ -47,8 +48,16 @@ def encode(maxima: list[int], counts: list[int]) -> str:
 
 
 def decode(payload: str, size: int) -> tuple[list[int], list[int]]:
-    """Unpack a payload created by :func:`encode`."""
-    raw = zlib.decompress(base64.b64decode(payload.encode("ascii")))
+    """Unpack a payload created by :func:`encode`.
+
+    Any damage (bad base64, broken zlib stream, wrong length) is reported as
+    ``ValueError`` so callers can decide to start over instead of failing.
+    """
+    try:
+        compressed = base64.b64decode(payload.encode("ascii"), validate=True)
+        raw = zlib.decompress(compressed)
+    except (binascii.Error, zlib.error, ValueError, UnicodeEncodeError) as err:
+        raise ValueError(f"cannot decode payload: {err}") from err
     expected = size * 4 + size * 2
     if len(raw) != expected:
         raise ValueError(f"expected {expected} bytes, got {len(raw)}")

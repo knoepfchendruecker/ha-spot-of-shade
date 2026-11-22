@@ -85,18 +85,29 @@ class WattMapData:
         elevation: float,
         watt: float,
         *,
+        at: datetime | None = None,
         schedule_save: bool = True,
     ) -> bool:
-        """Merge one measurement into the heatmap."""
+        """Merge one measurement into the heatmap.
+
+        ``at`` is the time the measurement belongs to.  It is only recorded as
+        "last sample" when it is known (live sampling, raw history and
+        statistics) and only if it is newer than the last one - a backfill of
+        old data must not look like a fresh measurement, otherwise it would
+        hide a dead sensor.
+        """
         if not self.heatmap.add(azimuth, elevation, watt):
             return False
         self.stats["samples"] = int(self.stats.get("samples") or 0) + 1
-        self.stats["last_sample"] = {
-            "at": dt_util.utcnow().isoformat(),
-            "azimuth": round(azimuth, 1),
-            "elevation": round(elevation, 1),
-            "watt": int(round(watt)),
-        }
+        if at is not None:
+            previous = self.last_sample_at
+            if previous is None or at >= previous:
+                self.stats["last_sample"] = {
+                    "at": dt_util.as_utc(at).isoformat(),
+                    "azimuth": round(azimuth, 1),
+                    "elevation": round(elevation, 1),
+                    "watt": int(round(watt)),
+                }
         self.version += 1
         if schedule_save:
             self.async_schedule_save()

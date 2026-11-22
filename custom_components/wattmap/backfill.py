@@ -157,6 +157,16 @@ def _chunks(start: datetime, end: datetime) -> Iterator[tuple[datetime, datetime
         cursor = following
 
 
+def _hour_bucket(moment: datetime) -> datetime:
+    """Start of the UTC hour a point in time belongs to."""
+    return moment.replace(minute=0, second=0, microsecond=0)
+
+
+def _hours_in_chunk(start: datetime, end: datetime) -> int:
+    """How many whole hours a chunk spans (at least one)."""
+    return max(1, math.ceil((end - start).total_seconds() / 3600))
+
+
 class _Progress:
     """Throttled progress reporting towards the status sensor."""
 
@@ -219,30 +229,35 @@ async def async_import_history(
 
     raw_samples = 0
     lts_samples = 0
+    lts_hours: set[datetime] = set()
     rejected = 0
-    lts_chunks = 0
     began = time.monotonic()
 
     for index, (chunk_start, chunk_end) in enumerate(chunks, start=1):
         rows = await hass.async_add_executor_job(
             _query_raw_states, hass, sensor, chunk_start, chunk_end
         )
-        used_lts = False
-        if rows:
-            for row in rows:
-                if state_value(row) in UNUSABLE_STATES:
-                    continue
-                stamp = state_timestamp(row)
-                if stamp is None:
-                    continue
-                watt = _state_watts(row, unit)
-                if watt is None:
-                    continue
-                if runtime.add_measurement(*runtime.sun.at(stamp), watt):
-                    raw_samples += 1
-                else:
-                    rejected += 1
-        elif include_lts:
+        hours_with_raw: set[datetime] = set()
+        for row in rows:
+            if state_value(row) in UNUSABLE_STATES:
+                continue
+            stamp = state_timestamp(row)
+            if stamp is None:
+                continue
+            watt = _state_watts(row, unit)
+            if watt is None:
+                continue
+            hours_with_raw.add(_hour_bucket(stamp))
+            if runtime.add_measurement(*runtime.sun.at(stamp), watt, at=stamp):
+                raw_samples += 1
+            else:
+                rejected += 1
+
+        # Statistics only fill the hours the recorder no longer holds (a day is
+        # usually partly retained at the purge boundary).
+        if include_lts and len(hours_with_raw) < _hours_in_chunk(
+            chunk_start, chunk_end
+        ):
             statistics = await hass.async_add_executor_job(
                 _query_statistics, hass, sensor, chunk_start, chunk_end
             )
@@ -251,14 +266,14 @@ async def async_import_history(
                 if point is None:
                     continue
                 stamp, value = point
+                if _hour_bucket(stamp) in hours_with_raw:
+                    continue
                 watt = value * unit
-                if runtime.add_measurement(*runtime.sun.at(stamp), watt):
+                if runtime.add_measurement(*runtime.sun.at(stamp), watt, at=stamp):
                     lts_samples += 1
-                    used_lts = True
+                    lts_hours.add(_hour_bucket(stamp))
                 else:
                     rejected += 1
-            if used_lts:
-                lts_chunks += 1
 
         tracker.payload["raw_samples"] = raw_samples
         tracker.payload["lts_samples"] = lts_samples
@@ -275,7 +290,7 @@ async def async_import_history(
             "end": end.isoformat(),
             "raw_samples": raw_samples,
             "lts_samples": lts_samples,
-            "lts_hours": lts_chunks,
+            "lts_hours": len(lts_hours),
             "rejected": rejected,
             "chunks": len(chunks),
             "include_lts": include_lts,
@@ -362,18 +377,33 @@ def _read_text(path: Path) -> str:
 async def async_store_upload(
     hass: HomeAssistant, source: Path, name: str
 ) -> Path:
-    """Keep an uploaded CSV so the background import can read it later."""
+    """Keep a CSV that is already unpacked so the import can read it later."""
+    return await hass.async_add_executor_job(_copy_upload, hass, source, name)
+
+
+def store_uploaded_file(hass: HomeAssistant, upload_id: str, name: str) -> Path:
+    """Copy an uploaded file out of the upload store - run this in the executor.
+
+    ``process_uploaded_file`` removes the upload when its context ends and its
+    teardown must not run in the event loop, so the whole context lives inside
+    this synchronous function.
+    """
+    from homeassistant.components.file_upload import (  # noqa: PLC0415
+        process_uploaded_file,
+    )
+
+    with process_uploaded_file(hass, upload_id) as source:
+        return _copy_upload(hass, source, name)
+
+
+def _copy_upload(hass: HomeAssistant, source: Path, name: str) -> Path:
     import shutil  # noqa: PLC0415
 
     directory = Path(hass.config.path(*IMPORT_SUBDIR))
     target = directory / f"{slugify(name)}-{dt_util.utcnow():%Y%m%d-%H%M%S}.csv"
-
-    def _copy() -> str:
-        directory.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
-        return str(target)
-
-    return Path(await hass.async_add_executor_job(_copy))
+    directory.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    return target
 
 
 async def async_collect_timestamps(

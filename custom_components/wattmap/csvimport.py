@@ -20,16 +20,46 @@ DELIMITERS = (",", ";", "\t")
 
 
 def _detect_delimiter(text: str) -> str:
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped:
-            continue
-        counts = {delimiter: stripped.count(delimiter) for delimiter in DELIMITERS}
-        best = max(counts, key=lambda delimiter: counts[delimiter])
-        if counts[best]:
-            return best
+    """Pick the delimiter that turns the first lines into numeric columns.
+
+    Counting occurrences is not enough: a headerless German file such as
+    ``180,5;30,25;420,5`` contains more commas (the decimal separators) than
+    semicolons, so the candidate is scored by how many of its fields parse as
+    numbers instead.
+    """
+    lines = [line for line in text.splitlines() if line.strip()][:10]
+    if not lines:
         return ","
-    return ","
+
+    best = ","
+    best_score = -1.0
+    for delimiter in DELIMITERS:
+        rows: list[list[str]] = []
+        for line in lines:
+            try:
+                rows.append(next(csv.reader([line], delimiter=delimiter)))
+            except csv.Error:
+                rows = []
+                break
+        widths = [len(cells) for cells in rows]
+        if not widths or min(widths) < 3:
+            continue
+        total = sum(widths)
+        if not total:
+            continue
+        numeric = sum(
+            1
+            for cells in rows
+            for cell in cells
+            if _number(cell) is not None
+        )
+        score = numeric / total
+        if len(set(widths)) == 1:
+            score += 0.25  # splits every line the same way
+        if score > best_score:
+            best_score = score
+            best = delimiter
+    return best
 
 
 def _number(value: str) -> float | None:
