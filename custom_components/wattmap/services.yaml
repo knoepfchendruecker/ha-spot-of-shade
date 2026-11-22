@@ -18,6 +18,11 @@ import_history:
       default: true
       selector:
         boolean:
+    reset_first:
+      required: false
+      default: false
+      selector:
+        boolean:
 import_csv:
   fields:
     entry_id:

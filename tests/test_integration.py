@@ -503,7 +503,8 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
             CONF_ELEVATION_MIN: -5,
         },
     )
-    assert result["step_id"] == "resolution"
+    assert result["step_id"] == "reconfigure_resolution"
+    assert result["description_placeholders"]["stored_bin"] == "1"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "2"}
@@ -972,3 +973,40 @@ async def test_options_upload_is_cleaned_up(
             break
 
     assert not copy.exists()
+
+
+async def test_reset_first_clears_before_the_import(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    assert runtime.data.heatmap.filled_cells == 1
+
+    # no recorder in the test harness, so the import itself fails - but the reset
+    # happens before the task starts and must be visible
+    runtime.start_import_history(
+        dt_util.utcnow() - timedelta(days=1), reset_first=True
+    )
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+
+
+async def test_reset_first_without_the_switch_keeps_the_data(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    runtime.start_import_history(dt_util.utcnow() - timedelta(days=1))
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.filled_cells == 1

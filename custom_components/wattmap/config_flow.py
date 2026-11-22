@@ -56,6 +56,7 @@ from .const import (
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
+    CONF_RESET_FIRST,
     CONF_SCALE,
     CONF_SPREAD_HOURS,
     CONF_START,
@@ -65,6 +66,7 @@ from .const import (
     DEFAULT_ELEVATION_MIN,
     DEFAULT_INCLUDE_LTS,
     DEFAULT_MAX_POWER,
+    DEFAULT_RESET_FIRST,
     DEFAULT_SCALE,
     DEFAULT_SPREAD_HOURS,
     DOMAIN,
@@ -370,6 +372,8 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input.get(CONF_AZIMUTH_MAX), DEFAULT_AZIMUTH_MAX
                 )
                 self._collected[CONF_ELEVATION_MIN] = elevation_min
+                if self._reconfiguring:
+                    return await self.async_step_reconfigure_resolution()
                 return await self.async_step_resolution()
         return self.async_show_form(
             step_id=STEP_BOUNDS,
@@ -422,6 +426,17 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_resolution(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        return await self._async_resolution(STEP_RESOLUTION, user_input)
+
+    async def async_step_reconfigure_resolution(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same step, plus a note about the data already stored."""
+        return await self._async_resolution("reconfigure_resolution", user_input)
+
+    async def _async_resolution(
+        self, step_id: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
         defaults = self._merged()
         analysis = await self._async_load_analysis()
         if user_input is not None:
@@ -441,8 +456,24 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         if scale is None:
             scale = recommended_scale(grid.columns, grid.rows)
         scale = min(MAX_SCALE, max(MIN_SCALE, _as_int(scale, DEFAULT_SCALE)))
+        placeholders = {
+            "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
+            "days": str(ANALYSIS_DAYS),
+            "median": format_seconds(
+                analysis.median_interval if analysis is not None else None
+            ),
+            "jump": (
+                "-"
+                if analysis is None or analysis.azimuth_jump_p95 is None
+                else f"{analysis.azimuth_jump_p95:.1f}"
+            ),
+            "recommendation": f"{recommended}°",
+            "size": f"{grid.columns}×{grid.rows}",
+        }
+        if step_id != STEP_RESOLUTION:
+            placeholders["stored_bin"] = str(self._stored_bin_size())
         return self.async_show_form(
-            step_id=STEP_RESOLUTION,
+            step_id=step_id,
             data_schema=vol.Schema(
                 {
                     vol.Optional(
@@ -463,20 +494,16 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                 }
             ),
-            description_placeholders={
-                "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
-                "days": str(ANALYSIS_DAYS),
-                "median": format_seconds(
-                    analysis.median_interval if analysis is not None else None
-                ),
-                "jump": (
-                    "-"
-                    if analysis is None or analysis.azimuth_jump_p95 is None
-                    else f"{analysis.azimuth_jump_p95:.1f}"
-                ),
-                "recommendation": f"{recommended}°",
-                "size": f"{grid.columns}×{grid.rows}",
-            },
+            description_placeholders=placeholders,
+        )
+
+    def _stored_bin_size(self) -> int:
+        """Bin width the stored data was recorded with."""
+        runtime = getattr(self._get_reconfigure_entry(), "runtime_data", None)
+        if runtime is not None:
+            return runtime.data.heatmap.grid.bin_size
+        return _as_int(
+            self._get_reconfigure_entry().data.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
         )
 
     # -- step 5: initial import ----------------------------------------------
@@ -494,6 +521,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_SPREAD_HOURS: bool(
                         user_input.get(CONF_SPREAD_HOURS, DEFAULT_SPREAD_HOURS)
                     ),
+                    CONF_RESET_FIRST: bool(
+                        user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
+                    ),
                 }
             return self._async_finish()
         return self.async_show_form(
@@ -507,6 +537,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                    ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
                     ): BooleanSelector(),
                 }
             ),
@@ -583,6 +616,9 @@ class WattMapOptionsFlow(OptionsFlow):
                     spread_hours=bool(
                         user_input.get(CONF_SPREAD_HOURS, DEFAULT_SPREAD_HOURS)
                     ),
+                    reset_first=bool(
+                        user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
+                    ),
                 )
             except BackfillError as err:
                 errors["base"] = err.translation_key
@@ -601,6 +637,9 @@ class WattMapOptionsFlow(OptionsFlow):
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                    ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
                     ): BooleanSelector(),
                 }
             ),

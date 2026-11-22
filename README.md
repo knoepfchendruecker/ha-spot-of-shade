@@ -62,7 +62,7 @@ restart Home Assistant.
    e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
    horizon the image should reach (default `-5°`). The top is always `90°`.
 4. **Resolution** — the step first reports the measured cadence: WattMap reads
-   the last two days of the sensor's history from the recorder and shows the
+   the last seven days of the sensor's history from the recorder and shows the
    median update interval and how far the sun travels between two values. That
    distance is what the grid has to absorb, so the recommended grid width is
    preselected. Then come the grid width (1° to 5°) and the image scaling
@@ -109,6 +109,19 @@ That is the same calculation the `sun` integration uses, but without its
 | Recorder states | `purge_keep_days` (default 10 days) | exact timestamps |
 | Long term statistics | forever | one hour per value, placed at the middle of the hour (±7.5° in azimuth) |
 | CSV | whatever you provide | as exact as the file |
+
+The three sources produce visibly different pictures, which is expected:
+
+| Source | Look |
+| --- | --- |
+| CSV (fine series, e.g. five minutes over a year) | detailed, structures and shadows visible |
+| Recorder states (limited by `purge_keep_days`) | smooth, but only a short window |
+| Long term statistics (hourly, forever) | closed surface, but hour-stepped bands |
+
+Switching to a finer grid does not add detail: the stored maxima keep their
+coarse placement and stay brighter than their new neighbours. Either import the
+history again afterwards (there is a "delete existing data first" switch for
+exactly that) or accept the dots until new measurements fill the gaps.
 
 Per one-day window the import prefers the raw states and falls back to the
 hourly statistics for exactly the hours the recorder no longer holds. Both are

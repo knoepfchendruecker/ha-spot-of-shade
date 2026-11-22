@@ -288,7 +288,6 @@ async def test_notifications_follow_the_instance_language(
         outside=200,
         limit=0,
         duration=3,
-        download="[CSV](/api/x)",
     )
     assert "Zeilen gelesen" in german
     assert "1000" in german
@@ -303,7 +302,6 @@ async def test_notifications_follow_the_instance_language(
         outside=200,
         limit=0,
         duration=3,
-        download="[CSV](/api/x)",
     )
     assert "lines read" in english
     assert messages.title(hass, "import_finished_csv") == "WattMap CSV import finished"
@@ -412,6 +410,15 @@ def test_config_step_placeholders_match_the_code() -> None:
         "location": {"latitude", "longitude"},
         "bounds": set(),
         "resolution": {"sensor", "days", "median", "jump", "recommendation", "size"},
+        "reconfigure_resolution": {
+            "sensor",
+            "days",
+            "median",
+            "jump",
+            "recommendation",
+            "size",
+            "stored_bin",
+        },
         "history": {"retention_days", "retention_date"},
     }
     assert set(reference) == set(expected)

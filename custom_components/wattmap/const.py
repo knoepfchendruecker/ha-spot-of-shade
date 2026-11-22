@@ -25,6 +25,7 @@ CONF_CONFIRM: Final = "confirm"
 CONF_PATH: Final = "path"
 CONF_FILE: Final = "file"
 CONF_SPREAD_HOURS: Final = "spread_hours"
+CONF_RESET_FIRST: Final = "reset_first"
 
 # --- defaults ---------------------------------------------------------------
 DEFAULT_AZIMUTH_MIN: Final = 0
@@ -35,6 +36,7 @@ DEFAULT_SCALE: Final = 1
 DEFAULT_MAX_POWER: Final = 0
 DEFAULT_INCLUDE_LTS: Final = True
 DEFAULT_SPREAD_HOURS: Final = True
+DEFAULT_RESET_FIRST: Final = False
 
 # One sample per minute is the finest cadence the sun geometry can use:
 # at 1 degree it needs roughly one to four minutes per cell, so anything
@@ -55,7 +57,9 @@ STORAGE_VERSION: Final = 1
 SAVE_DELAY: Final = 60  # seconds between debounced store writes
 
 # --- analysis ---------------------------------------------------------------
-ANALYSIS_DAYS: Final = 2  # window used to recommend a bin size
+ANALYSIS_DAYS: Final = 7  # window used to recommend a bin size (inside the
+# default recorder retention of ten days, long enough that a single cloudy day
+# does not flip the recommendation)
 TARGET_IMAGE_WIDTH: Final = 500  # px, scale recommendation
 TARGET_IMAGE_HEIGHT: Final = 250  # px, scale recommendation
 ANALYSIS_MAX_CHUNK: Final = 50_000  # downsample above this many history rows

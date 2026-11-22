@@ -27,7 +27,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
 | `runtime.py` | `WattMapRuntime`: sampler, listeners, repair issues, import tasks, notifications, download token |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
-| `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure, options menu; `recommended_scale`, option labels with the pixel size |
+| `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
@@ -136,7 +136,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 114 tests with HA
+.venv-ha/bin/python -m pytest tests             # 116 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
@@ -160,5 +160,6 @@ Both virtualenvs are in `.gitignore`.
   user has no reference to determine their own delay.
 - At 52° N the image stays black above ~62° (the top is fixed at 90°).
 - The cadence measurement in the resolution step needs recorder data; without it a
-  static rule of thumb applies
+  static rule of thumb applies. The window is seven days so a single cloudy day
+  cannot flip the recommendation.
   (`sampling.static_recommendation`).

@@ -42,7 +42,19 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth. **Recommendation: {recommendation}** (preselected).\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation} the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\nWithout usable recorder data: 1° for a sensor reporting every minute, 2–3° for five-minute values, 4–5° for slower ones.",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation} the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°",
+        "data": {
+          "bin_size": "Grid resolution",
+          "scale": "Image scaling"
+        },
+        "data_description": {
+          "bin_size": "Width of one pixel in degrees.",
+          "scale": "Native pixels per cell. Larger stays sharp in a wide card and never changes the stored data."
+        }
+      },
+      "reconfigure_resolution": {
+        "title": "Resolution",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation} the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\n**The measurements you already have were recorded on a {stored_bin}° grid.** On a finer grid they appear as single dots: nothing is lost, but the gaps only close once you re-import the history **or** new measurements arrive.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"
@@ -59,13 +71,15 @@
           "import_now": "Import now",
           "start": "Start date",
           "include_lts": "Use long term statistics",
-          "spread_hours": "Spread hourly values along the sun path"
+          "spread_hours": "Spread hourly values along the sun path",
+          "reset_first": "Delete existing data first"
         },
         "data_description": {
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago.",
           "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value).",
-          "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate."
+          "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate.",
+          "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       }
     },
@@ -96,7 +110,8 @@
         "data": {
           "start": "Start date",
           "include_lts": "Use long term statistics",
-          "spread_hours": "Spread hourly values along the sun path"
+          "spread_hours": "Spread hourly values along the sun path",
+          "reset_first": "Delete existing data first"
         }
       },
       "import_csv": {
@@ -209,6 +224,10 @@
         "spread_hours": {
           "name": "Spread hourly values",
           "description": "Write each hourly value into every cell the sun crossed during that hour."
+        },
+        "reset_first": {
+          "name": "Delete existing data",
+          "description": "Empties the heatmap before importing."
         }
       }
     },
@@ -251,11 +270,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "WattMap import finished",
-      "message": "{name}: {raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} night values skipped, {limit} above the limit. {duration} s.\n\nDownload: {download}"
+      "message": "{name}: {raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} night values skipped, {limit} above the limit. {duration} s."
     },
     "import_finished_csv": {
       "title": "WattMap CSV import finished",
-      "message": "{name}: {rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s.\n\nDownload: {download}"
+      "message": "{name}: {rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s."
     },
     "import_failed": {
       "title": "WattMap import failed",

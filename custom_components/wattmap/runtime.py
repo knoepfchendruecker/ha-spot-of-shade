@@ -238,9 +238,14 @@ class WattMapRuntime:
         end: datetime | None = None,
         include_lts: bool = True,
         spread_hours: bool = True,
+        reset_first: bool = False,
     ) -> None:
         if self.import_running:
             raise backfill.BackfillError("already_running")
+        if reset_first:
+            # Drop what is there, so maxima from a coarser grid cannot survive
+            # as brighter cells in a finer one.
+            self.reset()
         self.progress = {"phase": "queued", "source": "history"}
         self.async_notify()
         self.import_task = self.entry.async_create_background_task(
@@ -328,7 +333,6 @@ class WattMapRuntime:
                 outside=result.get("outside", 0),
                 limit=result.get("limit", 0),
                 duration=result.get("duration", 0),
-                download=f"[CSV]({self.issue_download_url()})",
             )
             await self._async_refresh_analysis()
 

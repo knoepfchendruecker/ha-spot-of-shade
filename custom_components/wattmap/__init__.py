@@ -25,6 +25,7 @@ from .const import (
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
     CONF_PATH,
+    CONF_RESET_FIRST,
     CONF_SPREAD_HOURS,
     CONF_START,
     DOMAIN,
@@ -128,6 +129,7 @@ async def _async_start_pending_import(
             start,
             include_lts=bool(pending.get(CONF_INCLUDE_LTS, True)),
             spread_hours=bool(pending.get(CONF_SPREAD_HOURS, True)),
+            reset_first=bool(pending.get(CONF_RESET_FIRST, False)),
         )
     except BackfillError as err:
         _LOGGER.warning("Initial import did not start: %s", err.translation_key)
@@ -154,6 +156,7 @@ SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
         vol.Optional(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
         vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
         vol.Optional(CONF_SPREAD_HOURS, default=True): cv.boolean,
+        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
     }
 )
 SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
@@ -235,6 +238,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 start,
                 include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
                 spread_hours=bool(call.data.get(CONF_SPREAD_HOURS, True)),
+                reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
             )
         except BackfillError as err:
             raise _service_error(err) from err
