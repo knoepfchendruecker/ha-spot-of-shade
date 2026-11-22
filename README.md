@@ -27,12 +27,12 @@ entity, so any card that shows an image works:
 
 ```yaml
 type: image
-entity: image.ost_heatmap   # <entry name>_heatmap
-name: Ost
+entity: image.east_heatmap   # <entry name>_heatmap
+name: East
 ```
 
 A `picture-elements` card can put axis labels on top of it; the picture URL is
-`/api/image_proxy/image.ost_heatmap?token=…`, which Home Assistant fills in when
+`/api/image_proxy/image.east_heatmap?token=…`, which Home Assistant fills in when
 you use the image entity as the card's `image`.
 
 ## Installation
@@ -50,7 +50,7 @@ restart Home Assistant.
 
 ## Configuration
 
-*Settings → Devices & services → Add integration → WattMap*, five steps:
+*Settings → Devices & services → Add integration → WattMap*, six steps:
 
 1. **PV system** — name, the power sensor (W or kW) and an optional upper limit.
    Measurements above the limit are discarded; `0` means no limit.
@@ -60,12 +60,16 @@ restart Home Assistant.
 3. **Bounds** — azimuth from/to (a maximum below the minimum wraps over north,
    e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
    horizon the image should reach (default `-5°`). The top is always `90°`.
-4. **Cadence and resolution** — WattMap reads the last two days of the sensor's
-   history from the recorder and reports its median update interval, the azimuth
-   jump between two values and how much of the sun's path each candidate bin
-   size would cover. The recommendation is preselected; you can still choose any
-   bin size from 1° to 5° and an image scaling of 1x to 5x.
-5. **Import history** — optionally read the existing measurements once, starting
+4. **Measurement cadence** — WattMap reads the last two days of the sensor's
+   history from the recorder and reports its median update interval and how far
+   the sun travels in azimuth and elevation between two values. That distance is
+   what the grid has to absorb, so the resulting recommendation is shown here.
+   The step also sets the sampling interval, i.e. how often the sensor is read on
+   top of its own updates (default 60 s).
+5. **Resolution** — the grid width (1° to 5°, the recommendation is preselected)
+   and the image scaling (1x to 5x), together with the resulting pixel size and
+   the share of the sun's path that grid receives.
+6. **Import history** — optionally read the existing measurements once, starting
    at a date one year back. Can be skipped and repeated later.
 
 Later changes go through *Configure* on the entry (the grid is remapped: cells

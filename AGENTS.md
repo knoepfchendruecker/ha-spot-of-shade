@@ -25,7 +25,7 @@ auf die Version mit HA 2026.10.4); die HA-freien Module laufen auch auf 3.13.
 | `backfill.py` | Rohhistorie → Stunden-LTS → CSV, Export, Upload-Ablage |
 | `runtime.py` | `WattMapRuntime`: Sampler, Listener, Repair-Issues, Import-Tasks, Notifications |
 | `image.py`, `sensor.py` | `image.<name>` (Heatmap) und `sensor.<name>_status` (Diagnose) |
-| `config_flow.py` | Wizard (5 Schritte), Reconfigure, Options-Menü |
+| `config_flow.py` | Wizard (6 Schritte: Sensor, Standort, Grenzen, Messrate, Auflösung, Historie), Reconfigure, Options-Menü |
 | `csvimport.py` | toleranter CSV-Parser (BOM, CRLF, `;`, Dezimalkomma, Zeitstempel-Spalte) |
 | `values.py` | Zustand → Watt (W/kW), Zeitstempel aus State-Objekten |
 

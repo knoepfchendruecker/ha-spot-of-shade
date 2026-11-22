@@ -81,6 +81,7 @@ _LOGGER = logging.getLogger(__name__)
 STEP_USER = "user"
 STEP_LOCATION = "location"
 STEP_BOUNDS = "bounds"
+STEP_CADENCE = "cadence"
 STEP_RESOLUTION = "resolution"
 STEP_HISTORY = "history"
 
@@ -140,7 +141,7 @@ def _select_scale(default: int) -> SelectSelector:
 
 
 class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Ask for one PV system in five steps."""
+    """Ask for one PV system in six steps."""
 
     VERSION = 1
 
@@ -325,7 +326,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input.get(CONF_AZIMUTH_MAX), DEFAULT_AZIMUTH_MAX
                 )
                 self._collected[CONF_ELEVATION_MIN] = elevation_min
-                return await self.async_step_resolution()
+                return await self.async_step_cadence()
         return self.async_show_form(
             step_id=STEP_BOUNDS,
             data_schema=vol.Schema(
@@ -373,83 +374,34 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    # -- step 4: resolution ---------------------------------------------------
-    async def async_step_resolution(
+    def _recommended_bin_size(
+        self, defaults: dict[str, Any], analysis: SamplingAnalysis | None
+    ) -> int:
+        if defaults.get(CONF_BIN_SIZE) is not None:
+            return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
+        if analysis is not None and analysis.recommendation is not None:
+            return analysis.recommendation
+        if analysis is not None and analysis.median_interval:
+            return static_recommendation(analysis.median_interval)
+        return DEFAULT_BIN_SIZE
+
+    # -- step 4: measurement cadence ------------------------------------------
+    async def async_step_cadence(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         defaults = self._merged()
         analysis = await self._async_load_analysis()
         if user_input is not None:
-            self._collected[CONF_BIN_SIZE] = _as_int(
-                user_input.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
-            )
-            self._collected[CONF_SCALE] = _as_int(
-                user_input.get(CONF_SCALE), DEFAULT_SCALE
-            )
             self._collected[CONF_SAMPLE_INTERVAL] = _as_int(
                 user_input.get(CONF_SAMPLE_INTERVAL), DEFAULT_SAMPLE_INTERVAL
             )
-            if self._reconfiguring:
-                return self._async_finish()
-            return await self.async_step_history()
+            return await self.async_step_resolution()
 
-        if defaults.get(CONF_BIN_SIZE) is not None:
-            recommended = _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
-        elif analysis is not None and analysis.recommendation is not None:
-            recommended = analysis.recommendation
-        elif analysis is not None and analysis.median_interval:
-            recommended = static_recommendation(analysis.median_interval)
-        else:
-            recommended = DEFAULT_BIN_SIZE
-
-        grid = WattMapConfig.from_dict(
-            {**defaults, **self._collected, CONF_BIN_SIZE: recommended}
-        ).grid
-        placeholders = {
-            "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
-            "days": str(ANALYSIS_DAYS),
-            "median": format_seconds(
-                analysis.median_interval if analysis is not None else None
-            ),
-            "jump": (
-                "-"
-                if analysis is None or analysis.azimuth_jump_p95 is None
-                else f"{analysis.azimuth_jump_p95:.2f}°"
-            ),
-            "jumpmax": (
-                "-"
-                if analysis is None or analysis.azimuth_jump_max is None
-                else f"{analysis.azimuth_jump_max:.2f}°"
-            ),
-            "coverage": (
-                "-"
-                if analysis is None
-                else (
-                    "-"
-                    if analysis.coverage_at(recommended) is None
-                    else f"{analysis.coverage_at(recommended) * 100:.0f} %"
-                )
-            ),
-            "recommendation": f"{recommended}°",
-            "size": f"{grid.columns}×{grid.rows}",
-            "hint": (
-                "1° bei Meldungen im Minutentakt, 2–3° bei 5-Minuten-Werten, "
-                "4–5° bei noch trägeren Sensoren"
-            ),
-        }
+        recommended = self._recommended_bin_size(defaults, analysis)
         return self.async_show_form(
-            step_id=STEP_RESOLUTION,
+            step_id=STEP_CADENCE,
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CONF_BIN_SIZE, default=str(recommended)
-                    ): _select_bin(recommended),
-                    vol.Optional(
-                        CONF_SCALE,
-                        default=str(
-                            _as_int(defaults.get(CONF_SCALE), DEFAULT_SCALE)
-                        ),
-                    ): _select_scale(_as_int(defaults.get(CONF_SCALE), DEFAULT_SCALE)),
                     vol.Optional(
                         CONF_SAMPLE_INTERVAL,
                         default=defaults.get(
@@ -466,7 +418,72 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                 }
             ),
-            description_placeholders=placeholders,
+            description_placeholders={
+                "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
+                "days": str(ANALYSIS_DAYS),
+                "median": format_seconds(
+                    analysis.median_interval if analysis is not None else None
+                ),
+                "jump": (
+                    "-"
+                    if analysis is None or analysis.azimuth_jump_p95 is None
+                    else f"{analysis.azimuth_jump_p95:.2f}°"
+                ),
+                "jumpmax": (
+                    "-"
+                    if analysis is None or analysis.azimuth_jump_max is None
+                    else f"{analysis.azimuth_jump_max:.2f}°"
+                ),
+                "recommendation": f"{recommended}°",
+            },
+        )
+
+    # -- step 5: resolution ---------------------------------------------------
+    async def async_step_resolution(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        defaults = self._merged()
+        analysis = await self._async_load_analysis()
+        if user_input is not None:
+            self._collected[CONF_BIN_SIZE] = _as_int(
+                user_input.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
+            )
+            self._collected[CONF_SCALE] = _as_int(
+                user_input.get(CONF_SCALE), DEFAULT_SCALE
+            )
+            if self._reconfiguring:
+                return self._async_finish()
+            return await self.async_step_history()
+
+        recommended = self._recommended_bin_size(defaults, analysis)
+        grid = WattMapConfig.from_dict(
+            {**defaults, **self._collected, CONF_BIN_SIZE: recommended}
+        ).grid
+        coverage = None if analysis is None else analysis.coverage_at(recommended)
+        return self.async_show_form(
+            step_id=STEP_RESOLUTION,
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_BIN_SIZE, default=str(recommended)
+                    ): _select_bin(recommended),
+                    vol.Optional(
+                        CONF_SCALE,
+                        default=str(
+                            _as_int(defaults.get(CONF_SCALE), DEFAULT_SCALE)
+                        ),
+                    ): _select_scale(_as_int(defaults.get(CONF_SCALE), DEFAULT_SCALE)),
+                }
+            ),
+            description_placeholders={
+                "recommendation": f"{recommended}°",
+                "coverage": "-" if coverage is None else f"{coverage * 100:.0f} %",
+                "size": f"{grid.columns}×{grid.rows}",
+                "hint": (
+                    "1° bei Meldungen im Minutentakt, 2–3° bei 5-Minuten-Werten, "
+                    "4–5° bei noch trägeren Sensoren"
+                ),
+            },
         )
 
     # -- step 5: initial import ----------------------------------------------

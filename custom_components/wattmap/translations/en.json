@@ -40,18 +40,26 @@
           "elevation_min": "Lower edge of the image. Go below 0° if the sensor also reports something at night."
         }
       },
-      "resolution": {
-        "title": "Cadence and resolution",
-        "description": "Measured over the last **{days} days**: the sensor reported every **{median}** (median) and the sun travelled about **{jump}** in azimuth between two values (largest jump {jumpmax}).\n\n**Recommendation: {recommendation}**; sun path coverage at that grid: {coverage}. The image becomes {size} pixels (before scaling).\n\nWithout usable recorder data the rule of thumb applies: {hint}.",
+      "cadence": {
+        "title": "Measurement cadence",
+        "description": "Measured over the last **{days} days**: the sensor {sensor} reported every **{median}** (median) and the sun travelled about **{jump}** in azimuth between two values (largest jump {jumpmax}).\n\nThat calls for a grid of **{recommendation}** – preselected in the next step.\n\nThe sampling interval reads the sensor in addition to its own updates; 60 seconds is enough for one-degree grids.",
         "data": {
-          "bin_size": "Grid resolution",
-          "scale": "Image scaling",
           "sample_interval": "Sampling interval"
         },
         "data_description": {
-          "bin_size": "Width of one pixel in degrees. Larger bins close gaps of slow sensors but blur the picture.",
-          "scale": "Each pixel is drawn as this many pixels, 1 = native size.",
-          "sample_interval": "How often the sensor is read in addition to its own updates."
+          "sample_interval": "How often the sensor is read on top of its own updates."
+        }
+      },
+      "resolution": {
+        "title": "Resolution",
+        "description": "The grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture.\n\nWith **{recommendation}** the image becomes {size} pixels (before scaling); sun path coverage at that grid: {coverage}.\n\nWithout usable recorder data the rule of thumb applies: {hint}.",
+        "data": {
+          "bin_size": "Grid resolution",
+          "scale": "Image scaling"
+        },
+        "data_description": {
+          "bin_size": "Width of one pixel in degrees.",
+          "scale": "Each pixel is drawn as this many pixels, 1 = native size."
         }
       },
       "history": {

@@ -40,18 +40,26 @@
           "elevation_min": "Unterkante des Bildes. Unter 0° gehen, wenn der Sensor auch nachts etwas meldet."
         }
       },
-      "resolution": {
-        "title": "Messrate & Auflösung",
-        "description": "Gemessen über die letzten **{days} Tage**: der Sensor hat im Median alle **{median}** gemeldet, zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}** (größter Sprung {jumpmax}).\n\n**Empfehlung: {recommendation}**; Abdeckung des Sonnenpfads bei diesem Raster: {coverage}. Das Bild wird {size} Pixel groß (vor der Skalierung).\n\nOhne auswertbare Recorder-Daten gilt die Faustregel: {hint}.",
+      "cadence": {
+        "title": "Messrate",
+        "description": "Gemessen über die letzten **{days} Tage**: der Sensor {sensor} hat im Median alle **{median}** gemeldet, zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}** (größter Sprung {jumpmax}).\n\nDaraus folgt ein Raster von **{recommendation}** – im nächsten Schritt vorausgewählt.\n\nDas Abtastintervall liest den Sensor zusätzlich zu seinen eigenen Meldungen; 60 Sekunden reichen für 1°-Raster.",
         "data": {
-          "bin_size": "Raster-Auflösung",
-          "scale": "Bildskalierung",
           "sample_interval": "Abtastintervall"
         },
         "data_description": {
-          "bin_size": "Breite eines Bildpunkts in Grad. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild.",
-          "scale": "Jeder Bildpunkt wird so oft vervielfacht, 1 = Originalgröße.",
           "sample_interval": "Zusätzlich zu den eigenen Meldungen wird der Sensor in diesem Takt gelesen."
+        }
+      },
+      "resolution": {
+        "title": "Auflösung",
+        "description": "Die Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild.\n\nMit **{recommendation}** wird das Bild {size} Pixel groß (vor der Skalierung); Abdeckung des Sonnenpfads bei diesem Raster: {coverage}.\n\nOhne auswertbare Recorder-Daten gilt die Faustregel: {hint}.",
+        "data": {
+          "bin_size": "Raster-Auflösung",
+          "scale": "Bildskalierung"
+        },
+        "data_description": {
+          "bin_size": "Breite eines Bildpunkts in Grad.",
+          "scale": "Jeder Bildpunkt wird so oft vervielfacht, 1 = Originalgröße."
         }
       },
       "history": {

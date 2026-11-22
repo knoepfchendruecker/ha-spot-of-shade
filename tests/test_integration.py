@@ -194,15 +194,18 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
             CONF_ELEVATION_MIN: -5,
         },
     )
-    assert result["step_id"] == "resolution"
+    assert result["step_id"] == "cadence"
+    # without recorder data the recommendation falls back to one degree
+    assert result["description_placeholders"]["recommendation"] == "1°"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            CONF_BIN_SIZE: "2",
-            CONF_SCALE: "1",
-            CONF_SAMPLE_INTERVAL: 60,
-        },
+        result["flow_id"], {CONF_SAMPLE_INTERVAL: 60}
+    )
+    assert result["step_id"] == "resolution"
+    assert result["description_placeholders"]["size"] == "360×96"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
     )
     assert result["step_id"] == "history"
 
@@ -477,11 +480,15 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
             CONF_ELEVATION_MIN: -5,
         },
     )
+    assert result["step_id"] == "cadence"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SAMPLE_INTERVAL: 120}
+    )
     assert result["step_id"] == "resolution"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_BIN_SIZE: "3", CONF_SCALE: "2", CONF_SAMPLE_INTERVAL: 120},
+        result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "2"}
     )
     assert result["type"] == "abort"
     assert result["reason"] == "reconfigure_successful"
