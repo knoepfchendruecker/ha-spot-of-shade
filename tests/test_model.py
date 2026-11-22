@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from wattmap.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,

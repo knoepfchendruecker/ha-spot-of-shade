@@ -6,7 +6,6 @@ import struct
 import zlib
 
 import pytest
-
 from wattmap.codec import decode, encode
 from wattmap.png import encode_gray
 

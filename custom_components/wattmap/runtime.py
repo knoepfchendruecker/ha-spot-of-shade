@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
-import logging
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +82,12 @@ class WattMapRuntime:
         self._unsubscribers.clear()
         if self.import_task is not None and not self.import_task.done():
             self.import_task.cancel()
+            try:
+                await self.import_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:  # noqa: BLE001 - unload must always finish
+                _LOGGER.debug("Import task failed during unload", exc_info=True)
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._issues.clear()

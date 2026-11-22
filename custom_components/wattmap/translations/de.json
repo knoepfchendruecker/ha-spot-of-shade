@@ -125,7 +125,8 @@
       "export_failed": "Export fehlgeschlagen: {error}",
       "data_reset": "Alle Messwerte wurden gelöscht.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
-      "reset_cancelled": "Es wurde nichts gelöscht."
+      "reset_cancelled": "Es wurde nichts gelöscht.",
+      "entry_not_loaded": "Der Eintrag ist nicht geladen."
     }
   },
   "selector": {

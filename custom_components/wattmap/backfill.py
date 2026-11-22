@@ -14,15 +14,14 @@ be repeated safely.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from datetime import datetime, timedelta
+import asyncio
 import logging
 import math
-from pathlib import Path
 import time
+from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
-
-import asyncio
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -31,7 +30,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import EXPORT_SUBDIR, IMPORT_SUBDIR, RECORDER_DOMAIN
 from .csvimport import encode_rows, parse_rows
-from .values import power_to_watts, state_timestamp, state_value, unit_factor
+from .values import state_timestamp, state_value, unit_factor
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .runtime import WattMapRuntime

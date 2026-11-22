@@ -30,7 +30,7 @@ from .const import (
     MIN_SAMPLE_INTERVAL,
     MIN_SCALE,
 )
-from .heatmap import Grid, MAX_BIN_SIZE, MIN_BIN_SIZE
+from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 
 
 @dataclass(frozen=True)

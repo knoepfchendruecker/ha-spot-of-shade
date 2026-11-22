@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
 import logging
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
@@ -17,7 +16,6 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import callback
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
     BooleanSelector,
     DateSelector,
@@ -116,7 +114,6 @@ def _iso_date(value: Any) -> str | None:
 
 
 def _select_bin(default: int) -> SelectSelector:
-    index = BIN_OPTIONS.index(str(default)) if str(default) in BIN_OPTIONS else 0
     return SelectSelector(
         SelectSelectorConfig(
             options=BIN_OPTIONS,
@@ -513,6 +510,8 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        if self._loaded_runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
         return self.async_show_menu(
             step_id="init",
             menu_options=[
@@ -524,8 +523,15 @@ class WattMapOptionsFlow(OptionsFlow):
         )
 
     @property
+    def _loaded_runtime(self) -> WattMapRuntime | None:
+        return getattr(self.config_entry, "runtime_data", None)
+
+    @property
     def _runtime(self) -> WattMapRuntime:
-        return self.config_entry.runtime_data
+        runtime = self._loaded_runtime
+        if runtime is None:  # pragma: no cover - guarded by async_step_init
+            raise BackfillError("entry not loaded")
+        return runtime
 
     async def async_step_import_history(
         self, user_input: dict[str, Any] | None = None

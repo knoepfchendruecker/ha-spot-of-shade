@@ -125,7 +125,8 @@
       "export_failed": "Export failed: {error}",
       "data_reset": "All measurements were deleted.",
       "reset_empty": "There was no data to delete.",
-      "reset_cancelled": "Nothing was deleted."
+      "reset_cancelled": "Nothing was deleted.",
+      "entry_not_loaded": "The entry is not loaded."
     }
   },
   "selector": {

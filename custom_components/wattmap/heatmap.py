@@ -14,8 +14,8 @@ was observed for it and how many samples landed in it.  Cell ``-1`` (i.e.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Final, Iterator
 
 NO_VALUE: Final = -1

@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time
 import logging
+from datetime import date, datetime, time
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, callback
@@ -61,9 +60,9 @@ async def async_setup_entry(
     runtime = WattMapRuntime(
         hass, entry, config, build_sun_positioner(hass, config)
     )
-    await runtime.async_setup()
     entry.runtime_data = runtime
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
+    await runtime.async_setup()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
@@ -99,7 +98,11 @@ async def _async_start_pending_import(
         start = None
     # Clear the marker first: the update listener ignores writes that do not
     # change the configuration, so this does not reload the entry.
-    data = {key: value for key, value in entry.data.items() if key != CONF_INITIAL_IMPORT}
+    data = {
+        key: value
+        for key, value in entry.data.items()
+        if key != CONF_INITIAL_IMPORT
+    }
     hass.config_entries.async_update_entry(entry, data=data)
     if start is None:
         return

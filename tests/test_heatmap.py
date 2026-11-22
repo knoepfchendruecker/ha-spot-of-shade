@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from wattmap.heatmap import NO_VALUE, Grid, Heatmap, round_degrees
 
 
