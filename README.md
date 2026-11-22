@@ -3,15 +3,196 @@
 A heatmap of solar production over the position of the sun, for Home Assistant.
 
 Every measurement of a power sensor is binned by the sun's azimuth and elevation
-at that moment; each cell keeps the highest value it has ever seen. The result
-is a grey-scale image where the x axis is the azimuth, the y axis the elevation,
-and brightness is relative power — a fingerprint of what the installation
-actually delivers for each patch of sky, including the shadow of that tree to
-the south-west.
+at that moment, and each cell keeps the highest value it has ever seen. The
+result is a grey-scale image where the x axis is the azimuth, the y axis the
+elevation and brightness is power — a fingerprint of what the installation
+really delivers per patch of sky, including the shadow of that tree to the
+south-west, the shallow winter sun and the roof ridge that cuts the morning.
 
-* one config entry per PV system (east and west roof on one house = two)
-* UI configuration, history import from the recorder and/or long term
-  statistics, optional CSV import and export
+<p align="center">
+  <img src="custom_components/wattmap/brand/logo.png" alt="WattMap logo" width="360">
+</p>
+
+* one config entry per PV system (east and west roof on one house = two entries)
+* configured entirely in the UI, including an optional history import
 * no external dependencies: the PNG is written by the integration itself
+* German and English UI
 
-Documentation is being written together with the first release.
+## What it looks like
+
+The image is drawn black where nothing was ever measured, and brighter the more
+power the installation delivered at that sun position. It is a normal `image`
+entity, so any card that shows an image works:
+
+```yaml
+type: image
+entity: image.wattmap_ost
+name: Ost
+```
+
+A `picture-elements` card can put axis labels on top of it; the picture URL is
+`/api/image_proxy/image.wattmap_ost?token=…`, which Home Assistant fills in when
+you use the image entity as the card's `image`.
+
+## Installation
+
+### HACS (custom repository)
+
+1. HACS → three dots → *Custom repositories* → add
+   `https://github.com/knoepfchendruecker/ha-wattmap` as *Integration*.
+2. Install **WattMap** and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/wattmap` into `/config/custom_components/wattmap` and
+restart Home Assistant.
+
+## Configuration
+
+*Settings → Devices & services → Add integration → WattMap*, five steps:
+
+1. **PV system** — name, the power sensor (W or kW) and an optional upper limit.
+   Measurements above the limit are discarded; `0` means no limit.
+2. **Sun position** — leave empty to use Home Assistant's home coordinates.
+   Set a location only if the panels stand somewhere else; azimuth and elevation
+   are then computed for that point.
+3. **Bounds** — azimuth from/to (a maximum below the minimum wraps over north,
+   e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
+   horizon the image should reach (default `-5°`). The top is always `90°`.
+4. **Cadence and resolution** — WattMap reads the last two days of the sensor's
+   history from the recorder and reports its median update interval, the azimuth
+   jump between two values and how much of the sun's path each candidate bin
+   size would cover. The recommendation is preselected; you can still choose any
+   bin size from 1° to 5° and an image scaling of 1x to 5x.
+5. **Import history** — optionally read the existing measurements once, starting
+   at a date one year back. Can be skipped and repeated later.
+
+Later changes go through *Configure* on the entry (the grid is remapped: cells
+outside the new bounds are dropped, everything else is kept). *Configure → the
+entry's settings menu* holds the actions: import recorder history, import a CSV,
+export a CSV, reset the data.
+
+## How a value is placed
+
+* Azimuth and elevation are rounded to whole degrees and then binned; azimuth
+  `360°` is `0°`. Only positions inside the configured bounds are accepted.
+* A cell stores the **maximum** of all measurements that landed in it, plus the
+  number of measurements (shown on the status sensor).
+* Brightness is relative to the largest maximum in the image: the brightest cell
+  is white, everything else is scaled linearly. A measured `0 W` cell is drawn
+  with brightness 1 so it stays distinguishable from "never measured" — those
+  cells are pure black.
+* Nothing decays. A single outlier keeps its cell bright until the data is
+  reset or re-imported, which is why the export exists.
+
+## Sun position
+
+Azimuth and elevation are computed with `astral` at the moment of each
+measurement, for Home Assistant's coordinates (or the location you configured).
+That is the same calculation the `sun` integration uses, but without its
+2–4 minute refresh interval — which would be too coarse for one-degree bins.
+
+## History import
+
+| Source | Range | Accuracy |
+| --- | --- | --- |
+| Recorder states | `purge_keep_days` (default 10 days) | exact timestamps |
+| Long term statistics | forever | one hour per value, placed at the middle of the hour (±7.5° in azimuth) |
+| CSV | whatever you provide | as exact as the file |
+
+Per one-day window the import prefers the raw states and falls back to the
+hourly statistics when the recorder no longer holds them. Both are merged with
+"maximum wins", so an import can be repeated without changing the result. The
+status sensor and the notification say how many samples came from which source.
+Long term statistics exist only for sensors with a `state_class`.
+
+### CSV format
+
+Three numbers per line: azimuth, elevation, watt. A leading timestamp column is
+allowed and ignored, a header line is skipped, `,`, `;` and tab work as
+delimiter, a decimal comma is understood, and UTF-8 with or without BOM and CRLF
+line endings are fine.
+
+```csv
+azimuth,elevation,watt
+94.0,12.5,86
+95.0,13.0,101
+```
+
+Exports are written to `/config/wattmap/exports/` as
+`azimuth,elevation,watt,count`; imports keep the first three columns.
+
+## Services
+
+```yaml
+# re-read the recorder history since a date
+action: wattmap.import_history
+data:
+  entry_id: 01JABCDEF...
+  start: "2026-01-01"
+  include_lts: true
+
+# merge a CSV file (path relative to the config directory)
+action: wattmap.import_csv
+data:
+  entry_id: 01JABCDEF...
+  path: wattmap/imports/pv-2026.csv
+
+# write the current heatmap as CSV, returns {"path": ...}
+action: wattmap.export_csv
+data:
+  entry_id: 01JABCDEF...
+  response_variable: result
+
+# delete every measurement (needs confirm)
+action: wattmap.reset
+data:
+  entry_id: 01JABCDEF...
+  confirm: true
+```
+
+## Entities
+
+| Entity | Meaning |
+| --- | --- |
+| `image.<name>` | the heatmap |
+| `sensor.<name>_status` | number of filled cells; attributes carry the grid, the last sample, the cadence analysis and the last import |
+
+## Notes and limits
+
+* The maximum per cell is monotone by design — compare `1°` and `3°` images or
+  two entries rather than expecting a time series.
+* Cloud integrations report with a delay of minutes; those values are placed at
+  the sun position of the arrival time, which shifts the ridge slightly
+  westward. Nothing compensates for it.
+* A sensor that publishes only every five minutes cannot fill one-degree bins
+  near the horizon, where the azimuth changes fast. The cadence analysis in step
+  4 measures exactly that.
+* Recorder retention applies to the raw part of an import. If you want a year of
+  history, either raise `purge_keep_days`, use the long term statistics or
+  import a CSV.
+
+## Data
+
+The heatmap lives in `.storage/wattmap.<entry_id>` as deflated base64 (uint32
+maximum plus uint16 count per cell; about 40–80 KiB for a one-degree grid).
+Deleting the entry deletes the file.
+
+## Development
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install pytest                 # pure logic tests
+.venv/bin/python -m pytest
+
+uv venv --python 3.13 .venv-ha        # integration tests
+uv pip install pytest-homeassistant-custom-component
+.venv-ha/bin/python -m pytest tests/test_integration.py
+```
+
+Brand images are generated from the integration's own PNG writer:
+`python scripts/make_brand.py`.
+
+## Licence
+
+MIT
