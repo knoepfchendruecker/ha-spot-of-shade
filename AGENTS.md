@@ -110,6 +110,12 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - **No prose inside placeholders.** Flow texts and notifications belong in the
   translations; placeholders carry data only (entity id, number, date, `120×32`,
   `-`, download link). `tests/test_features.py` enforces that with patterns.
+- `async_show_form` sends only `step_id` and `description_placeholders`; the
+  frontend formats the translated description client side with formatjs. After
+  deploying new flow texts a stale browser tab keeps showing the old strings
+  together with the new placeholders and reports
+  "Translation [formatjs Error: MISSING_VALUE]" - reload the page (`Cmd+Shift+R`)
+  before believing a translation is broken on disk.
 - Notifications: `messages.message/title` read the integration's own
   `translations/` file because `persistent_notification` has no `translation_key`.
 - The update listener reloads only when `WattMapConfig` really changed —
