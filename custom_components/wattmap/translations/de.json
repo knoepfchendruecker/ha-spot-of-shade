@@ -1,0 +1,184 @@
+{
+  "config": {
+    "flow_title": "WattMap – PV-Heatmap",
+    "step": {
+      "user": {
+        "title": "PV-System",
+        "description": "Ein Eintrag je PV-System. Ost- und Westdach am selben Haus sind zwei Einträge mit je eigenem Leistungssensor.",
+        "data": {
+          "name": "Name",
+          "power_sensor": "Leistungssensor",
+          "max_power": "Obergrenze"
+        },
+        "data_description": {
+          "name": "Erscheint am Gerät und im Dashboard.",
+          "power_sensor": "Sensor mit der PV-Eingangsleistung in W oder kW.",
+          "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt."
+        }
+      },
+      "location": {
+        "title": "Sonnenstand",
+        "description": "Azimut und Elevation werden per astral für die Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Module woanders stehen.",
+        "data": {
+          "location": "Standort der Module"
+        },
+        "data_description": {
+          "location": "Leer lassen, um den Standort von Home Assistant zu verwenden."
+        }
+      },
+      "bounds": {
+        "title": "Grenzen",
+        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Die Elevation endet immer bei 90°.",
+        "data": {
+          "azimuth_min": "Azimut von",
+          "azimuth_max": "Azimut bis",
+          "elevation_min": "Elevation bis herunter"
+        },
+        "data_description": {
+          "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
+          "azimuth_max": "Ende des Bogens; 360° ist der volle Kreis.",
+          "elevation_min": "Unterkante des Bildes. Unter 0° gehen, wenn der Sensor auch nachts etwas meldet."
+        }
+      },
+      "resolution": {
+        "title": "Messrate & Auflösung",
+        "description": "Der Sensor hat zuletzt im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}**.\n\nAbdeckung des Sonnenpfads: {coverage}\n\n**Empfehlung: {recommendation}** – das ergibt ein Bild von {size} Pixeln vor der Skalierung.\n\nOhne auswertbare Recorder-Daten gilt die Faustregel: {hint}.",
+        "data": {
+          "bin_size": "Raster-Auflösung",
+          "scale": "Bildskalierung",
+          "sample_interval": "Abtastintervall"
+        },
+        "data_description": {
+          "bin_size": "Breite eines Bildpunkts in Grad. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild.",
+          "scale": "Jeder Bildpunkt wird so oft vervielfacht, 1 = Originalgröße.",
+          "sample_interval": "Zusätzlich zu den eigenen Meldungen wird der Sensor in diesem Takt gelesen."
+        }
+      },
+      "history": {
+        "title": "Historie importieren",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. {retention}\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung.",
+        "data": {
+          "import_now": "Jetzt importieren",
+          "start": "Startzeitpunkt",
+          "include_lts": "Langzeitstatistiken nutzen"
+        },
+        "data_description": {
+          "import_now": "Ausschalten, um den Import zu überspringen.",
+          "start": "Standard ist ein Jahr zurück.",
+          "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde)."
+        }
+      }
+    },
+    "error": {
+      "invalid_unit": "Der Sensor liefert keine Leistung in W oder kW.",
+      "invalid_elevation": "Die untere Elevationsgrenze muss unter 90° liegen."
+    },
+    "abort": {
+      "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
+      "reconfigure_successful": "Die Konfiguration wurde aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WattMap-Aktionen",
+        "description": "Daten importieren, exportieren oder diese Instanz zurücksetzen.",
+        "menu_options": {
+          "import_history": "Recorder-Historie importieren",
+          "import_csv": "CSV importieren",
+          "export_csv": "CSV exportieren",
+          "reset": "Daten zurücksetzen"
+        }
+      },
+      "import_history": {
+        "title": "Recorder-Historie importieren",
+        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\n{retention}",
+        "data": {
+          "start": "Startzeitpunkt",
+          "include_lts": "Langzeitstatistiken nutzen"
+        }
+      },
+      "import_csv": {
+        "title": "CSV importieren",
+        "description": "Dateiinhalt: {format}. Werte werden per Maximum zusammengeführt, ein zweiter Import ändert daher nichts.",
+        "data": {
+          "file": "CSV-Datei"
+        }
+      },
+      "reset": {
+        "title": "Daten zurücksetzen",
+        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieser Instanz (das Bild wird schwarz). Vorher ggf. eine CSV exportieren.",
+        "data": {
+          "confirm": "Wirklich löschen"
+        }
+      }
+    },
+    "error": {
+      "import_running": "Es läuft bereits ein Import.",
+      "no_recorder": "Der Recorder ist nicht verfügbar.",
+      "csv_failed": "Die Datei konnte nicht gelesen werden."
+    },
+    "abort": {
+      "import_started": "Der Import läuft im Hintergrund.",
+      "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
+      "csv_exported": "Geschrieben nach {path}.",
+      "export_failed": "Export fehlgeschlagen: {error}",
+      "data_reset": "Alle Messwerte wurden gelöscht.",
+      "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
+      "reset_cancelled": "Es wurde nichts gelöscht."
+    }
+  },
+  "selector": {
+    "bin_size": {
+      "options": {
+        "1": "1° – feinste Auflösung, braucht Meldungen im Minutentakt",
+        "2": "2° – gut für 2–3-Minuten-Werte",
+        "3": "3° – gut für 5-Minuten-Werte",
+        "4": "4° – für 10-Minuten-Werte",
+        "5": "5° – grob, für träge Sensoren"
+      }
+    },
+    "scale": {
+      "options": {
+        "1": "1x – Originalgröße",
+        "2": "2x",
+        "3": "3x",
+        "4": "4x",
+        "5": "5x – größte Darstellung"
+      }
+    }
+  },
+  "entity": {
+    "image": {
+      "heatmap": {
+        "name": "Heatmap"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "Es gibt keinen WattMap-Eintrag mit der ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "Der WattMap-Eintrag {entry_id} ist nicht geladen."
+    },
+    "confirm_required": {
+      "message": "Zum Löschen muss confirm auf true gesetzt sein."
+    }
+  },
+  "issues": {
+    "sensor_missing": {
+      "title": "Leistungssensor von {name} fehlt",
+      "description": "Der Sensor {entity} existiert nicht mehr. WattMap {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder in den Einstellungen ein anderer Sensor gewählt wird."
+    },
+    "sensor_stale": {
+      "title": "Keine Messwerte für {name}",
+      "description": "Der Sensor {entity} liefert seit mehr als {hours} Stunden keinen neuen Wert. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
+    }
+  }
+}

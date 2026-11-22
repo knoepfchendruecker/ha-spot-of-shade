@@ -1,0 +1,184 @@
+{
+  "config": {
+    "flow_title": "WattMap – PV heatmap",
+    "step": {
+      "user": {
+        "title": "PV system",
+        "description": "One entry per PV system. An east and a west roof on the same house are two entries, each with its own power sensor.",
+        "data": {
+          "name": "Name",
+          "power_sensor": "Power sensor",
+          "max_power": "Upper limit"
+        },
+        "data_description": {
+          "name": "Shown on the device and in the dashboard.",
+          "power_sensor": "Sensor with the PV input power in W or kW.",
+          "max_power": "Measurements above this value are discarded. 0 means no limit."
+        }
+      },
+      "location": {
+        "title": "Sun position",
+        "description": "Azimuth and elevation are computed with astral for Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the panels stand somewhere else.",
+        "data": {
+          "location": "Location of the panels"
+        },
+        "data_description": {
+          "location": "Leave empty to use Home Assistant's home location."
+        }
+      },
+      "bounds": {
+        "title": "Bounds",
+        "description": "Measurements outside these bounds are ignored and the image is cropped accordingly. Azimuth runs eastward from the minimum; a maximum below the minimum wraps over north (e.g. 300° to 60°). Equal values mean the full circle. Elevation always ends at 90°.",
+        "data": {
+          "azimuth_min": "Azimuth from",
+          "azimuth_max": "Azimuth to",
+          "elevation_min": "Elevation down to"
+        },
+        "data_description": {
+          "azimuth_min": "0° = north, 90° = east, 180° = south, 270° = west.",
+          "azimuth_max": "End of the arc; 360° is the full circle.",
+          "elevation_min": "Lower edge of the image. Go below 0° if the sensor also reports something at night."
+        }
+      },
+      "resolution": {
+        "title": "Cadence and resolution",
+        "description": "The sensor reported every **{median}** recently; between two values the sun travels about **{jump}** in azimuth.\n\nPath coverage: {coverage}\n\n**Recommendation: {recommendation}** – that gives an image of {size} pixels before scaling.\n\nWithout usable recorder data the rule of thumb applies: {hint}.",
+        "data": {
+          "bin_size": "Grid resolution",
+          "scale": "Image scaling",
+          "sample_interval": "Sampling interval"
+        },
+        "data_description": {
+          "bin_size": "Width of one pixel in degrees. Larger bins close gaps of slow sensors but blur the picture.",
+          "scale": "Each pixel is drawn as this many pixels, 1 = native size.",
+          "sample_interval": "How often the sensor is read in addition to its own updates."
+        }
+      },
+      "history": {
+        "title": "Import history",
+        "description": "Optionally read existing measurements once. {retention}\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification.",
+        "data": {
+          "import_now": "Import now",
+          "start": "Start date",
+          "include_lts": "Use long term statistics"
+        },
+        "data_description": {
+          "import_now": "Turn off to skip the import.",
+          "start": "Defaults to one year ago.",
+          "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value)."
+        }
+      }
+    },
+    "error": {
+      "invalid_unit": "The sensor does not report power in W or kW.",
+      "invalid_elevation": "The lower elevation bound must be below 90°."
+    },
+    "abort": {
+      "invalid_config": "The configuration is incomplete or invalid.",
+      "reconfigure_successful": "The configuration was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WattMap actions",
+        "description": "Import or export data, or reset this entry.",
+        "menu_options": {
+          "import_history": "Import recorder history",
+          "import_csv": "Import CSV",
+          "export_csv": "Export CSV",
+          "reset": "Reset data"
+        }
+      },
+      "import_history": {
+        "title": "Import recorder history",
+        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\n{retention}",
+        "data": {
+          "start": "Start date",
+          "include_lts": "Use long term statistics"
+        }
+      },
+      "import_csv": {
+        "title": "Import CSV",
+        "description": "File content: {format}. Values are merged by maximum, repeating an import therefore changes nothing.",
+        "data": {
+          "file": "CSV file"
+        }
+      },
+      "reset": {
+        "title": "Reset data",
+        "description": "{filled} cells contain data. Resetting deletes every measurement of this entry (the image turns black). Export a CSV first if you want to keep the result.",
+        "data": {
+          "confirm": "Really delete"
+        }
+      }
+    },
+    "error": {
+      "import_running": "An import is already running.",
+      "no_recorder": "The recorder is not available.",
+      "csv_failed": "The file could not be read."
+    },
+    "abort": {
+      "import_started": "The import runs in the background.",
+      "csv_import_started": "The CSV import runs in the background.",
+      "csv_exported": "Written to {path}.",
+      "export_failed": "Export failed: {error}",
+      "data_reset": "All measurements were deleted.",
+      "reset_empty": "There was no data to delete.",
+      "reset_cancelled": "Nothing was deleted."
+    }
+  },
+  "selector": {
+    "bin_size": {
+      "options": {
+        "1": "1° – finest, needs a sensor reporting every minute",
+        "2": "2° – good for 2–3 minute values",
+        "3": "3° – good for 5 minute values",
+        "4": "4° – for 10 minute values",
+        "5": "5° – coarse, for slow sensors"
+      }
+    },
+    "scale": {
+      "options": {
+        "1": "1x – native size",
+        "2": "2x",
+        "3": "3x",
+        "4": "4x",
+        "5": "5x – largest"
+      }
+    }
+  },
+  "entity": {
+    "image": {
+      "heatmap": {
+        "name": "Heatmap"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "There is no WattMap entry with the id {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "The WattMap entry {entry_id} is not loaded."
+    },
+    "confirm_required": {
+      "message": "Set confirm to true to delete the data."
+    }
+  },
+  "issues": {
+    "sensor_missing": {
+      "title": "Power sensor of {name} is missing",
+      "description": "The sensor {entity} no longer exists. WattMap {name} cannot record measurements until it is available again or a different sensor is selected in the settings."
+    },
+    "sensor_stale": {
+      "title": "No measurements for {name}",
+      "description": "The sensor {entity} has not delivered a new value for more than {hours} hours. WattMap {name} keeps the last state; check the sensor."
+    }
+  }
+}
