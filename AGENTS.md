@@ -76,6 +76,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - `runtime.sensor_health()` is the single source for the status sensor and the
   missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.
+- An import bumps `pixel_version` once in `record_import`, so the image is
+  re-rendered even when no maximum improved (a silent tile reads as a failure);
+  during the import the per-sample rule below keeps it quiet.
 - `data.pixel_version` bumps only when a maximum changes; the image compares
   that, while counters and import records use `data.version`. Otherwise a
   count-only change would rotate the image token.
@@ -159,7 +162,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 147 tests with HA
+.venv-ha/bin/python -m pytest tests             # 148 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

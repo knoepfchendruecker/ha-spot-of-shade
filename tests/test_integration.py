@@ -1492,3 +1492,39 @@ async def test_download_of_a_deleted_export_is_a_404(
 
     client = await hass_client()
     assert (await client.get(url)).status == 404
+
+
+async def test_import_republishes_the_image_without_new_maxima(
+    hass: HomeAssistant, freezer
+) -> None:
+    """An import must be visible even when it cannot improve a maximum."""
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+
+    runtime.add_measurement(180, 30, 800, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    before = hass.states.get(image_id).attributes["entity_picture"]
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "lower.csv"
+    source.write_text("180,30,100\n180,30,50\n", encoding="utf-8")
+
+    freezer.tick(timedelta(seconds=61))
+    before_count = runtime.data.heatmap.sample_count
+    runtime.start_import_csv(source)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.reference == 800  # no maximum changed
+    assert runtime.data.heatmap.sample_count > before_count  # counters grew
+    assert hass.states.get(image_id).attributes["entity_picture"] != before

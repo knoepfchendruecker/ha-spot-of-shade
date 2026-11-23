@@ -162,6 +162,10 @@ class WattMapData:
     def record_import(self, result: dict[str, Any]) -> None:
         self.stats["last_import"] = result
         self.version += 1
+        # One visible refresh per import: the image compares pixel_version, and an
+        # import that improves no maximum would otherwise leave the browser on its
+        # cached picture, which looks like a silent failure.
+        self.pixel_version += 1
         self.async_schedule_save()
 
     def record_analysis(self, analysis: dict[str, Any] | None) -> None:
