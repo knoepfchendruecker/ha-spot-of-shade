@@ -11,8 +11,10 @@ not a survey:
   a producing cell behind.  The estimate therefore leans towards "too little
   obstacle", and a curve cannot express "leaves from May to October" anyway.
 * the lowest producing cell is where the panels *started* to work, which is the
-  real horizon plus the inverter's cut-in.  At 3 % of the brightest cell that is
-  a couple of degrees.
+  real horizon plus the inverter's cut-in.  A cell has to reach a share of the
+  brightest cell *in its own elevation band*: clear sky at 10 degrees is about a
+  third of clear sky at noon, so one global share either lets the diffuse floor
+  through at low elevations or lifts unshaded cells out of reach there.
 * the other direction is possible too: a dark winter can keep the lowest cells
   under that cut-in, so the estimate reports an obstacle where there was only
   weather.  ``thin`` marks the buckets where the claim rests on no evidence.
@@ -29,8 +31,15 @@ from .heatmap import NO_VALUE, Heatmap
 
 #: azimuth resolution of the result; finer than this the cells are too sparse
 STEP = 5
-#: a cell counts as "producing" from this share of the brightest cell upwards
-THRESHOLD_SHARE = 0.03
+#: a cell counts as "producing" from this share of the brightest cell **in its
+#: own elevation band** upwards. The band is what removes the elevation from the
+#: question: diffuse sky light alone is 10-20 % of the local clear sky, so a
+#: share above that measures direct sunlight, and it does so at every height.
+THRESHOLD_SHARE = 0.25
+#: an absolute floor stays anyway: a band that carries nothing but noise would
+#: otherwise be its own reference and declare production. Share of the brightest
+#: cell of the whole map.
+NOISE_SHARE = 0.02
 #: a horizon this high means "never unshaded" - above the sun's own maximum
 NEVER = 90.0
 #: how many buckets on each side the median filter looks at
@@ -77,8 +86,39 @@ class Horizon:
         ) + "\n"
 
 
+def _band_thresholds(heatmap: Heatmap, share: float) -> list[float]:
+    """Per elevation band: the value a cell must reach to count as producing.
+
+    The reference is the band's best cell, without its top five percent: a spike
+    stays in the maxima forever - they are monotone - and one would otherwise
+    lift a whole band out of reach. In a narrow band the percentile collapses to
+    the maximum, where a spike cannot be told apart from the signal. Nothing
+    below ``NOISE_SHARE`` of the whole map's best cell counts as production,
+    whichever band it sits in.
+    """
+    grid = heatmap.grid
+    rows: list[list[int]] = [[] for _ in range(grid.rows)]
+    for index, value in enumerate(heatmap.maxima):
+        if value == NO_VALUE or heatmap.counts[index] <= 0:
+            continue
+        rows[index // grid.columns].append(value)
+    floor = max(1.0, heatmap.reference * NOISE_SHARE)
+    thresholds: list[float] = []
+    for values in rows:
+        if not values:
+            thresholds.append(floor)
+            continue
+        values.sort(reverse=True)
+        # nearest rank of the 95th percentile: in a band with the usual hundreds
+        # of cells the brightest few do not set the bar, a stuck spike among them
+        # cannot raise it for the whole band
+        best = values[min(len(values) - 1, len(values) // 20)]
+        thresholds.append(max(floor, best * share))
+    return thresholds
+
+
 def _scan(
-    heatmap: Heatmap, threshold: int, step: int
+    heatmap: Heatmap, thresholds: list[float], step: int
 ) -> tuple[dict[int, float], dict[int, float]]:
     """Per bucket: lowest producing elevation, and lowest elevation measured at all."""
     grid = heatmap.grid
@@ -98,7 +138,7 @@ def _scan(
         )
         if elevation < seen.get(bucket, 999.0):
             seen[bucket] = elevation
-        if value == NO_VALUE or value < threshold:
+        if value == NO_VALUE or value < thresholds[index // grid.columns]:
             continue
         if elevation < producing.get(bucket, 999.0):
             producing[bucket] = elevation
@@ -135,8 +175,7 @@ def estimate(
     if reference <= 0:
         # nothing measured at all: no horizon can be claimed
         return Horizon()
-    threshold = max(1, int(reference * share))
-    producing, seen = _scan(heatmap, threshold, step)
+    producing, seen = _scan(heatmap, _band_thresholds(heatmap, share), step)
     lowest = _smooth(producing, step, window)
     thin = frozenset(
         azimuth

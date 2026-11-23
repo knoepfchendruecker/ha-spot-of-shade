@@ -159,22 +159,24 @@ but not the pixel matrix.
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
   grid stores row 0 at `elevation_min` - every row index in the renderer has to
   be flipped, one test pins it. The flow prints the size *including* the band.
-- The horizon export is a **production onset**, not a horizon, and the difference
-  is not cosmetic. Diffuse sky light alone gives 10-20 % of the local clear sky and
-  clears a 3 % threshold easily, so under partial shading the curve sits at the
-  horizon instead of the obstacle - the first real run put it 10-20 degrees below a
-  panorama of the same site. `share` is the lever: at about 15 % the diffuse floor
-  falls out and the curve follows direct sun; higher values fail at low elevations,
-  where even an unshaded panel reaches little of the brightest cell. The panel's
-  orientation is inside the curve as well (a south balcony produces little in the
-  east at the same elevation), so the file is a **cross-check**, not a horizon to
-  feed a forecast.
-  Also: a cell keeps its best moment, so shading that happens only sometimes
-  (leaves, a railing) leaves a producing cell behind; a dark winter can keep the
-  lowest cells under the threshold, turning weather into an obstacle. `thin` marks
-  the buckets whose value rests on no measurement below it, and `deviations()`
-  reports that as `reason`, skipping pairs where both horizons sit above the sun's
-  maximum (`ignore_above`) - there "90" and "85" mean the same thing.
+- The horizon export is a **production onset**, not a horizon, and it compares each
+  cell with the brightest cell **in its own elevation band** (`THRESHOLD_SHARE`,
+  0.25), not with the whole map. That part is load-bearing: clear sky at 10 degrees
+  is a third of noon, so one global share either lets the diffuse floor through low
+  or lifts unshaded low cells out of reach - the first real run flipped four
+  eastern buckets to "never" at 25 % global. Diffuse alone is 10-20 % of the local
+  clear sky, which is why 25 % of the band means "direct sun" at every height and
+  3 % is the onset. Keep both guards when touching this: a band's reference skips
+  its brightest 5 % (maxima are monotone, so one stuck spike would lift the whole
+  band), and `NOISE_SHARE` (2 % of the map's best cell) keeps a band that carries
+  only noise from being its own reference. Remaining limits: the orientation is
+  inside the curve (a south balcony produces little in the east at the same
+  elevation), a cell keeps its best moment (leaves leave a producing cell behind),
+  and a narrow band's percentile collapses to its maximum, where a spike cannot be
+  told from the signal. `thin` marks the buckets whose value rests on no
+  measurement below it, and `deviations()` reports that as `reason`, skipping pairs
+  where both horizons sit above the sun's maximum (`ignore_above`) - there "90" and
+  "85" mean the same thing.
 - The horizon file is written **atomically** to a path the caller names (default
   `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.10 (2026-11-24)
+
+- the threshold is a share of the brightest cell in the **same elevation band**, not
+  of the whole map. Clear sky at 10 degrees is about a third of clear sky at noon,
+  so one global share either let the diffuse floor through at low elevations or
+  lifted unshaded cells out of reach there: the first real run flipped four eastern
+  buckets to "never" at 20-25 % while the south followed the panorama. Against the
+  band the share means the same thing at every height, so the default is 25 %
+  (direct sunlight) and 3 % stays the onset
+- a small absolute floor (2 % of the map's best cell) remains: a band that carries
+  nothing but noise must not be its own reference and declare production
+- a band's reference ignores its brightest 5 %, so one stuck spike - maxima are
+  monotone - cannot lift the whole band out of reach
+- the service default follows the constant instead of repeating it, and the test
+  counts in the developer docs were three rounds stale
+
+
 ## 0.1.9 (2026-11-23)
 
 - the horizon export never reports an elevation below 0: a panel produces a little

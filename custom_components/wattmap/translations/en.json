@@ -338,7 +338,7 @@
     },
     "export_horizon": {
       "name": "Export horizon",
-      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. With the default 3 % that is the onset (diffuse light included); raise share towards 15 % for a curve that follows direct sunlight. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
+      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question: at 25 % the curve follows direct sunlight, at 3 % it is the onset, diffuse light included. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
           "name": "Service"
@@ -350,7 +350,7 @@
           "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
         },
         "share": {
-          "name": "A cell counts as producing from this share of the brightest cell. 3 % is the onset, diffuse light included; about 15 % follows direct sunlight, which is what a horizon means - at low elevations even an unshaded panel rarely reaches much more."
+          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset, diffuse light included. A narrow band has few cells, so its share matters less than the absolute floor of 2 % of the whole map."
         }
       }
     }

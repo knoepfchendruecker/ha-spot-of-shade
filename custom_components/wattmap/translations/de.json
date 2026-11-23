@@ -338,7 +338,7 @@
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Mit den voreingestellten 3 % ist das der Produktionsbeginn (Streulicht inklusive); für eine Kurve entlang der Direktsonne die Schwelle auf etwa 15 % heben. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
+      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil der hellsten Zelle in ihrem eigenen Höhenband - damit fällt die Höhe aus der Frage heraus: bei 25 % folgt die Kurve der Direktsonne, bei 3 % ist es der Produktionsbeginn inklusive Streulicht. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
           "name": "Dienst"
@@ -350,7 +350,7 @@
           "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
         },
         "share": {
-          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. 3 % ist der Produktionsbeginn inklusive Streulicht; etwa 15 % folgen der Direktsonne, und das meint ein Horizont - bei flacher Sonne erreicht selbst ein unverschattetes Paneel kaum deutlich mehr."
+          "name": "Ab welchem Anteil der hellsten Zelle im selben Höhenband eine Zelle als produzierend gilt. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn inklusive Streulicht. Ein schmales Band hat wenige Zellen, dort wirkt weniger der Anteil als die absolute Untergrenze von 2 % der ganzen Karte."
         }
       }
     }

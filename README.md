@@ -235,21 +235,32 @@ data:
 
 ### Horizon export
 
-`export_horizon` writes the **production onset** of the array: for every 5° of
-azimuth, the lowest elevation at which it produced enough to count (3 % of the
-brightest cell by default). That is *not* the same as a horizon, and the
-difference matters:
+`export_horizon` writes a curve of **production onset** per 5° of azimuth: the
+lowest elevation at which the array produced enough to count. "Enough" is a share
+of the brightest cell **in the same elevation band**, not of the whole map, and
+that is the part worth understanding:
 
-- diffuse sky light alone gives 10–20 % of the local clear sky, and a lot of that
-  is well above a 3 % threshold. Under partial shading the cell therefore still
-  produces, and the curve sits at the horizon instead of at the obstacle.
-- `share` is the lever. At about **15 %** of the brightest cell the diffuse floor
-  falls out and the curve follows direct sunlight, which is what a horizon means.
-  Higher values start to fail at low elevations, where even an unshaded panel
-  rarely reaches a large share of the brightest cell.
+- clear sky at 10° elevation is about a third of clear sky at noon. One global
+  share therefore either lets the diffuse floor through at low elevations or
+  lifts unshaded cells out of reach there — the first real run flipped whole
+  eastern bands to "never" at 20–25 % of the map's best cell while the south
+  followed the panorama.
+- against the band, the share means the same thing at every height. Diffuse sky
+  light alone gives 10–20 % of the local clear sky, so the default **25 %**
+  measures direct sunlight, and 3 % gives the onset with the diffuse floor
+  included.
+- a small absolute floor still applies (2 % of the map's brightest cell): a band
+  that carries nothing but noise must not be its own reference and declare
+  production.
+- the band's reference ignores its brightest 5 %: maxima are monotone, so one
+  stuck spike would otherwise raise the bar for that whole band.
+
+Two limits stay, and both would need a model rather than data:
+
 - the panel's own orientation is inside the curve: a south-facing balcony produces
-  little in the east at the same elevation without any obstacle being there. A
-  measurement cannot separate orientation from shading.
+  little in the east at the same elevation without any obstacle being there.
+- a cell keeps its best moment, so shading that happens only sometimes — leaves,
+  a railing over part of the array — leaves a producing cell behind.
 
 So this is a **cross-check**, not a replacement for a horizon derived from a site
 survey or panorama: it answers "does the array produce where the horizon says it
@@ -257,7 +268,7 @@ should", using no model and no weather data.
 
 The file is written **atomically** to the path you name: it appears complete or
 not at all. Azimuths where nothing ever produced get `90.0` ("never unshaded"),
-and elevations are clamped at `0.0` - a panel produces a little below the
+and elevations are clamped at `0.0` — a panel produces a little below the
 geometric horizon, but a negative horizon is nothing a forecast can use.
 
 ## Entities

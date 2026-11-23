@@ -22,6 +22,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 
+from . import horizon
 from .backfill import parse_start
 from .const import (
     ATTR_ENTRY_ID,
@@ -183,7 +184,7 @@ async def _export_horizon(
     runtime = _runtime_from_call(hass, call)
     compare = _config_path(hass, call.data.get(CONF_COMPARE))
     destination = _config_path(hass, call.data.get(CONF_PATH))
-    share = float(call.data.get(CONF_SHARE, 3.0)) / 100
+    share = float(call.data.get(CONF_SHARE, horizon.THRESHOLD_SHARE * 100)) / 100
     try:
         return await runtime.async_export_horizon(
             compare, destination=destination, share=share

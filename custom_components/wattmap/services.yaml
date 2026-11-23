@@ -60,7 +60,7 @@ export_horizon:
         text:
     share:
       required: false
-      default: 3.0
+      default: 25.0
       selector:
         number:
           min: 0.5
