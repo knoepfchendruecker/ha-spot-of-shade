@@ -352,6 +352,9 @@ class WattMapRuntime:
             Path(self.hass.config.path(*EXPORT_SUBDIR))
             / f"{slugify(self.config.name)}-horizon.txt"
         )
+        latitude = self.config.latitude
+        if latitude is None:
+            latitude = self.hass.config.latitude
         summary = await self.hass.async_add_executor_job(
             functools.partial(
                 export.write_horizon,
@@ -359,6 +362,7 @@ class WattMapRuntime:
                 target,
                 share=share,
                 compare_text=compare_text,
+                ignore_above=float(bounds.sun_top(latitude)),
             )
         )
         if not summary:

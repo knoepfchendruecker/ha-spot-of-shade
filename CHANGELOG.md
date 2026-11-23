@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.9 (2026-11-23)
+
+- the horizon export never reports an elevation below 0: a panel produces a little
+  below the geometric horizon, and "-1 degrees" is not an obstacle a forecast can
+  use
+- the comparison ignores directions where both horizons sit above the sun's own
+  maximum: "90" and "85" mean the same thing there, and reporting them as a
+  disagreement only produced noise (the first real run had 70 deviations, 20 of
+  them from that alone)
+
 ## 0.1.8 (2026-11-23)
 
 - a new service starts with the full grid (0–360°, −90…90°) and the bounds move to
