@@ -408,7 +408,9 @@ async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.pv", "200", _power(200))
     await hass.async_block_till_done()
 
-    runtime._last_seen = dt_util.utcnow() - timedelta(hours=48)
+    runtime.sampler.seed(
+        hass.states.get("sensor.pv"), dt_util.utcnow() - timedelta(hours=48)
+    )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
 
@@ -1308,7 +1310,9 @@ async def test_stale_issue_without_any_accepted_sample(hass: HomeAssistant) -> N
     runtime = entry.runtime_data
     # the sensor exists but delivers nothing usable
     hass.states.async_set("sensor.pv", "unavailable")
-    runtime._last_seen = dt_util.utcnow() - timedelta(hours=25)
+    runtime.sampler.seed(
+        hass.states.get("sensor.pv"), dt_util.utcnow() - timedelta(hours=25)
+    )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
 
@@ -1718,7 +1722,6 @@ async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) ->
     """Reading the translation file must happen in the executor (HA logs it)."""
     from custom_components.wattmap import messages
 
-    messages._CACHE.clear()
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 

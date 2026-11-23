@@ -25,7 +25,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `data.py` | `WattMapData`: store, load/regrid at startup, statistics |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
-| `runtime.py` | `WattMapRuntime`: sampler, listeners, repair issues, import tasks, notifications, download token |
+| `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
+| `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
+| `runtime.py` | `WattMapRuntime`: listeners, health, repair issues, import tasks, notifications, download ticket |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
 | `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
@@ -80,14 +82,18 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   on the event loop before a worker thread renders the CSV, exactly like the
   image entity does. The file name carries the entry id (two entries may share
   a name) and the download view streams that file, not a new snapshot.
-- `runtime.sensor_health()` is the single source for the status sensor and the
-  missing-sensor issue; a health change notifies the entities, otherwise the
+- `runtime.sensor_health()` returns a `SensorHealth` enum and is the single source
+  for the status sensor and the missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.
 - An import bumps `pixel_version` once in `record_import`, so the image is
   re-rendered even when no maximum improved (a silent tile reads as a failure);
   during the import the per-sample rule below keeps it quiet. A *failed* or
   cancelled import does not force a refresh: whatever pixel it changed already
   bumped the version per sample, and an unchanged picture needs no new token.
+- Imports get an `Ingest` (grid, sun, add-callable, max_power) instead of the
+  runtime: the placement logic stays testable with a plain grid and a fake sink.
+- The store encodes its payload in a worker thread (`serialize_in_event_loop` off),
+  so `_snapshot()` copies the arrays on the event loop first.
 - `data.pixel_version` bumps only when a maximum changes; the image compares
   that, while counters and import records use `data.version`. Otherwise a
   count-only change would rotate the image token.
@@ -180,7 +186,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 155 tests with HA
+.venv-ha/bin/python -m pytest tests             # 159 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

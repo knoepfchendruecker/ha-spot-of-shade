@@ -143,50 +143,47 @@ def test_retention_placeholders(monkeypatch) -> None:
     assert unknown["retention_date"] == "-"
 
 
-def test_classify_measurement(hass: HomeAssistant) -> None:
-    runtime = _FreshRuntime(hass, BERLIN)
-    assert backfill.classify(runtime, 180, 30, 100) == "ok"
-    assert backfill.classify(runtime, 180, -20, 100) == "outside"
+def test_classify_measurement() -> None:
+    ingest = backfill.Ingest(
+        grid=Grid(),
+        sun=lambda _moment: (180.0, 30.0),
+        add=lambda *args, **kwargs: True,
+    )
+    assert ingest.classify(180, 30, 100) == "ok"
+    assert ingest.classify(180, -20, 100) == "outside"
 
-    limited = _FreshRuntime(hass, {**BERLIN, CONF_MAX_POWER: 500})
-    assert backfill.classify(limited, 180, 30, 600) == "limit"
-
-
-class _FreshRuntime:
-    """Minimal stand-in for the runtime used by the pure helper tests."""
-
-    def __init__(self, hass: HomeAssistant, data: dict) -> None:
-        from custom_components.wattmap.model import WattMapConfig
-        from custom_components.wattmap.sunpos import SunPositioner
-
-        self.hass = hass
-        self.config = WattMapConfig.from_dict({**ENTRY_DATA, **data})
-        self.sun = SunPositioner(52.46, 13.32, 40)
-        self.added: list[tuple[float, float, float]] = []
-
-    @property
-    def grid(self) -> Grid:
-        return self.config.grid
-
-    def add_measurement(self, azimuth, elevation, watt, *, at=None) -> bool:
-        self.added.append((azimuth, elevation, watt))
-        return True
+    limited = backfill.Ingest(
+        grid=Grid(),
+        sun=lambda _moment: (180.0, 30.0),
+        add=lambda *args, **kwargs: True,
+        max_power=500,
+    )
+    assert limited.classify(180, 30, 600) == "limit"
 
 
 def test_hours_are_spread_along_the_arc() -> None:
-    runtime = _FreshRuntime(None, BERLIN)
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    added: list[tuple[float, float, float]] = []
+
+    def add(azimuth, elevation, watt, *, at=None):
+        added.append((azimuth, elevation, watt))
+        return True
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
 
     hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
-    written, verdict = backfill._merge_hour(runtime, hour, 500.0, spread=True)
-    single, single_verdict = backfill._merge_hour(
-        runtime, hour + timedelta(hours=1), 500.0, spread=False
+    written, verdict = ingest.merge_hour(hour, 500.0, spread=True)
+    single, single_verdict = ingest.merge_hour(
+        hour + timedelta(hours=1), 500.0, spread=False
     )
 
     assert single == 1
     assert verdict == "ok"
     assert single_verdict == "ok"
     assert written > 5  # the arc of one hour covers several 1° cells
-    assert all(watt == 500.0 for _, _, watt in runtime.added)
+    assert all(watt == 500.0 for _, _, watt in added)
 
 
 async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
@@ -453,3 +450,106 @@ def test_every_field_has_a_description() -> None:
                 described = set(step.get("data_description") or {})
                 missing = fields - described
                 assert not missing, f"{name} {section}.{step_id}: {sorted(missing)}"
+
+
+async def test_sampler_uses_its_own_clock_and_the_state_timestamp(
+    hass: HomeAssistant,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.wattmap.sampler import Sampler
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
+    added: list[tuple[float, float, float, object]] = []
+    sun = SunPositioner(52.46, 13.32, 40)
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=sun.at,
+        add=lambda az, el, watt, at=None: added.append((az, el, watt, at)) or True,
+        clock=lambda: now[0],
+    )
+
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    first = hass.states.get("sensor.pv")
+    assert sampler.sample(first) is True
+    # the measurement is placed at the state's own timestamp, not at the clock
+    assert added[-1][3] == first.last_updated
+    assert sampler.last_seen == now[0]
+
+    # the very same stamp is a duplicate
+    assert sampler.sample(first) is False
+
+    # a new value closer than the minimum spacing is skipped
+    hass.states.async_set("sensor.pv", "410", {"unit_of_measurement": "W"})
+    assert sampler.sample(hass.states.get("sensor.pv")) is False
+
+    now[0] += timedelta(seconds=61)
+    hass.states.async_set("sensor.pv", "420", {"unit_of_measurement": "W"})
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+
+
+async def test_sampler_counts_a_plateau_as_alive(hass: HomeAssistant) -> None:
+    """A repeated value keeps the sensor alive, it just is not a measurement."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.wattmap.sampler import Sampler
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda *args, **kwargs: False,
+        clock=lambda: now[0],
+    )
+
+    hass.states.async_set("sensor.pv", "5", {"unit_of_measurement": "W"})
+    state = hass.states.get("sensor.pv")
+    sampler.sample(state)
+    first_seen = sampler.last_seen
+
+    now[0] += timedelta(minutes=10)
+    hass.states.async_set("sensor.pv", "5", {"unit_of_measurement": "W"})
+    plateau = hass.states.get("sensor.pv")
+    assert plateau.last_updated == state.last_updated  # no change in value
+    sampler.sample(plateau)
+
+    assert sampler.last_seen > first_seen  # still reported, therefore alive
+
+
+async def test_store_writes_the_scheduled_snapshot(hass: HomeAssistant) -> None:
+    """The payload is encoded later, so it must not read live arrays."""
+    from custom_components.wattmap.codec import decode
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    runtime.add_measurement(180, 30, 111, at=dt_util.utcnow())
+    data.async_schedule_save()
+    scheduled = data._store._data["data_func"]
+
+    runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
+    assert data.heatmap.reference == 999
+
+    payload = scheduled()
+    maxima, _counts = decode(payload["data"]["payload"], data.heatmap.grid.size)
+    assert max(maxima) == 111  # the snapshot, not the live state
+    # and it is encoded off the event loop
+    assert data._store._serialize_in_event_loop is False
+
+
+async def test_sensor_health_is_an_enum(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import SensorHealth
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.sensor_health() is SensorHealth.OK
+
+    hass.states.async_set("sensor.pv", "unavailable")
+    assert runtime.sensor_health() is SensorHealth.UNAVAILABLE
+
+    hass.states.async_remove("sensor.pv")
+    assert runtime.sensor_health() is SensorHealth.MISSING

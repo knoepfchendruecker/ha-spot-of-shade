@@ -47,17 +47,9 @@ type WattMapConfigEntry = ConfigEntry[WattMapRuntime]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the integration (services and view are registered per entry)."""
-    hass.data.setdefault(DOMAIN, {})
-    return True
-
-
-@callback
-def _async_register_view(hass: HomeAssistant) -> None:
-    if hass.data.get(f"{DOMAIN}_export_view"):
-        return
+    """Set up the integration: the download view is registered once per domain."""
     hass.http.register_view(WattMapExportView(hass))
-    hass.data[f"{DOMAIN}_export_view"] = True
+    return True
 
 
 async def async_setup_entry(
@@ -79,13 +71,11 @@ async def async_setup_entry(
     except Exception:  # noqa: BLE001 - the version is informational only
         _LOGGER.debug("Could not read the WattMap version", exc_info=True)
     entry.runtime_data = runtime
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
     await runtime.async_setup()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     _async_register_services(hass)
-    _async_register_view(hass)
 
     pending = entry.data.get(CONF_INITIAL_IMPORT)
     if isinstance(pending, dict):
@@ -99,9 +89,7 @@ async def async_unload_entry(
     """Unload one PV system."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        runtime = entry.runtime_data
-        await runtime.async_unload()
-        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+        await entry.runtime_data.async_unload()
     return unloaded
 
 

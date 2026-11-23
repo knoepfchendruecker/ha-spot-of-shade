@@ -27,12 +27,13 @@ from .const import (
     ISSUE_SENSOR_STALE,
     SAMPLE_MIN_SPACING,
     STALE_AFTER_HOURS,
+    SensorHealth,
 )
 from .data import WattMapData
 from .heatmap import Heatmap
 from .model import WattMapConfig
+from .sampler import Sampler
 from .sunpos import SunPositioner
-from .values import power_to_watts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,11 +59,15 @@ class WattMapRuntime:
         self._listeners: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
         self._issues: set[str] = set()
-        self._last_stamp: datetime | None = None
-        self._last_sample_at: datetime | None = None
-        self._last_seen: datetime | None = None
-        self._health = "ok"
+        self._health = SensorHealth.OK
+        self._notify_failure_logged = False
         self.removing = False
+        self.sampler = Sampler(
+            sensor=config.power_sensor,
+            max_power=config.max_power,
+            sun=self.sun.at,
+            add=self.data.add_sample,
+        )
         self._download_token: str | None = None
         self._download_expires: datetime | None = None
         self._download_path: str | None = None
@@ -87,7 +92,9 @@ class WattMapRuntime:
             # a sensor that died during a Home Assistant downtime must not get a
             # fresh 24 hour grace period just because its state object survived
             seen = state.last_updated or dt_util.utcnow()
-            self._last_seen = min(dt_util.as_utc(seen), dt_util.utcnow())
+            self.sampler.seed(
+                state, min(dt_util.as_utc(seen), dt_util.utcnow())
+            )
         self._check_issues()
         self.entry.async_create_background_task(
             self.hass, self._async_refresh_analysis(), name=f"{DOMAIN} analysis"
@@ -139,35 +146,7 @@ class WattMapRuntime:
 
     @callback
     def _async_sample(self) -> None:
-        state = self.hass.states.get(self.config.power_sensor)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return
-        stamp = state.last_updated
-        if stamp == self._last_stamp:
-            # no new measurement since the last sample
-            return
-        now = dt_util.utcnow()
-        if (
-            self._last_sample_at is not None
-            and now - self._last_sample_at < timedelta(seconds=SAMPLE_MIN_SPACING)
-        ):
-            # faster than the sun can cross a cell: skip, the next sample of the
-            # same cell would only increment its counter
-            return
-        watt = power_to_watts(state)
-        if watt is None:
-            return
-        self._last_seen = dt_util.utcnow()
-        self._last_stamp = stamp
-        if self.config.max_power and watt > self.config.max_power:
-            return
-        # The value belongs to the moment the state was recorded, not to now:
-        # a restored or delayed state must neither land at the current sun
-        # position nor make a dead sensor look alive.
-        moment = dt_util.as_utc(stamp)
-        azimuth, elevation = self.sun.at(moment)
-        if self.data.add_sample(azimuth, elevation, watt, at=moment):
-            self._last_sample_at = now
+        if self.sampler.sample(self.hass.states.get(self.config.power_sensor)):
             self.async_notify()
 
     @property
@@ -192,14 +171,14 @@ class WattMapRuntime:
 
     # -- repair issues --------------------------------------------------------
     @callback
-    def sensor_health(self) -> str:
-        """missing, unavailable or ok - what the power sensor currently is."""
+    def sensor_health(self) -> SensorHealth:
+        """What the configured power sensor currently is."""
         state = self.hass.states.get(self.config.power_sensor)
         if state is None:
-            return "missing"
+            return SensorHealth.MISSING
         if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return "unavailable"
-        return "ok"
+            return SensorHealth.UNAVAILABLE
+        return SensorHealth.OK
 
     @callback
     def _check_issues(self) -> None:
@@ -215,11 +194,13 @@ class WattMapRuntime:
             # even when no measurement arrives
             self._health = health
             self.async_notify()
-        self._async_set_issue(ISSUE_SENSOR_MISSING, health == "missing")
+        self._async_set_issue(
+            ISSUE_SENSOR_MISSING, health is SensorHealth.MISSING
+        )
         # Health of the *sensor*, not of the heatmap: a reset must not hide a
         # sensor that has been silent for days, and a sensor that never produced
         # an accepted sample must still be reported.
-        seen = self._last_seen or self.data.last_sample_at
+        seen = self.sampler.last_seen or self.data.last_sample_at
         stale = (
             seen is not None
             and dt_util.utcnow() - seen > timedelta(hours=STALE_AFTER_HOURS)
@@ -319,7 +300,8 @@ class WattMapRuntime:
         if self.import_running:
             raise backfill.BackfillError("already_running")
         if not path.exists():
-            # validate before the reset: a typo must not wipe the data
+            # a fast UX guard only; the authoritative check (readable, at least one
+            # row) happens in the task before anything is reset
             raise backfill.BackfillError("file_missing", path=str(path))
         self.progress = {"phase": "queued", "source": "csv"}
         self.async_notify()
@@ -424,7 +406,13 @@ class WattMapRuntime:
                 notification_id=f"{DOMAIN}_{self.entry.entry_id}",
             )
         except Exception:  # noqa: BLE001 - a notification must never fail the import
-            _LOGGER.debug("Could not create the WattMap notification", exc_info=True)
+            if not self._notify_failure_logged:
+                self._notify_failure_logged = True
+                _LOGGER.warning(
+                    "Could not create the WattMap notification for %s",
+                    self.config.name,
+                    exc_info=True,
+                )
 
     async def async_export_csv(self) -> tuple[str, str]:
         """Write the CSV and return (path, short-lived download url)."""

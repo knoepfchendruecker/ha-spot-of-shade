@@ -12,7 +12,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, IMAGE_THROTTLE, MANUFACTURER
+from .const import IMAGE_THROTTLE
+from .entity import device_info, unique_id
 from .heatmap import Heatmap
 from .png import encode_gray
 from .runtime import WattMapRuntime
@@ -30,13 +31,7 @@ async def async_setup_entry(
     async_add_entities([WattMapHeatmapImage(entry.runtime_data)])
 
 
-def _device_info(runtime: WattMapRuntime) -> dict[str, object]:
-    return {
-        "identifiers": {(DOMAIN, runtime.entry.entry_id)},
-        "name": runtime.config.name,
-        "manufacturer": MANUFACTURER,
-        "model": "PV heatmap",
-    }
+
 
 
 class WattMapHeatmapImage(ImageEntity):
@@ -49,8 +44,8 @@ class WattMapHeatmapImage(ImageEntity):
     def __init__(self, runtime: WattMapRuntime) -> None:
         super().__init__(runtime.hass)
         self._runtime = runtime
-        self._attr_unique_id = f"{runtime.entry.entry_id}_heatmap"
-        self._attr_device_info = _device_info(runtime)
+        self._attr_unique_id = unique_id(runtime.entry.entry_id, "heatmap")
+        self._attr_device_info = device_info(runtime.entry.entry_id, runtime.config.name)
         self._cached: tuple[int, int, bytes] | None = None
         self._last_version = -1
         self._last_rotate = None

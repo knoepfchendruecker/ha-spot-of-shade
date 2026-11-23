@@ -1,0 +1,97 @@
+"""Turning state updates into measurements."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta
+
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import State
+from homeassistant.util import dt as dt_util
+
+from .const import SAMPLE_MIN_SPACING
+from .values import power_to_watts
+
+_LOGGER = logging.getLogger(__name__)
+
+UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN}
+
+
+class Sampler:
+    """Decide which state updates become measurements.
+
+    Four timestamps with different jobs live here, which is why they are in one
+    object with names instead of loose attributes on the runtime:
+
+    * ``last_stamp`` - the ``last_updated`` that was handled last, so a plateau is
+      not recorded twice,
+    * ``last_sample_at`` - the wall clock of the last accepted measurement, which
+      enforces the minimum spacing,
+    * ``last_seen`` - the wall clock of the last numeric value seen at all (even
+      one that was rejected), which feeds the stale-sensor repair,
+    * the measurement time itself is the state's own timestamp, never "now": a
+      delayed or restored value must not be attributed to the current sun.
+
+    ``clock`` is injectable so tests do not have to fight the wall clock.
+    """
+
+    def __init__(
+        self,
+        *,
+        sensor: str,
+        max_power: int,
+        sun: Callable[[datetime], tuple[float, float]],
+        add: Callable[..., bool],
+        clock: Callable[[], datetime] = dt_util.utcnow,
+        interval: timedelta = timedelta(seconds=SAMPLE_MIN_SPACING),
+    ) -> None:
+        self.sensor = sensor
+        self.max_power = max_power
+        self._sun = sun
+        self._add = add
+        self._clock = clock
+        self._interval = interval
+        self.last_stamp: datetime | None = None
+        self.last_sample_at: datetime | None = None
+        self.last_seen: datetime | None = None
+        self._last_reported: datetime | None = None
+
+    def seed(self, state: State | None, when: datetime | None) -> None:
+        """Start the staleness clock (setup, or after a reset)."""
+        self.last_seen = None if when is None else dt_util.as_utc(when)
+        self._last_reported = None if state is None else state.last_reported
+
+    def sample(self, state: State | None) -> bool:
+        """Record one measurement from the state, True if the heatmap changed."""
+        if state is None or state.state in UNUSABLE_STATES:
+            return False
+        watt = power_to_watts(state)
+        if watt is None:
+            return False
+
+        now = self._clock()
+        # The sensor is alive when Home Assistant *received* something new, even
+        # if the value repeats (a plateau) - last_reported advances on every
+        # report, last_updated only when the value changes. A dead integration
+        # stops reporting altogether, which is what the stale check must catch.
+        reported = state.last_reported
+        if reported != self._last_reported:
+            self._last_reported = reported
+            self.last_seen = now
+
+        stamp = state.last_updated
+        if stamp == self.last_stamp:
+            return False
+        if self.last_sample_at is not None and now - self.last_sample_at < self._interval:
+            return False
+        self.last_stamp = stamp
+        if self.max_power and watt > self.max_power:
+            return False
+
+        moment = dt_util.as_utc(stamp)
+        azimuth, elevation = self._sun(moment)
+        if self._add(azimuth, elevation, watt, at=moment):
+            self.last_sample_at = now
+            return True
+        return False

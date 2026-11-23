@@ -10,7 +10,8 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, MANUFACTURER, SAMPLE_MIN_SPACING
+from .const import SAMPLE_MIN_SPACING, SensorHealth
+from .entity import device_info, unique_id
 from .runtime import WattMapRuntime
 
 PARALLEL_UPDATES = 0
@@ -42,13 +43,8 @@ class WattMapStatusSensor(SensorEntity):
 
     def __init__(self, runtime: WattMapRuntime) -> None:
         self._runtime = runtime
-        self._attr_unique_id = f"{runtime.entry.entry_id}_status"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, runtime.entry.entry_id)},
-            "name": runtime.config.name,
-            "manufacturer": MANUFACTURER,
-            "model": "PV heatmap",
-        }
+        self._attr_unique_id = unique_id(runtime.entry.entry_id, "status")
+        self._attr_device_info = device_info(runtime.entry.entry_id, runtime.config.name)
         self._unsub: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -68,9 +64,9 @@ class WattMapStatusSensor(SensorEntity):
         """A readable state - the numbers live in the attributes."""
         runtime = self._runtime
         health = runtime.sensor_health()
-        if health == "missing":
+        if health is SensorHealth.MISSING:
             return "sensor_missing"
-        if health == "unavailable":
+        if health is SensorHealth.UNAVAILABLE:
             return "sensor_unavailable"
         if runtime.import_running:
             return "importing"
