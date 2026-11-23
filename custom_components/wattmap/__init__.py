@@ -296,7 +296,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
         _import_history,
         schema=SERVICE_SCHEMA_IMPORT_HISTORY,
     )
-    hass.services.async_register(
+    # admin-only as well: reset_first can erase the same data as reset
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_IMPORT_CSV,
         _import_csv,

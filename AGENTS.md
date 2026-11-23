@@ -59,6 +59,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - Hourly statistics values are spread along the arc of their hour by default
   (2-minute steps) and documented as an estimate; switchable per import. Each
   cell is written once per hour, so `lts_samples` equals the cells touched.
+  Both import services are admin-only because `reset_first` can erase data.
   `spread_hours` and `reset_first` are import options on purpose: they belong to
   one import, not to the configuration and therefore not to the reconfigure flow.
   Both imports validate first (recorder/range, file exists) and only then reset;
@@ -168,7 +169,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 150 tests with HA
+.venv-ha/bin/python -m pytest tests             # 151 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

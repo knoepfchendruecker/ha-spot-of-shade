@@ -1567,3 +1567,22 @@ async def test_csv_import_with_a_missing_file_keeps_the_data(
 
     assert caught.value.translation_key == "file_missing"
     assert runtime.data.heatmap.reference == 900
+
+
+async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_csv",
+            {"entry_id": "testentry", "path": "wattmap/imports/x.csv"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )

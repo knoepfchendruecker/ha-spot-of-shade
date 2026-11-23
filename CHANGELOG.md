@@ -19,7 +19,8 @@ First release.
   state (`recording`, `importing`, `empty`, `sensor_missing`, `sensor_unavailable`)
   instead of a bare number, and the image scale goes up to 10x with the pixel size
   printed next to every option
-- `wattmap.import_history` and `wattmap.reset` are admin-only services; the
-  import ones take a mandatory start date
+- the import services (`wattmap.import_history`, `wattmap.import_csv`) and
+  `wattmap.reset` are admin-only; the history import takes a mandatory start date
+  and both import steps can delete existing data first
 - repair issues when the power sensor disappears or falls silent
 - German and English UI, dependency-free PNG rendering
