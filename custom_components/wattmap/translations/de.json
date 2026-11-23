@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.",
+        "description": "Über die letzten {days} Tage gemessen: **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor ist keine Frage: er wird so gewählt, dass das Bild etwa 500 Pixel breit wird, und jede Option zeigt die Größe und den Speicher, den sie kostet.\n\n*Ohne verwertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- langsamere Sensoren → 4–5°\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.\n\nEin neues Raster rechnet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, das Bild wird entsprechend zugeschnitten. Ein neuer Dienst startet mit dem vollen Bereich - begrenze ihn nur, um Speicher zu sparen.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -108,7 +108,7 @@
     "step": {
       "init": {
         "title": "WattMap-Aktionen",
-        "description": "Daten importieren, exportieren oder diese Instanz zurücksetzen.",
+        "description": "Daten importieren, exportieren oder diesen Dienst zurücksetzen.",
         "menu_options": {
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
@@ -147,12 +147,12 @@
       },
       "reset": {
         "title": "Daten zurücksetzen",
-        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieser Instanz (das Bild wird schwarz). Vorher ggf. eine CSV exportieren.",
+        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieses Dienstes (das Bild wird schwarz).",
         "data": {
           "confirm": "Wirklich löschen"
         },
         "data_description": {
-          "confirm": "Muss aktiviert sein, sonst passiert nichts."
+          "confirm": "Alle Messwerte dieses Dienstes löschen."
         }
       },
       "image": {
@@ -280,8 +280,8 @@
       "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Stundenstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
       "fields": {
         "entry_id": {
-          "name": "Instanz",
-          "description": "ID des WattMap-Eintrags (eine Instanz je PV-System)."
+          "name": "Dienst",
+          "description": "ID des WattMap-Dienstes (einer je PV-System)."
         },
         "start": {
           "name": "Startzeitpunkt",
@@ -306,7 +306,7 @@
       "description": "CSV-Datei mit Azimut, Elevation und Watt je Zeile einlesen und per Maximum zusammenführen.",
       "fields": {
         "entry_id": {
-          "name": "Instanz"
+          "name": "Dienst"
         },
         "path": {
           "name": "Datei",
@@ -323,16 +323,16 @@
       "description": "Aktuelle Heatmap nach /config/wattmap/exports/ schreiben und Pfad plus Download-Link zurückgeben.",
       "fields": {
         "entry_id": {
-          "name": "Instanz"
+          "name": "Dienst"
         }
       }
     },
     "reset": {
       "name": "Daten zurücksetzen",
-      "description": "Alle Messwerte dieser Instanz löschen.",
+      "description": "Alle Messwerte dieses Dienstes löschen.",
       "fields": {
         "entry_id": {
-          "name": "Instanz"
+          "name": "Dienst"
         },
         "confirm": {
           "name": "Wirklich löschen",
@@ -345,7 +345,7 @@
       "description": "Den scheinbaren Horizont aus den Messwerten schätzen (Azimut und Elevation je 5 Grad, tabgetrennt) und nach /config/wattmap/exports/ schreiben. Optional gegen eine vorhandene Horizontdatei vergleichen.",
       "fields": {
         "entry_id": {
-          "name": "Instanz"
+          "name": "Dienst"
         },
         "compare": {
           "name": "Horizontdatei zum Vergleichen, relativ zum Konfigurationsordner"
@@ -361,16 +361,16 @@
   },
   "notifications": {
     "import_finished_history": {
-      "title": "WattMap-Import abgeschlossen",
-      "message": "{name}: {raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s."
+      "title": "WattMap-Import für {name} abgeschlossen",
+      "message": "{raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Nachtwerte übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_finished_csv": {
-      "title": "WattMap-CSV-Import abgeschlossen",
-      "message": "{name}: {rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s."
+      "title": "WattMap-CSV-Import für {name} abgeschlossen",
+      "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Nachtwerte übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_failed": {
-      "title": "WattMap-Import fehlgeschlagen",
-      "message": "{name}: {error}"
+      "title": "WattMap-Import für {name} fehlgeschlagen",
+      "message": "{error}"
     }
   },
   "selector": {

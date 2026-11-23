@@ -29,7 +29,6 @@ from custom_components.wattmap import backfill, messages  # noqa: E402
 from custom_components.wattmap.config_flow import (  # noqa: E402
     _bin_options,
     _retention_placeholders,
-    _scale_options,
     recommended_scale,
 )
 from custom_components.wattmap.const import (  # noqa: E402
@@ -118,15 +117,13 @@ def test_recommended_scale() -> None:
     assert recommended_scale(360, 181) == 2
 
 
-def test_selector_labels_carry_the_pixel_size() -> None:
+def test_selector_labels_carry_size_and_memory() -> None:
+    """The label shows what the choice will really produce, factor included."""
     bins = {option["value"]: option["label"] for option in _bin_options(Grid())}
-    assert bins["1"] == "1° – 366×114 px"  # grid, frame band, label line
-    assert bins["3"] == "3° – 126×50 px"
-
-    scales = {option["value"]: option["label"] for option in _scale_options(120, 32)}
-    assert scales["1"] == "1x – 126×50 px"
-    assert scales["5"] == "5x – 606×185 px"
-    assert scales["10"] == "10x – 1206×366 px"
+    # 360 columns need a factor of 2 to reach the target width
+    assert bins["1"] == "1° – 726×210 px · 2.5 MB"
+    # 120 columns need 5 - the factor is not the user's choice any more
+    assert bins["3"] == "3° – 606×185 px · 0.3 MB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:
@@ -201,14 +198,6 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     _assert_data_only(result["description_placeholders"], result["step_id"])
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            CONF_AZIMUTH_MIN: 0,
-            CONF_AZIMUTH_MAX: 360,
-            CONF_ELEVATION_MIN: -5,
-        },
-    )
     assert result["step_id"] == "image"
     _assert_data_only(result["description_placeholders"] or {}, result["step_id"])
 
@@ -217,7 +206,7 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     _assert_data_only(result["description_placeholders"], result["step_id"])
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "5"}
+        result["flow_id"], {CONF_BIN_SIZE: "3"}
     )
     assert result["step_id"] == "history"
     _assert_data_only(result["description_placeholders"], result["step_id"])
@@ -227,6 +216,7 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     )
     assert result["type"] == "create_entry"
     assert result["data"][CONF_BIN_SIZE] == 3
+    # the factor follows from the grid: 120 columns at 3 degrees
     assert result["data"][CONF_SCALE] == 5
 
 
@@ -242,17 +232,14 @@ async def test_resolution_defaults_follow_the_recommendation(
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5}
-    )
-    # the picture step: keep the defaults
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    # the picture step: keep the defaults
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"import_now": False}
     )
 
-    # 1° grid without recorder data, scale 2 for a 360 column image
+    # 1° grid without recorder data, factor 2 for a 360 column image
     assert result["data"][CONF_BIN_SIZE] == 1
     assert result["data"][CONF_SCALE] == 2
 
@@ -308,8 +295,8 @@ async def test_notifications_follow_the_instance_language(
     )
     assert "lines read" in english
     assert (
-        await messages.title(hass, "import_finished_csv")
-        == "WattMap CSV import finished"
+        await messages.title(hass, "import_finished_csv", name="Charge")
+        == "WattMap CSV import finished for Charge"
     )
 
 
@@ -418,7 +405,7 @@ def test_config_step_placeholders_match_the_code() -> None:
         "user": set(),
         "location": {"latitude", "longitude"},
         "bounds": {"azimuth", "elevation_min"},
-        "resolution": {"sensor", "days", "median", "jump", "recommendation", "size"},
+        "resolution": {"days", "median", "jump", "recommendation"},
         "image": set(),
         "reconfigure_resolution": {
             "sensor",

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.8 (2026-11-23)
+
+- a new service starts with the full grid (0–360°, −90…90°) and the bounds move to
+  reconfigure: they only decide what is stored, and the default `-5°` silently
+  dropped every night measurement of a battery sensor. The location step is now
+  prefilled, so what the form shows is what the service stores
+- the image scaling is derived from the grid instead of chosen: the old form
+  printed sizes for the preselected bin while another bin could be picked in the
+  same submit. Bin options show the final size and the memory they cost
+- the cadence analysis measures intervals and sun movement from *every* sensor
+  update, not only those inside the grid - a battery reports at night and used to
+  lose its whole cadence
+- import notifications name the service in the title instead of the body
+
 ## 0.1.7 (2026-11-23)
 
 - `wattmap.export_horizon`: estimate the apparent horizon from the measurements

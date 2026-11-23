@@ -31,7 +31,7 @@ CONF_RESET_FIRST: Final = "reset_first"
 # --- defaults ---------------------------------------------------------------
 DEFAULT_AZIMUTH_MIN: Final = 0
 DEFAULT_AZIMUTH_MAX: Final = 360
-DEFAULT_ELEVATION_MIN: Final = -5
+DEFAULT_ELEVATION_MIN: Final = -90  # a battery reports at night
 DEFAULT_BIN_SIZE: Final = 1
 DEFAULT_SCALE: Final = 1
 DEFAULT_MAX_POWER: Final = 0

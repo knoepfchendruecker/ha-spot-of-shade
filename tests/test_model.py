@@ -22,9 +22,10 @@ def test_defaults() -> None:
     assert config.name == "WattMap"
     assert config.grid.azimuth_min == 0
     assert config.grid.azimuth_span == 360
-    assert config.grid.elevation_min == -5
+    # a new service starts with the full range: a battery reports at night
+    assert config.grid.elevation_min == -90
     assert config.grid.bin_size == 1
-    assert config.grid.size == 34_560
+    assert config.grid.size == 65_160  # 360 x (180 + 1) rows
     assert config.max_power == 0
     assert config.scale == 1
     assert config.latitude is None

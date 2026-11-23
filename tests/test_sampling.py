@@ -107,7 +107,13 @@ def test_too_few_samples_is_reported() -> None:
     assert analysis.sample_count == 5
 
 
-def test_samples_outside_the_window_are_ignored() -> None:
+def test_a_sensor_below_the_horizon_still_has_a_cadence() -> None:
+    """A battery reports at night, outside any sensible grid: that is still data.
+
+    The interval and the sun's movement are properties of the sensor, so they are
+    measured from every timestamp; only the path coverage needs samples inside
+    the grid.
+    """
     night = datetime(2026, 6, 21, 0, 0, tzinfo=UTC)
 
     def position(moment: datetime) -> tuple[float, float]:
@@ -115,8 +121,10 @@ def test_samples_outside_the_window_are_ignored() -> None:
         return (90 + 0.25 * minutes) % 360, -20.0
 
     analysis = analyze(stamps(night, 40, 300), position, Grid(elevation_min=-5))
-    assert analysis.sample_count == 0
-    assert analysis.enough_data is False
+    assert analysis.sample_count == 40
+    assert analysis.median_interval == 300.0
+    assert analysis.coverage is None  # nothing of it is on the sun's path
+    assert analysis.enough_data is True  # the cadence is measured, that is the point
 
 
 def test_empty_input() -> None:

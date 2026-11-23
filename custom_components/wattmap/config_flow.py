@@ -79,7 +79,6 @@ from .const import (
     DEFAULT_LABELS,
     DEFAULT_MAX_POWER,
     DEFAULT_RESET_FIRST,
-    DEFAULT_SCALE,
     DEFAULT_SPREAD_HOURS,
     DOMAIN,
     ELEVATION_MIN_ALLOWED,
@@ -161,32 +160,31 @@ def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int,
     return image_size(columns, rows, factor, labels)
 
 
+#: bytes one cell costs in memory: two Python lists of int objects
+BYTES_PER_CELL = 72
+
+
 def _bin_options(
     grid: Grid, labels: str = DEFAULT_LABELS
 ) -> list[SelectOptionDict]:
-    """One option per bin size, labelled with the pixel size it produces."""
+    """One option per bin, labelled with the size and memory it really costs.
+
+    The factor follows from the grid, so the numbers are the final ones - the old
+    form printed sizes for the preselected bin while the user could pick another.
+    """
     options: list[SelectOptionDict] = []
     for size in range(MIN_BIN_SIZE, MAX_BIN_SIZE + 1):
         candidate = replace(grid, bin_size=size)
-        width, height = _image_size(candidate.columns, candidate.rows, 1, labels)
+        factor = recommended_scale(candidate.columns, candidate.rows)
+        width, height = _image_size(
+            candidate.columns, candidate.rows, factor, labels
+        )
+        megabytes = candidate.columns * candidate.rows * BYTES_PER_CELL / 1_000_000
         options.append(
             {
                 "value": str(size),
-                "label": f"{size}° – {width}×{height} px",
+                "label": f"{size}° – {width}×{height} px · {megabytes:.1f} MB",
             }
-        )
-    return options
-
-
-def _scale_options(
-    columns: int, rows: int, labels: str = DEFAULT_LABELS
-) -> list[SelectOptionDict]:
-    """One option per scaling factor, labelled with the resulting size."""
-    options: list[SelectOptionDict] = []
-    for factor in range(MIN_SCALE, MAX_SCALE + 1):
-        width, height = _image_size(columns, rows, factor, labels)
-        options.append(
-            {"value": str(factor), "label": f"{factor}x – {width}×{height} px"}
         )
     return options
 
@@ -379,14 +377,25 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             else:
                 self._collected.pop(CONF_LOCATION, None)
-            return await self.async_step_bounds()
+            if self._reconfiguring:
+                # a grid change belongs to reconfigure; a new service starts with
+                # the full range and crops only the picture
+                return await self.async_step_bounds()
+            return await self.async_step_image()
 
         existing = defaults.get(CONF_LOCATION)
-        suggested: Any = vol.UNDEFINED
         if isinstance(existing, dict) and existing.get("latitude") is not None:
-            suggested = {
+            suggested: Any = {
                 "latitude": existing["latitude"],
                 "longitude": existing["longitude"],
+            }
+        else:
+            # prefill with the home location: what the form shows is what the
+            # service stores, and a later move of the home location cannot drag
+            # the sun positions of this service along
+            suggested = {
+                "latitude": self.hass.config.latitude,
+                "longitude": self.hass.config.longitude,
             }
         return self.async_show_form(
             step_id=STEP_LOCATION,
@@ -487,11 +496,14 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 suggestion = runtime.suggestion
         if suggestion is None:
             location = defaults.get(CONF_LOCATION) or {}
+            latitude = location.get("latitude")
+            if latitude is None:
+                latitude = self.hass.config.latitude
             grid = self._grid_for(
                 defaults, int(defaults.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE))
             )
             suggestion = bounds.suggest(
-                latitude=location.get("latitude"), extent=None, grid=grid
+                latitude=latitude, extent=None, grid=grid
             ).as_dict()
         low = int(suggestion["azimuth_min"])
         high = int(suggestion["azimuth_max"])
@@ -522,9 +534,10 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             self._collected[CONF_BIN_SIZE] = _as_int(
                 user_input.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
             )
-            self._collected[CONF_SCALE] = _as_int(
-                user_input.get(CONF_SCALE), DEFAULT_SCALE
-            )
+            # the scaling factor is not a question: it follows from the grid, so
+            # that the picture reaches a readable width
+            grid = self._grid_for(self._merged(), self._collected[CONF_BIN_SIZE])
+            self._collected[CONF_SCALE] = recommended_scale(grid.columns, grid.rows)
             if self._reconfiguring:
                 return self._async_finish()
             return await self.async_step_history()
@@ -532,10 +545,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         measured = self._measured_bin_size(analysis)
         selected = self._preselected_bin_size(defaults, measured)
         grid = self._grid_for(defaults, selected)
-        scale = defaults.get(CONF_SCALE)
-        if scale is None:
-            scale = recommended_scale(grid.columns, grid.rows)
-        scale = min(MAX_SCALE, max(MIN_SCALE, _as_int(scale, DEFAULT_SCALE)))
+        scale = recommended_scale(grid.columns, grid.rows)
         placeholders = {
             "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
             "days": str(self._analysis_days),
@@ -549,7 +559,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             "recommendation": f"{measured}°",
             "size": "{}×{}".format(
-                *_image_size(grid.columns, grid.rows, 1, self._labels())
+                *_image_size(grid.columns, grid.rows, scale, self._labels())
             ),
         }
         if step_id != STEP_RESOLUTION:
@@ -563,16 +573,6 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=_bin_options(grid, self._labels()),
-                            mode=SelectSelectorMode.LIST,
-                        )
-                    ),
-                    vol.Optional(
-                        CONF_SCALE, default=str(scale)
-                    ): SelectSelector(
-                        SelectSelectorConfig(
-                            options=_scale_options(
-                                grid.columns, grid.rows, self._labels()
-                            ),
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
