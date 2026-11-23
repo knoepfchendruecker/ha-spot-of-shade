@@ -1,0 +1,57 @@
+import_history:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+    start:
+      required: true
+      selector:
+        date:
+    include_lts:
+      required: false
+      default: true
+      selector:
+        boolean:
+    spread_hours:
+      required: false
+      default: true
+      selector:
+        boolean:
+    reset_first:
+      required: false
+      default: false
+      selector:
+        boolean:
+import_csv:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+    path:
+      required: true
+      selector:
+        text:
+    reset_first:
+      required: false
+      default: false
+      selector:
+        boolean:
+export_csv:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+reset:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:

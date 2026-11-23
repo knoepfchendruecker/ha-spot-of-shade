@@ -1,0 +1,98 @@
+"""Texts that Home Assistant cannot translate for us.
+
+Persistent notifications take a finished string, so the integration reads its own
+``translations/<language>.json`` (the same files the frontend uses) and formats
+the entry.  Reading a file is I/O and therefore runs in the executor; the parsed
+document is cached per language, which makes every later access free.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+FALLBACK_LANGUAGE = "en"
+TRANSLATION_DIR = Path(__file__).parent / "translations"
+
+_LOGGER = logging.getLogger(__name__)
+_CACHE: dict[str, dict[str, Any]] = {}
+_MISSING: set[str] = set()
+
+
+def _load_file(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+async def _read(hass: HomeAssistant, language: str) -> dict[str, Any] | None:
+    if language in _CACHE:
+        return _CACHE[language]
+    if language in _MISSING:
+        # no file for this language: remember it instead of probing every time
+        return None
+    path = TRANSLATION_DIR / f"{language}.json"
+    if not path.exists():
+        _MISSING.add(language)
+        return None
+    try:
+        data = await hass.async_add_executor_job(_load_file, path)
+    except (OSError, ValueError) as err:
+        _LOGGER.warning("Cannot read %s: %s", path.name, err)
+        _MISSING.add(language)
+        return None
+    if not isinstance(data, dict):
+        _LOGGER.warning("%s does not contain a translation object", path.name)
+        _MISSING.add(language)
+        return None
+    _CACHE[language] = data
+    return data
+
+
+async def _translations(hass: HomeAssistant) -> dict[str, Any]:
+    language = getattr(hass.config, "language", FALLBACK_LANGUAGE) or FALLBACK_LANGUAGE
+    candidates = [language]
+    if "_" in language:
+        candidates.append(language.split("_", 1)[0])
+    if language != FALLBACK_LANGUAGE:
+        candidates.append(FALLBACK_LANGUAGE)
+    for candidate in candidates:
+        data = await _read(hass, candidate)
+        if data is not None:
+            return data
+    return {}
+
+
+def _format(text: str, key: str, placeholders: dict[str, Any]) -> str:
+    try:
+        return text.format(**placeholders)
+    except (KeyError, IndexError, ValueError):
+        _LOGGER.warning("Placeholders of %s do not match", key)
+        return text
+
+
+async def message(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
+    """Return ``notifications.<key>.message`` in the language of the instance."""
+    entry = (await _translations(hass)).get("notifications", {}).get(key)
+    text = entry.get("message") if isinstance(entry, dict) else None
+    if not isinstance(text, str):
+        return ""
+    return _format(text, f"notifications.{key}.message", placeholders)
+
+
+async def title(hass: HomeAssistant, key: str) -> str:
+    """Return ``notifications.<key>.title``."""
+    entry = (await _translations(hass)).get("notifications", {}).get(key)
+    text = entry.get("title") if isinstance(entry, dict) else None
+    return text if isinstance(text, str) else "WattMap"
+
+
+async def exception(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
+    """Return ``exceptions.<key>.message`` in the language of the instance."""
+    entry = (await _translations(hass)).get("exceptions", {}).get(key)
+    text = entry.get("message") if isinstance(entry, dict) else None
+    if not isinstance(text, str):
+        return key
+    return _format(text, f"exceptions.{key}.message", placeholders)

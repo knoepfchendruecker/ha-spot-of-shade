@@ -1,0 +1,215 @@
+# ha-wattmap — developer notes
+
+Custom integration **WattMap** for Home Assistant: a grey-scale heatmap of PV
+power over the sun's position (x = azimuth, y = elevation, cell = maximum).
+
+These notes are for people changing the code. Installation and usage live in
+`README.md`; the invariants and the Home Assistant mechanics below explain why
+the code looks the way it does, including the parts that are easy to break.
+
+Tested against HA 2026.11 (the manifest requires `2026.11.0`). Home Assistant
+2026.3+ runs on Python 3.14, so the HA test harness needs a 3.14 virtualenv
+(`requirements_test.txt` pins `pytest-homeassistant-custom-component` to the
+version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13.
+
+## Layout
+
+| File | Purpose |
+| --- | --- |
+| `heatmap.py` | `Grid` (azimuth arc with wrap, elevation bins anchored at the lower bound, bin width 1–5°) and `Heatmap` (maximum plus count per cell, brightness, regridding, export rows) |
+| `codec.py` | storage format: uint32 maxima (sentinel `0xFFFFFFFF`) plus uint16 counts, zlib and base64 |
+| `png.py` | 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
+| `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
+| `sunpos.py` | `SunPositioner` (astral) |
+| `model.py` | `WattMapConfig` (validated, parses `entry.data`) |
+| `data.py` | `WattMapData`: store, load/regrid at startup, statistics |
+| `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
+| `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
+| `runtime.py` | `WattMapRuntime`: sampler, listeners, repair issues, import tasks, notifications, download token |
+| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
+| `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
+| `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
+| `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
+| `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
+| `values.py` | state → watts (W/kW), timestamps out of state objects |
+
+`__init__.py` registers the services and sets entries up and down;
+`diagnostics.py` returns configuration plus counters, but not the pixel matrix.
+
+## Invariants (do not change by accident)
+
+- **Sun position only from astral**, never from `sun.sun` attributes: that entity
+  recomputes every 2–4 minutes (`_PHASE_UPDATES`), which is too coarse for one
+  degree bins. The observer is `hass.config.latitude/longitude/elevation` (exactly
+  what the sun integration uses) or the location configured in the entry.
+- Round to whole degrees before the bounds check; azimuth `360° → 0°`.
+- The azimuth arc starts at `azimuth_min` and runs upward through 360/0 to
+  `azimuth_max`; equal bounds mean the full circle.
+- Elevation always ends at 90°, only the lower bound is configurable.
+- A cell stores the **maximum** and the number of measurements; "never seen" is no
+  value (sentinel), a measured 0 W is drawn with brightness 1.
+- Brightness reference is the largest maximum in the image (not `max_power`).
+- Regridding on a configuration change maps cells by their centre, keeps the
+  maximum, adds the counts, and drops everything outside the new bounds.
+- Scaling: `recommended_scale` picks the smallest factor that reaches 500 px width
+  or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP.
+- The resolution step carries the cadence measurement: an information step of its
+  own had nothing to fill in and only added a Submit button between the analysis
+  and the choice it informs.
+- Hourly statistics values are spread along the arc of their hour by default
+  (2-minute steps) and documented as an estimate; switchable per import. Each
+  cell is written once per hour, so `lts_samples` equals the cells touched.
+  Both import services are admin-only because `reset_first` can erase data.
+  `spread_hours` and `reset_first` are import options on purpose: they belong to
+  one import, not to the configuration and therefore not to the reconfigure flow.
+  Both imports validate first (recorder/range/unit, file exists and parses to at
+  least one row) and only then reset; a refused start must never leave an empty
+  heatmap. A failure *after* the reset does, and that is accepted: the import is
+  the only data source the user asked for.
+- Rebuild the image only when the pixels really changed: `async_update_token()`
+  rotates the URL, otherwise the frontend keeps showing the old picture. The image
+  listener compares **`data.pixel_version`** (not `data.version`, which also moves
+  for counters), so import progress does not throw the browser cache away.
+- `requirements: []` in the manifest is deliberate: `astral` is a Core dependency
+  and a pin of our own could make Home Assistant install a different version.
+- Measurement times belong in `add_sample(..., at=...)`: only that keeps
+  `last_sample` honest (an old import must not hide a dead sensor). The live
+  sampler uses `state.last_updated`, not the wall clock, so a restored or
+  delayed state lands at the sun position it belongs to.
+- Exports work on a snapshot (`runtime.csv_snapshot()`): the arrays are copied
+  on the event loop before a worker thread renders the CSV, exactly like the
+  image entity does. The file name carries the entry id (two entries may share
+  a name) and the download view streams that file, not a new snapshot.
+- `runtime.sensor_health()` is the single source for the status sensor and the
+  missing-sensor issue; a health change notifies the entities, otherwise the
+  status would keep saying `recording` while the sensor is `unavailable`.
+- An import bumps `pixel_version` once in `record_import`, so the image is
+  re-rendered even when no maximum improved (a silent tile reads as a failure);
+  during the import the per-sample rule below keeps it quiet. A *failed* or
+  cancelled import does not force a refresh: whatever pixel it changed already
+  bumped the version per sample, and an unchanged picture needs no new token.
+- `data.pixel_version` bumps only when a maximum changes; the image compares
+  that, while counters and import records use `data.version`. Otherwise a
+  count-only change would rotate the image token.
+- A measurement belongs to `state.last_updated`; `_last_seen` tracks the
+  sensor's health independently of the heatmap, so a reset cannot hide a dead
+  sensor and a sensor that never delivered still gets the stale issue.
+- Validation happens before any reset (`backfill.validate_import_window`), so a
+  refused import never leaves an empty heatmap; `import_history` is admin-only
+  because `reset_first` can erase data.
+- Recorder queries run with `include_start_time_state=False` and the import
+  drops stamps outside its chunk: the recorder otherwise prepends the state
+  from before the window (duplicates across chunk boundaries).
+- `Heatmap.from_arrays` validates that counts and maxima agree; arrays from a
+  damaged payload are rejected instead of shown wrong.
+- Exports use `Grid.anchor` (a corner), regridding uses `Grid.coordinates`. Both
+  must survive `round_degrees` (halves away from zero): a true centre of a one
+  degree cell (c + 0.5) rounds into the next cell and shifts the whole heatmap on
+  every regrid, so `coordinates` uses (bin - 1) / 2 instead. A test asserts
+  `cell(*coordinates(i)) == i` for every bin width and arc.
+
+## Home Assistant mechanics that cost time
+
+- `FileSelector` returns the **UUID of an upload**, not a path;
+  `process_uploaded_file(self.hass, upload_id)` yields a temporary `Path` that
+  disappears after the context → copy it to `/config/wattmap/imports/` first.
+  The upload flow passes `cleanup=True` so the copy is removed after a
+  successful import; a path handed in by the user must never be deleted.
+- Recorder queries **must** run through
+  `get_instance(hass).async_add_executor_job`; `hass.async_add_executor_job`
+  triggers the warning "accesses the database without the database executor" and
+  is slower. `state_changes_during_period` and `statistics_during_period` open
+  their own session.
+- `purge_keep_days` lives at `get_instance(hass).keep_days` (used for the
+  retention text in the wizard).
+- Long term statistics only exist for sensors with a `state_class`; an hourly
+  value is placed at the bucket midpoint (±7.5° azimuth blur) and counted as such.
+- The sampler deduplicates via `state.last_updated` **and** keeps
+  `SAMPLE_MIN_SPACING` (60 s): the sun cannot change a cell more than once a
+  minute, further values would only inflate the counter. There is deliberately no
+  user setting for this.
+- The image entity rotates token and PNG at most every `IMAGE_THROTTLE` (30 s); a
+  running import changes the data every second otherwise (the visible flicker).
+- Update listeners are **coroutines** since HA 2026.10: HA wraps the return value
+  in `async_create_task`. A `@callback` listener returning `None` raises
+  `TypeError: a coroutine was expected`.
+- Reconfigure flows must not schedule their own reload since 2026.12 when the
+  integration registers an update listener: write the data and let the listener
+  reload (`async_update_entry` + `async_abort("reconfigure_successful")`).
+- `process_uploaded_file` must run including its `with` block in the executor,
+  otherwise Home Assistant deletes the upload on the event loop.
+- Statistics fill only the hours without raw data: an `elif` over the whole day
+  chunk is wrong because days at the purge boundary are only partly retained.
+- Saving goes through `Store.async_delay_save(..., 60)` plus `async_save()` on
+  unload; `_as_dict` runs on the event loop (the `Store` default).
+- **No prose inside placeholders.** Flow texts and notifications belong in the
+  translations; placeholders carry data only (entity id, number, date, `120×32`,
+  `-`, download link). `tests/test_features.py` enforces that with patterns.
+- `async_show_form` sends only `step_id` and `description_placeholders`; the
+  frontend formats the translated description client side with formatjs. After
+  deploying new flow texts a stale browser tab keeps showing the old strings
+  together with the new placeholders and reports
+  "Translation [formatjs Error: MISSING_VALUE]" - reload the page (`Cmd+Shift+R`)
+  before believing a translation is broken on disk.
+- Notifications: `messages.message/title/exception` read the integration's own
+  `translations/` file because `persistent_notification` has no `translation_key`.
+  They are coroutines and load the file through the executor: reading it on the
+  event loop trips Home Assistant's blocking-call detector (seen on the live
+  instance). The parsed document is cached per language, missing languages and
+  files that are not a translation object are remembered so the fallback probes
+  only once.
+- The update listener reloads only when `WattMapConfig` really changed —
+  bookkeeping writes (clearing the initial-import marker) must not trigger a
+  reload, otherwise it kills the running import.
+- Every service field must be declared in `services.yaml` (a test compares it
+  with the voluptuous schemas), otherwise the UI form cannot set it.
+- Sampling tests freeze the clock at a fixed midday and give the entry a fixed
+  location: the harness home is San Diego, where the sun is below the elevation
+  window during most UTC hours, and two values set at the same frozen instant
+  share `last_updated` (the sampler then sees no new measurement).
+- Tests: `tests/conftest.py` registers the integration directory as the package
+  `wattmap` so the Home Assistant free modules stay importable without
+  `homeassistant`. `tests/test_integration.py` and `tests/test_features.py` need
+  `pytest-homeassistant-custom-component`.
+
+## Development
+
+```bash
+uv venv --python 3.13 .venv && uv pip install pytest
+.venv/bin/python -m pytest                     # 73 logic tests, no HA
+
+uv venv --python 3.14 .venv-ha
+uv pip install -r requirements_test.txt
+.venv-ha/bin/python -m pytest tests             # 155 tests with HA
+
+python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
+```
+
+Both virtualenvs are in `.gitignore`.
+
+## Git
+
+- Changes land on a feature branch and are merged through a pull request;
+  `main` is the release branch.
+- Commits written with a model carry a `Co-Authored-By: <model-id>` trailer.
+- Commit order: data/core → logic → presentation → docs, so the history reads like
+  the build-up of the change.
+
+## Known limits
+
+- Maxima are monotone; one outlier stays bright forever (reset and CSV export are
+  the way out). No time window, no decay.
+- Cloud sensors report with minutes of delay → the ridge drifts slightly west.
+  That is deliberately not compensated: there is no offset setting, because a
+  user has no reference to determine their own delay.
+- At 52° N the image stays black above ~62° (the top is fixed at 90°).
+- The cadence measurement in the resolution step needs recorder data; without it a
+  static rule of thumb applies. The window is seven days - or less when the
+  recorder keeps less (`analysis.analysis_days`); `{days}` must always name the
+  window that was really analysed.
+- The recommendation shown in the flow is the *measured* one
+  (`_measured_bin_size`); the stored bin size only preselects the selector
+  (`_preselected_bin_size`). Never let stored config masquerade as a measurement.
+- `reset()` refuses while an import runs (the import would refill the grid) and
+  clears the counters together with the pixels.
+  (`sampling.static_recommendation`).

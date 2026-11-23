@@ -3,15 +3,269 @@
 A heatmap of solar production over the position of the sun, for Home Assistant.
 
 Every measurement of a power sensor is binned by the sun's azimuth and elevation
-at that moment; each cell keeps the highest value it has ever seen. The result
-is a grey-scale image where the x axis is the azimuth, the y axis the elevation,
-and brightness is relative power — a fingerprint of what the installation
-actually delivers for each patch of sky, including the shadow of that tree to
-the south-west.
+at that moment, and each cell keeps the highest value it has ever seen. The
+result is a grey-scale image where the x axis is the azimuth, the y axis the
+elevation and brightness is power — a fingerprint of what the installation
+really delivers per patch of sky, including the shadow of that tree to the
+south-west, the shallow winter sun and the roof ridge that cuts the morning.
 
-* one config entry per PV system (east and west roof on one house = two)
-* UI configuration, history import from the recorder and/or long term
-  statistics, optional CSV import and export
-* no external dependencies: the PNG is written by the integration itself
+<p align="center">
+  <img src="custom_components/wattmap/brand/logo.png" alt="WattMap logo" width="360">
+</p>
 
-Documentation is being written together with the first release.
+* one config entry per PV system (east and west roof on one house = two entries)
+* configured entirely in the UI, including an optional history import
+* no third-party dependencies of its own: the PNG is written with the standard
+  library, and the sun position uses `astral`, which ships with Home Assistant
+* German and English UI
+
+## What it looks like
+
+The image is drawn black where nothing was ever measured, and brighter the more
+power the installation delivered at that sun position. It is a normal `image`
+entity, so any card that shows an image works:
+
+```yaml
+type: image
+entity: image.east_heatmap   # <entry name>_heatmap
+name: East
+```
+
+A `picture-elements` card can put axis labels on top of it; the picture URL is
+`/api/image_proxy/image.east_heatmap?token=…`, which Home Assistant fills in when
+you use the image entity as the card's `image`.
+
+## Installation
+
+### HACS (custom repository)
+
+1. HACS → three dots → *Custom repositories* → add
+   `https://github.com/knoepfchendruecker/ha-wattmap` as *Integration*.
+2. Install **WattMap** and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/wattmap` into `/config/custom_components/wattmap` and
+restart Home Assistant.
+
+## Configuration
+
+*Settings → Devices & services → Add integration → WattMap*, five steps:
+
+1. **PV system** — name, the power sensor and an optional upper limit. The
+   picker only offers power sensors (device class `power`, or a unit of W/kW).
+   Measurements above the limit are discarded; `0` means no limit.
+2. **Sun position** — leave empty to use Home Assistant's home coordinates.
+   Set a location only if the panels stand somewhere else; azimuth and elevation
+   are then computed for that point.
+3. **Bounds** — azimuth from/to (a maximum below the minimum wraps over north,
+   e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
+   horizon the image should reach (default `-5°`). The top is always `90°`.
+4. **Resolution** — the step first reports the measured cadence: WattMap reads
+   the last seven days of the sensor's history from the recorder and shows the
+   median update interval and how far the sun travels between two values. That
+   distance is what the grid has to absorb, so the recommended grid width is
+   preselected. Then come the grid width (1° to 5°) and the image scaling
+   (1x to 10x), every option labelled with the pixel size it produces; the scale
+   default reaches 500 px width or 250 px height.
+5. **Import history** — optionally read the existing measurements once, starting
+   at a date one year back. The step shows how far the recorder actually reaches.
+   Can be skipped and repeated later from the entry's options.
+
+Later changes go through *Configure* on the entry (the grid is remapped: cells
+outside the new bounds are dropped, everything else is kept). *Configure → the
+entry's settings menu* holds the actions: import recorder history, import a CSV
+(browser upload), export a CSV and reset the data. The export writes the file to
+`/config/wattmap/exports/` and offers a ten-minute download link, so no file
+editor is needed to get the data out.
+
+## How a value is placed
+
+* Each new value of the sensor is recorded at the sun position of that moment,
+  at most once per minute — faster values would land in the same cell and only
+  inflate its counter.
+* Azimuth and elevation are rounded to whole degrees and then binned; azimuth
+  `360°` is `0°`. Only positions inside the configured bounds are accepted.
+* A cell stores the **maximum** of all measurements that landed in it, plus the
+  number of measurements (shown on the status sensor).
+* Brightness is relative to the largest maximum in the image: the brightest cell
+  is white, everything else is scaled linearly. A measured `0 W` cell is drawn
+  with brightness 1 so it stays distinguishable from "never measured" — those
+  cells are pure black.
+* Nothing decays. A single outlier keeps its cell bright until the data is reset
+  (or an import runs with "delete existing data first"), which is why the export
+  exists.
+
+## Sun position
+
+Azimuth and elevation are computed with `astral` at the moment of each
+measurement, for Home Assistant's coordinates (or the location you configured).
+That is the same calculation the `sun` integration uses, but without its
+2–4 minute refresh interval — which would be too coarse for one-degree bins.
+
+## History import
+
+Imports run in the background; progress and result appear on the status sensor and
+in a notification. There is one notification per entry, so the next import
+replaces the previous result. Every completed import re-renders the image, even
+when it improves no maximum — only the per-cell counters can grow without a pixel
+changing. While an import runs, the picture is refreshed at most every 30 seconds.
+
+| Source | Range | Accuracy |
+| --- | --- | --- |
+| Recorder states | `purge_keep_days` (default 10 days) | exact timestamps |
+| Long term statistics | forever | one hour per value, placed at the middle of the hour (±7.5° in azimuth) |
+| CSV | whatever you provide | as exact as the file |
+
+The three sources produce visibly different pictures, which is expected:
+
+| Source | Look |
+| --- | --- |
+| CSV (fine series, e.g. five minutes over a year) | detailed, structures and shadows visible |
+| Recorder states (limited by `purge_keep_days`) | smooth, but only a short window |
+| Long term statistics (hourly, forever) | closed surface, but hour-stepped bands |
+
+Switching to a finer grid does not add detail: the stored maxima keep their
+coarse placement and stay brighter than their new neighbours. Either import the
+history again afterwards (there is a "delete existing data first" switch for
+exactly that) or accept the dots until new measurements fill the gaps. Resetting
+drops the counters and the last-import record with the pixels, and it refuses to
+run while an import is in progress.
+
+Per one-day window the import prefers the raw states and falls back to the
+hourly statistics for exactly the hours the recorder no longer holds. Both are
+merged with "maximum wins", so an import can be repeated without changing the
+result. The notification reports how many values came from which source, how many
+were skipped because the sun was below the lower bound, and how many exceeded the
+configured maximum. Long term statistics exist only for sensors with a
+`state_class`.
+
+Uploads are copied to `/config/wattmap/imports/` while the import runs (the file
+name carries a slice of the upload id, so two uploads never collide) and the copy
+is removed once it succeeded; a failed or cancelled import keeps it for
+diagnosis. Files
+you place in that folder yourself are never touched, so they can be imported with
+the service (below) and stay where they are. Exports accumulate in
+`/config/wattmap/exports/` — one file per export, kept deliberately.
+
+An hourly value belongs to one unknown moment of its hour, while the sun moves up
+to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
+the value is written into every cell the sun crossed during that hour, which keeps
+the ridge continuous instead of leaving one dot every fifth cell at a 3° grid.
+That is an estimate, and it only affects values from the hourly statistics —
+recorder states and CSV rows are placed exactly where they belong.
+
+The switch is a per-import choice, not a stored setting: it sits in the history
+step of the wizard, in *Configure → Import recorder history*, and as
+`spread_hours` on the `wattmap.import_history` service. *Delete existing data
+first* next to it is per import as well, and the CSV step has the same switch (and
+`reset_first` on both import services): it empties the heatmap before merging, so
+a single file becomes the whole picture instead of mixing with old values.
+Validation runs before the reset, so a missing file or a refused start leaves the
+data alone.
+
+### CSV format
+
+Three numbers per line: azimuth, elevation, watt. A leading timestamp column is
+allowed and ignored, a header line is skipped, `,`, `;` and tab work as
+delimiter, a decimal comma is understood, and UTF-8 with or without BOM and CRLF
+line endings are fine.
+
+```csv
+azimuth,elevation,watt
+94.0,12.5,86
+95.0,13.0,101
+```
+
+Exports are written to `/config/wattmap/exports/` as
+`azimuth,elevation,watt,count`; imports keep the first three columns.
+
+## Services
+
+All three data-changing services — `import_history`, `import_csv` and `reset` —
+require an administrator; a non-admin call is refused with `Unauthorized`. Both
+import services take `reset_first`, and both validate before they reset: a refused
+start never clears anything. A failure *after* a reset (recorder error mid-import,
+cancellation) does leave an empty heatmap — the import is the
+only source you asked for, so import again or restore from a CSV export.
+
+```yaml
+# re-read the recorder history since a date
+action: wattmap.import_history
+data:
+  entry_id: 01JABCDEF...
+  start: "2026-01-01"
+  include_lts: true
+
+# merge a CSV file (path relative to the config directory)
+action: wattmap.import_csv
+data:
+  entry_id: 01JABCDEF...
+  path: wattmap/imports/pv-2026.csv
+
+# write the current heatmap as CSV, returns {"path": ..., "url": ...}
+action: wattmap.export_csv
+data:
+  entry_id: 01JABCDEF...
+  response_variable: result
+
+# delete every measurement (needs confirm)
+action: wattmap.reset
+data:
+  entry_id: 01JABCDEF...
+  confirm: true
+```
+
+## Entities
+
+| Entity | Meaning |
+| --- | --- |
+| `image.<name>_heatmap` | the heatmap |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
+
+## Notes and limits
+
+* The maximum per cell is monotone by design — compare `1°` and `3°` images or
+  two entries rather than expecting a time series.
+* Cloud integrations report with a delay of minutes; those values are placed at
+  the sun position of the arrival time, which shifts the ridge slightly
+  westward. Nothing compensates for it.
+* A sensor that publishes only every five minutes cannot fill one-degree bins
+  near the horizon, where the azimuth changes fast. The cadence analysis in the
+  resolution step measures exactly that.
+* The scaling factor only changes the rendered PNG, never the stored grid. It
+  keeps the image sharp when the card is wider than the native pixel count;
+  1x is fine for a small tile.
+* Recorder retention applies to the raw part of an import. If you want a year of
+  history, either raise `purge_keep_days`, use the long term statistics or
+  import a CSV.
+
+## Data
+
+The heatmap lives in `.storage/wattmap.<entry_id>` as deflated base64 (uint32
+maximum plus uint16 count per cell; about 40–80 KiB for a one-degree grid).
+Deleting the entry deletes the file.
+
+An export file is named `<entry>-<timestamp>-<id>.csv`: the entry id keeps two
+entries with the same name apart, and the download link serves exactly that
+file, not a fresh snapshot.
+
+## Development
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install pytest                 # pure logic tests, no Home Assistant
+.venv/bin/python -m pytest
+
+# integration tests: Home Assistant 2026.x runs on Python 3.14
+uv venv --python 3.14 .venv-ha
+uv pip install -r requirements_test.txt
+.venv-ha/bin/python -m pytest tests/test_integration.py
+```
+
+Brand images are generated from the integration's own PNG writer:
+`python scripts/make_brand.py`.
+
+## Licence
+
+MIT

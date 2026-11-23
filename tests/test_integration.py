@@ -1,0 +1,1731 @@
+"""Integration tests against the Home Assistant test harness.
+
+Run with the harness installed (see README):
+
+    .venv-ha/bin/python -m pytest tests/test_integration.py
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+pytest.importorskip(
+    "pytest_homeassistant_custom_component",
+    reason="install pytest-homeassistant-custom-component (see README)",
+)
+
+from datetime import timedelta  # noqa: E402
+
+from homeassistant.config_entries import ConfigEntryState  # noqa: E402
+from homeassistant.core import HomeAssistant  # noqa: E402
+from homeassistant.helpers import entity_registry as er  # noqa: E402
+from homeassistant.setup import async_setup_component  # noqa: E402
+from homeassistant.util import dt as dt_util  # noqa: E402
+from pytest_homeassistant_custom_component.common import (  # noqa: E402
+    MockConfigEntry,
+)
+
+from custom_components.wattmap.const import (  # noqa: E402
+    CONF_AZIMUTH_MAX,
+    CONF_AZIMUTH_MIN,
+    CONF_BIN_SIZE,
+    CONF_CONFIRM,
+    CONF_ELEVATION_MIN,
+    CONF_LOCATION,
+    CONF_MAX_POWER,
+    CONF_NAME,
+    CONF_POWER_SENSOR,
+    CONF_SCALE,
+    DOMAIN,
+)
+
+pytest_plugins = ["pytest_homeassistant_custom_component"]
+
+ENTRY_DATA = {
+    CONF_NAME: "Ost",
+    CONF_POWER_SENSOR: "sensor.pv",
+    CONF_MAX_POWER: 0,
+    CONF_AZIMUTH_MIN: 0,
+    CONF_AZIMUTH_MAX: 360,
+    CONF_ELEVATION_MIN: -5,
+    CONF_BIN_SIZE: 1,
+    CONF_SCALE: 1,
+    CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32},
+}
+
+# a frozen midday keeps every test that needs a real measurement independent of
+# the wall clock (the harness location is San Diego, where the sun is down most
+# of the day in UTC terms)
+NOON = "2026-06-21 12:00:00+00:00"
+
+
+@pytest.fixture(autouse=True)
+def _enable_custom_integrations(enable_custom_integrations):
+    """Let Home Assistant load our custom component."""
+    yield
+
+
+def _power(watts: float, unit: str = "W") -> dict[str, str]:
+    return {"unit_of_measurement": unit}
+
+
+async def _setup_entry(
+    hass: HomeAssistant, data: dict | None = None
+) -> MockConfigEntry:
+    assert await async_setup_component(hass, "persistent_notification", {})
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=data or ENTRY_DATA, title="Ost", entry_id="testentry"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _entity_id(hass: HomeAssistant, domain: str, unique_id: str) -> str | None:
+    registry = er.async_get(hass)
+    return registry.async_get_entity_id(domain, DOMAIN, unique_id)
+
+
+async def test_setup_creates_entities(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    assert image_id is not None
+    assert sensor_id is not None
+
+    image_state = hass.states.get(image_id)
+    assert image_state is not None
+    assert image_state.attributes["entity_picture"].startswith(
+        f"/api/image_proxy/{image_id}?token="
+    )
+
+    status = hass.states.get(sensor_id)
+    assert status is not None
+    assert status.state == "empty"
+    assert status.attributes["cells"] == 34_560
+    assert status.attributes["heartbeat"] == 60
+    assert status.attributes["version"] == "0.1.0"
+
+
+async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    hass.states.async_set("sensor.pv", "420", _power(420))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+    assert runtime.data.heatmap.reference == 420
+
+    freezer.tick(timedelta(seconds=61))
+    hass.states.async_set("sensor.pv", "260", _power(260))
+    await hass.async_block_till_done()
+    # a minute of sun travel may reach the neighbouring cell, but the maximum
+    # of the first cell must survive
+    assert runtime.data.heatmap.reference == 420
+    assert runtime.data.heatmap.sample_count == 2
+
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    assert hass.states.get(sensor_id).state == "recording"
+
+
+async def test_sampling_skips_values_faster_than_the_geometry(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=10))
+    hass.states.async_set("sensor.pv", "310", _power(310))
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.sample_count == 1
+
+
+async def test_status_reports_a_missing_sensor(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    hass.states.async_remove("sensor.pv")
+    entry.runtime_data.async_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor_id).state == "sensor_missing"
+
+
+async def test_max_power_discards_outliers(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 300
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+
+    hass.states.async_set("sensor.pv", "900", _power(900))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 0
+
+    freezer.tick(timedelta(seconds=61))
+    hass.states.async_set("sensor.pv", "250", _power(250))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_kilowatt_sensor_is_converted(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "1.2", {"unit_of_measurement": "kW"})
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.reference == 1200
+
+
+async def test_image_renders_png(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.image import _render
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "800", _power(800))
+    await hass.async_block_till_done()
+
+    payload = await hass.async_add_executor_job(_render, runtime.data.heatmap, 1)
+    assert payload.startswith(b"\x89PNG\r\n\x1a\n")
+    assert b"IHDR" in payload
+
+    scaled = await hass.async_add_executor_job(_render, runtime.data.heatmap, 3)
+    assert scaled != payload
+
+
+async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.pv", "0", _power(0))
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["step_id"] == "user"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_NAME: "Ost",
+            CONF_POWER_SENSOR: "sensor.pv",
+            CONF_MAX_POWER: 0,
+        },
+    )
+    assert result["step_id"] == "location"
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "bounds"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_AZIMUTH_MIN: 0,
+            CONF_AZIMUTH_MAX: 360,
+            CONF_ELEVATION_MIN: -5,
+        },
+    )
+    assert result["step_id"] == "resolution"
+    # without recorder data the recommendation falls back to one degree
+    assert result["description_placeholders"]["recommendation"] == "1°"
+    assert result["description_placeholders"]["size"] == "360×96"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
+    )
+    assert result["step_id"] == "history"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"import_now": False}
+    )
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Ost"
+    assert result["data"][CONF_BIN_SIZE] == 2
+    assert result["data"][CONF_POWER_SENSOR] == "sensor.pv"
+
+
+async def test_config_flow_rejects_wrong_unit(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "kWh"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "invalid_unit"}
+
+
+async def test_options_menu(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == "menu"
+    assert set(result["menu_options"]) == {
+        "import_history",
+        "import_csv",
+        "export_csv",
+        "reset",
+    }
+
+
+async def test_csv_import_and_export(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "test.csv"
+    source.write_text(
+        "azimuth,elevation,watt\n180,30,120\n180,30,90\n190,20,300\n",
+        encoding="utf-8",
+    )
+
+    runtime.start_import_csv(source)
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    heatmap = runtime.data.heatmap
+    assert heatmap.filled_cells == 2
+    assert heatmap.reference == 300
+    assert heatmap.sample_count == 3
+
+    target, url = await runtime.async_export_csv()
+    exported = Path(target)
+    assert url.startswith("/api/wattmap/export/")
+    assert "token=" in url
+    assert exported.exists()
+    lines = exported.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "azimuth,elevation,watt,count"
+    assert len(lines) == 3
+
+
+async def test_reset_clears_data(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+
+    assert runtime.reset() is True
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.data.heatmap.reference == -1
+
+
+async def test_regrid_on_configuration_change(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "700", _power(700))
+    await hass.async_block_till_done()
+    await runtime.data.async_save()
+
+    new_data = dict(ENTRY_DATA)
+    new_data[CONF_BIN_SIZE] = 3
+    hass.config_entries.async_update_entry(entry, data=new_data)
+    await hass.async_block_till_done()
+
+    for _ in range(50):
+        current = entry.runtime_data
+        if current is not None and current.data.heatmap.grid.bin_size == 3:
+            break
+        await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    assert entry.state is ConfigEntryState.LOADED
+    assert runtime.data.heatmap.grid.bin_size == 3
+    assert runtime.data.heatmap.filled_cells == 1
+    assert runtime.data.heatmap.reference == 700
+
+
+async def test_wrapping_bounds(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_AZIMUTH_MIN] = 300
+    data[CONF_AZIMUTH_MAX] = 60
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    assert runtime.data.heatmap.grid.columns == 120
+
+    # a sample outside the arc must not be recorded
+    runtime.add_measurement(180, 30, 500)
+    assert runtime.data.heatmap.filled_cells == 0
+
+    runtime.add_measurement(10, 30, 500)  # inside, after the wrap
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_deep_elevation_window(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_ELEVATION_MIN] = -90
+    entry = await _setup_entry(hass, data)
+    grid = entry.runtime_data.data.heatmap.grid
+    assert grid.rows == 181
+    assert grid.size == 360 * 181
+
+
+async def test_repair_issue_when_sensor_disappears(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    hass.states.async_remove("sensor.pv")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}")
+
+    hass.states.async_set("sensor.pv", "100", _power(100))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}") is None
+
+
+async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "200", _power(200))
+    await hass.async_block_till_done()
+
+    runtime._last_seen = dt_util.utcnow() - timedelta(hours=48)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+
+
+async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "650", _power(650))
+    await hass.async_block_till_done()
+
+    export = await hass.config_entries.options.async_init(entry.entry_id)
+    assert export["type"] == "menu"
+    exported = await hass.config_entries.options.async_configure(
+        export["flow_id"], {"next_step_id": "export_csv"}
+    )
+    assert exported["type"] == "abort"
+    assert exported["reason"] == "csv_exported"
+
+    reset = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        reset["flow_id"], {"next_step_id": "reset"}
+    )
+    assert form["type"] == "form"
+    done = await hass.config_entries.options.async_configure(
+        form["flow_id"], {CONF_CONFIRM: True}  # type: ignore[dict-item]
+    )
+    assert done["type"] == "abort"
+    assert done["reason"] == "data_reset"
+    assert runtime.data.heatmap.filled_cells == 0
+
+
+async def test_service_rejects_unknown_entry(hass: HomeAssistant) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    await _setup_entry(hass)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_history",
+            {"entry_id": "does-not-exist", "start": "2026-11-01"},
+            blocking=True,
+        )
+
+
+async def test_initial_import_marker_is_consumed(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data["initial_import"] = {"start": "2026-11-01", "include_lts": True}
+    entry = await _setup_entry(hass, data)
+    await hass.async_block_till_done()
+
+    assert "initial_import" not in entry.data
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) -> None:
+    import struct
+
+    await _setup_entry(hass)
+    hass.states.async_set("sensor.pv", "820", _power(820))
+    await hass.async_block_till_done()
+
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+
+    client = await hass_client()
+    response = await client.get(f"/api/image_proxy/{image_id}")
+    assert response.status == 200
+    assert response.content_type == "image/png"
+
+    payload = await response.read()
+    assert payload[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", payload[16:24])
+    assert (width, height) == (360, 96)
+
+
+async def test_reconfigure_writes_data_and_lets_the_listener_reload(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    entry = await _setup_entry(hass)
+    flow_reloads: list[str] = []
+
+    def _spy_schedule(entry_id: str) -> None:
+        flow_reloads.append(entry_id)
+
+    monkeypatch.setattr(
+        hass.config_entries, "async_schedule_reload", _spy_schedule
+    )
+
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "user"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "location"
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_AZIMUTH_MIN: 0,
+            CONF_AZIMUTH_MAX: 360,
+            CONF_ELEVATION_MIN: -5,
+        },
+    )
+    assert result["step_id"] == "reconfigure_resolution"
+    assert result["description_placeholders"]["stored_bin"] == "1"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "2"}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "reconfigure_successful"
+    # the flow must not schedule a reload of its own (HA 2026.12 breaks that)
+    assert flow_reloads == []
+
+    for _ in range(50):
+        runtime = entry.runtime_data
+        if runtime is not None and runtime.data.heatmap.grid.bin_size == 3:
+            break
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_BIN_SIZE] == 3
+    assert entry.runtime_data.config.scale == 2
+    assert entry.runtime_data.data.heatmap.grid.bin_size == 3
+
+
+async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    old = dt_util.utcnow() - timedelta(days=400)
+    runtime.add_measurement(180, 30, 300, at=old)
+    assert runtime.data.stats["last_sample"]["at"] == dt_util.as_utc(old).isoformat()
+
+    # a CSV import carries no timestamp and must not fake a fresh measurement
+    runtime.add_measurement(181, 31, 310)
+    assert runtime.data.stats["last_sample"]["at"] == dt_util.as_utc(old).isoformat()
+
+    runtime.add_measurement(182, 32, 320, at=dt_util.utcnow())
+    assert runtime.data.last_sample_at > old
+
+
+async def test_backfill_fills_only_the_hours_without_raw_data(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap import backfill
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def fake_raw(hass_, entity_id, start, end):
+        return [
+            {
+                "state": "400",
+                "last_changed": day.replace(hour=10, minute=5),
+            },
+            {
+                "state": "500",
+                "last_changed": day.replace(hour=11, minute=5),
+            },
+        ]
+
+    async def fake_statistics(hass_, statistic_id, start, end):
+        return [
+            {
+                "start": day.replace(hour=hour),
+                "end": day.replace(hour=hour + 1),
+                "max": 100 + hour,
+            }
+            for hour in (9, 10, 11, 12, 13)
+        ]
+
+    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "_async_raw_states", fake_raw)
+    monkeypatch.setattr(backfill, "_async_statistics", fake_statistics)
+
+    result = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=False,
+    )
+
+    assert result["raw_samples"] == 2
+    assert result["lts_samples"] == 3  # hours 9, 12, 13 - not 10 and 11
+    assert result["lts_hours"] == 3
+    assert runtime.data.heatmap.filled_cells == 5
+
+
+async def test_failed_csv_import_persists_what_was_merged(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    path = Path(hass.config.path("wattmap", "imports", "partial.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("180,30,100\n190,20,200\n200,10,300\n", encoding="utf-8")
+
+    original = runtime.add_measurement
+    seen = {"count": 0}
+
+    def flaky(*args, **kwargs):
+        seen["count"] += 1
+        if seen["count"] > 1:
+            raise RuntimeError("sensor exploded")
+        return original(*args, **kwargs)
+
+    runtime.add_measurement = flaky  # type: ignore[method-assign]
+    runtime.start_import_csv(path)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert runtime.data.heatmap.filled_cells == 1
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data.heatmap.filled_cells == 1
+
+
+async def test_corrupt_storage_starts_with_an_empty_heatmap(
+    hass: HomeAssistant,
+) -> None:
+    import json
+
+    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file.parent.mkdir(parents=True, exist_ok=True)
+    store_file.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "minor_version": 1,
+                "key": "wattmap.testentry",
+                "data": {
+                    "data": {
+                        "codec": "u32u16-zlib-b64",
+                        "grid": {
+                            "azimuth_min": 0,
+                            "azimuth_span": 360,
+                            "elevation_min": -5,
+                            "elevation_max": 90,
+                            "bin_size": 1,
+                        },
+                        "payload": "definitely not zlib",
+                    },
+                    "stats": {},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    entry = await _setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.data.heatmap.filled_cells == 0
+
+
+async def test_progress_does_not_rotate_the_image_token(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+    before = hass.states.get(image_id).attributes["entity_picture"]
+
+    runtime.progress = {"phase": "history", "processed": 3, "total": 10}
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(image_id).attributes["entity_picture"] == before
+
+    runtime.add_measurement(120, 40, 500, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(image_id).attributes["entity_picture"] != before
+
+
+def test_backfill_hour_helpers() -> None:
+    from custom_components.wattmap.backfill import (
+        _hour_bucket,
+        _intersecting_hours,
+    )
+
+    moment = dt_util.utc_from_timestamp(1_782_000_000).replace(minute=37, second=5)
+    assert _hour_bucket(moment).minute == 0
+    assert _hour_bucket(moment).second == 0
+    assert len(_intersecting_hours(moment, moment + timedelta(days=1))) == 25
+    assert len(_intersecting_hours(_hour_bucket(moment), moment + timedelta(hours=3))) == 4
+    assert len(_intersecting_hours(_hour_bucket(moment), moment + timedelta(minutes=5))) == 1
+
+
+async def test_options_csv_import_with_bad_upload_reports_an_error(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    assert entry.runtime_data.import_running is False
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    assert form["type"] == "form"
+
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"file": "00000000-0000-0000-0000-000000000000"}
+    )
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "csv_failed"}
+    assert result["step_id"] == "import_csv"
+
+
+async def test_stale_state_is_not_refreshed_to_now(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    # a sensor whose last value is three hours old when the entry is set up
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    recorded_at = dt_util.utcnow()
+    freezer.tick(timedelta(hours=3))
+
+    entry = MockConfigEntry(domain=DOMAIN, data=dict(ENTRY_DATA), title="Ost")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.filled_cells == 1
+    assert runtime.data.last_sample_at == recorded_at
+
+
+async def test_image_throttle_publishes_the_final_state(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.wattmap.const import IMAGE_THROTTLE
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+    start = hass.states.get(image_id).attributes["entity_picture"]
+
+    runtime.add_measurement(120, 40, 100, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    first = hass.states.get(image_id).attributes["entity_picture"]
+    assert first != start
+
+    freezer.tick(timedelta(seconds=5))
+    runtime.add_measurement(130, 41, 120, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(image_id).attributes["entity_picture"] == first
+
+    freezer.tick(timedelta(seconds=IMAGE_THROTTLE + 1))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert hass.states.get(image_id).attributes["entity_picture"] != first
+
+
+async def test_download_token_expiry_and_rotation(
+    hass: HomeAssistant, hass_client, freezer
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "250", _power(250))
+    await hass.async_block_till_done()
+
+    client = await hass_client()
+    _, url = await runtime.async_export_csv()
+    assert (await client.get(url)).status == 200
+
+    freezer.tick(timedelta(minutes=11))
+    assert (await client.get(url)).status == 401
+
+    _, fresh = await runtime.async_export_csv()
+    assert (await client.get(fresh)).status == 200
+    assert (await client.get(url)).status == 401  # the old token is gone
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await client.get(fresh)).status == 404
+
+
+async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.wattmap import backfill
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def no_raw(hass_, entity_id, start, end):
+        return []
+
+    async def two_hours(hass_, statistic_id, start, end):
+        return [
+            {
+                "start": day.replace(hour=hour),
+                "end": day.replace(hour=hour + 1),
+                "max": 300 + hour,
+            }
+            for hour in (10, 11)
+        ]
+
+    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "_async_raw_states", no_raw)
+    monkeypatch.setattr(backfill, "_async_statistics", two_hours)
+
+    result = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=True,
+    )
+
+    assert result["lts_hours"] == 2
+    assert result["lts_samples"] > result["lts_hours"]  # cells, not hours
+    assert result["spread_cells"] == result["lts_samples"]
+    # each cell is written once per hour, so writes and filled cells agree
+    assert runtime.data.heatmap.filled_cells == result["lts_samples"]
+    # every write belonged to the midpoint of its hour, not to the last minute
+    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+
+    again = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=True,
+    )
+    assert again["lts_hours"] == 2
+    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+
+
+async def test_options_flow_aborts_when_the_entry_is_unloaded(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == "abort"
+    assert result["reason"] == "entry_not_loaded"
+
+
+async def test_upload_copy_is_removed_after_a_successful_import(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    ours = directory / "bkw-20261122-210000.csv"
+    ours.write_text("180,30,100\n", encoding="utf-8")
+
+    runtime.start_import_csv(ours, cleanup=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is None
+    assert not ours.exists()
+
+    # a file the user placed itself survives
+    theirs = directory / "merged_data.csv"
+    theirs.write_text("190,20,200\n", encoding="utf-8")
+    runtime.start_import_csv(theirs)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert theirs.exists()
+
+
+async def test_failed_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    ours = directory / "bkw-20261122-211500-abcd1234.csv"
+    ours.write_text("180,30,100\n190,20,200\n", encoding="utf-8")
+
+    original = runtime.add_measurement
+    seen = {"count": 0}
+
+    def flaky(*args, **kwargs):
+        seen["count"] += 1
+        if seen["count"] > 1:
+            raise RuntimeError("boom")
+        return original(*args, **kwargs)
+
+    runtime.add_measurement = flaky  # type: ignore[method-assign]
+    runtime.start_import_csv(ours, cleanup=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert ours.exists()  # kept for diagnosis
+
+
+async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    ours = directory / "bkw-20261122-211600-abcd5678.csv"
+    rows = "\n".join(f"{170 + i % 30},30,100" for i in range(20_000))
+    ours.write_text(rows + "\n", encoding="utf-8")
+
+    runtime.start_import_csv(ours, cleanup=True)
+    runtime.import_task.cancel()
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert ours.exists()
+
+
+async def test_options_upload_is_cleaned_up(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    entry = await _setup_entry(hass)
+    from custom_components.wattmap import config_flow
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    copy = directory / "bkw-20261122-211700-abcd9999.csv"
+    copy.write_text("180,30,100\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        config_flow, "store_uploaded_file", lambda hass_, upload, name: copy
+    )
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"file": "00000000-0000-0000-0000-000000000001"}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "csv_import_started"
+
+    runtime = entry.runtime_data
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert not copy.exists()
+
+
+async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
+    """A refused start must not clear anything, not even with reset_first."""
+    from custom_components.wattmap.backfill import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    # the harness has no recorder, so validation refuses before any reset
+    with pytest.raises(BackfillError) as caught:
+        await runtime.start_import_history(
+            dt_util.utcnow() - timedelta(days=1), reset_first=True
+        )
+    assert caught.value.translation_key == "recorder_unavailable"
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_reset_first_clears_when_the_import_really_starts(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap import backfill
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    async def no_rows(hass_, entity_id, start, end):
+        return []
+
+    async def stats(hass_, statistic_id, start, end):
+        return []
+
+    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "_async_raw_states", no_rows)
+    monkeypatch.setattr(backfill, "_async_statistics", stats)
+    monkeypatch.setattr(backfill, "async_unit_factor", _fake_unit)
+
+    await runtime.start_import_history(
+        dt_util.utcnow() - timedelta(days=1), include_lts=False, reset_first=True
+    )
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.progress is None
+
+
+async def test_reconfigure_reports_the_measured_recommendation(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The stored grid must not be presented as the measured recommendation."""
+    from custom_components.wattmap import config_flow
+    from custom_components.wattmap.sampling import SamplingAnalysis
+
+    data = dict(ENTRY_DATA)
+    data[CONF_BIN_SIZE] = 3
+    entry = await _setup_entry(hass, data)
+
+    async def fake_analysis(hass_, config, days=None):
+        return SamplingAnalysis(
+            sample_count=100,
+            total_rows=100,
+            enough_data=True,
+            median_interval=600,
+            azimuth_jump_p95=0.6,
+            azimuth_jump_max=1.0,
+            coverage={1: 0.9},
+            recommendation=1,
+        )
+
+    monkeypatch.setattr(config_flow, "async_analyze", fake_analysis)
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+
+    assert result["step_id"] == "reconfigure_resolution"
+    placeholders = result["description_placeholders"]
+    assert placeholders["recommendation"] == "1°"  # measured
+    assert placeholders["stored_bin"] == "3"  # still what the data is stored in
+    assert placeholders["size"] == "120×32"  # the size of the selected grid
+
+
+async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
+    import asyncio
+
+    from custom_components.wattmap.backfill import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    # a task that is still running stands in for a real import
+    pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
+    runtime.import_task = pending
+    try:
+        with pytest.raises(BackfillError) as caught:
+            runtime.reset()
+    finally:
+        pending.cancel()
+        await hass.async_block_till_done()
+
+    assert caught.value.translation_key == "already_running"
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_options_reset_reports_a_running_import(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap.backfill import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    def refuse() -> bool:
+        raise BackfillError("already_running")
+
+    monkeypatch.setattr(runtime, "reset", refuse)
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "reset"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {CONF_CONFIRM: True}
+    )
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "already_running"}
+
+
+async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    runtime.data.record_import({"kind": "csv", "csv_rows": 10})
+
+    assert runtime.reset() is True
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.data.stats["samples"] == 0
+    assert runtime.data.stats["last_sample"] is None
+    assert runtime.data.stats["last_import"] is None
+
+
+async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.wattmap import analysis, config_flow
+
+    monkeypatch.setattr(config_flow, "analysis_days", lambda _hass: 3)
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+    assert result["step_id"] == "resolution"
+    assert result["description_placeholders"]["days"] == "3"
+
+    # and the helper itself clamps to the retention
+    from custom_components.wattmap import backfill
+
+    monkeypatch.setattr(backfill, "purge_keep_days", lambda _hass: 4)
+    assert analysis.analysis_days(hass) == 4
+
+
+async def test_download_serves_the_exported_file(
+    hass: HomeAssistant, hass_client
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+
+    path, url = await runtime.async_export_csv()
+    written = Path(path).read_bytes()
+
+    # new data after the export must not change what the link delivers
+    runtime.add_measurement(120, 40, 900, at=dt_util.utcnow())
+    client = await hass_client()
+    response = await client.get(url)
+    assert response.status == 200
+    assert await response.read() == written
+
+
+async def _fake_unit(hass, entity_id) -> float:
+    return 1.0
+
+
+async def test_export_paths_are_unique_per_entry(
+    hass: HomeAssistant, hass_client, freezer
+) -> None:
+    """Two entries with the same name must not share an export file."""
+    for name in ("sensor.pv_a", "sensor.pv_b"):
+        hass.states.async_set(name, "0", {"unit_of_measurement": "W"})
+
+    entries = []
+    for index, sensor in enumerate(("sensor.pv_a", "sensor.pv_b")):
+        data = dict(ENTRY_DATA)
+        data[CONF_POWER_SENSOR] = sensor
+        entry = MockConfigEntry(
+            domain=DOMAIN, data=data, title="Ost", entry_id=f"entry{index}"
+        )
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        entries.append(entry)
+    await hass.async_block_till_done()
+
+    first = entries[0].runtime_data
+    second = entries[1].runtime_data
+    first.add_measurement(180, 30, 111, at=dt_util.utcnow())
+    second.add_measurement(180, 30, 222, at=dt_util.utcnow())
+
+    path_a, url_a = await first.async_export_csv()
+    path_b, url_b = await second.async_export_csv()
+    assert path_a != path_b
+    assert url_a != url_b
+
+    client = await hass_client()
+    body_a = await (await client.get(url_a)).text()
+    body_b = await (await client.get(url_b)).text()
+    assert "111" in body_a and "222" not in body_a
+    assert "222" in body_b and "111" not in body_b
+
+
+async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.wattmap import backfill
+    from custom_components.wattmap.backfill import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_remove("sensor.pv")
+
+    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+
+    async def no_metadata(hass_, entity_id):
+        return None
+
+    monkeypatch.setattr(backfill, "_query_statistic_unit", no_metadata, raising=False)
+    # the executor call goes through the recorder; patch the async wrapper instead
+    async def unit_unknown(hass_, entity_id):
+        raise BackfillError("unit_unknown", entity=entity_id)
+
+    monkeypatch.setattr(backfill, "async_unit_factor", unit_unknown)
+
+    with pytest.raises(BackfillError) as caught:
+        await backfill.async_import_history(
+            runtime, start=dt_util.utcnow() - timedelta(days=1), include_lts=False
+        )
+    assert caught.value.translation_key == "unit_unknown"
+
+
+async def test_history_rows_before_the_chunk_are_ignored(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap import backfill
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def carried_state(hass_, entity_id, start, end):
+        # the recorder can hand back the state from before the window
+        return [
+            {"state": "900", "last_changed": start - timedelta(minutes=5)},
+            {"state": "400", "last_changed": start + timedelta(hours=10)},
+        ]
+
+    async def stats(hass_, statistic_id, start, end):
+        return []
+
+    async def unit(hass_, entity_id):
+        return 1.0
+
+    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "_async_raw_states", carried_state)
+    monkeypatch.setattr(backfill, "_async_statistics", stats)
+    monkeypatch.setattr(backfill, "async_unit_factor", unit)
+
+    result = await backfill.async_import_history(
+        runtime, start=day, end=day + timedelta(days=1), include_lts=False
+    )
+
+    assert result["raw_samples"] == 1
+    assert runtime.data.heatmap.reference == 400
+
+
+async def test_stale_issue_without_any_accepted_sample(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    # the sensor exists but delivers nothing usable
+    hass.states.async_set("sensor.pv", "unavailable")
+    runtime._last_seen = dt_util.utcnow() - timedelta(hours=25)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+
+
+async def test_counter_only_changes_do_not_rotate_the_image(
+    hass: HomeAssistant, freezer
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+
+    runtime.add_measurement(180, 30, 800, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    before = hass.states.get(image_id).attributes["entity_picture"]
+
+    freezer.tick(timedelta(seconds=61))
+    # a lower value in an already brighter cell changes only the counter
+    runtime.add_measurement(180, 30, 100, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.sample_count == 2
+    assert hass.states.get(image_id).attributes["entity_picture"] == before
+
+
+async def test_service_requires_a_start_date(hass: HomeAssistant) -> None:
+    import voluptuous as vol
+
+    await _setup_entry(hass)
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN, "import_history", {"entry_id": "testentry"}, blocking=True
+        )
+
+
+async def test_reconfigure_updates_the_entry_title(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "2"}
+    )
+
+    await hass.async_block_till_done()
+    assert entry.title == "West"
+    assert entry.runtime_data.config.name == "West"
+
+
+async def test_removing_the_entry_removes_its_storage(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    await entry.runtime_data.data.async_save()
+
+    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    assert store_file.exists()
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not store_file.exists()
+
+
+async def test_wrongly_typed_storage_is_ignored(hass: HomeAssistant) -> None:
+    import json
+
+    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file.parent.mkdir(parents=True, exist_ok=True)
+    store_file.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "minor_version": 1,
+                "key": "wattmap.testentry",
+                "data": {"data": {"codec": "u32u16-zlib-b64", "grid": [], "payload": 5}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    entry = await _setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.data.heatmap.filled_cells == 0
+
+
+async def test_failed_start_discards_the_upload_copy(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A copy that never became an import must not be left behind."""
+    from custom_components.wattmap import backfill, config_flow
+
+    entry = await _setup_entry(hass)
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    copy = directory / "bkw-20261122-220000-abcd1234.csv"
+    copy.write_text("180,30,100\n", encoding="utf-8")
+
+    monkeypatch.setattr(config_flow, "store_uploaded_file", lambda *a: copy)
+
+    def refuse(*args, **kwargs):
+        raise backfill.BackfillError("already_running")
+
+    monkeypatch.setattr(entry.runtime_data, "start_import_csv", refuse)
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"file": "00000000-0000-0000-0000-000000000002"}
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "already_running"}
+    assert not copy.exists()
+
+
+async def test_status_reports_an_unavailable_sensor(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    await _setup_entry(hass)
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    hass.states.async_set("sensor.pv", "1", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor_id).state == "recording"
+
+    hass.states.async_set("sensor.pv", "unavailable")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "sensor_unavailable"
+
+    # and it recovers without a new measurement having to arrive
+    hass.states.async_set("sensor.pv", "5", {"unit_of_measurement": "W"})
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "recording"
+
+
+async def test_history_import_service_is_admin_only(hass: HomeAssistant) -> None:
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+    assert user.is_admin is False
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_history",
+            {"entry_id": "testentry", "start": "2026-11-01"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+
+
+async def test_status_keeps_the_sensor_state_during_an_import(hass: HomeAssistant) -> None:
+    """Health outranks 'importing': a dead sensor must not look busy."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+
+    import asyncio
+
+    pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
+    runtime.import_task = pending
+    hass.states.async_set("sensor.pv", "unavailable")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "sensor_unavailable"
+    pending.cancel()
+    await hass.async_block_till_done()
+
+
+async def test_download_of_a_deleted_export_is_a_404(
+    hass: HomeAssistant, hass_client
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+
+    path, url = await runtime.async_export_csv()
+    Path(path).unlink()
+
+    client = await hass_client()
+    assert (await client.get(url)).status == 404
+
+
+async def test_import_republishes_the_image_without_new_maxima(
+    hass: HomeAssistant, freezer
+) -> None:
+    """An import must be visible even when it cannot improve a maximum."""
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+
+    runtime.add_measurement(180, 30, 800, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    before = hass.states.get(image_id).attributes["entity_picture"]
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "lower.csv"
+    source.write_text("180,30,100\n180,30,50\n", encoding="utf-8")
+
+    freezer.tick(timedelta(seconds=61))
+    before_count = runtime.data.heatmap.sample_count
+    runtime.start_import_csv(source)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.reference == 800  # no maximum changed
+    assert runtime.data.heatmap.sample_count > before_count  # counters grew
+    assert hass.states.get(image_id).attributes["entity_picture"] != before
+
+
+async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> None:
+    # a slow read lets the task suspend, so reset() would see its own task -
+    # exactly the ordering that broke on the real instance
+    import time as time_module
+
+    from custom_components.wattmap import backfill
+
+    original_read = backfill._read_text
+
+    def slow_read(path):
+        time_module.sleep(0.05)
+        return original_read(path)
+
+    monkeypatch.setattr(backfill, "_read_text", slow_read)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+    assert runtime.data.heatmap.reference == 900
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "clean.csv"
+    source.write_text("180,30,400\n", encoding="utf-8")
+
+    runtime.start_import_csv(source, reset_first=True)
+    # the read runs in an executor thread, which block_till_done does not wait for
+    import asyncio
+
+    for _ in range(200):
+        await asyncio.sleep(0.01)
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.reference == 400  # the old 900 W value is gone
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_import_with_a_missing_file_keeps_the_data(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.wattmap.backfill import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    with pytest.raises(BackfillError) as caught:
+        runtime.start_import_csv(
+            Path(hass.config.path("wattmap", "nope.csv")), reset_first=True
+        )
+
+    assert caught.value.translation_key == "file_missing"
+    assert runtime.data.heatmap.reference == 900
+
+
+async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_csv",
+            {"entry_id": "testentry", "path": "wattmap/imports/x.csv"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+
+
+async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
+    """An existing but useless file must not cost the heatmap (reset_first)."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    broken = directory / "header_only.csv"
+    broken.write_text("azimuth,elevation,watt\n", encoding="utf-8")
+
+    runtime.start_import_csv(broken, reset_first=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert runtime.data.heatmap.reference == 900  # nothing was wiped
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_import_via_the_options_flow_can_reset_first(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap import config_flow
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    copy = directory / "bkw-20261123-010000-abcdef12.csv"
+    copy.write_text("180,30,300\n", encoding="utf-8")
+    monkeypatch.setattr(config_flow, "store_uploaded_file", lambda *args: copy)
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {"file": "00000000-0000-0000-0000-000000000003", "reset_first": True},
+    )
+    assert result["type"] == "abort"
+
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.reference == 300
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "service.csv").write_text("180,30,200\n", encoding="utf-8")
+
+    await hass.services.async_call(
+        DOMAIN,
+        "import_csv",
+        {
+            "entry_id": entry.entry_id,
+            "path": "wattmap/imports/service.csv",
+            "reset_first": True,
+        },
+        blocking=True,
+    )
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.reference == 200
+
+
+async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) -> None:
+    """Reading the translation file must happen in the executor (HA logs it)."""
+    from custom_components.wattmap import messages
+
+    messages._CACHE.clear()
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    with patch.object(
+        hass, "async_add_executor_job", wraps=hass.async_add_executor_job
+    ) as executor:
+        text = await messages.message(runtime.hass, "import_failed", name="X", error="Y")
+
+    assert executor.called  # the file was read off the loop
+    assert text == "X: Y"

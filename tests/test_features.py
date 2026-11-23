@@ -1,0 +1,455 @@
+"""Focused tests for the behaviour added after the first review round.
+
+Covers the power-sensor filter, the scale recommendation with its labels, the
+placeholder contract of every flow step, the hourly spreading of statistics,
+the CSV download view and the notification language.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta
+
+import pytest
+
+pytest.importorskip(
+    "pytest_homeassistant_custom_component",
+    reason="install pytest-homeassistant-custom-component (see README)",
+)
+
+from homeassistant.core import HomeAssistant  # noqa: E402
+from homeassistant.helpers.selector import EntitySelector  # noqa: E402
+from homeassistant.setup import async_setup_component  # noqa: E402
+from homeassistant.util import dt as dt_util  # noqa: E402
+from pytest_homeassistant_custom_component.common import (  # noqa: E402
+    MockConfigEntry,
+)
+
+from custom_components.wattmap import backfill, messages  # noqa: E402
+from custom_components.wattmap.config_flow import (  # noqa: E402
+    _bin_options,
+    _retention_placeholders,
+    _scale_options,
+    recommended_scale,
+)
+from custom_components.wattmap.const import (  # noqa: E402
+    CONF_AZIMUTH_MAX,
+    CONF_AZIMUTH_MIN,
+    CONF_BIN_SIZE,
+    CONF_ELEVATION_MIN,
+    CONF_LOCATION,
+    CONF_MAX_POWER,
+    CONF_NAME,
+    CONF_POWER_SENSOR,
+    CONF_SCALE,
+    DOMAIN,
+)
+from custom_components.wattmap.heatmap import Grid  # noqa: E402
+
+ENTRY_DATA = {
+    CONF_NAME: "Ost",
+    CONF_POWER_SENSOR: "sensor.pv",
+    CONF_MAX_POWER: 0,
+    CONF_AZIMUTH_MIN: 0,
+    CONF_AZIMUTH_MAX: 360,
+    CONF_ELEVATION_MIN: -5,
+    CONF_BIN_SIZE: 1,
+    CONF_SCALE: 1,
+}
+BERLIN = {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}
+
+PLACEHOLDER_PATTERNS = (
+    re.compile(r"^[a-z_]+\.[a-z0-9_]+$"),  # entity id
+    re.compile(r"^-?\d+([.,]\d+)?$"),  # plain number
+    re.compile(r"^-?\d+([.,]\d+)?°$"),  # degrees
+    re.compile(r"^\d+×\d+$"),  # pixel size
+    re.compile(r"^\d{4}-\d{2}-\d{2}$"),  # ISO date
+    re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:+.]+$"),  # ISO datetime
+    re.compile(r"^-$"),  # unknown
+    re.compile(r"^\[[^\]]+\]\(/api/[^)]+\)$"),  # download link
+    re.compile(r"^-?\d+\.\d+$"),  # coordinate
+)
+
+
+@pytest.fixture(autouse=True)
+def _enable_custom_integrations(enable_custom_integrations):
+    yield
+
+
+async def _setup_entry(hass: HomeAssistant, data: dict | None = None) -> MockConfigEntry:
+    assert await async_setup_component(hass, "persistent_notification", {})
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=data or ENTRY_DATA, title="Ost", entry_id="testentry"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _assert_data_only(placeholders: dict[str, object], step: str) -> None:
+    for key, value in placeholders.items():
+        text = str(value)
+        assert any(
+            pattern.match(text) for pattern in PLACEHOLDER_PATTERNS
+        ), f"{step}: placeholder {key}={text!r} looks like prose"
+
+
+async def test_power_sensor_filter_is_configured(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    selector = next(
+        value
+        for value in result["data_schema"].schema.values()
+        if isinstance(value, EntitySelector)
+    )
+    filters = selector.config["filter"]
+    assert any(item.get("device_class") == ["power"] for item in filters)
+    assert any(item.get("unit_of_measurement") == ["W", "kW"] for item in filters)
+
+
+def test_recommended_scale() -> None:
+    assert recommended_scale(120, 32) == 5  # 600x160, the owner's choice
+    assert recommended_scale(360, 96) == 2  # 720x192
+    assert recommended_scale(72, 20) == 7  # 504x140
+    assert recommended_scale(20, 5) == 10  # clamped
+    assert recommended_scale(360, 181) == 2
+
+
+def test_selector_labels_carry_the_pixel_size() -> None:
+    bins = {option["value"]: option["label"] for option in _bin_options(Grid())}
+    assert bins["1"] == "1° – 360×96 px"
+    assert bins["3"] == "3° – 120×32 px"
+
+    scales = {option["value"]: option["label"] for option in _scale_options(120, 32)}
+    assert scales["1"] == "1x – 120×32 px"
+    assert scales["5"] == "5x – 600×160 px"
+    assert scales["10"] == "10x – 1200×320 px"
+
+
+def test_retention_placeholders(monkeypatch) -> None:
+    from custom_components.wattmap import config_flow
+
+    monkeypatch.setattr(config_flow.backfill, "purge_keep_days", lambda _hass: 10)
+    placeholders = _retention_placeholders(None)
+    assert placeholders["retention_days"] == "10"
+    assert re.match(r"^\d{4}-\d{2}-\d{2}$", placeholders["retention_date"])
+
+    monkeypatch.setattr(config_flow.backfill, "purge_keep_days", lambda _hass: None)
+    unknown = _retention_placeholders(None)
+    assert unknown["retention_days"] == "-"
+    assert unknown["retention_date"] == "-"
+
+
+def test_classify_measurement(hass: HomeAssistant) -> None:
+    runtime = _FreshRuntime(hass, BERLIN)
+    assert backfill.classify(runtime, 180, 30, 100) == "ok"
+    assert backfill.classify(runtime, 180, -20, 100) == "outside"
+
+    limited = _FreshRuntime(hass, {**BERLIN, CONF_MAX_POWER: 500})
+    assert backfill.classify(limited, 180, 30, 600) == "limit"
+
+
+class _FreshRuntime:
+    """Minimal stand-in for the runtime used by the pure helper tests."""
+
+    def __init__(self, hass: HomeAssistant, data: dict) -> None:
+        from custom_components.wattmap.model import WattMapConfig
+        from custom_components.wattmap.sunpos import SunPositioner
+
+        self.hass = hass
+        self.config = WattMapConfig.from_dict({**ENTRY_DATA, **data})
+        self.sun = SunPositioner(52.46, 13.32, 40)
+        self.added: list[tuple[float, float, float]] = []
+
+    @property
+    def grid(self) -> Grid:
+        return self.config.grid
+
+    def add_measurement(self, azimuth, elevation, watt, *, at=None) -> bool:
+        self.added.append((azimuth, elevation, watt))
+        return True
+
+
+def test_hours_are_spread_along_the_arc() -> None:
+    runtime = _FreshRuntime(None, BERLIN)
+
+    hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    written, verdict = backfill._merge_hour(runtime, hour, 500.0, spread=True)
+    single, single_verdict = backfill._merge_hour(
+        runtime, hour + timedelta(hours=1), 500.0, spread=False
+    )
+
+    assert single == 1
+    assert verdict == "ok"
+    assert single_verdict == "ok"
+    assert written > 5  # the arc of one hour covers several 1° cells
+    assert all(watt == 500.0 for _, _, watt in runtime.added)
+
+
+async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    _assert_data_only({}, result["step_id"])  # no placeholders on the first form
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    _assert_data_only(result["description_placeholders"], result["step_id"])
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_AZIMUTH_MIN: 0,
+            CONF_AZIMUTH_MAX: 360,
+            CONF_ELEVATION_MIN: -5,
+        },
+    )
+    assert result["step_id"] == "resolution"
+    _assert_data_only(result["description_placeholders"], result["step_id"])
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "5"}
+    )
+    assert result["step_id"] == "history"
+    _assert_data_only(result["description_placeholders"], result["step_id"])
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"import_now": False}
+    )
+    assert result["type"] == "create_entry"
+    assert result["data"][CONF_BIN_SIZE] == 3
+    assert result["data"][CONF_SCALE] == 5
+
+
+async def test_resolution_defaults_follow_the_recommendation(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"import_now": False}
+    )
+
+    # 1° grid without recorder data, scale 2 for a 360 column image
+    assert result["data"][CONF_BIN_SIZE] == 1
+    assert result["data"][CONF_SCALE] == 2
+
+
+async def test_csv_download_view(hass: HomeAssistant, hass_client) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+
+    path, url = await runtime.async_export_csv()
+    assert path.endswith(".csv")
+
+    client = await hass_client()
+    response = await client.get(url)
+    assert response.status == 200
+    assert "text/csv" in response.headers["Content-Type"]
+    assert "attachment" in response.headers["Content-Disposition"]
+    body = await response.text()
+    assert body.splitlines()[0] == "azimuth,elevation,watt,count"
+
+    denied = await client.get(url.replace("token=", "token=wrong"))
+    assert denied.status == 401
+
+
+async def test_notifications_follow_the_instance_language(
+    hass: HomeAssistant,
+) -> None:
+    hass.config.language = "de"
+    german = await messages.message(
+        hass,
+        "import_finished_csv",
+        name="BKW",
+        rows=1000,
+        raw=800,
+        outside=200,
+        limit=0,
+        duration=3,
+    )
+    assert "Zeilen gelesen" in german
+    assert "1000" in german
+
+    hass.config.language = "en"
+    english = await messages.message(
+        hass,
+        "import_finished_csv",
+        name="BKW",
+        rows=1000,
+        raw=800,
+        outside=200,
+        limit=0,
+        duration=3,
+    )
+    assert "lines read" in english
+    assert (
+        await messages.title(hass, "import_finished_csv")
+        == "WattMap CSV import finished"
+    )
+
+
+
+def test_notification_and_exception_placeholders_match_across_languages() -> None:
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/wattmap")
+    files = ["strings.json", "translations/en.json", "translations/de.json"]
+    loaded = {
+        name: json.loads((base / name).read_text(encoding="utf-8")) for name in files
+    }
+
+    def fields(text: str) -> set[str]:
+        return {
+            name
+            for _, name, _, _ in __import__("string").Formatter().parse(text)
+            if name is not None
+        }
+
+    for section in ("notifications", "exceptions"):
+        keys = set(loaded["strings.json"][section])
+        assert keys == set(loaded["translations/de.json"][section]), section
+        for key in keys:
+            for part in ("message", "title"):
+                texts = {
+                    name: data[section][key].get(part)
+                    for name, data in loaded.items()
+                    if data[section][key].get(part) is not None
+                }
+                if len(texts) < 2:
+                    continue
+                reference = fields(next(iter(texts.values())))
+                for name, text in texts.items():
+                    assert fields(text) == reference, f"{section}.{key}.{part} in {name}"
+
+
+def test_services_yaml_matches_the_service_schemas() -> None:
+    import pathlib
+
+    import yaml
+
+    import custom_components.wattmap as integration
+    from custom_components.wattmap.const import (
+        SERVICE_EXPORT_CSV,
+        SERVICE_IMPORT_CSV,
+        SERVICE_IMPORT_HISTORY,
+        SERVICE_RESET,
+    )
+
+    schema = yaml.safe_load(
+        (pathlib.Path("custom_components/wattmap") / "services.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    declared = {
+        "import_history": integration.SERVICE_SCHEMA_IMPORT_HISTORY,
+        "import_csv": integration.SERVICE_SCHEMA_IMPORT_CSV,
+        "export_csv": integration.SERVICE_SCHEMA_ENTRY,
+        "reset": integration.SERVICE_SCHEMA_RESET,
+    }
+    assert set(schema) == {
+        SERVICE_IMPORT_HISTORY,
+        SERVICE_IMPORT_CSV,
+        SERVICE_EXPORT_CSV,
+        SERVICE_RESET,
+    }
+    for name, service_schema in declared.items():
+        fields = set(schema[name].get("fields") or {})
+        expected = {
+            str(getattr(key, "schema", key))
+            for key in service_schema.schema
+            if str(getattr(key, "schema", key)) != "entry_id"
+        }
+        missing = expected - fields
+        assert not missing, f"{name}: services.yaml misses {sorted(missing)}"
+
+
+def test_config_step_placeholders_match_the_code() -> None:
+    """The resolution step is the only one with placeholders - lock that in."""
+    import json
+    import pathlib
+    import string
+
+    base = pathlib.Path("custom_components/wattmap")
+    languages = ["strings.json", "translations/en.json", "translations/de.json"]
+    loaded = {
+        name: json.loads((base / name).read_text(encoding="utf-8"))["config"]["step"]
+        for name in languages
+    }
+
+    def fields(text: str) -> set[str]:
+        return {
+            name
+            for _, name, _, _ in string.Formatter().parse(text)
+            if name is not None
+        }
+
+    reference = loaded["strings.json"]
+    assert "cadence" not in reference  # the information step is gone
+    expected = {
+        "user": set(),
+        "location": {"latitude", "longitude"},
+        "bounds": set(),
+        "resolution": {"sensor", "days", "median", "jump", "recommendation", "size"},
+        "reconfigure_resolution": {
+            "sensor",
+            "days",
+            "median",
+            "jump",
+            "recommendation",
+            "size",
+            "stored_bin",
+        },
+        "history": {"retention_days", "retention_date"},
+    }
+    assert set(reference) == set(expected)
+
+    for step, wanted in expected.items():
+        description = reference[step]["description"]
+        assert fields(description) == wanted, step
+        for name in languages:
+            assert (
+                fields(loaded[name][step]["description"]) == wanted
+            ), f"{name}: {step}"
+
+
+def test_every_field_has_a_description() -> None:
+    """HA shows data_description under the field; missing ones read like a bug."""
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/wattmap")
+    loaded = {
+        name: json.loads((base / name).read_text(encoding="utf-8"))
+        for name in ("strings.json", "translations/en.json", "translations/de.json")
+    }
+
+    for name, data in loaded.items():
+        for section in ("config", "options"):
+            for step_id, step in data[section]["step"].items():
+                fields = set(step.get("data") or {})
+                described = set(step.get("data_description") or {})
+                missing = fields - described
+                assert not missing, f"{name} {section}.{step_id}: {sorted(missing)}"

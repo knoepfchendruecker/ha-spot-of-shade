@@ -1,0 +1,155 @@
+"""Tests for the measurement cadence analysis."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from wattmap.heatmap import Grid
+from wattmap.sampling import (
+    SamplingAnalysis,
+    analyze,
+    azimuth_gap_for,
+    format_seconds,
+    recommend_bin_size,
+    static_recommendation,
+)
+
+START = datetime(2026, 6, 21, 6, 0, tzinfo=UTC)
+
+
+def make_position(
+    degrees_per_minute: float = 0.25, elevation: float = 30.0
+):
+    """A fake sun path: constant elevation, azimuth moving at a known rate."""
+
+    def position(moment: datetime) -> tuple[float, float]:
+        minutes = (moment - START).total_seconds() / 60
+        return (90 + degrees_per_minute * minutes) % 360, elevation
+
+    return position
+
+
+def stamps(start: datetime, count: int, step_seconds: int) -> list[datetime]:
+    return [start + timedelta(seconds=step_seconds * i) for i in range(count)]
+
+
+def test_five_minute_sensor_recommends_two_degrees() -> None:
+    analysis = analyze(
+        stamps(START, 48, 300), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.enough_data is True
+    assert analysis.sample_count == 48
+    assert analysis.median_interval == 300
+    assert analysis.azimuth_jump_p95 == 1.25
+    assert analysis.coverage is not None
+    assert 0 < analysis.coverage[1] < 1
+    assert analysis.coverage_at(1) == analysis.coverage[1]
+    assert analysis.recommendation == 2
+
+
+def test_one_minute_sensor_recommends_one_degree() -> None:
+    analysis = analyze(
+        stamps(START, 120, 60), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.recommendation == 1
+    assert analysis.coverage is not None
+    assert analysis.coverage[1] == 1.0
+
+
+def test_fifteen_minute_sensor_needs_coarse_bins() -> None:
+    analysis = analyze(
+        stamps(START, 21, 900), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.recommendation == 4
+
+
+def test_steep_elevation_change_raises_the_bin_size() -> None:
+    """A path that climbs fast needs coarse bins even if the azimuth is calm."""
+
+    def position(moment: datetime) -> tuple[float, float]:
+        minutes = (moment - START).total_seconds() / 60
+        return 180.0, min(60.0, -4.0 + 0.4 * minutes)
+
+    analysis = analyze(
+        stamps(START, 60, 300), position, Grid(elevation_min=-5)
+    )
+    assert analysis.azimuth_jump_p95 == 0
+    assert analysis.elevation_jump_p95 == 2
+    assert analysis.recommendation == 2
+
+
+def test_coverage_is_reported_per_candidate() -> None:
+    analysis = analyze(
+        stamps(START, 20, 600), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.coverage is not None
+    assert set(analysis.coverage) == {1, 2, 3, 4, 5}
+    assert all(0 <= share <= 1 for share in analysis.coverage.values())
+
+
+def test_recommend_bin_size() -> None:
+    assert recommend_bin_size(None) == 1
+    assert recommend_bin_size(0.25) == 1
+    assert recommend_bin_size(1.0) == 1
+    assert recommend_bin_size(1.01) == 2
+    assert recommend_bin_size(1.25) == 2
+    assert recommend_bin_size(3.75) == 4
+    assert recommend_bin_size(40) == 5
+    assert recommend_bin_size(0.4, 2.2) == 3
+
+
+def test_too_few_samples_is_reported() -> None:
+    analysis = analyze(
+        stamps(START, 5, 300), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.enough_data is False
+    assert analysis.recommendation is None
+    assert analysis.sample_count == 5
+
+
+def test_samples_outside_the_window_are_ignored() -> None:
+    night = datetime(2026, 6, 21, 0, 0, tzinfo=UTC)
+
+    def position(moment: datetime) -> tuple[float, float]:
+        minutes = (moment - night).total_seconds() / 60
+        return (90 + 0.25 * minutes) % 360, -20.0
+
+    analysis = analyze(stamps(night, 40, 300), position, Grid(elevation_min=-5))
+    assert analysis.sample_count == 0
+    assert analysis.enough_data is False
+
+
+def test_empty_input() -> None:
+    analysis = analyze([], make_position(), Grid())
+    assert analysis == SamplingAnalysis(
+        sample_count=0, total_rows=0, enough_data=False, coverage=None
+    )
+
+
+def test_format_seconds() -> None:
+    assert format_seconds(None) == "-"
+    assert format_seconds(42) == "42 s"
+    assert format_seconds(298) == "4:58 min"
+    assert format_seconds(900) == "15 min"
+
+
+def test_static_fallback() -> None:
+    assert static_recommendation(None) == 3
+    assert static_recommendation(60) == 1
+    assert static_recommendation(300) == 2
+    assert static_recommendation(900) == 4
+    assert static_recommendation(3600) == 5
+
+
+def test_azimuth_gap_helper() -> None:
+    assert azimuth_gap_for(1, 60) == 0.25
+    assert azimuth_gap_for(1, 900) == 3.75
+
+
+def test_no_measured_recommendation_without_intervals() -> None:
+    """Twenty samples that are hours apart must not produce a measured value."""
+    series = stamps(START, 20, 3 * 3600)
+    analysis = analyze(series, make_position(), Grid(elevation_min=-5))
+    assert analysis.enough_data is True
+    assert analysis.median_interval is None
+    assert analysis.recommendation is None

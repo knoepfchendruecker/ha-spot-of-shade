@@ -1,0 +1,319 @@
+{
+  "config": {
+    "flow_title": "WattMap – PV-Heatmap",
+    "step": {
+      "user": {
+        "title": "PV-System",
+        "description": "Ein Eintrag je PV-System. Ost- und Westdach am selben Haus sind zwei Einträge mit je eigenem Leistungssensor. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
+        "data": {
+          "name": "Name",
+          "power_sensor": "Leistungssensor",
+          "max_power": "Obergrenze"
+        },
+        "data_description": {
+          "name": "Erscheint am Gerät und im Dashboard.",
+          "power_sensor": "Sensor mit der PV-Eingangsleistung in W oder kW.",
+          "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt."
+        }
+      },
+      "location": {
+        "title": "Sonnenstand",
+        "description": "Azimut und Elevation werden per astral für die Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Module woanders stehen.",
+        "data": {
+          "location": "Standort der Module"
+        },
+        "data_description": {
+          "location": "Leer lassen, um den Standort von Home Assistant zu verwenden."
+        }
+      },
+      "bounds": {
+        "title": "Grenzen",
+        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Die Elevation endet immer bei 90°.",
+        "data": {
+          "azimuth_min": "Azimut von",
+          "azimuth_max": "Azimut bis",
+          "elevation_min": "Elevation bis herunter"
+        },
+        "data_description": {
+          "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
+          "azimuth_max": "Ende des Bogens; 360° ist der volle Kreis.",
+          "elevation_min": "Unterkante des Bildes. Unter 0° gehen, wenn der Sensor auch nachts etwas meldet."
+        }
+      },
+      "resolution": {
+        "title": "Auflösung",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°",
+        "data": {
+          "bin_size": "Raster-Auflösung",
+          "scale": "Bildskalierung"
+        },
+        "data_description": {
+          "bin_size": "Breite eines Bildpunkts in Grad.",
+          "scale": "Native Pixel je Zelle. Größer bleibt in einer breiten Karte scharf und ändert nie die gespeicherten Daten."
+        }
+      },
+      "reconfigure_resolution": {
+        "title": "Auflösung",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.",
+        "data": {
+          "bin_size": "Raster-Auflösung",
+          "scale": "Bildskalierung"
+        },
+        "data_description": {
+          "bin_size": "Breite eines Bildpunkts in Grad.",
+          "scale": "Native Pixel je Zelle. Größer bleibt in einer breiten Karte scharf und ändert nie die gespeicherten Daten."
+        }
+      },
+      "history": {
+        "title": "Historie importieren",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Eintrags lässt er sich später wiederholen.",
+        "data": {
+          "import_now": "Jetzt importieren",
+          "start": "Startzeitpunkt",
+          "include_lts": "Langzeitstatistiken nutzen",
+          "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen",
+          "reset_first": "Vorhandene Daten zuerst löschen"
+        },
+        "data_description": {
+          "import_now": "Ausschalten, um den Import zu überspringen.",
+          "start": "Standard ist ein Jahr zurück.",
+          "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde).",
+          "spread_hours": "Schreibt einen Stundenwert in jede Zelle, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend statt ein Punkt je fünfter Zelle. Das ist eine Schätzung.",
+          "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
+        }
+      }
+    },
+    "error": {
+      "invalid_unit": "Der Sensor liefert keine Leistung in W oder kW.",
+      "invalid_elevation": "Die untere Elevationsgrenze muss unter 90° liegen."
+    },
+    "abort": {
+      "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
+      "reconfigure_successful": "Die Konfiguration wurde aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WattMap-Aktionen",
+        "description": "Daten importieren, exportieren oder diese Instanz zurücksetzen.",
+        "menu_options": {
+          "import_history": "Recorder-Historie importieren",
+          "import_csv": "CSV importieren",
+          "export_csv": "CSV exportieren",
+          "reset": "Daten zurücksetzen"
+        }
+      },
+      "import_history": {
+        "title": "Recorder-Historie importieren",
+        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nRohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken, wenn eingeschaltet.",
+        "data": {
+          "start": "Startzeitpunkt",
+          "include_lts": "Langzeitstatistiken nutzen",
+          "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen",
+          "reset_first": "Vorhandene Daten zuerst löschen"
+        },
+        "data_description": {
+          "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
+          "include_lts": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber: ein Wert je Stunde).",
+          "spread_hours": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend.",
+          "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
+        }
+      },
+      "import_csv": {
+        "title": "CSV importieren",
+        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
+        "data": {
+          "file": "CSV-Datei",
+          "reset_first": "Vorhandene Daten zuerst löschen"
+        },
+        "data_description": {
+          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt.",
+          "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
+        }
+      },
+      "reset": {
+        "title": "Daten zurücksetzen",
+        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieser Instanz (das Bild wird schwarz). Vorher ggf. eine CSV exportieren.",
+        "data": {
+          "confirm": "Wirklich löschen"
+        },
+        "data_description": {
+          "confirm": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      }
+    },
+    "error": {
+      "recorder_unavailable": "Der Recorder ist nicht verfügbar.",
+      "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
+      "already_running": "Es läuft bereits ein Import.",
+      "file_missing": "Die Datei existiert nicht.",
+      "csv_failed": "Die Datei konnte nicht gelesen werden.",
+      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
+      "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden.",
+      "empty_file": "Die Datei enthält keine brauchbare Zeile mit Azimut, Elevation und Watt.",
+      "file_unreadable": "Die Datei konnte nicht als Text gelesen werden."
+    },
+    "abort": {
+      "import_started": "Der Import läuft im Hintergrund.",
+      "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
+      "csv_exported": "Geschrieben nach {path}. Download: {download}",
+      "export_failed": "Export fehlgeschlagen; Einzelheiten stehen im Log.",
+      "data_reset": "Alle Messwerte wurden gelöscht.",
+      "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
+      "reset_cancelled": "Es wurde nichts gelöscht.",
+      "entry_not_loaded": "Der Eintrag ist nicht geladen."
+    }
+  },
+  "entity": {
+    "image": {
+      "heatmap": {
+        "name": "Heatmap"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "empty": "Noch keine Daten",
+          "recording": "Zeichnet auf",
+          "importing": "Importiert",
+          "sensor_missing": "Leistungssensor fehlt",
+          "sensor_unavailable": "Leistungssensor nicht verfügbar"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "Es gibt keinen WattMap-Eintrag mit der ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "Der WattMap-Eintrag {entry_id} ist nicht geladen."
+    },
+    "confirm_required": {
+      "message": "Zum Löschen muss confirm auf true gesetzt sein."
+    },
+    "recorder_unavailable": {
+      "message": "Der Recorder ist nicht verfügbar."
+    },
+    "invalid_range": {
+      "message": "Der Startzeitpunkt liegt nach dem Endzeitpunkt."
+    },
+    "already_running": {
+      "message": "Es läuft bereits ein Import."
+    },
+    "file_missing": {
+      "message": "Die Datei {path} existiert nicht."
+    },
+    "unknown_error": {
+      "message": "Der Import wurde abgebrochen."
+    },
+    "invalid_start": {
+      "message": "Der Startwert konnte nicht als Datum gelesen werden."
+    },
+    "unit_unknown": {
+      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW."
+    },
+    "empty_file": {
+      "message": "Die Datei enthält keine brauchbare Zeile mit Azimut, Elevation und Watt."
+    },
+    "file_unreadable": {
+      "message": "Die Datei konnte nicht als Text gelesen werden."
+    },
+    "path_outside_config": {
+      "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
+    }
+  },
+  "issues": {
+    "sensor_missing": {
+      "title": "Leistungssensor von {name} fehlt",
+      "description": "Der Sensor {entity} existiert nicht mehr. WattMap {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder in den Einstellungen ein anderer Sensor gewählt wird."
+    },
+    "sensor_stale": {
+      "title": "Keine Messwerte für {name}",
+      "description": "Der Sensor {entity} liefert seit mehr als {hours} Stunden keinen neuen Wert. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
+    }
+  },
+  "services": {
+    "import_history": {
+      "name": "Historie importieren",
+      "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Stundenstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz",
+          "description": "ID des WattMap-Eintrags (eine Instanz je PV-System)."
+        },
+        "start": {
+          "name": "Startzeitpunkt",
+          "description": "Erster Tag des Imports."
+        },
+        "include_lts": {
+          "name": "Langzeitstatistiken nutzen",
+          "description": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber, ein Wert je Stunde)."
+        },
+        "spread_hours": {
+          "name": "Stundenwerte verteilen",
+          "description": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht."
+        },
+        "reset_first": {
+          "name": "Vorhandene Daten löschen",
+          "description": "Leert die Heatmap vor dem Import."
+        }
+      }
+    },
+    "import_csv": {
+      "name": "CSV importieren",
+      "description": "CSV-Datei mit Azimut, Elevation und Watt je Zeile einlesen und per Maximum zusammenführen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        },
+        "path": {
+          "name": "Datei",
+          "description": "Pfad relativ zum HA-Konfigurationsverzeichnis, z. B. wattmap/imports/daten.csv"
+        },
+        "reset_first": {
+          "name": "Vorhandene Daten löschen",
+          "description": "Leert die Heatmap vor dem Import."
+        }
+      }
+    },
+    "export_csv": {
+      "name": "CSV exportieren",
+      "description": "Aktuelle Heatmap nach /config/wattmap/exports/ schreiben und Pfad plus Download-Link zurückgeben.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        }
+      }
+    },
+    "reset": {
+      "name": "Daten zurücksetzen",
+      "description": "Alle Messwerte dieser Instanz löschen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        },
+        "confirm": {
+          "name": "Wirklich löschen",
+          "description": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      }
+    }
+  },
+  "notifications": {
+    "import_finished_history": {
+      "title": "WattMap-Import abgeschlossen",
+      "message": "{name}: {raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s."
+    },
+    "import_finished_csv": {
+      "title": "WattMap-CSV-Import abgeschlossen",
+      "message": "{name}: {rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Nachtwerte übersprungen, {limit} über der Obergrenze. {duration} s."
+    },
+    "import_failed": {
+      "title": "WattMap-Import fehlgeschlagen",
+      "message": "{name}: {error}"
+    }
+  }
+}
