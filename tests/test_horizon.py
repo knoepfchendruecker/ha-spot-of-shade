@@ -223,3 +223,40 @@ def test_a_spike_in_a_narrow_band_becomes_the_reference() -> None:
     points += [(110, 30, 5000)]
     estimated = horizon.estimate(_map(points), share=0.25)
     assert estimated.elevation_at(100) == horizon.NEVER
+
+
+def test_a_spike_does_not_raise_the_floor_for_other_bands() -> None:
+    """The floor came from the map's raw maximum, which is the spike's home."""
+    points = [(azimuth, 10, 80) for azimuth in range(100, 142, 2)]
+    points += [(azimuth, 60, 900) for azimuth in range(100, 142, 2)]
+    points += [(120, 60, 5000)]  # a stuck spike, in the bright band
+    estimated = horizon.estimate(_map(points), share=0.25)
+    # 80 W is 25 % of its own band; a floor of 2 % of 5000 W would reject it
+    assert estimated.elevation_at(120) == 10
+
+
+def test_a_direction_without_data_is_thin_not_an_obstacle() -> None:
+    """A grid that does not cover north says nothing about it."""
+    # 90 degrees was measured and stayed under the noise floor: that is evidence
+    estimated = horizon.estimate(_map([(180, 30, 500), (90, 10, 5)]))
+    assert estimated.elevation_at(90) == horizon.NEVER
+    assert not estimated.is_thin(90)
+    # 250 degrees was never measured at all: "never" there is not a survey
+    assert estimated.elevation_at(250) == horizon.NEVER
+    assert estimated.is_thin(250)
+    deviation = horizon.deviations(estimated, {250: 0.0})[0]
+    assert deviation["reason"] == "thin"
+
+
+def test_a_cell_exactly_on_the_threshold_counts() -> None:
+    """7 % of 100 W is 7.000000000000001, and 7 W must still count."""
+    points = [(azimuth, 30, 100) for azimuth in range(100, 160, 5)]
+    points += [(250, 30, 7)]
+    estimated = horizon.estimate(_map(points), share=0.07)
+    assert estimated.elevation_at(250) == 30
+
+
+def test_parse_ignores_a_non_finite_elevation() -> None:
+    """1e309 is infinity; round() would overflow and abort the whole file."""
+    text = "0\t1e309\n5\tnan\n10\t12.5\n"
+    assert horizon.parse(text) == {10: 12.5}

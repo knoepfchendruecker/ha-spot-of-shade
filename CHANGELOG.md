@@ -21,6 +21,18 @@
   unshaded but off-facing low band can sit at the edge, so a "never" in the east
   at 10-15 degrees is more likely orientation than an obstacle. The first compare
   run on the instance is what settles the number
+- the noise floor is 2 % of the **median band reference** instead of 2 % of the
+  map's brightest cell: that one is a raw maximum, so a single spike raised the
+  threshold for bands it never touched, which is what the percentile was there to
+  prevent
+- a direction the grid never covered is reported as `thin`, not as an obstacle -
+  a partial arc said nothing about the north, and `reason: "obstacle"` claimed it
+  had surveyed it
+- a `compare` file is parsed and checked before the target is replaced, and a file
+  without a single shared azimuth is an error instead of perfect agreement. A
+  non-finite elevation in it (1e309, nan) no longer aborts the whole read
+- a cell exactly on the threshold counts: 7 % of 100 W lands a hair above 7 in
+  floating point, and that turned a 7 W cell into "not producing"
 - the test counts in the developer docs were three rounds stale
 
 

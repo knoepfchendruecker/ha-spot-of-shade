@@ -258,6 +258,12 @@
     },
     "path_is_directory": {
       "message": "Der Pfad ist ein Verzeichnis, keine Datei"
+    },
+    "compare_empty": {
+      "message": "Die Vergleichsdatei enthält keine brauchbare Zeile mit Azimut und Elevation."
+    },
+    "compare_no_overlap": {
+      "message": "Die Vergleichsdatei hat keinen Azimut mit der Schätzung gemeinsam, es gibt nichts zu vergleichen."
     }
   },
   "issues": {
@@ -344,13 +350,13 @@
           "name": "Dienst"
         },
         "compare": {
-          "name": "Horizontdatei zum Vergleichen, relativ zum Konfigurationsordner"
+          "name": "Vergleichsdatei, relativ zum Konfigurationsordner; geprüft, bevor die Datei ersetzt wird"
         },
         "path": {
           "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
         },
         "share": {
-          "name": "Ab welchem Anteil der hellsten Zelle im selben Höhenband eine Zelle als produzierend gilt. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn inklusive Streulicht. Ein schmales Band hat wenige Zellen, dort wirkt weniger der Anteil als die absolute Untergrenze von 2 % der ganzen Karte."
+          "name": "Ab welchem Anteil der hellsten Zelle im selben Höhenband eine Zelle als produzierend gilt. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn inklusive Streulicht. Wirksam ist der größere von diesem Anteil und 2 % des mittleren Bands - darunter ändert ein kleinerer Wert nichts. Ein schmales Band hat wenige Zellen, dort fällt das Perzentil auf sein Maximum zusammen."
         }
       }
     }

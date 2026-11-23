@@ -258,6 +258,12 @@
     },
     "path_is_directory": {
       "message": "The path is a directory, not a file"
+    },
+    "compare_empty": {
+      "message": "The comparison file has no usable azimuth/elevation line."
+    },
+    "compare_no_overlap": {
+      "message": "The comparison file shares no azimuth with the estimate, so there is nothing to compare."
     }
   },
   "issues": {
@@ -344,13 +350,13 @@
           "name": "Service"
         },
         "compare": {
-          "name": "Horizon file to compare against, relative to the config folder"
+          "name": "Horizon file to compare against, relative to the config folder; checked before the file is replaced"
         },
         "path": {
           "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
         },
         "share": {
-          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset, diffuse light included. A narrow band has few cells, so its share matters less than the absolute floor of 2 % of the whole map."
+          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset, diffuse light included. The effective threshold is the larger of this share and 2 % of the median band, so below that a lower value changes nothing. A narrow band has few cells, and its percentile collapses to its maximum."
         }
       }
     }

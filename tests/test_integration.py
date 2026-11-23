@@ -2236,6 +2236,62 @@ async def test_a_percent_share_is_rejected_before_it_overwrites(
         await runtime.async_export_horizon(share=3)
 
 
+async def test_a_broken_comparison_does_not_replace_the_file(
+    hass: HomeAssistant,
+) -> None:
+    """A horizon a forecast is reading must survive a failed comparison.
+
+    The compare file used to be parsed after the target had already been
+    replaced, so a typo in the panorama path cost the working file.
+    """
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    first = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    before = Path(first["path"]).read_text(encoding="utf-8")
+
+    Path(hass.config.path("noise.txt")).write_text("not a horizon\n", encoding="utf-8")
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: entry.entry_id, "compare": "noise.txt"},
+            blocking=True,
+            return_response=True,
+        )
+    assert Path(first["path"]).read_text(encoding="utf-8") == before
+
+
+async def test_a_comparison_without_shared_azimuths_is_an_error(
+    hass: HomeAssistant,
+) -> None:
+    """A 1-degree panorama would otherwise look like perfect agreement."""
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    Path(hass.config.path("fine.txt")).write_text("7.0\t20.0\n", encoding="utf-8")
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: entry.entry_id, "compare": "fine.txt"},
+            blocking=True,
+            return_response=True,
+        )
+
+
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

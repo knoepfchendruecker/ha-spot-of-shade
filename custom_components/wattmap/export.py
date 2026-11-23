@@ -26,6 +26,7 @@ from . import horizon
 from .backfill import slugify
 from .const import DOMAIN, EXPORT_SUBDIR
 from .csvimport import encode_rows
+from .errors import HorizonError
 from .heatmap import Heatmap
 
 if TYPE_CHECKING:
@@ -96,6 +97,22 @@ def write_horizon(
     estimated = horizon.estimate(heatmap, share=share)
     if not estimated.points:
         return {}
+    # the comparison is read and checked first: a comparison the file cannot
+    # answer must not replace a horizon a forecast is reading right now
+    deviations: list[dict[str, object]] | None = None
+    compared = 0
+    if compare_text is not None:
+        theirs = horizon.parse(compare_text)
+        if not theirs:
+            raise HorizonError("compare_empty")
+        compared = sum(
+            1
+            for point in estimated.points
+            if point.azimuth != 360 and point.azimuth in theirs
+        )
+        if not compared:
+            raise HorizonError("compare_no_overlap")
+        deviations = horizon.deviations(estimated, theirs, ignore_above=ignore_above)
     target.parent.mkdir(parents=True, exist_ok=True)
     replaced = target.exists()
     temporary = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
@@ -115,10 +132,9 @@ def write_horizon(
         "empty_buckets": estimated.never,
         "thin_buckets": len(estimated.thin),
     }
-    if compare_text is not None:
-        summary["deviations"] = horizon.deviations(
-            estimated, horizon.parse(compare_text), ignore_above=ignore_above
-        )
+    if deviations is not None:
+        summary["deviations"] = deviations
+        summary["compared_buckets"] = compared
     return summary
 
 

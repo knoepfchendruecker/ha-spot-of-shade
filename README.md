@@ -249,11 +249,16 @@ that is the part worth understanding:
   light alone gives 10–20 % of the local clear sky, so the default **25 %**
   measures direct sunlight, and 3 % gives the onset with the diffuse floor
   included.
-- a small absolute floor still applies (2 % of the map's brightest cell): a band
-  that carries nothing but noise must not be its own reference and declare
-  production.
+- a small absolute floor still applies (2 % of the **median** band reference, not
+  of the map's brightest cell — that one is a raw maximum, and one spike would
+  raise the bar for bands it never touched). A band that carries nothing but noise
+  must not be its own reference and declare production. Below that floor, lowering
+  `share` changes nothing.
 - the band's reference ignores its brightest 5 %: maxima are monotone, so one
-  stuck spike would otherwise raise the bar for that whole band.
+  stuck spike would otherwise raise the bar for that whole band. The price is the
+  mirror case — a genuine clear opening covering less than 5 % of a band falls
+  below the percentile. A band is also one storage row, so at 5° bins the
+  reference may sit up to 5° above the cell it judges.
 
 Two limits stay, and both would need a model rather than data:
 
@@ -269,6 +274,13 @@ Two limits stay, and both would need a model rather than data:
 So this is a **cross-check**, not a replacement for a horizon derived from a site
 survey or panorama: it answers "does the array produce where the horizon says it
 should", using no model and no weather data.
+
+A direction the grid never covered is written as `90.0` (the format has no
+"unknown"), but it is reported as `thin`, never as an obstacle: the estimate says
+nothing about it. The same holds for a `compare` file that shares no azimuth with
+the estimate — that is an error rather than agreement, and a comparison is read
+and checked **before** the target is replaced, so a typo in the panorama path
+cannot cost the file a forecast is reading.
 
 The file is written **atomically** to the path you name: it appears complete or
 not at all. Azimuths where nothing ever produced get `90.0` ("never unshaded"),
