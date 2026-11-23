@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Eintrag je PV-System. Ost- und Westdach am selben Haus sind zwei Einträge mit je eigenem Leistungssensor. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
+        "description": "Ein Dienst je PV-System. Ost- und Westdach am selben Haus sind zwei Dienste mit je eigenem Leistungssensor. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -44,24 +44,20 @@
         "title": "Auflösung",
         "description": "Über die letzten {days} Tage gemessen: **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor ist keine Frage: er wird so gewählt, dass das Bild etwa 500 Pixel breit wird, und jede Option zeigt die Größe und den Speicher, den sie kostet.\n\n*Ohne verwertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- langsamere Sensoren → 4–5°\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.",
         "data": {
-          "bin_size": "Raster-Auflösung",
-          "scale": "Bildskalierung"
+          "bin_size": "Raster-Auflösung"
         },
         "data_description": {
-          "bin_size": "Breite eines Bildpunkts in Grad.",
-          "scale": "Native Pixel je Zelle. Größer bleibt in einer breiten Karte scharf und ändert nie die gespeicherten Daten."
+          "bin_size": "Breite eines Bildpunkts in Grad."
         }
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.\n\nEin neues Raster rechnet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, das Bild wird entsprechend zugeschnitten. Ein neuer Dienst startet mit dem vollen Bereich - begrenze ihn nur, um Speicher zu sparen.",
+        "description": "Dein Sensor `{sensor}`: über die letzten {days} Tage gemessen, **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt. Die Daten liegen weiterhin bei {stored_bin}°.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor wird so abgeleitet, dass das Bild etwa 500 Pixel breit wird; die Größe oben gilt für das gewählte Raster bei diesem Faktor.\n\nEin neues Raster rechnet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, das Bild wird entsprechend zugeschnitten. Ein neuer Dienst startet mit dem vollen Bereich - begrenze ihn nur, um Speicher zu sparen.",
         "data": {
-          "bin_size": "Raster-Auflösung",
-          "scale": "Bildskalierung"
+          "bin_size": "Raster-Auflösung"
         },
         "data_description": {
-          "bin_size": "Breite eines Bildpunkts in Grad.",
-          "scale": "Native Pixel je Zelle. Größer bleibt in einer breiten Karte scharf und ändert nie die gespeicherten Daten."
+          "bin_size": "Breite eines Bildpunkts in Grad."
         }
       },
       "history": {
@@ -219,10 +215,10 @@
   },
   "exceptions": {
     "unknown_entry": {
-      "message": "Es gibt keinen WattMap-Eintrag mit der ID {entry_id}."
+      "message": "Es gibt keinen WattMap-Dienst mit der ID {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "Der WattMap-Eintrag {entry_id} ist nicht geladen."
+      "message": "Der WattMap-Dienst {entry_id} ist nicht geladen."
     },
     "confirm_required": {
       "message": "Zum Löschen muss confirm auf true gesetzt sein."

@@ -384,15 +384,20 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_image()
 
         existing = defaults.get(CONF_LOCATION)
+        suggested: Any
         if isinstance(existing, dict) and existing.get("latitude") is not None:
-            suggested: Any = {
+            suggested = {
                 "latitude": existing["latitude"],
                 "longitude": existing["longitude"],
             }
+        elif self._reconfiguring:
+            # an old service that follows the home location must keep doing so:
+            # prefilling would pin coordinates nobody asked for
+            suggested = vol.UNDEFINED
         else:
-            # prefill with the home location: what the form shows is what the
-            # service stores, and a later move of the home location cannot drag
-            # the sun positions of this service along
+            # a new service gets its own copy: what the form shows is what it
+            # stores, and a later move of the home location cannot drag its sun
+            # positions along
             suggested = {
                 "latitude": self.hass.config.latitude,
                 "longitude": self.hass.config.longitude,
@@ -770,7 +775,9 @@ class WattMapOptionsFlow(OptionsFlow):
         window = runtime.window
         grid = runtime.data.grid
         view = view_for(grid, window)
-        size = _image_size(view.columns, view.rows, 1, labels)
+        size = _image_size(
+            view.columns, view.rows, runtime.config.scale, labels
+        )
         degrees = _window_degrees(grid, window)
         return self.async_show_form(
             step_id="image",

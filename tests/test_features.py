@@ -41,6 +41,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_NAME,
     CONF_POWER_SENSOR,
     CONF_SCALE,
+    DEFAULT_ELEVATION_MIN,
     DOMAIN,
 )
 from custom_components.wattmap.heatmap import Grid  # noqa: E402
@@ -119,11 +120,17 @@ def test_recommended_scale() -> None:
 
 def test_selector_labels_carry_size_and_memory() -> None:
     """The label shows what the choice will really produce, factor included."""
-    bins = {option["value"]: option["label"] for option in _bin_options(Grid())}
+    grid = Grid.from_bounds(
+        azimuth_min=0,
+        azimuth_max=360,
+        elevation_min=DEFAULT_ELEVATION_MIN,
+        bin_size=1,
+    )
+    bins = {option["value"]: option["label"] for option in _bin_options(grid)}
     # 360 columns need a factor of 2 to reach the target width
-    assert bins["1"] == "1° – 726×210 px · 2.5 MB"
+    assert bins["1"] == "1° – 726×380 px · 4.7 MB"
     # 120 columns need 5 - the factor is not the user's choice any more
-    assert bins["3"] == "3° – 606×185 px · 0.3 MB"
+    assert bins["3"] == "3° – 606×330 px · 0.5 MB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:
@@ -342,7 +349,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
 
     from custom_components.wattmap import services
     from custom_components.wattmap.const import (
-        SERVICE_EXPORT_CSV,
+    SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
         SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,
@@ -413,7 +420,6 @@ def test_config_step_placeholders_match_the_code() -> None:
             "median",
             "jump",
             "recommendation",
-            "size",
             "stored_bin",
         },
         "history": {"retention_days", "retention_date"},
