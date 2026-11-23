@@ -92,11 +92,13 @@ async def message(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
     return _format(text, f"notifications.{key}.message", placeholders)
 
 
-async def title(hass: HomeAssistant, key: str) -> str:
-    """Return ``notifications.<key>.title``."""
+async def title(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
+    """Return ``notifications.<key>.title``, formatted like the message."""
     entry = (await _translations(hass)).get("notifications", {}).get(key)
     text = entry.get("title") if isinstance(entry, dict) else None
-    return text if isinstance(text, str) else "WattMap"
+    if not isinstance(text, str):
+        return "WattMap"
+    return _format(text, f"notifications.{key}.title", placeholders)
 
 
 async def exception(hass: HomeAssistant, key: str, **placeholders: Any) -> str:

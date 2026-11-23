@@ -214,7 +214,7 @@ class Importer:
             persistent_notification.async_create(
                 runtime.hass,
                 await messages.message(runtime.hass, key, **placeholders),
-                title=await messages.title(runtime.hass, key),
+                title=await messages.title(runtime.hass, key, **placeholders),
                 notification_id=f"{DOMAIN}_{runtime.entry.entry_id}",
             )
         except Exception:  # noqa: BLE001 - a notification must never fail the import

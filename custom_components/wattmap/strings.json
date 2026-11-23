@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV system",
-        "description": "One entry per PV system. An east and a west roof on the same house are two entries, each with its own power sensor. The list only offers power sensors: device class *power*, or a unit of W/kW.",
+        "description": "One service per PV system. An east and a west roof on the same house are two services, each with its own power sensor. The list only offers power sensors: device class *power*, or a unit of W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
@@ -42,26 +42,22 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\nThe sizes are before cropping; the picture option crops the idle part away.",
+        "description": "Measured over the last {days} days: **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}** - preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is not a question: it is chosen so the picture reaches about 500 pixels wide, and every option shows the size and the memory it costs.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\nThe sizes are before cropping; the picture option crops the idle part away.",
         "data": {
-          "bin_size": "Grid resolution",
-          "scale": "Image scaling"
+          "bin_size": "Grid resolution"
         },
         "data_description": {
-          "bin_size": "Width of one pixel in degrees.",
-          "scale": "Native pixels per cell. Larger stays sharp in a wide card and never changes the stored data."
+          "bin_size": "Width of one pixel in degrees."
         }
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}**; your current grid of {stored_bin}° stays selected.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {stored_bin}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\n**The measurements you already have were recorded on a {stored_bin}° grid.** On a finer grid they appear as single dots: nothing is lost, but the gaps only close once you re-import the history **or** new measurements arrive.\n\nThe sizes are before cropping; the picture option crops the idle part away.",
+        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}** - preselected below. The data is still stored at {stored_bin}°.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is derived so the picture reaches about 500 pixels wide; the size above is for the selected grid at that factor.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A new service starts with the full range - restrict it only to save space.",
         "data": {
-          "bin_size": "Grid resolution",
-          "scale": "Image scaling"
+          "bin_size": "Grid resolution"
         },
         "data_description": {
-          "bin_size": "Width of one pixel in degrees.",
-          "scale": "Native pixels per cell. Larger stays sharp in a wide card and never changes the stored data."
+          "bin_size": "Width of one pixel in degrees."
         }
       },
       "history": {
@@ -108,7 +104,7 @@
     "step": {
       "init": {
         "title": "WattMap actions",
-        "description": "Import or export data, or reset this entry.",
+        "description": "Import, export or reset the data of this service.",
         "menu_options": {
           "import_history": "Import recorder history",
           "import_csv": "Import CSV",
@@ -147,12 +143,12 @@
       },
       "reset": {
         "title": "Reset data",
-        "description": "{filled} cells contain data. Resetting deletes every measurement of this entry (the image turns black). Export a CSV first if you want to keep the result.",
+        "description": "{filled} cells hold data. Resetting deletes every measurement of this service (the picture turns black).",
         "data": {
           "confirm": "Really delete"
         },
         "data_description": {
-          "confirm": "Must be enabled, otherwise nothing happens."
+          "confirm": "Delete every measurement of this service."
         }
       },
       "image": {
@@ -219,10 +215,10 @@
   },
   "exceptions": {
     "unknown_entry": {
-      "message": "There is no WattMap entry with the id {entry_id}."
+      "message": "There is no WattMap service with the id {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "The WattMap entry {entry_id} is not loaded."
+      "message": "The WattMap service {entry_id} is not loaded."
     },
     "confirm_required": {
       "message": "Set confirm to true to delete the data."
@@ -280,8 +276,8 @@
       "description": "Reads recorder states, and hourly statistics where they have been purged, from a start date and merges them by maximum.",
       "fields": {
         "entry_id": {
-          "name": "Entry",
-          "description": "ID of the WattMap config entry (one per PV system)."
+          "name": "Service",
+          "description": "ID of the WattMap service (one per PV system)."
         },
         "start": {
           "name": "Start date",
@@ -306,7 +302,7 @@
       "description": "Merges a CSV file with azimuth, elevation and watt per line by maximum.",
       "fields": {
         "entry_id": {
-          "name": "Entry"
+          "name": "Service"
         },
         "path": {
           "name": "File",
@@ -323,16 +319,16 @@
       "description": "Writes the current heatmap to /config/wattmap/exports/ and returns its path and a download link.",
       "fields": {
         "entry_id": {
-          "name": "Entry"
+          "name": "Service"
         }
       }
     },
     "reset": {
       "name": "Reset data",
-      "description": "Deletes every measurement of this entry.",
+      "description": "Delete every measurement of this service.",
       "fields": {
         "entry_id": {
-          "name": "Entry"
+          "name": "Service"
         },
         "confirm": {
           "name": "Really delete",
@@ -345,7 +341,7 @@
       "description": "Estimate the apparent horizon from the measurements (azimuth and elevation per 5 degrees, tab separated) and write it to /config/wattmap/exports/. Optionally compare it with an existing horizon file.",
       "fields": {
         "entry_id": {
-          "name": "Instance"
+          "name": "Service"
         },
         "compare": {
           "name": "Horizon file to compare against, relative to the config folder"
@@ -361,16 +357,16 @@
   },
   "notifications": {
     "import_finished_history": {
-      "title": "WattMap import finished",
-      "message": "{name}: {raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} night values skipped, {limit} above the limit. {duration} s."
+      "title": "WattMap import finished for {name}",
+      "message": "{raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} night values skipped, {limit} above the limit. {duration} s."
     },
     "import_finished_csv": {
-      "title": "WattMap CSV import finished",
-      "message": "{name}: {rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s."
+      "title": "WattMap CSV import finished for {name}",
+      "message": "{rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s."
     },
     "import_failed": {
-      "title": "WattMap import failed",
-      "message": "{name}: {error}"
+      "title": "WattMap import failed for {name}",
+      "message": "{error}"
     }
   },
   "selector": {

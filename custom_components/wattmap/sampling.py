@@ -118,11 +118,16 @@ def analyze(
             sample_count=0, total_rows=0, enough_data=False, coverage=None
         )
 
+    # the cadence is a property of the sensor, not of the sun: a battery sensor
+    # reports at night, outside any sensible grid, and its intervals are just as
+    # real.  Only the coverage simulation below cares where the sun stands.
     samples: list[tuple[datetime, float, float]] = []
+    inside: list[tuple[datetime, float, float]] = []
     for stamp in ordered:
         azimuth, elevation = position(stamp)
+        samples.append((stamp, azimuth, elevation))
         if grid.contains(azimuth, elevation):
-            samples.append((stamp, azimuth, elevation))
+            inside.append((stamp, azimuth, elevation))
 
     if len(samples) < MIN_SAMPLES:
         return SamplingAnalysis(
@@ -167,7 +172,7 @@ def analyze(
                 cell
                 for cell in (
                     candidate_grid.cell(azimuth, elevation)
-                    for _, azimuth, elevation in samples
+                    for _, azimuth, elevation in inside
                 )
                 if cell is not None
             }
@@ -195,7 +200,8 @@ def analyze(
         azimuth_jump_p95=azimuth_p95,
         azimuth_jump_max=max(azimuth_jumps) if azimuth_jumps else None,
         elevation_jump_p95=elevation_p95,
-        coverage=coverage or None,
+        # all-zero coverage means "nothing was on the path", not "0 % covered"
+        coverage=coverage if inside else None,
         recommendation=recommendation,
         window_start=window_start,
         window_end=window_end,

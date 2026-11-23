@@ -55,25 +55,31 @@ restart Home Assistant.
 1. **PV system** — name, the power sensor and an optional upper limit. The
    picker only offers power sensors (device class `power`, or a unit of W/kW).
    Measurements above the limit are discarded; `0` means no limit.
-2. **Sun position** — leave empty to use Home Assistant's home coordinates.
-   Set a location only if the panels stand somewhere else; azimuth and elevation
-   are then computed for that point.
-3. **Bounds** — azimuth from/to (a maximum below the minimum wraps over north,
-   e.g. `300°`…`60°`; equal values mean the full circle), and how far below the
-   horizon the image should reach (default `-5°`). The top is always `90°`.
+2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
+   only if the panels stand somewhere else; azimuth and elevation are then
+   computed for that point, and the service keeps its own copy, so moving the
+   home location later does not shift an existing heatmap.
+3. **Picture** — how the image looks: the azimuth ticks (no labels, degrees, or
+   compass letters in the system language) and whether the picture is cropped to
+   the measured area. Both are presentation only and can be changed in the
+   entry's options later.
 4. **Resolution** — the step first reports the measured cadence: WattMap reads
    the last seven days of the sensor's history from the recorder and shows the
    median update interval and how far the sun travels between two values. That
    distance is what the grid has to absorb, so the recommended grid width is
-   preselected. Then come the grid width (1° to 5°) and the image scaling
-   (1x to 10x), every option labelled with the pixel size it produces; the scale
-   default reaches 500 px width or 250 px height.
+   preselected. Only the grid width (1° to 5°) is a question: the scaling factor
+   is derived so that the picture reaches about 500 px, and every option shows the
+   size and the memory it costs.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back. The step shows how far the recorder actually reaches.
    Can be skipped and repeated later from the entry's options.
 
-Later changes go through *Configure* on the entry (the grid is remapped: cells
-outside the new bounds are dropped, everything else is kept). *Configure → the
+Later changes go through *Configure* on the entry. That is also where the grid
+bounds live: a new service starts with the full range (0–360° azimuth, −90–90°
+elevation), because a battery reports at night and a bound that silently drops
+those measurements is a trap. Restrict them only to save memory — the picture is
+cropped anyway. Changing the grid remaps the stored data: cells outside the new
+bounds are dropped, everything else is kept. *Configure → the
 entry's settings menu* holds the actions: import recorder history, import a CSV
 (browser upload), export a CSV and reset the data. The export writes the file to
 `/config/wattmap/exports/` and offers a ten-minute download link, so no file

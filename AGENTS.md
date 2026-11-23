@@ -38,7 +38,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `services.py` | the four services, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries `version` from the manifest, the `suggestion`, and `window` - the crop in degrees and cells, so the picture can be checked without decoding the PNG) |
-| `config_flow.py` | wizard (six steps: sensor, location, bounds, resolution with the measured cadence, picture, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
+| `config_flow.py` | wizard (five steps: sensor, location, picture, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
@@ -122,6 +122,15 @@ but not the pixel matrix.
   negative width. The white point of a cropped picture is the window's own
   brightest cell (`_window_reference`), otherwise cropping the noon away washes
   the evening out to grey.
+- A **new service starts with the full grid** (0–360°, −90…90°): the bounds are
+  storage, not display, and a default that silently drops everything below −5°
+  is a trap for a battery sensor. They are set in reconfigure only. The image
+  side is the `crop` option.
+- The **scaling factor is derived** (`recommended_scale`: smallest factor that
+  reaches 500 px width or 250 px height, clamped 1–10), never chosen: the old
+  form printed pixel sizes for the preselected bin while the user could pick
+  another in the same submit, so the numbers could lie. The bin labels show the
+  final size and the memory (`BYTES_PER_CELL`, two Python int lists).
 - Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
   default `degrees`), set in the options flow step "image". A server-rendered
   PNG cannot know the language of the user opening it - `image_proxy`

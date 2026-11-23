@@ -239,22 +239,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["step_id"] == "location"
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["step_id"] == "bounds"
-    # the hint carries numbers only; the sentence lives in the translation
-    placeholders = result["description_placeholders"]
-    assert set(placeholders) == {"azimuth", "elevation_min"}
-    assert placeholders["azimuth"].endswith("°")
-    assert placeholders["elevation_min"].endswith("°")
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            CONF_AZIMUTH_MIN: 0,
-            CONF_AZIMUTH_MAX: 360,
-            CONF_ELEVATION_MIN: -5,
-        },
-    )
-    # the picture comes first, so the size promise below can know the labels
+    # the wizard asks for the picture first: the grid is storage, not display
     assert result["step_id"] == "image"
     assert set(result["data_schema"].schema) == {CONF_LABELS, CONF_CROP}
 
@@ -265,10 +250,10 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
     # the size promise knows the labels (bearings keeps the line, like degrees)
-    assert result["description_placeholders"]["size"] == "366×114"
+    assert result["description_placeholders"]["size"] == "726×380"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
+        result["flow_id"], {CONF_BIN_SIZE: "2"}
     )
     assert result["step_id"] == "history"
 
@@ -554,7 +539,7 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
     assert result["description_placeholders"]["stored_bin"] == "1"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "2"}
+        result["flow_id"], {CONF_BIN_SIZE: "3"}
     )
     assert result["type"] == "abort"
     assert result["reason"] == "reconfigure_successful"
@@ -569,7 +554,8 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
 
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data[CONF_BIN_SIZE] == 3
-    assert entry.runtime_data.config.scale == 2
+    # the factor is derived: 120 columns at 3 degrees need 5x
+    assert entry.runtime_data.config.scale == 5
     assert entry.runtime_data.data.heatmap.grid.bin_size == 3
 
 
@@ -1117,16 +1103,14 @@ async def test_reconfigure_reports_the_measured_recommendation(
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     assert result["step_id"] == "reconfigure_resolution"
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
-    assert placeholders["size"] == "126×50"  # grid, frame band and label line
+    # grid, frame band and label line, at the factor derived for this grid
+    assert placeholders["size"] == "606×185"
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
@@ -1202,13 +1186,12 @@ async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeyp
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
+    # location -> picture
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
-    )
     assert result["step_id"] == "image"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "degrees", CONF_CROP: "auto"}
+    )
     assert result["step_id"] == "resolution"
     assert result["description_placeholders"]["days"] == "3"
 
@@ -1399,12 +1382,9 @@ async def test_reconfigure_updates_the_entry_title(hass: HomeAssistant) -> None:
         {CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
-    )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "2"}
+        result["flow_id"], {CONF_BIN_SIZE: "2"}
     )
 
     await hass.async_block_till_done()
@@ -1769,7 +1749,7 @@ async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) ->
         text = await messages.message(runtime.hass, "import_failed", name="X", error="Y")
 
     assert executor.called  # the file was read off the loop
-    assert text == "X: Y"
+    assert text == "Y"  # the name is in the title now
 
 
 async def test_status_suggests_bounds_from_the_sun_path(hass: HomeAssistant) -> None:
@@ -2109,16 +2089,15 @@ async def test_resolution_size_drops_the_label_line_when_it_is_off(
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
+    # location -> picture
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
-    )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
     )
     assert result["step_id"] == "resolution"
-    assert result["description_placeholders"]["size"] == "366×102"
+    # no label line, and the factor is derived: 360 columns at 2x, height without
+    # the 12 pixel label line
+    assert result["description_placeholders"]["size"] == "726×368"
 
 
 async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None:
