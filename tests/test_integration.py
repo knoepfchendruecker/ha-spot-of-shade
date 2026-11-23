@@ -705,7 +705,7 @@ async def test_progress_does_not_rotate_the_image_token(hass: HomeAssistant) -> 
     assert image_id is not None
     before = hass.states.get(image_id).attributes["entity_picture"]
 
-    runtime.progress = {"phase": "history", "processed": 3, "total": 10}
+    runtime.imports.progress = {"phase": "history", "processed": 3, "total": 10}
     runtime.async_notify()
     await hass.async_block_till_done()
     assert hass.states.get(image_id).attributes["entity_picture"] == before
@@ -969,7 +969,7 @@ async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> No
     ours.write_text(rows + "\n", encoding="utf-8")
 
     runtime.start_import_csv(ours, cleanup=True)
-    runtime.import_task.cancel()
+    runtime.imports.task.cancel()
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1115,7 +1115,7 @@ async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> Non
 
     # a task that is still running stands in for a real import
     pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
-    runtime.import_task = pending
+    runtime.imports.task = pending
     try:
         with pytest.raises(BackfillError) as caught:
             runtime.reset()
@@ -1513,7 +1513,7 @@ async def test_status_keeps_the_sensor_state_during_an_import(hass: HomeAssistan
     import asyncio
 
     pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
-    runtime.import_task = pending
+    runtime.imports.task = pending
     hass.states.async_set("sensor.pv", "unavailable")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()

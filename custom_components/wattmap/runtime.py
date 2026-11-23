@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -19,7 +18,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import backfill, messages
+from . import backfill
 from .const import (
     DOMAIN,
     ISSUE_SENSOR_MISSING,
@@ -30,6 +29,7 @@ from .const import (
 )
 from .data import WattMapData
 from .export import Exporter
+from .importer import Importer
 from .model import WattMapConfig
 from .sampler import Sampler
 from .sunpos import SunPositioner
@@ -53,13 +53,12 @@ class WattMapRuntime:
         self.sun = sun
         self.data = WattMapData(hass, entry.entry_id, config.grid)
         self.version = "unknown"
-        self.import_task: asyncio.Task[Any] | None = None
-        self.progress: dict[str, Any] | None = None
+        self.imports = Importer(self)
         self._listeners: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
         self._issues: set[str] = set()
         self._health = SensorHealth.OK
-        self._notify_failure_logged = False
+        self.notify_failure_logged = False
         self.removing = False
         self.sampler = Sampler(
             sensor=config.power_sensor,
@@ -97,21 +96,14 @@ class WattMapRuntime:
             )
         self._check_issues()
         self.entry.async_create_background_task(
-            self.hass, self._async_refresh_analysis(), name=f"{DOMAIN} analysis"
+            self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
         )
 
     async def async_unload(self) -> None:
         for unsubscriber in self._unsubscribers:
             unsubscriber()
         self._unsubscribers.clear()
-        if self.import_task is not None and not self.import_task.done():
-            self.import_task.cancel()
-            try:
-                await self.import_task
-            except asyncio.CancelledError:
-                pass
-            except Exception:  # noqa: BLE001 - unload must always finish
-                _LOGGER.debug("Import task failed during unload", exc_info=True)
+        await self.imports.async_cancel()
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._issues.clear()
@@ -230,7 +222,7 @@ class WattMapRuntime:
             self._issues.discard(issue_id)
 
     # -- analysis -------------------------------------------------------------
-    async def _async_refresh_analysis(self) -> None:
+    async def async_refresh_analysis(self) -> None:
         from .analysis import async_analyze  # noqa: PLC0415
 
         try:
@@ -246,7 +238,13 @@ class WattMapRuntime:
     # -- imports --------------------------------------------------------------
     @property
     def import_running(self) -> bool:
-        return self.import_task is not None and not self.import_task.done()
+        """Whether an import task is still running."""
+        return self.imports.running
+
+    @property
+    def progress(self) -> dict[str, Any] | None:
+        """What the running import last reported."""
+        return self.imports.progress
 
     async def start_import_history(
         self,
@@ -256,163 +254,22 @@ class WattMapRuntime:
         spread_hours: bool = True,
         reset_first: bool = False,
     ) -> None:
-        if self.import_running:
-            raise backfill.BackfillError("already_running")
-        # Validate before touching anything: a refused import must not leave an
-        # empty heatmap behind. The unit check is the authoritative one, so a
-        # unitless sensor without statistics still fails before the reset.
-        start, end = backfill.validate_import_window(self.hass, start, end)
-        unit = await backfill.async_unit_factor(
-            self.hass, self.config.power_sensor
-        )
-        if reset_first:
-            # Drop what is there, so maxima from a coarser grid cannot survive
-            # as brighter cells in a finer one.
-            self.reset()
-        self.progress = {"phase": "queued", "source": "history"}
-        self.async_notify()
-        self.import_task = self.entry.async_create_background_task(
-            self.hass,
-            self._async_run_import(
-                backfill.async_import_history(
-                    self,
-                    start=start,
-                    end=end,
-                    include_lts=include_lts,
-                    spread_hours=spread_hours,
-                    progress=self._async_progress,
-                    unit=unit,
-                )
-            ),
-            name=f"{DOMAIN} import history",
+        await self.imports.async_start_history(
+            start,
+            end,
+            include_lts=include_lts,
+            spread_hours=spread_hours,
+            reset_first=reset_first,
         )
 
     def start_import_csv(
         self, path: Path, *, cleanup: bool = False, reset_first: bool = False
     ) -> None:
-        """Start a CSV import.
-
-        ``cleanup`` removes the file once the import succeeded; the upload flow
-        uses it for the copy it made, so no leftovers stay behind. A file the
-        user placed itself is never touched. ``reset_first`` empties the heatmap
-        before merging, which is the way to get a clean picture from one file.
-        """
-        if self.import_running:
-            raise backfill.BackfillError("already_running")
-        if not path.exists():
-            # a fast UX guard only; the authoritative check (readable, at least one
-            # row) happens in the task before anything is reset
-            raise backfill.BackfillError("file_missing", path=str(path))
-        self.progress = {"phase": "queued", "source": "csv"}
-        self.async_notify()
-        self.import_task = self.entry.async_create_background_task(
-            self.hass,
-            self._async_run_import(
-                backfill.async_import_csv(
-                    self,
-                    path,
-                    progress=self._async_progress,
-                    reset_first=reset_first,
-                ),
-                cleanup_path=path if cleanup else None,
-            ),
-            name=f"{DOMAIN} import csv",
-        )
-
-    @callback
-    def _async_progress(self, payload: dict[str, Any]) -> None:
-        self.progress = payload
-        self.async_notify()
-
-    async def _async_run_import(
-        self, coroutine: Any, cleanup_path: Path | None = None
-    ) -> None:
-        try:
-            await coroutine
-        except asyncio.CancelledError:
-            self.progress = {"phase": "cancelled"}
-            self.async_notify()
-            await self._async_flush_partial()
-            raise
-        except Exception as err:  # noqa: BLE001 - reported to the user
-            _LOGGER.exception("WattMap import failed")
-            key = getattr(err, "translation_key", None) or "unknown_error"
-            self.progress = {"phase": "failed", "error": key}
-            self.async_notify()
-            await self._async_flush_partial()
-            await self._async_notify_user(
-                "import_failed",
-                name=self.config.name,
-                error=await messages.exception(
-                    self.hass, key, **getattr(err, "placeholders", {})
-                ),
-            )
-        else:
-            record = self.data.stats.last_import
-            self.progress = None
-            await self._async_flush_partial()
-            self.async_notify()
-            if cleanup_path is not None:
-                try:
-                    await self._async_remove_file(cleanup_path)
-                except Exception:  # noqa: BLE001 - never lose the report
-                    _LOGGER.debug("Cleanup failed", exc_info=True)
-            await self._async_notify_user(
-                "import_finished_history"
-                if record is not None and record.is_history
-                else "import_finished_csv",
-                name=self.config.name,
-                raw=record.raw_samples if record else 0,
-                lts=(record.lts_samples or 0) if record else 0,
-                lts_hours=(record.lts_hours or 0) if record else 0,
-                rows=(record.csv_rows or 0) if record else 0,
-                outside=record.outside if record else 0,
-                limit=record.limit if record else 0,
-                duration=record.duration if record else 0,
-            )
-            await self._async_refresh_analysis()
+        self.imports.start_csv(path, cleanup=cleanup, reset_first=reset_first)
 
     async def async_discard_file(self, path: Path) -> None:
         """Public cleanup for a copy that never became an import."""
-        await self._async_remove_file(path)
-
-    async def _async_remove_file(self, path: Path) -> None:
-        """Drop a file the import consumed (the copy of an upload)."""
-
-        def _remove() -> None:
-            try:
-                path.unlink(missing_ok=True)
-            except OSError:
-                _LOGGER.debug("Could not remove %s", path, exc_info=True)
-
-        await self.hass.async_add_executor_job(_remove)
-
-    async def _async_flush_partial(self) -> None:
-        """Persist whatever the import already merged, also when it failed."""
-        try:
-            await self.data.async_save()
-        except Exception:  # noqa: BLE001 - a failed save must not mask the import
-            _LOGGER.exception("Could not save the WattMap data")
-
-    async def _async_notify_user(self, key: str, **placeholders: Any) -> None:
-        """Show a notification in the language of the instance."""
-        from homeassistant.components import persistent_notification  # noqa: PLC0415
-
-        try:
-            persistent_notification.async_create(
-                self.hass,
-                await messages.message(self.hass, key, **placeholders),
-                title=await messages.title(self.hass, key),
-                notification_id=f"{DOMAIN}_{self.entry.entry_id}",
-            )
-        except Exception:  # noqa: BLE001 - a notification must never fail the import
-            if not self._notify_failure_logged:
-                self._notify_failure_logged = True
-                _LOGGER.warning(
-                    "Could not create the WattMap notification for %s",
-                    self.config.name,
-                    exc_info=True,
-                )
+        await self.imports.async_discard_file(path)
 
     async def async_export_csv(self) -> tuple[str, str]:
         """Write the CSV and return (path, short-lived download url)."""

@@ -605,8 +605,8 @@ async def test_notification_failure_logs_once(
 
     monkeypatch.setattr(messages, "message", boom)
     with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.runtime"):
-        await runtime._async_notify_user("import_failed", error="x")
-        await runtime._async_notify_user("import_failed", error="x")
+        await runtime.imports.async_notify_user("import_failed", error="x")
+        await runtime.imports.async_notify_user("import_failed", error="x")
 
     lines = [
         record
