@@ -17,6 +17,11 @@ from .runtime import WattMapRuntime
 PARALLEL_UPDATES = 0
 
 
+def _as_dict(record: Any) -> dict[str, Any] | None:
+    """Publish a record the way it was published as a plain dict before."""
+    return None if record is None else record.to_dict()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry[WattMapRuntime],
@@ -96,12 +101,12 @@ class WattMapStatusSensor(SensorEntity):
             "reference_watt": None
             if data.heatmap.reference < 0
             else data.heatmap.reference,
-            "last_sample": data.stats.get("last_sample"),
+            "last_sample": _as_dict(data.stats.last_sample),
             "bin_size": grid.bin_size,
             "scale": self._runtime.config.scale,
             "heartbeat": SAMPLE_MIN_SPACING,
-            "analysis": data.stats.get("analysis"),
-            "last_import": data.stats.get("last_import"),
+            "analysis": data.stats.analysis,
+            "last_import": _as_dict(data.stats.last_import),
         }
         if self._runtime.progress:
             attributes["import_progress"] = self._runtime.progress

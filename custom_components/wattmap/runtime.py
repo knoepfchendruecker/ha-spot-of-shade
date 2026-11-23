@@ -351,7 +351,7 @@ class WattMapRuntime:
                 ),
             )
         else:
-            result = dict(self.data.stats.get("last_import") or {})
+            record = self.data.stats.last_import
             self.progress = None
             await self._async_flush_partial()
             self.async_notify()
@@ -362,16 +362,16 @@ class WattMapRuntime:
                     _LOGGER.debug("Cleanup failed", exc_info=True)
             await self._async_notify_user(
                 "import_finished_history"
-                if result.get("kind") == "history"
+                if record is not None and record.is_history
                 else "import_finished_csv",
                 name=self.config.name,
-                raw=result.get("raw_samples", 0),
-                lts=result.get("lts_samples", 0),
-                lts_hours=result.get("lts_hours", 0),
-                rows=result.get("csv_rows", 0),
-                outside=result.get("outside", 0),
-                limit=result.get("limit", 0),
-                duration=result.get("duration", 0),
+                raw=record.raw_samples if record else 0,
+                lts=(record.lts_samples or 0) if record else 0,
+                lts_hours=(record.lts_hours or 0) if record else 0,
+                rows=(record.csv_rows or 0) if record else 0,
+                outside=record.outside if record else 0,
+                limit=record.limit if record else 0,
+                duration=record.duration if record else 0,
             )
             await self._async_refresh_analysis()
 

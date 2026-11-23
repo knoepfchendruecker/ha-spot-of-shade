@@ -22,7 +22,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
 | `sunpos.py` | `SunPositioner` (astral) |
 | `model.py` | `WattMapConfig` (validated, parses `entry.data`) |
-| `data.py` | `WattMapData`: store, load/regrid at startup, statistics |
+| `data.py` | `WattMapData`: store, load/regrid at startup |
+| `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
@@ -97,6 +98,10 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- The counters in the store are typed (`stats.Stats`); `to_dict()` must produce
+  exactly the dict the plain-dict version wrote (keys per import kind, `at` as
+  an ISO string, `watt` as `int`), and `from_dict()` must never raise - an
+  unreadable counter may not keep the heatmap from loading.
 - `data.pixel_version` bumps only when a maximum changes; the image compares
   that, while counters and import records use `data.version`. Otherwise a
   count-only change would rotate the image token.

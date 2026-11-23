@@ -33,6 +33,7 @@ from homeassistant.util import dt as dt_util
 from .const import EXPORT_SUBDIR, IMPORT_SUBDIR, RECORDER_DOMAIN
 from .csvimport import encode_rows, parse_rows
 from .heatmap import Grid
+from .stats import ImportRecord
 from .values import state_timestamp, state_value, unit_factor, unit_is_supported
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -436,27 +437,26 @@ async def async_import_history(
         # let the event loop breathe between chunks
         await asyncio.sleep(0)
 
-    runtime.data.record_import(
-        {
-            "kind": "history",
-            "start": start.isoformat(),
-            "end": end.isoformat(),
-            "raw_samples": raw_samples,
-            "lts_samples": lts_samples,
-            "lts_hours": len(lts_hours),
-            "spread_cells": spread_cells,
-            "outside": outside,
-            "limit": over_limit,
-            "chunks": len(chunks),
-            "include_lts": include_lts,
-            "spread_hours": spread_hours,
-            "duration": round(time.monotonic() - began, 1),
-            "finished": dt_util.utcnow().isoformat(),
-        }
+    record = ImportRecord(
+        kind="history",
+        start=start.isoformat(),
+        end=end.isoformat(),
+        raw_samples=raw_samples,
+        lts_samples=lts_samples,
+        lts_hours=len(lts_hours),
+        spread_cells=spread_cells,
+        outside=outside,
+        limit=over_limit,
+        chunks=len(chunks),
+        include_lts=include_lts,
+        spread_hours=spread_hours,
+        duration=round(time.monotonic() - began, 1),
+        finished=dt_util.utcnow().isoformat(),
     )
+    runtime.data.record_import(record)
     tracker.payload.update({"phase": "done", "processed": len(chunks)})
     tracker.update(force=True)
-    return dict(runtime.data.stats.get("last_import") or {})
+    return record.to_dict()
 
 
 async def async_import_csv(
@@ -524,23 +524,22 @@ async def async_import_csv(
             tracker.update(processed=rows)
             await asyncio.sleep(0)
 
-    runtime.data.record_import(
-        {
-            "kind": "csv",
-            "file": path.name,
-            "csv_rows": rows,
-            "raw_samples": accepted,
-            "outside": outside,
-            "limit": over_limit,
-            "duration": round(time.monotonic() - began, 1),
-            "finished": dt_util.utcnow().isoformat(),
-        }
+    record = ImportRecord(
+        kind="csv",
+        file=path.name,
+        csv_rows=rows,
+        raw_samples=accepted,
+        outside=outside,
+        limit=over_limit,
+        duration=round(time.monotonic() - began, 1),
+        finished=dt_util.utcnow().isoformat(),
     )
+    runtime.data.record_import(record)
     tracker.payload.update(
         {"phase": "done", "csv_rows": rows, "raw_samples": accepted}
     )
     tracker.update(force=True)
-    return dict(runtime.data.stats.get("last_import") or {})
+    return record.to_dict()
 
 
 def csv_bytes(heatmap: Any) -> bytes:
