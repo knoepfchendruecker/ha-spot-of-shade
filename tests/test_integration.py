@@ -46,6 +46,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
+    CONF_PATH,
     CONF_POWER_SENSOR,
     CONF_SCALE,
     DOMAIN,
@@ -2191,7 +2192,8 @@ async def test_export_horizon_compares_with_a_given_file(hass: HomeAssistant) ->
         return_response=True,
     )
     assert result["deviations"] == [
-        {"azimuth": 180, "measured": 15.0, "given": 40.0}
+        # nothing was measured below 15 degrees, so "thin" rather than "obstacle"
+        {"azimuth": 180, "measured": 15.0, "given": 40.0, "reason": "thin"}
     ]
 
 
@@ -2204,6 +2206,51 @@ async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
             DOMAIN,
             SERVICE_EXPORT_HORIZON,
             {ATTR_ENTRY_ID: entry.entry_id},
+            blocking=True,
+            return_response=True,
+        )
+
+
+async def test_export_horizon_writes_where_it_is_told(hass: HomeAssistant) -> None:
+    """A forecast reads a fixed path, so the service must write exactly there."""
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    for elevation in range(15, 60, 5):
+        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
+
+    target = Path(hass.config.path("site", "horizon.txt"))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("old content\n", encoding="utf-8")
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "site/horizon.txt"},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["path"] == str(target)
+    assert result["replaced"] is True
+    lines = target.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 73
+    # no temporary file is left behind
+    assert not [name for name in target.parent.iterdir() if name.name.startswith(".")]
+
+
+async def test_export_horizon_refuses_a_directory(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap"},
             blocking=True,
             return_response=True,
         )

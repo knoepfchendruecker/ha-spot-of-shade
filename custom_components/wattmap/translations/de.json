@@ -259,6 +259,9 @@
     },
     "horizon_empty": {
       "message": "Noch keine Messwerte, ein Horizont lässt sich nicht schätzen"
+    },
+    "path_is_directory": {
+      "message": "Der Pfad ist ein Verzeichnis, keine Datei"
     }
   },
   "issues": {
@@ -346,6 +349,12 @@
         },
         "compare": {
           "name": "Horizontdatei zum Vergleichen, relativ zum Konfigurationsordner"
+        },
+        "path": {
+          "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
+        },
+        "share": {
+          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. Höhere Werte ignorieren die schwache Wintersonne und liegen eher am belaubten Horizont."
         }
       }
     }

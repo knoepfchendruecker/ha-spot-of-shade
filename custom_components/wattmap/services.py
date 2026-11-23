@@ -24,6 +24,7 @@ from .const import (
     CONF_INCLUDE_LTS,
     CONF_PATH,
     CONF_RESET_FIRST,
+    CONF_SHARE,
     CONF_SPREAD_HOURS,
     CONF_START,
     DOMAIN,
@@ -57,6 +58,10 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Optional(CONF_COMPARE): cv.string,
+        vol.Optional(CONF_PATH): cv.string,
+        vol.Optional(CONF_SHARE, default=3.0): vol.All(
+            vol.Coerce(float), vol.Range(min=0.5, max=50)
+        ),
     }
 )
 SERVICE_SCHEMA_RESET = vol.Schema(
@@ -65,6 +70,27 @@ SERVICE_SCHEMA_RESET = vol.Schema(
         vol.Required(CONF_CONFIRM, default=False): cv.boolean,
     }
 )
+
+
+def _config_path(hass: HomeAssistant, value: str | None) -> Path | None:
+    """Resolve a user supplied path, kept inside the config folder."""
+    if not value:
+        return None
+    candidate = Path(hass.config.path(value)).resolve()
+    config_dir = Path(hass.config.config_dir).resolve()
+    if not candidate.is_relative_to(config_dir):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="path_outside_config",
+            translation_placeholders={"path": str(candidate)},
+        )
+    if candidate.is_dir():
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="path_is_directory",
+            translation_placeholders={"path": str(candidate)},
+        )
+    return candidate
 
 
 def _service_error(err: BackfillError) -> ServiceValidationError:
@@ -149,20 +175,13 @@ async def _export_horizon(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
-    compare = call.data.get(CONF_COMPARE)
-    path = None
-    if compare:
-        candidate = Path(hass.config.path(compare)).resolve()
-        config_dir = Path(hass.config.config_dir).resolve()
-        if not candidate.is_relative_to(config_dir):
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="path_outside_config",
-                translation_placeholders={"path": str(candidate)},
-            )
-        path = candidate
+    compare = _config_path(hass, call.data.get(CONF_COMPARE))
+    destination = _config_path(hass, call.data.get(CONF_PATH))
+    share = float(call.data.get(CONF_SHARE, 3.0)) / 100
     try:
-        return await runtime.async_export_horizon(path)
+        return await runtime.async_export_horizon(
+            compare, destination=destination, share=share
+        )
     except BackfillError as err:
         raise _service_error(err) from err
 

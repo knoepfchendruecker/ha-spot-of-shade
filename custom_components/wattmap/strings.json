@@ -259,6 +259,9 @@
     },
     "horizon_empty": {
       "message": "No measurements yet, so no horizon can be estimated"
+    },
+    "path_is_directory": {
+      "message": "The path is a directory, not a file"
     }
   },
   "issues": {
@@ -346,6 +349,12 @@
         },
         "compare": {
           "name": "Horizon file to compare against, relative to the config folder"
+        },
+        "path": {
+          "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
+        },
+        "share": {
+          "name": "A cell counts as producing from this share of the brightest cell. Higher values ignore the dim low sun of winter and lean towards the leafy season."
         }
       }
     }

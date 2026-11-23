@@ -142,13 +142,22 @@ but not the pixel matrix.
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
   grid stores row 0 at `elevation_min` - every row index in the renderer has to
   be flipped, one test pins it. The flow prints the size *including* the band.
-- The horizon export is an **apparent** horizon, not a survey: it reports the
-  lowest elevation that produced 3 % of the brightest cell, so the inverter's
-  cut-in is inside the value, and cells store maxima - a shadow that only
-  appears in winter is hidden by the summer value. That bias is deliberate in
-  one direction (too little obstacle, so a forecast is too optimistic) and is
-  documented in the README instead of compensated for. `90.0` means "never
-  unshaded" for a bucket where nothing ever produced.
+- The horizon export is an **apparent** horizon, not a survey, and it can be
+  wrong in **both** directions. Too low: a cell keeps its best moment, so shading
+  that only happens sometimes - leaves from May to October, a railing over part of
+  the array - leaves a producing cell behind; and a curve cannot say "leaves" at
+  all, because the grid has no timestamps and one maxima per cell. Too high: the
+  3 % threshold is the inverter's cut-in, and a dark winter can keep the lowest
+  cells under it, so weather becomes an obstacle. `Horizon.thin` marks the buckets
+  whose value rests on no measurement below it (`THIN_MARGIN`); `deviations()`
+  reports that as `reason: "thin"` instead of `"obstacle"`. The `share` service
+  parameter is the lever for the first case: raising it ignores the dim low winter
+  sun and leans towards the leafy season.
+- The horizon file is written **atomically** to a path the caller names (default
+  `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
+  point is a fixed path a forecast reads). Temporary file in the same directory,
+  `flush` + `fsync`, `os.replace`; a reader never sees half a horizon. The path
+  must stay inside the config folder and must not be a directory.
 - The bounds suggestion is a **union**, never an intersection: the annual sun
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the

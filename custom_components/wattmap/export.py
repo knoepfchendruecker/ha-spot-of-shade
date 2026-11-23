@@ -10,6 +10,7 @@ bearer token.
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -65,32 +66,44 @@ def copy_heatmap(heatmap: Heatmap) -> Heatmap:
 
 
 def write_horizon(
-    hass: HomeAssistant,
     heatmap: Heatmap,
-    filename: str,
+    target: Path,
+    *,
+    share: float = horizon.THRESHOLD_SHARE,
     compare_text: str | None = None,
-) -> tuple[str, dict[str, object]]:
-    """Estimate the horizon, write it and report what is behind the numbers.
+) -> dict[str, object]:
+    """Estimate the horizon and replace ``target`` with it, atomically.
 
-    Runs in the worker thread: it walks every cell and writes a file.
+    A forecast that reads the file while it is being written would otherwise see
+    half a horizon: the text goes to a temporary file in the same directory
+    first, is flushed to disk, and then replaces the target in one step.
     """
-    estimated = horizon.estimate(heatmap)
+    estimated = horizon.estimate(heatmap, share=share)
     if not estimated.points:
-        return "", {}
-    directory = Path(hass.config.path(*EXPORT_SUBDIR))
-    directory.mkdir(parents=True, exist_ok=True)
-    target = directory / filename
-    target.write_text(estimated.as_text(), encoding="utf-8")
+        return {}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target.exists()
+    temporary = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(estimated.as_text())
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
     summary: dict[str, object] = {
         "path": str(target),
+        "replaced": replaced,
         "measured_buckets": estimated.measured,
         "empty_buckets": estimated.never,
+        "thin_buckets": len(estimated.thin),
     }
     if compare_text is not None:
         summary["deviations"] = horizon.deviations(
             estimated, horizon.parse(compare_text)
         )
-    return str(target), summary
+    return summary
 
 
 @dataclass(frozen=True, slots=True)

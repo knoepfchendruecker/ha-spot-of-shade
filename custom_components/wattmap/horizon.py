@@ -5,12 +5,17 @@ elevation the sun is shaded.  WattMap has the data to estimate it - but only in
 the form the measurements happen to have, so the result is an *apparent* horizon,
 not a survey:
 
-* cells carry the maximum ever seen, so a shadow that only appears in winter is
-  hidden by the summer value.  The estimate therefore errs towards "too little
-  obstacle", which makes a forecast too optimistic rather than too pessimistic.
+* an obstacle's angular height does not change with the season, but the data
+  does: a cell keeps its best moment, so shading that only happens sometimes -
+  leaves in summer, a railing over part of the array, one cloudless gap - leaves
+  a producing cell behind.  The estimate therefore leans towards "too little
+  obstacle", and a curve cannot express "leaves from May to October" anyway.
 * the lowest producing cell is where the panels *started* to work, which is the
   real horizon plus the inverter's cut-in.  At 3 % of the brightest cell that is
   a couple of degrees.
+* the other direction is possible too: a dark winter can keep the lowest cells
+  under that cut-in, so the estimate reports an obstacle where there was only
+  weather.  ``thin`` marks the buckets where the claim rests on no evidence.
 * nothing here knows about partial shading (a handrail, one row of modules); it
   reports the lowest elevation that ever produced.
 """
@@ -30,6 +35,9 @@ THRESHOLD_SHARE = 0.03
 NEVER = 90.0
 #: how many buckets on each side the median filter looks at
 SMOOTHING = 2
+#: a bucket is "thin" when no measurement exists this far below its horizon:
+#: then the value means "nothing was seen down there", not "something blocks it"
+THIN_MARGIN = 3.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +57,12 @@ class Horizon:
     measured: int = 0
     #: buckets where nothing ever produced (always shaded, or the sun never goes)
     never: int = 0
+    #: buckets whose value rests on no measurement below it - an obstacle or the
+    #: weather, the data cannot say
+    thin: frozenset[int] = frozenset()
+
+    def is_thin(self, azimuth: int) -> bool:
+        return azimuth % 360 in self.thin
 
     def elevation_at(self, azimuth: int) -> float | None:
         for point in self.points:
@@ -63,19 +77,25 @@ class Horizon:
         ) + "\n"
 
 
-def _lowest_producing(heatmap: Heatmap, threshold: int, step: int) -> dict[int, float]:
-    """Lowest elevation with production per azimuth bucket."""
+def _scan(
+    heatmap: Heatmap, threshold: int, step: int
+) -> tuple[dict[int, float], dict[int, float]]:
+    """Per bucket: lowest producing elevation, and lowest elevation measured at all."""
     grid = heatmap.grid
-    lowest: dict[int, float] = {}
+    producing: dict[int, float] = {}
+    measured: dict[int, float] = {}
     for index, value in enumerate(heatmap.maxima):
-        if value == NO_VALUE or value < threshold:
-            continue
+        if heatmap.counts[index] <= 0:
+            continue  # the sun was never here in the recorded period
         azimuth, elevation = grid.coordinates(index)
         bucket = int(azimuth // step) * step
-        current = lowest.get(bucket)
-        if current is None or elevation < current:
-            lowest[bucket] = elevation
-    return lowest
+        if elevation < measured.get(bucket, 999.0):
+            measured[bucket] = elevation
+        if value == NO_VALUE or value < threshold:
+            continue
+        if elevation < producing.get(bucket, 999.0):
+            producing[bucket] = elevation
+    return producing, measured
 
 
 def _smooth(lowest: Mapping[int, float], step: int, window: int) -> dict[int, float]:
@@ -109,7 +129,13 @@ def estimate(
         # nothing measured at all: no horizon can be claimed
         return Horizon()
     threshold = max(1, int(reference * share))
-    lowest = _smooth(_lowest_producing(heatmap, threshold, step), step, window)
+    producing, measured = _scan(heatmap, threshold, step)
+    lowest = _smooth(producing, step, window)
+    thin = frozenset(
+        azimuth
+        for azimuth, elevation in lowest.items()
+        if measured.get(azimuth, 999.0) > elevation - THIN_MARGIN
+    )
 
     points: list[Point] = []
     measured = 0
@@ -126,7 +152,9 @@ def estimate(
     points.append(
         Point(azimuth=360, elevation=points[0].elevation, measured=points[0].measured)
     )
-    return Horizon(points=points, measured=measured, never=never)
+    return Horizon(
+        points=points, measured=measured, never=never, thin=thin
+    )
 
 
 def parse(text: str) -> dict[int, float]:
@@ -165,6 +193,9 @@ def deviations(
                     "azimuth": point.azimuth,
                     "measured": point.elevation,
                     "given": round(other, 1),
+                    # "thin": nothing was measured below our value, so it may be
+                    # weather rather than an obstacle
+                    "reason": "thin" if ours.is_thin(point.azimuth) else "obstacle",
                 }
             )
     return found

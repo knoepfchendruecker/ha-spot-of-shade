@@ -107,3 +107,25 @@ def test_deviations_only_report_real_differences() -> None:
     assert found[0]["azimuth"] == 180
     assert found[0]["measured"] == 20.0
     assert found[0]["given"] == 40.0
+
+
+def test_thin_buckets_are_those_without_evidence_below() -> None:
+    """A value nobody could check at a lower elevation is "thin", not "obstacle"."""
+    # production only from 30 degrees upwards: nothing was measured below it
+    points = [(180, elevation, 500) for elevation in range(30, 60, 5)]
+    horizon_map = horizon.estimate(_map(points))
+    assert horizon_map.is_thin(180)
+
+    # the same horizon, but the sun was seen lower and produced nothing
+    points += [(180, elevation, 2) for elevation in range(0, 30, 5)]
+    dense = horizon.estimate(_map(points))
+    assert not dense.is_thin(180)
+
+
+def test_a_higher_share_moves_the_horizon_up() -> None:
+    """The threshold is the lever for the leafy season: it drops the dim low sun."""
+    points = [(180, elevation, 30) for elevation in range(5, 25, 5)]
+    points += [(180, elevation, 900) for elevation in range(25, 60, 5)]
+    lenient = horizon.estimate(_map(points), share=0.03)
+    strict = horizon.estimate(_map(points), share=0.10)
+    assert lenient.elevation_at(180) < strict.elevation_at(180)

@@ -4,8 +4,10 @@
 
 - `wattmap.export_horizon`: estimate the apparent horizon from the measurements
   and write it as `azimuth<TAB>elevation` per 5°, ready for a forecast that reads
-  a horizon file. An optional `compare` path reports where the estimate and a
-  given file disagree
+  a horizon file. `path` chooses where it lands (written atomically, so a reader
+  never sees half a file), `compare` diffs it against an existing horizon and
+  names the reason for each difference, `share` raises the production threshold
+  for sites where leaves matter
 
 ## 0.1.6 (2026-11-23)
 
