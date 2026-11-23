@@ -38,12 +38,14 @@ FULL_CIRCLE_GAP: Final = 30
 #: a cell counts as "used" from this share of the brightest cell upwards; below
 #: it the value is noise of a sensor that never really saw the sun
 USED_SHARE: Final = 0.02
+#: below this elevation there is no light an array can still use: direct light
+#: ends at the horizon, the diffuse rest fades out around civil twilight. The
+#: band down to 0 degrees produces for every panel, so counting it as "night"
+#: made a forecast sensor look like a battery as soon as the grid reached below
+#: zero - the arc's feet at -5 to -12 degrees are dusk, not discharge.
+NIGHT_LEVEL: Final = -10.0
 #: share of the used cells below the horizon from which the sensor is not a PV
 #: sensor (battery, inverter, consumption meter)
-#: only below this elevation is there no direct light at all. The twilight band
-#: down to 0 degrees produces for every array, so counting it as "night" made a
-#: forecast sensor look like a battery as soon as the grid reached below zero.
-NIGHT_LEVEL: Final = -10.0
 NIGHT_SHARE: Final = 0.05
 
 
@@ -133,6 +135,8 @@ class Extent:
     elevation_max: int
     used_cells: int
     night_share: float
+    #: used cells above the horizon; a real panel always has some
+    sunlit_cells: int = 0
     #: the data covers the circle, so ``(0, 360)`` is not a real arc
     full_circle: bool = False
     #: sides where a used cell touches the current bound, i.e. data may be cut
@@ -143,7 +147,9 @@ class Extent:
 
     @property
     def is_pv(self) -> bool:
-        return self.night_share < NIGHT_SHARE
+        # without a single cell above the horizon nothing ever saw the sun: a
+        # battery that discharges through dusk only must not pass as a panel
+        return self.sunlit_cells > 0 and self.night_share < NIGHT_SHARE
 
 
 def measure(heatmap: Heatmap) -> Extent | None:
@@ -161,6 +167,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
     azimuths: list[float] = []
     elevations: list[float] = []
     night = 0
+    sunlit = 0
     used = 0
     min_column = max_column = None
     min_row = max_row = None
@@ -174,6 +181,8 @@ def measure(heatmap: Heatmap) -> Extent | None:
         elevations.append(elevation)
         if elevation < NIGHT_LEVEL:
             night += 1
+        elif elevation > 0:
+            sunlit += 1
         min_column = column if min_column is None else min(min_column, column)
         max_column = column if max_column is None else max(max_column, column)
         min_row = row if min_row is None else min(min_row, row)
@@ -203,6 +212,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
         elevation_max=round_degrees(max(elevations) + ARC_PADDING),
         used_cells=used,
         night_share=night / used,
+        sunlit_cells=sunlit,
         full_circle=full_circle,
         columns=(
             min_column if min_column is not None else 0,
@@ -315,9 +325,13 @@ def auto_window(
         if share >= CROP_MIN_SHARE:
             start, end = extent.columns
             columns = (max(0, start - 1), min(grid.columns - 1, end + 1))
-        elif arc is not None:
+        elif extent.is_pv and arc is not None:
+            # a panel cannot see outside the sun path, so a short window is safe
             columns = _cells_between(grid, arc.azimuth_min, arc.azimuth_max)
         else:
+            # a nightly sensor reports where the sun is *not*: a battery
+            # discharging into the evening sits over the north, outside the sun
+            # path, and cropping to it would hide exactly those cells
             columns = None
     return Window(columns=columns, rows=rows)
 
@@ -455,6 +469,14 @@ def suggest(
         elevation_min = grid.elevation_min
         if "elevation_min" in extent.clipped:
             elevation_min = min(elevation_min, extent.elevation_min)
+        elif grid.elevation_min <= NIGHT_LEVEL:
+            # a full-sky grid has no dusk band to keep, and offering its bottom
+            # would propose 90 degrees of empty frame around a panel that stops
+            # at dusk. Follow the data down to the night level instead - deep
+            # enough for a discharge at dusk, far from the whole sky.
+            elevation_min = max(
+                grid.elevation_min, min(extent.elevation_min, NIGHT_LEVEL)
+            )
         return Suggestion(
             azimuth_min=arc.azimuth_min if arc else 0,
             azimuth_max=arc.azimuth_max if arc else 360,

@@ -28,7 +28,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
 | `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered), `parse()`/`deviations()` for comparing a given horizon file |
-| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
+| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, sunlit cells, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
@@ -111,17 +111,19 @@ but not the pixel matrix.
   only**: the renderer slices the brightness buffer, the grid, the store and the
   CSV export stay whole, so enlarging the window brings trimmed data back.
   `auto` follows the measured box only when it covers ≥ 40 % of the sun path
-  (`CROP_MIN_SHARE`) and applies to **every** sensor: a nightly one gets the full
-  azimuth (its box is the circle) but still loses the empty sky above the data.
-  The `kind` in the suggestion (`pv`/`mixed`) only shapes the bounds proposal, not
-  the picture - it used to switch the crop off entirely, which left a forecast
-  sensor with huge black margins;
-   a December install with three days of data would otherwise
-  be cropped to a sliver that hides where the June data will land. Night sensors
-  are handled by the same rule, `sun` shows the astronomical day (the sun path from the
-  horizon to its top) regardless of the sensor, a wrapping arc is not cropped
-  either (two strips with a seam; on a default 0-360 grid that is why a southern
-  `sun` window only trims rows). Every drawn element - ticks, horizon, labels -
+  (`CROP_MIN_SHARE`) - a December install with three days of data would otherwise
+  be cropped to a sliver that hides where the June data will land - and applies to
+  **every** sensor. Below that share a PV sensor gets the sun path (it cannot see
+  outside it), a non-PV one keeps the full azimuth: a battery discharging into the
+  evening reports over the north, where the sun never is. Rows always run from
+  `min(0, measured floor)` to the sun top, so a nightly sensor keeps the full
+  azimuth but still loses the empty sky above the data. The `kind` in the
+  suggestion (`pv`/`mixed`) only shapes the bounds proposal, not the picture - it
+  used to switch the crop off entirely, which left a forecast sensor with huge
+  black margins. `sun` shows the astronomical day (the sun path from the horizon
+  to its top) regardless of the sensor, a wrapping arc is not cropped either (two
+  strips with a seam; on a default 0-360 grid that is why a southern `sun`
+  window only trims rows). Every drawn element - ticks, horizon, labels -
   works on the window's origin via `image.view_for()`, which treats an inverted
   or empty range as "no crop": a bad window must never reach the encoder as a
   negative width. The white point of a cropped picture is the window's own
@@ -183,6 +185,10 @@ but not the pixel matrix.
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the
   summer arc off - so only `elevation_min` follows the data, and only downwards.
+  On a full-sky grid (bottom at or below `NIGHT_LEVEL`) the PV branch follows the
+  data down to the night level instead of proposing the grid's own -90: that frame
+  was 90 degrees of empty sky, which a forecast sensor on the default grid got.
+  A grid configured above the night level keeps its dusk band.
   `measure()` runs on the event loop, but only at setup, after an import and
   after a reset (it walks the maxima once), never per sample.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` must produce

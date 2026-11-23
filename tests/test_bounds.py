@@ -110,7 +110,7 @@ def test_measure_ignores_what_the_sensor_never_saw() -> None:
 
 
 def test_measure_sees_power_below_the_horizon() -> None:
-    """Below -10 degrees there is no direct light: power there means a battery."""
+    """Deep below the horizon no panel produces: power there means a battery."""
     deep = Grid(
         azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
     )
@@ -134,6 +134,30 @@ def test_twilight_is_not_night() -> None:
     assert extent is not None
     assert extent.night_share == 0.0
     assert extent.is_pv
+
+
+@pytest.mark.parametrize(("elevation", "night"), [(-10, False), (-11, True)])
+def test_the_night_level_sits_at_minus_ten(elevation: float, night: bool) -> None:
+    """The cut itself, not just a value either side of it."""
+    deep = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+    )
+    extent = bounds.measure(_heatmap((180, 30, 500), (180, elevation, 400), grid=deep))
+    assert extent is not None
+    assert extent.night_share == pytest.approx(0.5 if night else 0.0)
+
+
+def test_a_battery_that_only_reports_at_dusk_is_not_pv() -> None:
+    """No cell above the horizon: nothing ever saw the sun, whatever the share."""
+    deep = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+    )
+    extent = bounds.measure(
+        _heatmap((250, -2, 400), (255, -6, 300), grid=deep)
+    )
+    assert extent is not None
+    assert extent.night_share == 0.0  # nothing below the night level
+    assert not extent.is_pv
 
 
 def test_measure_reports_a_clipped_side() -> None:
@@ -196,6 +220,35 @@ def test_suggest_keeps_the_dusk_band_when_nothing_is_clipped() -> None:
     extent = bounds.measure(_heatmap((180, 20, 500), grid=grid))
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
     assert suggestion.elevation_min == -5
+
+
+def test_suggest_does_not_offer_the_whole_sky_for_a_forecast() -> None:
+    """The trigger for the 0.1.9 crop fix: a forecast on the default full grid.
+
+    Its cells stop at -9, so the proposal follows the data down instead of
+    handing back the grid's -90.
+    """
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+    )
+    extent = bounds.measure(
+        _heatmap((180, 40, 500), (180, 20, 400), (185, -9, 300), grid=grid)
+    )
+    suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert suggestion.kind == "pv"
+    # the cell sits at -8 (5 degree bins), padded by 3: not the grid's -90
+    assert suggestion.elevation_min == -11
+
+
+def test_suggest_keeps_a_night_margin_on_a_full_sky_grid() -> None:
+    """A panel on the full grid still gets the dusk band, but not the whole sky."""
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+    )
+    extent = bounds.measure(_heatmap((180, 40, 500), (180, 20, 400), grid=grid))
+    suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert suggestion.kind == "pv"
+    assert suggestion.elevation_min == bounds.NIGHT_LEVEL
 
 
 def test_suggest_keeps_a_full_circle_whole() -> None:
@@ -306,7 +359,7 @@ def test_auto_window_keeps_the_sun_path_when_the_data_is_thin() -> None:
     assert last >= arc.azimuth_max
 
 
-def test_auto_window_leaves_a_night_sensor_alone() -> None:
+def test_auto_window_keeps_the_full_azimuth_of_a_night_sensor() -> None:
     grid = Grid(
         azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
     )
@@ -321,6 +374,23 @@ def test_auto_window_leaves_a_night_sensor_alone() -> None:
     window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
     # the whole circle stays (nothing to trim in azimuth), the sky above the
     # data does not
+    assert window.columns is None
+    assert window.rows is not None
+
+
+def test_auto_window_keeps_the_azimuth_of_a_narrow_night_arc() -> None:
+    """A battery discharging into the evening reports over the north.
+
+    Cropping to the sun path there would hide exactly the cells that made the
+    sensor non-PV; the rows still lose the empty sky.
+    """
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+    )
+    heatmap = _fill(grid, [340, 345, 350, 355, 0, 5, 10, 15], -20)
+    extent = bounds.measure(heatmap)
+    assert extent is not None and not extent.is_pv
+    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
     assert window.columns is None
     assert window.rows is not None
 
@@ -449,11 +519,6 @@ def test_sun_window_crops_even_a_night_sensor() -> None:
             heatmap.counts[index] = 1
     extent = bounds.measure(heatmap)
     assert extent is not None and not extent.is_pv
-    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
-    # the whole circle stays (nothing to trim in azimuth), the sky above the
-    # data does not
-    assert window.columns is None
-    assert window.rows is not None
     assert bounds.window_for(
         "sun", extent=extent, latitude=BERLIN, grid=grid, manual=None
     ).columns is not None

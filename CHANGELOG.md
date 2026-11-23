@@ -19,7 +19,14 @@
   every array, so only power deeper than that counts as night. With the new full
   grid this misclassified every forecast that reports a little after sunset
 - the crop no longer depends on that classification: every sensor is cropped to
-  its own data, a nightly one keeps the full azimuth and loses the empty sky
+  its own data, a nightly one keeps the full azimuth and loses the empty sky. A
+  short night arc keeps the full azimuth too - a battery discharging into the
+  evening reports over the north, where cropping to the sun path would hide it
+- only a sensor that produced above the horizon at least once is a PV sensor: a
+  battery that runs empty before it gets dark no longer passes as a panel
+- the bounds proposal on the full default grid no longer offers -90 degrees: for a
+  PV sensor it follows the data down to the night level, so a forecast sensor is
+  proposed -12 degrees of frame instead of 90
 
 ## 0.1.8 (2026-11-23)
 
