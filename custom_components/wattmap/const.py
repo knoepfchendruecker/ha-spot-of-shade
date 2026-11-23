@@ -43,6 +43,7 @@ DEFAULT_RESET_FIRST: Final = False
 # at 1 degree it needs roughly one to four minutes per cell, so anything
 # faster only repeats the same cell. Doubles as the heartbeat that catches
 # a plateau after a restart and runs the repair checks.
+IMAGE_MARGIN: Final = 1  # cells of frame band around the heatmap
 SAMPLE_MIN_SPACING: Final = 60
 IMAGE_THROTTLE: Final = 30  # seconds between image re-renders
 

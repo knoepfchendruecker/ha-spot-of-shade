@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import IMAGE_THROTTLE
+from .const import IMAGE_MARGIN, IMAGE_THROTTLE
 from .entity import device_info, unique_id
 from .heatmap import Heatmap
 from .png import encode_gray
@@ -21,6 +21,15 @@ from .runtime import WattMapRuntime
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
+
+FRAME_GREY = 90
+TICK_GREY = 200
+HORIZON_GREY = 255
+
+
+def image_size(columns: int, rows: int) -> tuple[int, int]:
+    """Cells of the rendered image: the grid plus the frame band."""
+    return columns + 2 * IMAGE_MARGIN, rows + 2 * IMAGE_MARGIN
 
 
 async def async_setup_entry(
@@ -137,5 +146,35 @@ class WattMapHeatmapImage(ImageEntity):
 
 
 def _render(heatmap: Heatmap, scale: int) -> bytes:
+    """The grid, a frame band around it, and tick marks in that band."""
+    grid = heatmap.grid
+    width, height = image_size(grid.columns, grid.rows)
+    buffer = bytearray([FRAME_GREY] * (width * height))
+
     pixels = heatmap.brightness()
-    return encode_gray(heatmap.grid.columns, heatmap.grid.rows, pixels, scale)
+    for row in range(grid.rows):
+        source = row * grid.columns
+        target = (row + IMAGE_MARGIN) * width + IMAGE_MARGIN
+        buffer[target : target + grid.columns] = pixels[
+            source : source + grid.columns
+        ]
+
+    # elevation ticks: every 10 degrees, the horizon brighter than the rest.
+    # brightness() puts the highest elevation in row 0, so the tick has to be
+    # flipped the same way or it would sit on the wrong side of the image.
+    first = -((-grid.elevation_min) // 10) * 10
+    for elevation in range(first, grid.elevation_max + 1, 10):
+        row = (elevation - grid.elevation_min) // grid.bin_size
+        if 0 <= row < grid.rows:
+            colour = HORIZON_GREY if elevation == 0 else TICK_GREY
+            base = (grid.rows - 1 - row + IMAGE_MARGIN) * width
+            buffer[base] = colour
+            buffer[base + width - 1] = colour
+
+    # azimuth ticks: every 30 degrees
+    for azimuth in range(0, 360, 30):
+        column = (azimuth - grid.azimuth_min) % 360 // grid.bin_size
+        if 0 <= column < grid.columns:
+            buffer[(height - 1) * width + column + IMAGE_MARGIN] = TICK_GREY
+
+    return encode_gray(width, height, bytes(buffer), scale)

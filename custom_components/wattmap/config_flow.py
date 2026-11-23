@@ -72,6 +72,7 @@ from .const import (
     DOMAIN,
     ELEVATION_MIN_ALLOWED,
     ELEVATION_TOP,
+    IMAGE_MARGIN,
     MAX_POWER_LIMIT,
     MAX_SCALE,
     MIN_SCALE,
@@ -136,7 +137,8 @@ def _bin_options(grid: Grid) -> list[SelectOptionDict]:
         options.append(
             {
                 "value": str(size),
-                "label": f"{size}° – {candidate.columns}×{candidate.rows} px",
+                "label": f"{size}° – {candidate.columns + 2 * IMAGE_MARGIN}×"
+                f"{candidate.rows + 2 * IMAGE_MARGIN} px",
             }
         )
     return options
@@ -147,7 +149,8 @@ def _scale_options(columns: int, rows: int) -> list[SelectOptionDict]:
     return [
         {
             "value": str(factor),
-            "label": f"{factor}x – {columns * factor}×{rows * factor} px",
+            "label": f"{factor}x – {(columns + 2 * IMAGE_MARGIN) * factor}×"
+                f"{(rows + 2 * IMAGE_MARGIN) * factor} px",
         }
         for factor in range(MIN_SCALE, MAX_SCALE + 1)
     ]
@@ -510,7 +513,8 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 else f"{analysis.azimuth_jump_p95:.1f}"
             ),
             "recommendation": f"{measured}°",
-            "size": f"{grid.columns}×{grid.rows}",
+            "size": f"{grid.columns + 2 * IMAGE_MARGIN}×"
+            f"{grid.rows + 2 * IMAGE_MARGIN}",
         }
         if step_id != STEP_RESOLUTION:
             placeholders["stored_bin"] = str(self._stored_bin_size())

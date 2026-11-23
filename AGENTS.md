@@ -105,6 +105,14 @@ but not the pixel matrix.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- The image carries a one cell frame band (`const.IMAGE_MARGIN`) in grey 90,
+  with elevation ticks every 10° in both side margins (0° at 255) and azimuth
+  ticks every 30° in the bottom margin. Without the band a bright maximum can
+  sit flush on the image edge and vanish on a white dashboard; the ticks live
+  in the band because a line across the data would be indistinguishable from a
+  maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
+  grid stores row 0 at `elevation_min` - every row index in the renderer has to
+  be flipped, one test pins it. The flow prints the size *including* the band.
 - The bounds suggestion is a **union**, never an intersection: the annual sun
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the

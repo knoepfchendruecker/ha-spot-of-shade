@@ -248,7 +248,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["step_id"] == "resolution"
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
-    assert result["description_placeholders"]["size"] == "360×96"
+    assert result["description_placeholders"]["size"] == "362×98"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
@@ -496,7 +496,7 @@ async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) 
     payload = await response.read()
     assert payload[:8] == b"\x89PNG\r\n\x1a\n"
     width, height = struct.unpack(">II", payload[16:24])
-    assert (width, height) == (360, 96)
+    assert (width, height) == (362, 98)  # grid plus the frame band
 
 
 async def test_reconfigure_writes_data_and_lets_the_listener_reload(
@@ -1106,7 +1106,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
-    assert placeholders["size"] == "120×32"  # the size of the selected grid
+    assert placeholders["size"] == "122×34"  # the selected grid plus the frame band
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
@@ -1784,3 +1784,66 @@ async def test_status_suggestion_follows_the_measurements(
     assert runtime.suggestion is not None
     assert runtime.suggestion["kind"] == "mixed"
     assert runtime.suggestion["elevation_min"] < 0
+
+
+def _decode_gray(payload: bytes) -> tuple[int, int, bytes]:
+    """Width, height and raw pixels of one of our 8-bit grey PNGs."""
+    import struct
+    import zlib
+
+    width = height = 0
+    idat = b""
+    offset = 8
+    while offset < len(payload):
+        (length,) = struct.unpack(">I", payload[offset : offset + 4])
+        tag = payload[offset + 4 : offset + 8]
+        chunk = payload[offset + 8 : offset + 8 + length]
+        if tag == b"IHDR":
+            width, height = struct.unpack(">II", chunk[:8])
+        elif tag == b"IDAT":
+            idat += chunk
+        offset += 12 + length
+    raw = zlib.decompress(idat)
+    stride = width + 1
+    return width, height, b"".join(
+        raw[row * stride + 1 : (row + 1) * stride] for row in range(height)
+    )
+
+
+async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None:
+    """The frame is what keeps a bright maximum visible on a white dashboard."""
+    from custom_components.wattmap.image import (
+        FRAME_GREY,
+        HORIZON_GREY,
+        TICK_GREY,
+        _render,
+    )
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    payload = await hass.async_add_executor_job(_render, runtime.data.heatmap, 1)
+    width, height, pixels = _decode_gray(payload)
+    assert (width, height) == (grid.columns + 2, grid.rows + 2)
+
+    # frame on all four sides
+    assert pixels[0] == FRAME_GREY
+    assert pixels[width - 1] == FRAME_GREY
+    assert pixels[(height - 1) * width] == FRAME_GREY
+    # the measurement itself, one cell inside the frame
+    # row 0 of the image is the highest elevation, so the row index is flipped
+    row = (30 - grid.elevation_min) // grid.bin_size
+    column = (180 - grid.azimuth_min) % 360 // grid.bin_size
+    flipped = grid.rows - 1 - row + 1
+    assert pixels[flipped * width + column + 1] == 255
+
+    # horizon tick in the left margin, brighter than the other elevation ticks
+    horizon_row = grid.rows - 1 - (0 - grid.elevation_min) // grid.bin_size + 1
+    assert pixels[horizon_row * width] == HORIZON_GREY
+    assert pixels[horizon_row * width + width - 1] == HORIZON_GREY
+
+    # azimuth tick in the bottom margin
+    tick_column = (30 - grid.azimuth_min) % 360 // grid.bin_size
+    assert pixels[(height - 1) * width + tick_column + 1] == TICK_GREY
