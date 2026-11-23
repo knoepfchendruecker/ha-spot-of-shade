@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 (2026-11-23)
+
+- the setup wizard asks how the picture should look (labels and crop mode) before
+  the import step. No data exists yet at that point, so the crop shows the sun
+  path until the first import arrives; both settings stay changeable in the
+  entry's options
+
 ## 0.1.5 (2026-11-23)
 
 - the sun path is mirrored south of the equator: there it runs over north, and the

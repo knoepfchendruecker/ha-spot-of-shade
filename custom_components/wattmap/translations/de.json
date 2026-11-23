@@ -81,6 +81,18 @@
           "spread_hours": "Schreibt einen Stundenwert in jede Zelle, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend statt ein Punkt je fünfter Zelle. Das ist eine Schätzung.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
+      },
+      "image": {
+        "title": "Bild",
+        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort; der Zuschnitt folgt den importierten Messwerten, sobald sie da sind, und zeigt bis dahin die Sonnenbahn. Beides lässt sich später unter Optionen - Bild ändern.",
+        "data": {
+          "labels": "Azimut-Beschriftung",
+          "crop": "Zuschnitt"
+        },
+        "data_description": {
+          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen.",
+          "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
+        }
       }
     },
     "error": {

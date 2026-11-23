@@ -81,6 +81,18 @@
           "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
+      },
+      "image": {
+        "title": "Picture",
+        "description": "How the heatmap will look. The labels take effect immediately; the crop follows the imported measurements once they arrive, and until then shows the sun path. Both can be changed later under Options - Picture.",
+        "data": {
+          "labels": "Azimuth ticks",
+          "crop": "Crop"
+        },
+        "data_description": {
+          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters.",
+          "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
+        }
       }
     },
     "error": {

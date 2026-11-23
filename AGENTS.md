@@ -38,7 +38,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `services.py` | the four services, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
-| `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
+| `config_flow.py` | wizard (six steps: sensor, location, bounds, resolution with the measured cadence, picture, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |

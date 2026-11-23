@@ -259,6 +259,12 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
     )
+    assert result["step_id"] == "image"
+    assert set(result["data_schema"].schema) == {CONF_LABELS, CONF_CROP}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "bearings", CONF_CROP: "sun"}
+    )
     assert result["step_id"] == "history"
 
     result = await hass.config_entries.flow.async_configure(
@@ -268,6 +274,8 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["title"] == "Ost"
     assert result["data"][CONF_BIN_SIZE] == 2
     assert result["data"][CONF_POWER_SENSOR] == "sensor.pv"
+    assert result["data"][CONF_LABELS] == "bearings"
+    assert result["data"][CONF_CROP] == "sun"
 
 
 async def test_config_flow_rejects_wrong_unit(hass: HomeAssistant) -> None:

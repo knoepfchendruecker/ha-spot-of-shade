@@ -108,6 +108,7 @@ STEP_USER = "user"
 STEP_LOCATION = "location"
 STEP_BOUNDS = "bounds"
 STEP_RESOLUTION = "resolution"
+STEP_IMAGE = "image"
 STEP_HISTORY = "history"
 
 CONF_IMPORT_NOW = "import_now"
@@ -536,7 +537,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if self._reconfiguring:
                 return self._async_finish()
-            return await self.async_step_history()
+            return await self.async_step_image()
 
         measured = self._measured_bin_size(analysis)
         selected = self._preselected_bin_size(defaults, measured)
@@ -606,7 +607,57 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             self._get_reconfigure_entry().data.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
         )
 
-    # -- step 5: initial import ----------------------------------------------
+    # -- step 5: picture -------------------------------------------------------
+    async def async_step_image(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Labels and crop mode; the data arrives after the flow, the sun is known."""
+        defaults = self._merged()
+        labels = str(defaults.get(CONF_LABELS, DEFAULT_LABELS))
+        if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
+            labels = DEFAULT_LABELS
+        crop = str(defaults.get(CONF_CROP, DEFAULT_CROP))
+        if crop not in (CROP_AUTO, CROP_SUN, CROP_OFF, CROP_MANUAL):
+            crop = DEFAULT_CROP
+        if user_input is not None:
+            submitted = str(user_input.get(CONF_LABELS, labels))
+            self._collected[CONF_LABELS] = (
+                submitted
+                if submitted in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS)
+                else DEFAULT_LABELS
+            )
+            submitted_crop = str(user_input.get(CONF_CROP, crop))
+            self._collected[CONF_CROP] = (
+                submitted_crop
+                if submitted_crop in (CROP_AUTO, CROP_SUN, CROP_OFF)
+                else DEFAULT_CROP
+            )
+            return await self.async_step_history()
+        return self.async_show_form(
+            step_id=STEP_IMAGE,
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_LABELS, default=labels): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                LABELS_NONE,
+                                LABELS_DEGREES,
+                                LABELS_BEARINGS,
+                            ],
+                            translation_key="labels_mode",
+                        )
+                    ),
+                    vol.Optional(CONF_CROP, default=crop): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[CROP_AUTO, CROP_SUN, CROP_OFF],
+                            translation_key="crop_mode",
+                        )
+                    ),
+                }
+            ),
+        )
+
+    # -- step 6: initial import ----------------------------------------------
     async def async_step_history(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
