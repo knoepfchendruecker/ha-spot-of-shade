@@ -1825,6 +1825,8 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     runtime = entry.runtime_data
     grid = runtime.data.grid
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    # one measurement sits exactly on the horizon, to prove the line skips it
+    runtime.add_measurement(170, 0, 500, at=dt_util.utcnow())
 
     scale = 3
     payload = await hass.async_add_executor_job(
@@ -1852,11 +1854,27 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     flipped = grid.rows - 1 - row
     assert pixels[(IMAGE_MARGIN + flipped * scale) * width + IMAGE_MARGIN + column * scale] == 255
 
-    # horizon tick in both side margins, brighter than the other elevation ticks
+    # the horizon is the only elevation mark: a dashed line at 0 degrees, plus a
+    # mark in both margins so the row can be followed out of the picture
     horizon_row = grid.rows - 1 - (0 - grid.elevation_min) // grid.bin_size
     y = IMAGE_MARGIN + horizon_row * scale + scale // 2
     assert pixels[y * width] == HORIZON_GREY
     assert pixels[y * width + width - 1] == HORIZON_GREY
+
+    # no other elevation marks: the side band is frame everywhere else
+    band = [pixels[row * width] for row in range(height)]
+    assert sum(1 for value in band if value == HORIZON_GREY) == 1
+    assert set(band) <= {FRAME_GREY, HORIZON_GREY}
+
+    # the line is dashed, so it cannot be read as a measurement ...
+    inside = pixels[
+        y * width + IMAGE_MARGIN : y * width + IMAGE_MARGIN + grid.columns * scale
+    ]
+    painted = sum(1 for value in inside if value == HORIZON_GREY)
+    assert 0 < painted < len(inside)
+    # ... and it never covers one: the cell on the horizon keeps its value
+    horizon_column = (170 - grid.azimuth_min) % 360 // grid.bin_size
+    assert inside[horizon_column * scale + scale // 2] == 255
 
     # azimuth tick in the bottom margin
     tick_column = (30 - grid.azimuth_min) % 360 // grid.bin_size

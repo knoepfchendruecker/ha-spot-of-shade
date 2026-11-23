@@ -105,9 +105,13 @@ but not the pixel matrix.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
-- The image carries a one cell frame band (`const.IMAGE_MARGIN`) in grey 90,
-  with elevation ticks every 10° in both side margins (0° at 255) and azimuth
-  ticks every 30° in the bottom margin. Without the band a bright maximum can
+- The image carries a 3 px frame band (`const.IMAGE_MARGIN`) in grey 90, azimuth
+  ticks every 30° in the bottom margin, and a **dashed horizon line** at 0°:
+  it only paints pixels that hold no data, so a measurement is never covered,
+  and the dashes keep it from being read as one. Elevation ticks every 10° were
+  dropped - on a deep grid they were noise, and the horizon is the only
+  elevation a reader needs. Band and ticks are drawn **in pixels after the
+  scaling**, never in cells: a cell-sized tick becomes a `scale`-sized block. Without the band a bright maximum can
   sit flush on the image edge and vanish on a white dashboard; the ticks live
   in the band because a line across the data would be indistinguishable from a
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the

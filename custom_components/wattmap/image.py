@@ -24,8 +24,10 @@ PARALLEL_UPDATES = 0
 
 FRAME_GREY = 90
 TICK_GREY = 200
-HORIZON_GREY = 255
+HORIZON_GREY = 140
 TICK_LENGTH = 2
+#: dashed, so the horizon reads as an annotation and never as a measurement
+DASH = 3
 
 
 def image_size(columns: int, rows: int, scale: int) -> tuple[int, int]:
@@ -172,30 +174,41 @@ def _render(heatmap: Heatmap, scale: int) -> bytes:
             at = start + offset * width
             buffer[at : at + width] = line
 
-    _draw_elevation_ticks(buffer, heatmap, scale, width)
+    _draw_horizon(buffer, heatmap, scale, width)
     _draw_azimuth_ticks(buffer, heatmap, scale, width)
     return encode_gray(width, height, bytes(buffer), 1)
 
 
-def _draw_elevation_ticks(
-    buffer: bytearray, heatmap: Heatmap, scale: int, width: int
-) -> None:
-    """Every 10 degrees in both side margins, the horizon brighter.
+def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -> None:
+    """Mark elevation 0 with a dashed line, without ever covering a measurement.
 
-    ``brightness()`` puts the highest elevation in row 0 while the grid stores
-    row 0 at ``elevation_min``, so the row index is flipped here as well.
+    Elevation ticks every 10 degrees were noise on a deep grid (an inverter
+    reaches the horizon and below, so the marks crowded the small band that
+    matters).  What a reader actually needs to know is where the sun sets.
+
+    The line only paints pixels that hold no data, so a measurement is never
+    hidden, and it is dashed so it cannot be mistaken for one.  ``brightness``
+    puts the highest elevation in row 0 while the grid stores row 0 at
+    ``elevation_min``, so the row is flipped like everywhere else here.
     """
     grid = heatmap.grid
-    first = -((-grid.elevation_min) // 10) * 10
-    for elevation in range(first, grid.elevation_max + 1, 10):
-        row = (elevation - grid.elevation_min) // grid.bin_size
-        if not 0 <= row < grid.rows:
-            continue
-        colour = HORIZON_GREY if elevation == 0 else TICK_GREY
-        y = IMAGE_MARGIN + (grid.rows - 1 - row) * scale + scale // 2
-        for offset in range(TICK_LENGTH):
-            buffer[y * width + offset] = colour
-            buffer[y * width + width - 1 - offset] = colour
+    if not grid.elevation_min <= 0 <= grid.elevation_max:
+        return
+    row = (0 - grid.elevation_min) // grid.bin_size
+    if not 0 <= row < grid.rows:
+        return
+    y = IMAGE_MARGIN + (grid.rows - 1 - row) * scale + scale // 2
+
+    # the band on both sides, so the row can be followed out of the picture
+    for offset in range(IMAGE_MARGIN):
+        buffer[y * width + offset] = HORIZON_GREY
+        buffer[y * width + width - 1 - offset] = HORIZON_GREY
+
+    left = IMAGE_MARGIN
+    for column in range(grid.columns * scale):
+        x = left + column
+        if (column // DASH) % 2 == 0 and buffer[y * width + x] == 0:
+            buffer[y * width + x] = HORIZON_GREY
 
 
 def _draw_azimuth_ticks(

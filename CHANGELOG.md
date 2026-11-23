@@ -2,11 +2,11 @@
 
 ## 0.1.2 (2026-11-23)
 
-- the image has a thin frame band: elevation ticks every 10° in the side
-  margins (with a bright one at the horizon) and azimuth ticks every 30° at the
-  bottom, so the picture keeps a visible edge on a white dashboard and the
-  horizon is readable. Band and ticks are drawn in pixels after scaling, so a
-  tick stays one pixel thin at every scale instead of becoming a block
+- the image has a 3 px frame band with azimuth ticks every 30° and a dashed
+  horizon line at 0°, so the picture keeps a visible edge on a white dashboard
+  and the point where the sun sets is readable. The horizon only paints pixels
+  without a measurement and the band is a pixel width, so both stay 1 px thin
+  at every scale
 - the bounds step suggests an azimuth arc and a lowest elevation, derived from
   the annual sun path and from the measurements; the status sensor publishes
   the same suggestion as `suggestion`. Sensors that report power below the
