@@ -59,6 +59,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - Hourly statistics values are spread along the arc of their hour by default
   (2-minute steps) and documented as an estimate; switchable per import. Each
   cell is written once per hour, so `lts_samples` equals the cells touched.
+  `spread_hours` and `reset_first` are import options on purpose: they belong to
+  one import, not to the configuration and therefore not to the reconfigure flow.
 - Rebuild the image only when the pixels really changed: `async_update_token()`
   rotates the URL, otherwise the frontend keeps showing the old picture. The image
   listener compares **`data.pixel_version`** (not `data.version`, which also moves

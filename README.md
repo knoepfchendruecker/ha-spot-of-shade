@@ -152,7 +152,13 @@ An hourly value belongs to one unknown moment of its hour, while the sun moves u
 to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
 the value is written into every cell the sun crossed during that hour, which keeps
 the ridge continuous instead of leaving one dot every fifth cell at a 3° grid.
-That is an estimate and can be turned off per import.
+That is an estimate, and it only affects values from the hourly statistics —
+recorder states and CSV rows are placed exactly where they belong.
+
+The switch is a per-import choice, not a stored setting: it sits in the history
+step of the wizard, in *Configure → Import recorder history*, and as
+`spread_hours` on the `wattmap.import_history` service. *Delete existing data
+first* next to it is per import as well.
 
 ### CSV format
 
