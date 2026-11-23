@@ -5,7 +5,7 @@ import_history:
       selector:
         text:
     start:
-      required: false
+      required: true
       selector:
         date:
     include_lts:

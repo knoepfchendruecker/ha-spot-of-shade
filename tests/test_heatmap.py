@@ -71,13 +71,20 @@ def test_cell_rejects_positions_outside_the_window() -> None:
     assert wrapped.cell(269.4, 10) is not None
 
 
-def test_coordinates_is_cell_centre() -> None:
+def test_coordinates_stays_inside_the_cell() -> None:
     grid = Grid()
     index = grid.cell(180, 20)
     assert index is not None
     azimuth, elevation = grid.coordinates(index)
-    assert azimuth == 180.5
-    assert elevation == 20.5
+    assert azimuth == 180
+    assert elevation == 20
+    assert grid.cell(azimuth, elevation) == index
+
+    bin2 = Grid(bin_size=2)
+    index = bin2.cell(180, 20)
+    azimuth, elevation = bin2.coordinates(index)
+    assert (azimuth, elevation) == (180.5, 19.5)
+    assert bin2.cell(azimuth, elevation) == index
 
 
 def test_invalid_geometry_is_rejected() -> None:
@@ -284,3 +291,56 @@ def test_inconsistent_arrays_are_rejected() -> None:
             [100] + [-1] * (grid.size - 1),
             [0] * grid.size,
         )
+
+
+def test_coordinates_always_map_back_into_their_cell() -> None:
+    """Rounding is half away from zero - the point must survive it."""
+    for bin_size in (1, 2, 3, 4, 5):
+        for bounds in ((0, 360), (350, 20), (90, 92), (10, 11), (0, 1)):
+            grid = Grid.from_bounds(
+                azimuth_min=bounds[0],
+                azimuth_max=bounds[1],
+                elevation_min=-5,
+                bin_size=bin_size,
+            )
+            for index in range(0, grid.size, max(1, grid.size // 53)):
+                assert grid.cell(*grid.coordinates(index)) == index, (
+                    bin_size,
+                    bounds,
+                    index,
+                )
+
+
+def test_regrid_keeps_cells_in_place() -> None:
+    """Same grid in and out must not move a single cell."""
+    for bin_size in (1, 2, 3, 5):
+        grid = Grid(bin_size=bin_size)
+        heatmap = Heatmap.empty(grid)
+        for index in range(0, grid.size, max(1, grid.size // 41)):
+            azimuth, elevation = grid.coordinates(index)
+            heatmap.add(azimuth, elevation, 100 + index % 700)
+
+        again = heatmap.remap(Grid(bin_size=bin_size))
+        assert again.maxima == heatmap.maxima, bin_size
+        assert again.counts == heatmap.counts, bin_size
+
+
+def test_export_round_trip_across_bin_widths() -> None:
+    for bin_size in (1, 3, 5):
+        for bounds in ((0, 360), (350, 20), (10, 12)):
+            grid = Grid.from_bounds(
+                azimuth_min=bounds[0],
+                azimuth_max=bounds[1],
+                elevation_min=-20,
+                bin_size=bin_size,
+            )
+            heatmap = Heatmap.empty(grid)
+            for index in range(0, grid.size, max(1, grid.size // 31)):
+                azimuth, elevation = grid.coordinates(index)
+                heatmap.add(azimuth, elevation, 200 + index % 300)
+
+            restored = Heatmap.empty(grid)
+            for azimuth, elevation, watt, _count in heatmap.export_rows():
+                restored.add(azimuth, elevation, watt)
+
+            assert restored.maxima == heatmap.maxima, (bin_size, bounds)

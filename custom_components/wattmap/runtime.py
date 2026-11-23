@@ -32,7 +32,7 @@ from .data import WattMapData
 from .heatmap import Heatmap
 from .model import WattMapConfig
 from .sunpos import SunPositioner
-from .values import power_to_watts
+from .values import power_to_watts, unit_is_supported
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,8 +82,12 @@ class WattMapRuntime:
                 timedelta(seconds=SAMPLE_MIN_SPACING),
             )
         )
-        if self.hass.states.get(self.config.power_sensor) is not None:
-            self._last_seen = dt_util.utcnow()
+        state = self.hass.states.get(self.config.power_sensor)
+        if state is not None:
+            # a sensor that died during a Home Assistant downtime must not get a
+            # fresh 24 hour grace period just because its state object survived
+            seen = state.last_updated or dt_util.utcnow()
+            self._last_seen = min(dt_util.as_utc(seen), dt_util.utcnow())
         self._check_issues()
         self.entry.async_create_background_task(
             self.hass, self._async_refresh_analysis(), name=f"{DOMAIN} analysis"
@@ -199,6 +203,12 @@ class WattMapRuntime:
 
     @callback
     def _check_issues(self) -> None:
+        """Health and repair issues run on the 60 s heartbeat, not per event.
+
+        A sensor that disappears mid-interval shows up in the status attribute a
+        moment later; moving this into the state listener would duplicate the
+        evaluation for every measurement.
+        """
         health = self.sensor_health()
         if health != self._health:
             # the status sensor derives its state from this, so tell the entities
@@ -270,6 +280,13 @@ class WattMapRuntime:
         # Validate before touching anything: a refused import must not leave an
         # empty heatmap behind.
         backfill.validate_import_window(self.hass, start, end)
+        state = self.hass.states.get(self.config.power_sensor)
+        if state is not None:
+            unit = state.attributes.get("unit_of_measurement")
+            if not unit_is_supported(unit):
+                raise backfill.BackfillError(
+                    "unit_unknown", entity=self.config.power_sensor
+                )
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.
@@ -437,12 +454,16 @@ class WattMapRuntime:
             f"?token={self._download_token}"
         )
 
-    def download_file(self) -> tuple[bytes, str]:
+    def download_file(self) -> tuple[bytes, str] | None:
         """Read the exported file the outstanding token points at."""
         if self._download_path is None:
-            raise backfill.BackfillError("file_missing", path="-")
+            return None
         path = Path(self._download_path)
-        return path.read_bytes(), path.name
+        try:
+            return path.read_bytes(), path.name
+        except OSError:
+            _LOGGER.debug("Export file %s is gone", path, exc_info=True)
+            return None
 
     def download_allowed(self, token: str | None) -> bool:
         if not token or not self._download_token or self._download_expires is None:

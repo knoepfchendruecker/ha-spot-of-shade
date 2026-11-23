@@ -183,7 +183,7 @@ def test_hours_are_spread_along_the_arc() -> None:
     )
 
     assert single == 1
-    assert (written, verdict) == (written, "ok")
+    assert verdict == "ok"
     assert single_verdict == "ok"
     assert written > 5  # the arc of one hour covers several 1° cells
     assert all(watt == 500.0 for _, _, watt in runtime.added)

@@ -617,11 +617,17 @@ class WattMapOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             start = _iso_date(user_input.get(CONF_START))
+            parsed = dt_util.parse_date(start) if start else None
+            if parsed is None:
+                errors["base"] = "invalid_start"
+                start_day = dt_util.now().date()
+            else:
+                start_day = parsed
             try:
+                if errors:
+                    raise BackfillError("invalid_start")
                 self._runtime.start_import_history(
-                    dt_util.start_of_local_day(
-                        dt_util.parse_date(start) if start else dt_util.now().date()
-                    ),
+                    dt_util.start_of_local_day(start_day),
                     include_lts=bool(
                         user_input.get(CONF_INCLUDE_LTS, DEFAULT_INCLUDE_LTS)
                     ),

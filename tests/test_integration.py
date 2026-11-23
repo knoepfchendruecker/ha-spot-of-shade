@@ -1436,3 +1436,59 @@ async def test_status_reports_an_unavailable_sensor(hass: HomeAssistant) -> None
     await hass.async_block_till_done()
 
     assert hass.states.get(sensor_id).state == "recording"
+
+
+async def test_history_import_service_is_admin_only(hass: HomeAssistant) -> None:
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+    assert user.is_admin is False
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_history",
+            {"entry_id": "testentry", "start": "2026-11-01"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+
+
+async def test_status_keeps_the_sensor_state_during_an_import(hass: HomeAssistant) -> None:
+    """Health outranks 'importing': a dead sensor must not look busy."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+
+    import asyncio
+
+    pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
+    runtime.import_task = pending
+    hass.states.async_set("sensor.pv", "unavailable")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "sensor_unavailable"
+    pending.cancel()
+    await hass.async_block_till_done()
+
+
+async def test_download_of_a_deleted_export_is_a_404(
+    hass: HomeAssistant, hass_client
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+
+    path, url = await runtime.async_export_csv()
+    Path(path).unlink()
+
+    client = await hass_client()
+    assert (await client.get(url)).status == 404

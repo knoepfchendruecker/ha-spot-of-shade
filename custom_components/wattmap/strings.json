@@ -147,7 +147,8 @@
       "already_running": "An import is already running.",
       "file_missing": "The file does not exist.",
       "csv_failed": "The file could not be read.",
-      "unit_unknown": "The unit of the power sensor cannot be determined; the sensor is unavailable and has no statistics to read it from."
+      "unit_unknown": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW.",
+      "invalid_start": "The start value could not be read as a date."
     },
     "abort": {
       "import_started": "The import runs in the background.",
@@ -208,7 +209,7 @@
       "message": "The start value could not be read as a date."
     },
     "unit_unknown": {
-      "message": "The unit of the power sensor cannot be determined; the sensor is unavailable and has no statistics to read it from."
+      "message": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW."
     }
   },
   "issues": {

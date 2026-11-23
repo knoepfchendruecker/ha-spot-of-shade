@@ -156,10 +156,14 @@ class Grid:
         it just produced - regridding would drop that cell.
         """
         row, column = divmod(index, self.columns)
-        offset = column * self.bin_size + self.bin_size / 2
+        # (bin - 1) / 2 keeps the point inside the cell after the half-away-from-
+        # zero rounding: a true centre of a 1 degree cell (c + 0.5) would round
+        # into the next cell and shift the whole heatmap on every regrid.
+        extent = (self.bin_size - 1) / 2
+        offset = column * self.bin_size + extent
         offset = min(offset, max(0, self.azimuth_span - 1))
         azimuth = (self.azimuth_min + offset) % 360
-        elevation = self.elevation_min + row * self.bin_size + self.bin_size / 2
+        elevation = self.elevation_min + row * self.bin_size + extent
         elevation = min(elevation, self.elevation_max)
         return round(azimuth, 2), round(elevation, 2)
 

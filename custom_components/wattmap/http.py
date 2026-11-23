@@ -37,9 +37,10 @@ class WattMapExportView(HomeAssistantView):
         if not runtime.download_allowed(request.query.get(TOKEN_PARAM)):
             raise web.HTTPUnauthorized()
 
-        payload, filename = await self._hass.async_add_executor_job(
-            runtime.download_file
-        )
+        download = await self._hass.async_add_executor_job(runtime.download_file)
+        if download is None:
+            raise web.HTTPNotFound()
+        payload, filename = download
         return web.Response(
             body=payload,
             content_type="text/csv",

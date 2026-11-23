@@ -16,8 +16,10 @@ First release.
 - CSV export that also offers a ten-minute download link, reset, and one service
   per action for automations
 - the power sensor picker only lists power sensors, the status sensor reports a
-  state (`recording`, `importing`, `empty`, `sensor_missing`) instead of a bare
-  number, and the image scale goes up to 10x with the pixel size printed next to
-  every option
+  state (`recording`, `importing`, `empty`, `sensor_missing`, `sensor_unavailable`)
+  instead of a bare number, and the image scale goes up to 10x with the pixel size
+  printed next to every option
+- `wattmap.import_history` and `wattmap.reset` are admin-only services; the
+  import ones take a mandatory start date
 - repair issues when the power sensor disappears or falls silent
 - German and English UI, dependency-free PNG rendering

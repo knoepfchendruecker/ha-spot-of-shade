@@ -90,9 +90,11 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   from before the window (duplicates across chunk boundaries).
 - `Heatmap.from_arrays` validates that counts and maxima agree; arrays from a
   damaged payload are rejected instead of shown wrong.
-- Exports use `Grid.anchor` (a corner), regridding uses `Grid.coordinates` (a
-  point inside the cell). A corner survives CSV plus rounding; a centre does
-  not, and the centre of a narrow last column would fall outside the arc.
+- Exports use `Grid.anchor` (a corner), regridding uses `Grid.coordinates`. Both
+  must survive `round_degrees` (halves away from zero): a true centre of a one
+  degree cell (c + 0.5) rounds into the next cell and shifts the whole heatmap on
+  every regrid, so `coordinates` uses (bin - 1) / 2 instead. A test asserts
+  `cell(*coordinates(i)) == i` for every bin width and arc.
 
 ## Home Assistant mechanics that cost time
 
@@ -153,11 +155,11 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 70 logic tests, no HA
+.venv/bin/python -m pytest                     # 73 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 141 tests with HA
+.venv-ha/bin/python -m pytest tests             # 147 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

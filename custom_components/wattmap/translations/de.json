@@ -147,7 +147,8 @@
       "already_running": "Es läuft bereits ein Import.",
       "file_missing": "Die Datei existiert nicht.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
-      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; der Sensor ist nicht verfügbar und hat keine Statistiken, aus denen sie käme."
+      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
+      "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "abort": {
       "import_started": "Der Import läuft im Hintergrund.",
@@ -208,7 +209,7 @@
       "message": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "unit_unknown": {
-      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; der Sensor ist nicht verfügbar und hat keine Statistiken, aus denen sie käme."
+      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW."
     }
   },
   "issues": {
