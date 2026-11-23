@@ -70,7 +70,7 @@ class WattMapHeatmapImage(ImageEntity):
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.entry.entry_id, "heatmap")
         self._attr_device_info = device_info(runtime.entry.entry_id, runtime.config.name)
-        self._cached: tuple[int, int, bytes] | None = None
+        self._cached: tuple[int, int, str, str, bytes] | None = None
         self._last_version = -1
         self._last_rotate = None
         self._flush_handle: CALLBACK_TYPE | None = None
@@ -140,18 +140,19 @@ class WattMapHeatmapImage(ImageEntity):
         """Render (or return the cached) PNG."""
         version = self._runtime.data.pixel_version
         scale = self._runtime.config.scale
+        labels = self._runtime.config.labels
+        # the system language can change without a reload, so it belongs in the key
+        language = self.hass.config.language
         if self._cached is not None:
-            cached_version, cached_scale, payload = self._cached
-            if cached_version == version and cached_scale == scale:
-                return payload
+            cached = self._cached
+            if cached[:4] == (version, scale, labels, language):
+                return cached[4]
 
         snapshot = self._snapshot()
-        labels = self._runtime.config.labels
-        language = self.hass.config.language
         payload = await self.hass.async_add_executor_job(
             _render, snapshot, scale, labels, language
         )
-        self._cached = (version, scale, payload)
+        self._cached = (version, scale, labels, language, payload)
         return payload
 
     def _snapshot(self) -> Heatmap:
@@ -260,7 +261,15 @@ def _draw_azimuth_ticks(
             else f"{azimuth}°"
         )
         text_width = font.text_width(text, text_scale)
-        left = min(max(1, x - text_width // 2), width - text_width - 1)
+        if text_width >= width - 2:
+            # wider than the picture: the line would be cut in half
+            continue
+        wanted = x - text_width // 2
+        left = min(max(1, wanted), width - text_width - 1)
+        spacing = max(1, step * scale // grid.bin_size)
+        if abs(left - wanted) > spacing // 2:
+            # pushed so far that it no longer sits under its own tick
+            continue
         if left <= right_edge:
             # no room between the neighbours: a label is better than a smear
             continue

@@ -53,7 +53,7 @@ def bearing_label(azimuth: int, language: str) -> str:
     return table[round(azimuth / 45) % 8]
 
 
-#: pixels between the picture and the label line
+#: margin under the label line (keeps the glyphs off the image edge)
 LABEL_PAD = 2
 
 

@@ -145,6 +145,8 @@ class Importer:
             self.progress = {"phase": "failed", "error": key}
             runtime.async_notify()
             await self._async_flush_partial()
+            # a failed import may still have merged pixels before it broke
+            runtime.async_refresh_suggestion()
             await self.async_notify_user(
                 "import_failed",
                 name=runtime.config.name,
@@ -157,6 +159,9 @@ class Importer:
             self.progress = None
             await self._async_flush_partial()
             runtime.async_notify()
+            # not through the analysis: that one may return None or fail, and the
+            # data changed either way
+            runtime.async_refresh_suggestion()
             if cleanup_path is not None:
                 try:
                     await self._async_remove_file(cleanup_path)

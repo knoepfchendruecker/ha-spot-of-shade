@@ -38,9 +38,9 @@ def test_sun_top_follows_the_latitude() -> None:
     ("points", "expected"),
     [
         ([], None),
-        ([180], (180, 180)),
-        ([180, 190], (180, 190)),
-        ([10, 20, 280, 300], (280, 20)),  # over north
+        ([180], (180, 181)),  # the end is exclusive
+        ([180, 190], (180, 191)),
+        ([10, 20, 280, 300], (280, 21)),  # over north, end exclusive
         (list(range(0, 360, 10)), None),  # the whole circle
     ],
 )
@@ -68,18 +68,36 @@ def test_covering_arc_treats_a_nearly_full_circle_as_full() -> None:
     assert bounds.covering_arc([a for a in range(0, 360, 10) if a != 60]) is None
     # a real gap survives
     closed = [a for a in range(0, 360, 10) if 40 < a < 320]  # 50..310
-    assert bounds.covering_arc(closed) == (50, 310)
+    assert bounds.covering_arc(closed) == (50, 311)
 
 
 def test_measure_reports_the_used_box() -> None:
     extent = bounds.measure(_heatmap((180, 30, 500), (190, 10, 400)))
     assert extent is not None
-    assert (extent.azimuth_min, extent.azimuth_max) == (180, 190)
+    assert (extent.azimuth_min, extent.azimuth_max) == (180, 191)
     assert extent.elevation_min == 7  # 10° minus the padding
     assert extent.elevation_max == 33
     assert extent.used_cells == 2
     assert extent.night_share == 0.0
     assert extent.is_pv
+
+
+def test_the_suggested_arc_keeps_the_outermost_column() -> None:
+    """Regression: the grid's azimuth_max is exclusive, so the arc must end past it.
+
+    Returning the last measured azimuth as the end put that whole column outside
+    the suggested frame, and a regrid drops what is outside for good.
+    """
+    extent = bounds.measure(_heatmap((180, 30, 500), (190, 30, 500)))
+    assert extent is not None
+    grid = Grid.from_bounds(
+        azimuth_min=extent.azimuth_min,
+        azimuth_max=extent.azimuth_max,
+        elevation_min=-5,
+        bin_size=1,
+    )
+    assert grid.contains(180, 30)
+    assert grid.contains(190, 30)
 
 
 def test_measure_ignores_what_the_sensor_never_saw() -> None:
@@ -88,7 +106,7 @@ def test_measure_ignores_what_the_sensor_never_saw() -> None:
     extent = bounds.measure(heatmap)
     assert extent is not None
     assert extent.used_cells == 1
-    assert (extent.azimuth_min, extent.azimuth_max) == (180, 180)
+    assert (extent.azimuth_min, extent.azimuth_max) == (180, 181)
 
 
 def test_measure_sees_power_below_the_horizon() -> None:
@@ -140,7 +158,7 @@ def test_suggest_keeps_the_measured_box_for_a_night_sensor() -> None:
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
     assert suggestion.kind == "mixed"
     assert suggestion.elevation_min < 0
-    assert suggestion.azimuth_min == 180 and suggestion.azimuth_max == 180
+    assert suggestion.azimuth_min == 177 and suggestion.azimuth_max == 184
 
 
 def test_suggest_widens_only_when_the_bottom_is_clipped() -> None:

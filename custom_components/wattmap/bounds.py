@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from math import acos, cos, degrees, radians, sin
 from typing import Final
 
-from .heatmap import NO_VALUE, Grid, Heatmap
+from .heatmap import NO_VALUE, Grid, Heatmap, round_degrees
 
 AXIAL_TILT: Final = 23.44
 #: degrees of room left around the measured data, so its edge never sits on the
@@ -64,15 +64,19 @@ def sun_arc(latitude: float) -> SunArc | None:
         # midnight sun / polar night: azimuth depends on the season, not the day
         return None
     offset = degrees(acos(sin(radians(AXIAL_TILT)) / cos(radians(lat))))
+    if offset <= ARC_PADDING:
+        # the sun misses only a sliver over north; a padded arc would wrap into
+        # that sliver and claim to be a 6 degree restriction of the full circle
+        return None
     return SunArc(
-        azimuth_min=int(round(offset - ARC_PADDING)) % 360,
-        azimuth_max=int(round(360 - offset + ARC_PADDING)) % 360,
+        azimuth_min=round_degrees(offset - ARC_PADDING) % 360,
+        azimuth_max=round_degrees(360 - offset + ARC_PADDING) % 360,
     )
 
 
 def sun_top(latitude: float) -> int:
     """Highest elevation the sun reaches at this latitude (summer solstice)."""
-    return int(round(min(90.0, 90.0 - abs(latitude) + AXIAL_TILT)))
+    return round_degrees(min(90.0, 90.0 - abs(latitude) + AXIAL_TILT))
 
 
 def covering_arc(points: Iterable[float]) -> tuple[int, int] | None:
@@ -80,14 +84,19 @@ def covering_arc(points: Iterable[float]) -> tuple[int, int] | None:
 
     The arc is the complement of the largest gap between two neighbouring
     points on the circle, so a sensor that reports from 280° to 20° yields
-    ``(280, 20)`` - a bound pair that runs over north, exactly the convention
+    ``(280, 21)`` - a bound pair that runs over north, exactly the convention
     the grid and the flow already use.
+
+    The end is **exclusive**, because ``Grid.from_bounds`` treats it that way
+    (``azimuth_max`` is where the frame stops): returning the last measured
+    azimuth would put that whole column outside the suggested frame, and a
+    regrid would then drop it for good.
     """
-    values = sorted({int(round(point)) % 360 for point in points})
+    values = sorted({round_degrees(point) % 360 for point in points})
     if not values:
         return None
     if len(values) == 1:
-        return values[0], values[0]
+        return values[0], (values[0] + 1) % 360
     best_gap, best_index = -1, 0
     for index, value in enumerate(values):
         following = values[(index + 1) % len(values)]
@@ -97,7 +106,8 @@ def covering_arc(points: Iterable[float]) -> tuple[int, int] | None:
     if best_gap <= FULL_CIRCLE_GAP:
         # no real gap left: the data covers the circle
         return None
-    return values[(best_index + 1) % len(values)], values[best_index]
+    start = values[(best_index + 1) % len(values)]
+    return start, (values[best_index] + 1) % 360
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,8 +176,8 @@ def measure(heatmap: Heatmap) -> Extent | None:
     return Extent(
         azimuth_min=azimuth_min,
         azimuth_max=azimuth_max,
-        elevation_min=int(round(min(elevations) - ARC_PADDING)),
-        elevation_max=int(round(max(elevations) + ARC_PADDING)),
+        elevation_min=round_degrees(min(elevations) - ARC_PADDING),
+        elevation_max=round_degrees(max(elevations) + ARC_PADDING),
         used_cells=used,
         night_share=night / used,
         clipped=tuple(clipped),
@@ -216,8 +226,8 @@ def suggest(
         return Suggestion(
             azimuth_min=arc.azimuth_min if arc else 0,
             azimuth_max=arc.azimuth_max if arc else 360,
-            elevation_min=grid.elevation_min,
-            elevation_max=top,
+            elevation_min=max(-90, grid.elevation_min),
+            elevation_max=min(89, top),
             kind="unknown",
         )
     if extent.is_pv:
@@ -229,16 +239,16 @@ def suggest(
         return Suggestion(
             azimuth_min=arc.azimuth_min if arc else 0,
             azimuth_max=arc.azimuth_max if arc else 360,
-            elevation_min=elevation_min,
-            elevation_max=top,
+            elevation_min=max(-90, elevation_min),
+            elevation_max=min(89, top),
             kind="pv",
             clipped=extent.clipped,
         )
     return Suggestion(
-        azimuth_min=extent.azimuth_min,
-        azimuth_max=extent.azimuth_max,
+        azimuth_min=(extent.azimuth_min - ARC_PADDING) % 360,
+        azimuth_max=(extent.azimuth_max + ARC_PADDING) % 360,
         elevation_min=max(-90, extent.elevation_min),
-        elevation_max=min(90, max(extent.elevation_max, 0)),
+        elevation_max=min(89, max(extent.elevation_max, 0)),
         kind="mixed",
         clipped=extent.clipped,
     )

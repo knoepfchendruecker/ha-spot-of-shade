@@ -246,8 +246,10 @@ class WattMapRuntime:
         """Recompute the bounds suggestion from the stored measurements.
 
         Coarse on purpose: it runs at setup, after an import and after a reset,
-        not per sample.  Measuring walks the maxima once (a few thousand cells),
-        which is fine on the event loop at that frequency.
+        not per sample.  Measuring walks the maxima twice with plain arithmetic
+        and no await - 34 560 cells at bin 1, a few milliseconds - so it stays on
+        the event loop; the expensive part (rendering the PNG) snapshots into an
+        executor already.
         """
         extent = bounds.measure(self.data.heatmap)
         # the same fallback the observer uses: a freshly created entry carries no

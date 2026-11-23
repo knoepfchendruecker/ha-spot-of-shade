@@ -39,7 +39,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds, font
+from . import bounds
 from .analysis import analysis_days, async_analyze
 from .backfill import store_uploaded_file
 from .const import (
@@ -74,7 +74,6 @@ from .const import (
     DOMAIN,
     ELEVATION_MIN_ALLOWED,
     ELEVATION_TOP,
-    IMAGE_MARGIN,
     LABELS_BEARINGS,
     LABELS_DEGREES,
     LABELS_NONE,
@@ -86,6 +85,7 @@ from .const import (
 )
 from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
+from .image import image_size
 from .model import WattMapConfig
 from .recorder import purge_keep_days
 from .runtime import WattMapRuntime
@@ -135,11 +135,8 @@ def recommended_scale(columns: int, rows: int) -> int:
 
 
 def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int, int]:
-    """Pixels of the rendered image, label line included."""
-    return (
-        columns * factor + 2 * IMAGE_MARGIN,
-        rows * factor + 2 * IMAGE_MARGIN + font.label_height(factor, labels),
-    )
+    """The render's own arithmetic, so the promise and the PNG cannot drift."""
+    return image_size(columns, rows, factor, labels)
 
 
 def _bin_options(
