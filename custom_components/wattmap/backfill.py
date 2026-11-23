@@ -31,8 +31,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .const import EXPORT_SUBDIR, IMPORT_SUBDIR, RECORDER_DOMAIN
-from .csvimport import encode_rows, parse_rows
+from .const import IMPORT_SUBDIR, RECORDER_DOMAIN
+from .csvimport import parse_rows
 from .heatmap import Grid
 from .stats import ImportRecord
 from .values import state_timestamp, state_value, unit_factor, unit_is_supported
@@ -561,27 +561,6 @@ async def async_import_csv(
     return record.to_dict()
 
 
-def csv_bytes(heatmap: Any) -> bytes:
-    """Render a heatmap snapshot as CSV bytes (run this off the event loop)."""
-    return encode_rows(heatmap.export_rows()).encode("utf-8")
-
-
-async def async_export_csv(
-    runtime: WattMapRuntime, heatmap: Any, filename: str
-) -> str:
-    """Write a heatmap snapshot as CSV and return the path."""
-    directory = Path(runtime.hass.config.path(*EXPORT_SUBDIR))
-    target = directory / filename
-
-    def _write() -> str:
-        directory.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(csv_bytes(heatmap))
-        return str(target)
-
-    return await runtime.hass.async_add_executor_job(_write)
-
-
-# --- helpers -----------------------------------------------------------------
 def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig")
 

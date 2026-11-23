@@ -824,3 +824,24 @@ async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
     assert runtime.data.heatmap.filled_cells == 0  # nothing was merged
     assert runtime.reset() is True
     assert runtime.data.stats.last_import is None
+
+
+async def test_download_ticket_expires_and_binds_one_token() -> None:
+    """The ticket is the whole rule: ten minutes, one token, one file."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.wattmap.export import DOWNLOAD_LIFETIME, DownloadTicket
+
+    now = datetime(2026, 6, 21, 12, 0, tzinfo=UTC)
+    ticket = DownloadTicket.issue("/config/wattmap/exports/a.csv", now=now)
+
+    assert ticket.expires_at == now + DOWNLOAD_LIFETIME
+    assert ticket.path == "/config/wattmap/exports/a.csv"
+    assert ticket.url("entry1") == (
+        f"/api/wattmap/export/entry1?token={ticket.token}"
+    )
+    assert ticket.is_valid(ticket.token, now=now + timedelta(minutes=9))
+    assert not ticket.is_valid(ticket.token, now=now + timedelta(minutes=11))
+    assert not ticket.is_valid("0123456789abcdef", now=now)
+    assert not ticket.is_valid(None, now=now)
+    assert not ticket.is_valid("", now=now)
