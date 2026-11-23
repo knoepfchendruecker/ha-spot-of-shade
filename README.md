@@ -107,7 +107,9 @@ That is the same calculation the `sun` integration uses, but without its
 
 Imports run in the background; progress and result appear on the status sensor and
 in a notification. There is one notification per entry, so the next import
-replaces the previous result.
+replaces the previous result. Every completed import re-renders the image, even
+when it improves no maximum — only the per-cell counters can grow without a pixel
+changing. While an import runs, the picture is refreshed at most every 30 seconds.
 
 | Source | Range | Accuracy |
 | --- | --- | --- |

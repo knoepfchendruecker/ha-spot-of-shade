@@ -61,8 +61,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   cell is written once per hour, so `lts_samples` equals the cells touched.
 - Rebuild the image only when the pixels really changed: `async_update_token()`
   rotates the URL, otherwise the frontend keeps showing the old picture. The image
-  listener compares `data.version` for that, so import progress does not throw the
-  browser cache away.
+  listener compares **`data.pixel_version`** (not `data.version`, which also moves
+  for counters), so import progress does not throw the browser cache away.
 - `requirements: []` in the manifest is deliberate: `astral` is a Core dependency
   and a pin of our own could make Home Assistant install a different version.
 - Measurement times belong in `add_sample(..., at=...)`: only that keeps
@@ -78,7 +78,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   status would keep saying `recording` while the sensor is `unavailable`.
 - An import bumps `pixel_version` once in `record_import`, so the image is
   re-rendered even when no maximum improved (a silent tile reads as a failure);
-  during the import the per-sample rule below keeps it quiet.
+  during the import the per-sample rule below keeps it quiet. A *failed* or
+  cancelled import does not force a refresh: whatever pixel it changed already
+  bumped the version per sample, and an unchanged picture needs no new token.
 - `data.pixel_version` bumps only when a maximum changes; the image compares
   that, while counters and import records use `data.version`. Otherwise a
   count-only change would rotate the image token.

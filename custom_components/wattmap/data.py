@@ -25,7 +25,8 @@ class WattMapData:
         self.heatmap = Heatmap.empty(grid)
         self.version = 0
         # bumps only when a maximum changes, so the image does not rotate its
-        # token for a counter that changed
+        # token for a counter that changed - the single exception is
+        # record_import(), which forces one refresh per finished import
         self.pixel_version = 0
         self.stats: dict[str, Any] = {
             "samples": 0,
