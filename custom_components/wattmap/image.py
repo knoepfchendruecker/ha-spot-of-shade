@@ -33,8 +33,10 @@ FRAME_GREY = 90
 TICK_GREY = 200
 HORIZON_GREY = 140
 TICK_LENGTH = 2
-#: dashed, so the horizon reads as an annotation and never as a measurement
-DASH = 3
+#: dash period in pixels per unit of scale, so the line stays a line at high
+#: zoom instead of turning into specks (a fixed 3 px was the same mistake as the
+#: cell-sized ticks)
+DASH_SCALE = 3
 
 
 def image_size(
@@ -224,10 +226,11 @@ def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -
         buffer[y * width + offset] = HORIZON_GREY
         buffer[y * width + width - 1 - offset] = HORIZON_GREY
 
+    dash = max(3, DASH_SCALE * scale)
     left = IMAGE_MARGIN
     for column in range(grid.columns * scale):
         x = left + column
-        if (column // DASH) % 2 == 0 and buffer[y * width + x] == 0:
+        if (column // dash) % 2 == 0 and buffer[y * width + x] == 0:
             buffer[y * width + x] = HORIZON_GREY
 
 
@@ -244,7 +247,7 @@ def _draw_azimuth_ticks(
     step = 45 if labels == LABELS_BEARINGS else 30
     top = IMAGE_MARGIN + grid.rows * scale
     text_scale = font.label_scale(scale)
-    text_y = top + IMAGE_MARGIN
+    text_y = top + IMAGE_MARGIN + font.LABEL_PAD
     right_edge = -1
     for azimuth in range(0, 360, step):
         column = (azimuth - grid.azimuth_min) % 360 // grid.bin_size

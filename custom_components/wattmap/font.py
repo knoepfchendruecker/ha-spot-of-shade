@@ -53,7 +53,7 @@ def bearing_label(azimuth: int, language: str) -> str:
     return table[round(azimuth / 45) % 8]
 
 
-#: margin under the label line (keeps the glyphs off the image edge)
+#: gap between the tick band and the label line
 LABEL_PAD = 2
 
 
@@ -66,7 +66,8 @@ def label_height(scale: int, labels: str) -> int:
     """Rows the label line adds below the picture (0 when there is no label)."""
     if labels == LABELS_NONE:
         return 0
-    return LABEL_PAD + text_height(label_scale(scale))
+    # band gap, the glyphs, and the same margin the picture has on its other sides
+    return LABEL_PAD + text_height(label_scale(scale)) + 3
 
 
 def text_width(text: str, scale: int) -> int:

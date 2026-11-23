@@ -248,7 +248,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["step_id"] == "resolution"
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
-    assert result["description_placeholders"]["size"] == "366×111"
+    assert result["description_placeholders"]["size"] == "366×114"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
@@ -497,7 +497,7 @@ async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) 
     payload = await response.read()
     assert payload[:8] == b"\x89PNG\r\n\x1a\n"
     width, height = struct.unpack(">II", payload[16:24])
-    assert (width, height) == (366, 111)  # grid, frame band and label line
+    assert (width, height) == (366, 114)  # grid, frame band and label line
 
 
 async def test_reconfigure_writes_data_and_lets_the_listener_reload(
@@ -1107,7 +1107,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
-    assert placeholders["size"] == "126×47"  # grid, frame band and label line
+    assert placeholders["size"] == "126×50"  # grid, frame band and label line
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
