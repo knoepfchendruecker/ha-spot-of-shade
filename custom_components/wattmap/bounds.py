@@ -40,6 +40,10 @@ FULL_CIRCLE_GAP: Final = 30
 USED_SHARE: Final = 0.02
 #: share of the used cells below the horizon from which the sensor is not a PV
 #: sensor (battery, inverter, consumption meter)
+#: only below this elevation is there no direct light at all. The twilight band
+#: down to 0 degrees produces for every array, so counting it as "night" made a
+#: forecast sensor look like a battery as soon as the grid reached below zero.
+NIGHT_LEVEL: Final = -10.0
 NIGHT_SHARE: Final = 0.05
 
 
@@ -168,7 +172,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
         azimuth, elevation = grid.coordinates(index)
         azimuths.append(azimuth)
         elevations.append(elevation)
-        if elevation < 0:
+        if elevation < NIGHT_LEVEL:
             night += 1
         min_column = column if min_column is None else min(min_column, column)
         max_column = column if max_column is None else max(max_column, column)
@@ -296,10 +300,6 @@ def auto_window(
     """The crop the data deserves: tight where it is populated, safe where not."""
     if extent is None:
         return Window()
-    if not extent.is_pv:
-        # a night sensor uses the whole sky; there is nothing to trim
-        return Window()
-
     top = grid.elevation_max
     if latitude is not None:
         top = min(top, sun_top(latitude))

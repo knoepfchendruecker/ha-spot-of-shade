@@ -110,13 +110,30 @@ def test_measure_ignores_what_the_sensor_never_saw() -> None:
 
 
 def test_measure_sees_power_below_the_horizon() -> None:
+    """Below -10 degrees there is no direct light: power there means a battery."""
+    deep = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+    )
     extent = bounds.measure(
-        _heatmap((180, 30, 500), (180, 10, 400), (180, -5, 200))
+        _heatmap((180, 30, 500), (180, 10, 400), (180, -30, 200), grid=deep)
     )
     assert extent is not None
-    assert extent.elevation_min == -8
+    assert extent.elevation_min == -33
     assert extent.night_share == pytest.approx(1 / 3)
     assert not extent.is_pv
+
+
+def test_twilight_is_not_night() -> None:
+    """Every array produces down to the horizon; only deeper means a battery."""
+    deep = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+    )
+    extent = bounds.measure(
+        _heatmap((180, 30, 500), (180, -9, 300), grid=deep)
+    )
+    assert extent is not None
+    assert extent.night_share == 0.0
+    assert extent.is_pv
 
 
 def test_measure_reports_a_clipped_side() -> None:
@@ -154,7 +171,7 @@ def test_suggest_keeps_the_measured_box_for_a_night_sensor() -> None:
     grid = Grid(
         azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
     )
-    extent = bounds.measure(_heatmap((180, 30, 500), (180, -5, 400)))
+    extent = bounds.measure(_heatmap((180, 30, 500), (180, -40, 400), grid=grid))
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
     assert suggestion.kind == "mixed"
     assert suggestion.elevation_min < 0
@@ -301,7 +318,11 @@ def test_auto_window_leaves_a_night_sensor_alone() -> None:
             heatmap.counts[index] = 1
     extent = bounds.measure(heatmap)
     assert extent is not None and not extent.is_pv
-    assert not bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid).crops
+    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
+    # the whole circle stays (nothing to trim in azimuth), the sky above the
+    # data does not
+    assert window.columns is None
+    assert window.rows is not None
 
 
 def test_manual_window_does_not_cut_a_wrapping_arc() -> None:
@@ -428,7 +449,11 @@ def test_sun_window_crops_even_a_night_sensor() -> None:
             heatmap.counts[index] = 1
     extent = bounds.measure(heatmap)
     assert extent is not None and not extent.is_pv
-    assert not bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid).crops
+    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
+    # the whole circle stays (nothing to trim in azimuth), the sky above the
+    # data does not
+    assert window.columns is None
+    assert window.rows is not None
     assert bounds.window_for(
         "sun", extent=extent, latitude=BERLIN, grid=grid, manual=None
     ).columns is not None

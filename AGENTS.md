@@ -111,9 +111,14 @@ but not the pixel matrix.
   only**: the renderer slices the brightness buffer, the grid, the store and the
   CSV export stay whole, so enlarging the window brings trimmed data back.
   `auto` follows the measured box only when it covers ≥ 40 % of the sun path
-  (`CROP_MIN_SHARE`); a December install with three days of data would otherwise
+  (`CROP_MIN_SHARE`) and applies to **every** sensor: a nightly one gets the full
+  azimuth (its box is the circle) but still loses the empty sky above the data.
+  The `kind` in the suggestion (`pv`/`mixed`) only shapes the bounds proposal, not
+  the picture - it used to switch the crop off entirely, which left a forecast
+  sensor with huge black margins;
+   a December install with three days of data would otherwise
   be cropped to a sliver that hides where the June data will land. Night sensors
-  are never cropped, `sun` shows the astronomical day (the sun path from the
+  are handled by the same rule, `sun` shows the astronomical day (the sun path from the
   horizon to its top) regardless of the sensor, a wrapping arc is not cropped
   either (two strips with a seam; on a default 0-360 grid that is why a southern
   `sun` window only trims rows). Every drawn element - ticks, horizon, labels -

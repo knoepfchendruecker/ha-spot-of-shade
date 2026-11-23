@@ -1776,11 +1776,14 @@ async def test_status_suggestion_follows_the_measurements(
 ) -> None:
     """Once power shows up below the horizon, the suggestion stops being a PV one."""
     freezer.move_to(NOON)
-    entry = await _setup_entry(hass)
+    data = dict(ENTRY_DATA)
+    data[CONF_ELEVATION_MIN] = -90  # a battery grid reaches the night
+    entry = await _setup_entry(hass, data)
     runtime = entry.runtime_data
 
     runtime.add_measurement(180, 20, 500, at=dt_util.utcnow())
-    runtime.add_measurement(181, -3, 400, at=dt_util.utcnow())
+    # -3 degrees is twilight, not night: a battery shows up deeper
+    runtime.add_measurement(181, -30, 400, at=dt_util.utcnow())
     runtime.async_refresh_suggestion()
 
     assert runtime.suggestion is not None

@@ -15,6 +15,11 @@
   sat 10-20 degrees below a panorama of the same site
 - the picture step no longer claims the heatmap "shows the sun path": it now says
   which mode keeps the whole grid and which shows only the astronomical day
+- a forecast sensor is no longer "mixed": twilight (down to -10°) produces for
+  every array, so only power deeper than that counts as night. With the new full
+  grid this misclassified every forecast that reports a little after sunset
+- the crop no longer depends on that classification: every sensor is cropped to
+  its own data, a nightly one keeps the full azimuth and loses the empty sky
 
 ## 0.1.8 (2026-11-23)
 
