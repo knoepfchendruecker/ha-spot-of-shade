@@ -347,7 +347,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
 
     import yaml
 
-    import custom_components.wattmap as integration
+    from custom_components.wattmap import services
     from custom_components.wattmap.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_IMPORT_CSV,
@@ -361,10 +361,10 @@ def test_services_yaml_matches_the_service_schemas() -> None:
         )
     )
     declared = {
-        "import_history": integration.SERVICE_SCHEMA_IMPORT_HISTORY,
-        "import_csv": integration.SERVICE_SCHEMA_IMPORT_CSV,
-        "export_csv": integration.SERVICE_SCHEMA_ENTRY,
-        "reset": integration.SERVICE_SCHEMA_RESET,
+        "import_history": services.SERVICE_SCHEMA_IMPORT_HISTORY,
+        "import_csv": services.SERVICE_SCHEMA_IMPORT_CSV,
+        "export_csv": services.SERVICE_SCHEMA_ENTRY,
+        "reset": services.SERVICE_SCHEMA_RESET,
     }
     assert set(schema) == {
         SERVICE_IMPORT_HISTORY,

@@ -21,7 +21,8 @@ import math
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as dt_time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -58,6 +59,24 @@ class BackfillError(HomeAssistantError):
 
 def recorder_available(hass: HomeAssistant) -> bool:
     return RECORDER_DOMAIN in hass.config.components
+
+
+def parse_start(value: Any) -> datetime:
+    """Turn a date, datetime or ISO string into an aware datetime."""
+    if value is None:
+        raise ValueError("no start date given")
+    if isinstance(value, datetime):
+        return dt_util.as_utc(value)
+    if isinstance(value, date):
+        return dt_util.as_utc(datetime.combine(value, dt_time.min))
+    if isinstance(value, str):
+        parsed = dt_util.parse_datetime(value)
+        if parsed is not None:
+            return dt_util.as_utc(parsed)
+        parsed_date = dt_util.parse_date(value)
+        if parsed_date is not None:
+            return dt_util.as_utc(datetime.combine(parsed_date, dt_time.min))
+    raise ValueError(f"cannot parse start {value!r}")
 
 
 def validate_import_window(

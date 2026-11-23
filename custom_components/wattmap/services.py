@@ -1,0 +1,196 @@
+"""The service surface of the integration.
+
+Everything an automation or a script can trigger lives here: the four services,
+their schemas and the translation of an import error into a service error.  The
+lifecycle in ``__init__.py`` only registers this module once per domain.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
+
+from .backfill import BackfillError, parse_start
+from .const import (
+    ATTR_ENTRY_ID,
+    CONF_CONFIRM,
+    CONF_INCLUDE_LTS,
+    CONF_PATH,
+    CONF_RESET_FIRST,
+    CONF_SPREAD_HOURS,
+    CONF_START,
+    DOMAIN,
+    SERVICE_EXPORT_CSV,
+    SERVICE_IMPORT_CSV,
+    SERVICE_IMPORT_HISTORY,
+    SERVICE_RESET,
+)
+from .runtime import WattMapRuntime
+
+SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Required(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
+        vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
+        vol.Optional(CONF_SPREAD_HOURS, default=True): cv.boolean,
+        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
+    }
+)
+SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Required(CONF_PATH): cv.string,
+        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
+    }
+)
+SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
+SERVICE_SCHEMA_RESET = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Required(CONF_CONFIRM, default=False): cv.boolean,
+    }
+)
+
+
+def _service_error(err: BackfillError) -> ServiceValidationError:
+    """Turn an import error into a translated service error."""
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=err.translation_key,
+        translation_placeholders=err.placeholders,
+    )
+
+
+def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> WattMapRuntime:
+    """The runtime of the entry a service call names, or a translated error."""
+    entry_id = call.data[ATTR_ENTRY_ID]
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_entry",
+            translation_placeholders={"entry_id": entry_id},
+        )
+    runtime: WattMapRuntime | None = getattr(entry, "runtime_data", None)
+    if runtime is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="entry_not_loaded",
+            translation_placeholders={"entry_id": entry_id},
+        )
+    return runtime
+
+
+def _start_from_call(call: ServiceCall) -> Any:
+    """Parse the mandatory start date of an import, as a service error."""
+    try:
+        return parse_start(call.data.get(CONF_START))
+    except ValueError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="invalid_start"
+        ) from err
+
+
+async def _import_history(hass: HomeAssistant, call: ServiceCall) -> None:
+    runtime = _runtime_from_call(hass, call)
+    start = _start_from_call(call)
+    try:
+        await runtime.start_import_history(
+            start,
+            include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
+            spread_hours=bool(call.data.get(CONF_SPREAD_HOURS, True)),
+            reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
+        )
+    except BackfillError as err:
+        raise _service_error(err) from err
+
+
+async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
+    runtime = _runtime_from_call(hass, call)
+    path = Path(hass.config.path(call.data[CONF_PATH])).resolve()
+    config_dir = Path(hass.config.config_dir).resolve()
+    if not path.is_relative_to(config_dir):
+        # the path comes from a service call; keep it inside the config folder
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="path_outside_config",
+            translation_placeholders={"path": str(path)},
+        )
+    try:
+        runtime.start_import_csv(
+            path, reset_first=bool(call.data.get(CONF_RESET_FIRST, False))
+        )
+    except BackfillError as err:
+        raise _service_error(err) from err
+
+
+async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    runtime = _runtime_from_call(hass, call)
+    path, url = await runtime.async_export_csv()
+    return {"path": path, "url": url}
+
+
+async def _reset(hass: HomeAssistant, call: ServiceCall) -> None:
+    runtime = _runtime_from_call(hass, call)
+    if not call.data.get(CONF_CONFIRM):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="confirm_required",
+        )
+    try:
+        runtime.reset()
+    except BackfillError as err:
+        raise _service_error(err) from err
+
+
+@callback
+def async_register_services(hass: HomeAssistant) -> None:
+    """Register the services once per Home Assistant instance."""
+    if hass.services.has_service(DOMAIN, SERVICE_IMPORT_HISTORY):
+        return
+
+    # Home Assistant hands a handler the call only, so each one closes over hass
+    async def import_history(call: ServiceCall) -> None:
+        await _import_history(hass, call)
+
+    async def import_csv(call: ServiceCall) -> None:
+        await _import_csv(hass, call)
+
+    async def export_csv(call: ServiceCall) -> ServiceResponse:
+        return await _export_csv(hass, call)
+
+    async def reset(call: ServiceCall) -> None:
+        await _reset(hass, call)
+
+    # admin-only like reset: reset_first can erase the same data
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_IMPORT_HISTORY,
+        import_history,
+        schema=SERVICE_SCHEMA_IMPORT_HISTORY,
+    )
+    # admin-only as well: reset_first can erase the same data as reset
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_IMPORT_CSV,
+        import_csv,
+        schema=SERVICE_SCHEMA_IMPORT_CSV,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        export_csv,
+        schema=SERVICE_SCHEMA_ENTRY,
+        supports_response=True,
+    )
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_RESET, reset, schema=SERVICE_SCHEMA_RESET
+    )
