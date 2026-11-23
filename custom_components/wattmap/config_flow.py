@@ -39,9 +39,8 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import backfill
 from .analysis import analysis_days, async_analyze
-from .backfill import BackfillError, store_uploaded_file
+from .backfill import store_uploaded_file
 from .const import (
     ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
@@ -78,8 +77,10 @@ from .const import (
     TARGET_IMAGE_HEIGHT,
     TARGET_IMAGE_WIDTH,
 )
+from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 from .model import WattMapConfig
+from .recorder import purge_keep_days
 from .runtime import WattMapRuntime
 from .sampling import SamplingAnalysis, format_seconds, static_recommendation
 from .values import unit_is_supported
@@ -153,7 +154,7 @@ def _scale_options(columns: int, rows: int) -> list[SelectOptionDict]:
 
 def _retention_placeholders(hass: Any) -> dict[str, str]:
     """The configured recorder retention as days and as a date."""
-    days = backfill.purge_keep_days(hass)
+    days = purge_keep_days(hass)
     if days is None:
         return {"retention_days": "-", "retention_date": "-"}
     return {

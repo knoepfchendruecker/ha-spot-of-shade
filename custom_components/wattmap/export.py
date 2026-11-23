@@ -1,0 +1,140 @@
+"""CSV export and the signed download link that serves it.
+
+The export runs in a worker thread because it renders and writes a file; the
+arrays it reads are copied on the event loop first.  A finished export issues a
+``DownloadTicket``: a random token, valid for ten minutes and only for the file
+of its own config entry, so a plain link in a notification works without a
+bearer token.
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
+
+# the file-name helper stays with the import pipeline; the export only borrows it
+from .backfill import slugify
+from .const import DOMAIN, EXPORT_SUBDIR
+from .csvimport import encode_rows
+from .heatmap import Heatmap
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+    from .runtime import WattMapRuntime
+
+_LOGGER = logging.getLogger(__name__)
+
+DOWNLOAD_LIFETIME = timedelta(minutes=10)
+
+
+def csv_bytes(heatmap: Any) -> bytes:
+    """Render a heatmap snapshot as CSV bytes (run this off the event loop)."""
+    return encode_rows(heatmap.export_rows()).encode("utf-8")
+
+
+async def async_write_csv(
+    hass: HomeAssistant, heatmap: Any, filename: str
+) -> str:
+    """Write a heatmap snapshot as CSV and return the path."""
+    directory = Path(hass.config.path(*EXPORT_SUBDIR))
+    target = directory / filename
+
+    def _write() -> str:
+        directory.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(csv_bytes(heatmap))
+        return str(target)
+
+    return await hass.async_add_executor_job(_write)
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadTicket:
+    """One short-lived permission to read one exported file."""
+
+    token: str
+    path: str
+    expires_at: datetime
+
+    @classmethod
+    def issue(cls, path: str, now: datetime | None = None) -> DownloadTicket:
+        moment = dt_util.utcnow() if now is None else now
+        return cls(
+            token=secrets.token_hex(16),
+            path=path,
+            expires_at=moment + DOWNLOAD_LIFETIME,
+        )
+
+    def url(self, entry_id: str) -> str:
+        return f"/api/{DOMAIN}/export/{entry_id}?token={self.token}"
+
+    def is_valid(self, token: str | None, now: datetime | None = None) -> bool:
+        moment = dt_util.utcnow() if now is None else now
+        if not token or moment > self.expires_at:
+            return False
+        return secrets.compare_digest(token, self.token)
+
+    def read(self) -> tuple[bytes, str] | None:
+        """Read the file this ticket points at, None if it is gone."""
+        path = Path(self.path)
+        try:
+            return path.read_bytes(), path.name
+        except OSError:
+            _LOGGER.debug("Export file %s is gone", path, exc_info=True)
+            return None
+
+
+class Exporter:
+    """Exports the heatmap of one entry and holds its outstanding ticket."""
+
+    def __init__(self, runtime: WattMapRuntime) -> None:
+        self._runtime = runtime
+        self._ticket: DownloadTicket | None = None
+
+    @property
+    def ticket(self) -> DownloadTicket | None:
+        return self._ticket
+
+    async def async_export_csv(self) -> tuple[str, str]:
+        """Write the CSV and return (path, short-lived download url)."""
+        snapshot, filename = self.snapshot()
+        runtime = self._runtime
+        path = await async_write_csv(runtime.hass, snapshot, filename)
+        self._ticket = DownloadTicket.issue(path)
+        return path, self._ticket.url(runtime.entry.entry_id)
+
+    @callback
+    def snapshot(self) -> tuple[Heatmap, str]:
+        """Copy the arrays and build the file name, on the event loop.
+
+        The copy keeps a running sampler from changing the data while the CSV is
+        rendered in a worker thread (the same reason the image entity snapshots).
+        """
+        runtime = self._runtime
+        heatmap = runtime.data.heatmap
+        snapshot = Heatmap.from_arrays(
+            heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
+        )
+        stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
+        # the entry id keeps two entries with the same name from overwriting each
+        # other's file; the token itself is scoped by the view resolving the
+        # runtime of the entry in the url
+        name = (
+            f"{slugify(runtime.config.name)}-{stamp}-"
+            f"{runtime.entry.entry_id[:8]}.csv"
+        )
+        return snapshot, name
+
+    def download_file(self) -> tuple[bytes, str] | None:
+        """Read the exported file the outstanding token points at."""
+        return None if self._ticket is None else self._ticket.read()
+
+    def download_allowed(self, token: str | None) -> bool:
+        return self._ticket is not None and self._ticket.is_valid(token)

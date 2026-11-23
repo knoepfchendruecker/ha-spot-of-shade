@@ -1,0 +1,259 @@
+"""Everything that reads from the recorder.
+
+Raw states, hourly long term statistics, the unit of a statistic and the
+retention window - all of it runs on the recorder's executor and none of it
+knows how an import merges its rows.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterator
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .const import RECORDER_DOMAIN
+from .errors import BackfillError
+from .values import state_timestamp, state_value, unit_factor, unit_is_supported
+
+CHUNK = timedelta(days=1)
+UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "none", ""}
+STATISTIC_TYPES = {"max", "mean"}
+
+
+def recorder_available(hass: HomeAssistant) -> bool:
+    return RECORDER_DOMAIN in hass.config.components
+
+
+def validate_import_window(
+    hass: HomeAssistant, start: datetime, end: datetime | None = None
+) -> tuple[datetime, datetime]:
+    """Check an import can run at all, without touching any data."""
+    if not recorder_available(hass):
+        raise BackfillError("recorder_unavailable")
+    start_utc = dt_util.as_utc(start)
+    end_utc = dt_util.as_utc(end or dt_util.utcnow())
+    if start_utc >= end_utc:
+        raise BackfillError("invalid_range")
+    return start_utc, end_utc
+
+
+def purge_keep_days(hass: HomeAssistant) -> int | None:
+    """How long the recorder keeps raw states, None when it is not loaded."""
+    if not recorder_available(hass):
+        return None
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    keep_days = getattr(get_instance(hass), "keep_days", None)
+    try:
+        return int(keep_days) if keep_days is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _as_datetime(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return dt_util.as_utc(value)
+    if isinstance(value, (int, float)):
+        seconds = value / 1000 if value > 1e11 else value
+        return dt_util.utc_from_timestamp(seconds)
+    if isinstance(value, str):
+        parsed = dt_util.parse_datetime(value)
+        return None if parsed is None else dt_util.as_utc(parsed)
+    return None
+
+
+async def async_raw_states(
+    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+) -> list[Any]:
+    """Query raw states on the recorder's executor (Home Assistant requires it)."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    return await get_instance(hass).async_add_executor_job(
+        _query_raw_states, hass, entity_id, start, end
+    )
+
+
+async def async_statistics(
+    hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
+) -> list[dict[str, Any]]:
+    """Query statistics on the recorder's executor."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    return await get_instance(hass).async_add_executor_job(
+        _query_statistics, hass, statistic_id, start, end
+    )
+
+
+def _query_raw_states(
+    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+) -> list[Any]:
+    from homeassistant.components.recorder.history import (  # noqa: PLC0415
+        state_changes_during_period,
+    )
+
+    result = state_changes_during_period(
+        hass,
+        start,
+        end,
+        entity_id,
+        no_attributes=True,
+        include_start_time_state=False,
+    )
+    if not isinstance(result, dict):
+        return []
+    for key in (entity_id, entity_id.lower()):
+        if key in result:
+            return list(result[key])
+    for rows in result.values():
+        return list(rows)
+    return []
+
+
+def _query_statistics(
+    hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
+) -> list[dict[str, Any]]:
+    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+        statistics_during_period,
+    )
+
+    try:
+        result = statistics_during_period(
+            hass,
+            start,
+            end,
+            {statistic_id},
+            "hour",
+            None,
+            STATISTIC_TYPES,
+        )
+    except TypeError:
+        # older signature without the units argument
+        result = statistics_during_period(
+            hass, start, end, {statistic_id}, "hour", STATISTIC_TYPES
+        )
+    if not isinstance(result, dict):
+        return []
+    for key in (statistic_id, statistic_id.lower()):
+        if key in result:
+            return list(result[key])
+    for rows in result.values():
+        return list(rows)
+    return []
+
+
+def statistics_point(row: dict[str, Any]) -> tuple[datetime, float] | None:
+    """Place a statistics bucket value at the middle of its hour."""
+    start = _as_datetime(row.get("start"))
+    if start is None:
+        return None
+    value = row.get("max")
+    if value is None:
+        value = row.get("mean")
+    if value is None:
+        return None
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(numeric):
+        return None
+    end = _as_datetime(row.get("end"))
+    if end is not None and end > start:
+        return start + (end - start) / 2, numeric
+    return start + timedelta(minutes=30), numeric
+
+
+def chunk_ranges(start: datetime, end: datetime) -> Iterator[tuple[datetime, datetime]]:
+    cursor = start
+    while cursor < end:
+        following = min(cursor + CHUNK, end)
+        yield cursor, following
+        cursor = following
+
+
+async def async_collect_timestamps(
+    hass: HomeAssistant,
+    entity_id: str,
+    *,
+    days: int,
+    max_rows: int,
+) -> list[datetime]:
+    """Timestamps of the sensor's recent state changes, downsampled if needed."""
+    if not recorder_available(hass):
+        return []
+    end = dt_util.utcnow()
+    start = end - timedelta(days=days)
+    rows = await async_raw_states(hass, entity_id, start, end)
+    stamps = []
+    for row in rows:
+        if state_value(row) in UNUSABLE_STATES:
+            continue
+        try:
+            value = float(state_value(row))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(value):
+            continue
+        stamp = state_timestamp(row)
+        if stamp is not None:
+            stamps.append(stamp)
+    if len(stamps) > max_rows > 0:
+        stride = math.ceil(len(stamps) / max_rows)
+        stamps = stamps[::stride]
+    return sorted(stamps)
+
+
+async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
+    """Factor that turns the sensor's unit into watts.
+
+    Falls back to the unit stored in the statistics metadata while the sensor
+    itself is unavailable; refuses to guess, because guessing would store
+    kilowatts as watts.
+    """
+    state = hass.states.get(entity_id)
+    unit = None if state is None else state.attributes.get("unit_of_measurement")
+    if not unit_is_supported(unit):
+        raise BackfillError("unit_unknown", entity=entity_id)
+    if unit is not None:
+        return unit_factor(unit)
+
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    metadata = await get_instance(hass).async_add_executor_job(
+        _query_statistic_unit, hass, entity_id
+    )
+    if metadata is None:
+        raise BackfillError("unit_unknown", entity=entity_id)
+    return unit_factor(metadata)
+
+
+def _query_statistic_unit(
+    hass: HomeAssistant, entity_id: str
+) -> str | None:
+    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+        get_metadata,
+    )
+
+    metadata = get_metadata(hass, statistic_ids={entity_id})
+    entry = metadata.get(entity_id)
+    if entry is None:
+        return None
+    return entry[1].get("unit_of_measurement")
+
+
+def state_watts(row: Any, unit: float) -> float | None:
+    """Numerical value of a recorded state scaled to watts."""
+    try:
+        value = float(state_value(row))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value):
+        return None
+    return value * unit

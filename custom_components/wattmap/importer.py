@@ -1,0 +1,221 @@
+"""One import at a time: recorder history or a CSV file.
+
+An import is a long task with its own bookkeeping: the progress a user sees, the
+task that may be cancelled on unload, the file a failed upload leaves behind and
+the notification that reports the outcome.  Keeping that in one object means the
+runtime does not need to know how an import works, only that one may be running.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.core import callback
+
+from . import backfill, messages, recorder
+from .const import DOMAIN
+from .errors import BackfillError
+
+if TYPE_CHECKING:
+    from .runtime import WattMapRuntime
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class Importer:
+    """The single import slot of one config entry."""
+
+    def __init__(self, runtime: WattMapRuntime) -> None:
+        self._runtime = runtime
+        self.task: asyncio.Task[Any] | None = None
+        self.progress: dict[str, Any] | None = None
+
+    @property
+    def running(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    async def async_start_history(
+        self,
+        start: datetime,
+        end: datetime | None = None,
+        include_lts: bool = True,
+        spread_hours: bool = True,
+        reset_first: bool = False,
+    ) -> None:
+        runtime = self._runtime
+        if self.running:
+            raise BackfillError("already_running")
+        # Validate before touching anything: a refused import must not leave an
+        # empty heatmap behind. The unit check is the authoritative one, so a
+        # unitless sensor without statistics still fails before the reset.
+        start, end = recorder.validate_import_window(runtime.hass, start, end)
+        unit = await recorder.async_unit_factor(
+            runtime.hass, runtime.config.power_sensor
+        )
+        if reset_first:
+            # Drop what is there, so maxima from a coarser grid cannot survive
+            # as brighter cells in a finer one.
+            runtime.reset()
+        self.progress = {"phase": "queued", "source": "history"}
+        runtime.async_notify()
+        self.task = runtime.entry.async_create_background_task(
+            runtime.hass,
+            self._async_run(
+                backfill.async_import_history(
+                    runtime,
+                    start=start,
+                    end=end,
+                    include_lts=include_lts,
+                    spread_hours=spread_hours,
+                    progress=self._async_progress,
+                    unit=unit,
+                )
+            ),
+            name=f"{DOMAIN} import history",
+        )
+
+    def start_csv(
+        self, path: Path, *, cleanup: bool = False, reset_first: bool = False
+    ) -> None:
+        """Start a CSV import.
+
+        ``cleanup`` removes the file once the import succeeded; the upload flow
+        uses it for the copy it made, so no leftovers stay behind. A file the
+        user placed itself is never touched. ``reset_first`` empties the heatmap
+        before merging, which is the way to get a clean picture from one file.
+        """
+        runtime = self._runtime
+        if self.running:
+            raise BackfillError("already_running")
+        if not path.exists():
+            # a fast UX guard only; the authoritative check (readable, at least one
+            # row) happens in the task before anything is reset
+            raise BackfillError("file_missing", path=str(path))
+        self.progress = {"phase": "queued", "source": "csv"}
+        runtime.async_notify()
+        self.task = runtime.entry.async_create_background_task(
+            runtime.hass,
+            self._async_run(
+                backfill.async_import_csv(
+                    runtime,
+                    path,
+                    progress=self._async_progress,
+                    reset_first=reset_first,
+                ),
+                cleanup_path=path if cleanup else None,
+            ),
+            name=f"{DOMAIN} import csv",
+        )
+
+    async def async_cancel(self) -> None:
+        """Stop a running import and wait until it has flushed."""
+        if self.task is None or self.task.done():
+            return
+        self.task.cancel()
+        try:
+            await self.task
+        except asyncio.CancelledError:
+            pass
+        except Exception:  # noqa: BLE001 - unload must always finish
+            _LOGGER.debug("Import task failed during unload", exc_info=True)
+
+    @callback
+    def _async_progress(self, payload: dict[str, Any]) -> None:
+        self.progress = payload
+        self._runtime.async_notify()
+
+    async def _async_run(
+        self, coroutine: Any, cleanup_path: Path | None = None
+    ) -> None:
+        runtime = self._runtime
+        try:
+            await coroutine
+        except asyncio.CancelledError:
+            self.progress = {"phase": "cancelled"}
+            runtime.async_notify()
+            await self._async_flush_partial()
+            raise
+        except Exception as err:  # noqa: BLE001 - reported to the user
+            _LOGGER.exception("WattMap import failed")
+            key = getattr(err, "translation_key", None) or "unknown_error"
+            self.progress = {"phase": "failed", "error": key}
+            runtime.async_notify()
+            await self._async_flush_partial()
+            await self.async_notify_user(
+                "import_failed",
+                name=runtime.config.name,
+                error=await messages.exception(
+                    runtime.hass, key, **getattr(err, "placeholders", {})
+                ),
+            )
+        else:
+            record = runtime.data.stats.last_import
+            self.progress = None
+            await self._async_flush_partial()
+            runtime.async_notify()
+            if cleanup_path is not None:
+                try:
+                    await self._async_remove_file(cleanup_path)
+                except Exception:  # noqa: BLE001 - never lose the report
+                    _LOGGER.debug("Cleanup failed", exc_info=True)
+            await self.async_notify_user(
+                "import_finished_history"
+                if record is not None and record.is_history
+                else "import_finished_csv",
+                name=runtime.config.name,
+                raw=record.raw_samples if record else 0,
+                lts=(record.lts_samples or 0) if record else 0,
+                lts_hours=(record.lts_hours or 0) if record else 0,
+                rows=(record.csv_rows or 0) if record else 0,
+                outside=record.outside if record else 0,
+                limit=record.limit if record else 0,
+                duration=record.duration if record else 0,
+            )
+            await runtime.async_refresh_analysis()
+
+    async def async_discard_file(self, path: Path) -> None:
+        """Public cleanup for a copy that never became an import."""
+        await self._async_remove_file(path)
+
+    async def _async_remove_file(self, path: Path) -> None:
+        """Drop the copy of an upload the import consumed."""
+
+        def _remove() -> None:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                _LOGGER.debug("Could not remove %s", path, exc_info=True)
+
+        await self._runtime.hass.async_add_executor_job(_remove)
+
+    async def _async_flush_partial(self) -> None:
+        """Persist whatever the import already merged, also when it failed."""
+        try:
+            await self._runtime.data.async_save()
+        except Exception:  # noqa: BLE001 - a failed save must not mask the import
+            _LOGGER.exception("Could not save the WattMap data")
+
+    async def async_notify_user(self, key: str, **placeholders: Any) -> None:
+        """Show a notification in the language of the instance."""
+        from homeassistant.components import persistent_notification  # noqa: PLC0415
+
+        runtime = self._runtime
+        try:
+            persistent_notification.async_create(
+                runtime.hass,
+                await messages.message(runtime.hass, key, **placeholders),
+                title=await messages.title(runtime.hass, key),
+                notification_id=f"{DOMAIN}_{runtime.entry.entry_id}",
+            )
+        except Exception:  # noqa: BLE001 - a notification must never fail the import
+            if not runtime.notify_failure_logged:
+                runtime.notify_failure_logged = True
+                _LOGGER.warning(
+                    "Could not create the WattMap notification for %s",
+                    runtime.config.name,
+                    exc_info=True,
+                )

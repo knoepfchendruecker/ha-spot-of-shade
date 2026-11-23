@@ -25,10 +25,15 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `data.py` | `WattMapData`: store, load/regrid at startup |
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
-| `backfill.py` | raw history → hourly statistics → CSV, export, upload storage |
+| `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
+| `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
-| `runtime.py` | `WattMapRuntime`: listeners, health, repair issues, import tasks, notifications, download ticket |
+| `runtime.py` | `WattMapRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
+| `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
+| `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
+| `services.py` | the four services, their schemas, the entry lookup and the error translation |
+| `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
 | `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
@@ -36,8 +41,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
 | `values.py` | state → watts (W/kW), timestamps out of state objects |
 
-`__init__.py` registers the services and sets entries up and down;
-`diagnostics.py` returns configuration plus counters, but not the pixel matrix.
+`__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
+registers the services once; `diagnostics.py` returns configuration plus counters,
+but not the pixel matrix.
 
 ## Invariants (do not change by accident)
 

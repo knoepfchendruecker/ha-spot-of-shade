@@ -1,43 +1,37 @@
-"""The WattMap integration: heatmap of PV power over sun position."""
+"""The WattMap integration: heatmap of PV power over sun position.
+
+This module owns the lifecycle of a config entry (setup, unload, remove, the
+reload trigger).  What a user can *call* lives in ``services.py``, the sampling
+in ``runtime.py``, the import pipeline in ``backfill.py``.
+"""
 
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, callback
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
-from homeassistant.util import dt as dt_util
 
 from .analysis import build_sun_positioner
-from .backfill import BackfillError
+from .backfill import parse_start
 from .const import (
-    ATTR_ENTRY_ID,
-    CONF_CONFIRM,
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
-    CONF_PATH,
     CONF_RESET_FIRST,
     CONF_SPREAD_HOURS,
     CONF_START,
     DOMAIN,
-    SERVICE_EXPORT_CSV,
-    SERVICE_IMPORT_CSV,
-    SERVICE_IMPORT_HISTORY,
-    SERVICE_RESET,
 )
+from .errors import BackfillError
 from .http import WattMapExportView
 from .model import WattMapConfig
 from .runtime import WattMapRuntime
+from .services import async_register_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,7 +69,7 @@ async def async_setup_entry(
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-    _async_register_services(hass)
+    async_register_services(hass)
 
     pending = entry.data.get(CONF_INITIAL_IMPORT)
     if isinstance(pending, dict):
@@ -115,7 +109,7 @@ async def _async_start_pending_import(
     """Run the history import requested during the initial setup."""
     runtime = entry.runtime_data
     try:
-        start = _parse_start(pending.get(CONF_START))
+        start = parse_start(pending.get(CONF_START))
     except ValueError as err:
         _LOGGER.warning("Ignoring invalid initial import: %s", err)
         start = None
@@ -152,161 +146,3 @@ async def _async_update_listener(
     if runtime is not None and config is not None and config == runtime.config:
         return
     await hass.config_entries.async_reload(entry.entry_id)
-
-
-# --- services ---------------------------------------------------------------
-SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
-    {
-        vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Required(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
-        vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
-        vol.Optional(CONF_SPREAD_HOURS, default=True): cv.boolean,
-        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
-    }
-)
-SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
-    {
-        vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Required(CONF_PATH): cv.string,
-        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
-    }
-)
-SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
-SERVICE_SCHEMA_RESET = vol.Schema(
-    {
-        vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Required(CONF_CONFIRM, default=False): cv.boolean,
-    }
-)
-
-
-def _service_error(err: BackfillError) -> ServiceValidationError:
-    """Turn an import error into a translated service error."""
-    return ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key=err.translation_key,
-        translation_placeholders=err.placeholders,
-    )
-
-
-def _parse_start(value: Any) -> datetime:
-    """Turn a date, datetime or ISO string into an aware datetime."""
-    if value is None:
-        raise ValueError("no start date given")
-    if isinstance(value, datetime):
-        return dt_util.as_utc(value)
-    if isinstance(value, date):
-        return dt_util.as_utc(datetime.combine(value, time.min))
-    if isinstance(value, str):
-        parsed = dt_util.parse_datetime(value)
-        if parsed is not None:
-            return dt_util.as_utc(parsed)
-        parsed_date = dt_util.parse_date(value)
-        if parsed_date is not None:
-            return dt_util.as_utc(datetime.combine(parsed_date, time.min))
-    raise ValueError(f"cannot parse start {value!r}")
-
-
-def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> WattMapRuntime:
-    entry_id = call.data[ATTR_ENTRY_ID]
-    entry = hass.config_entries.async_get_entry(entry_id)
-    if entry is None or entry.domain != DOMAIN:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="unknown_entry",
-            translation_placeholders={"entry_id": entry_id},
-        )
-    runtime: WattMapRuntime | None = getattr(entry, "runtime_data", None)
-    if runtime is None:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="entry_not_loaded",
-            translation_placeholders={"entry_id": entry_id},
-        )
-    return runtime
-
-
-@callback
-def _async_register_services(hass: HomeAssistant) -> None:
-    if hass.services.has_service(DOMAIN, SERVICE_IMPORT_HISTORY):
-        return
-
-    async def _import_history(call: ServiceCall) -> None:
-        runtime = _runtime_from_call(hass, call)
-        try:
-            start = _parse_start(call.data.get(CONF_START))
-        except ValueError as err:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="invalid_start"
-            ) from err
-        try:
-            await runtime.start_import_history(
-                start,
-                include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
-                spread_hours=bool(call.data.get(CONF_SPREAD_HOURS, True)),
-                reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
-            )
-        except BackfillError as err:
-            raise _service_error(err) from err
-
-    async def _import_csv(call: ServiceCall) -> None:
-        runtime = _runtime_from_call(hass, call)
-        path = Path(hass.config.path(call.data[CONF_PATH])).resolve()
-        config_dir = Path(hass.config.config_dir).resolve()
-        if not path.is_relative_to(config_dir):
-            # the path comes from a service call; keep it inside the config folder
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="path_outside_config",
-                translation_placeholders={"path": str(path)},
-            )
-        try:
-            runtime.start_import_csv(
-                path, reset_first=bool(call.data.get(CONF_RESET_FIRST, False))
-            )
-        except BackfillError as err:
-            raise _service_error(err) from err
-
-    async def _export_csv(call: ServiceCall) -> ServiceResponse:
-        runtime = _runtime_from_call(hass, call)
-        path, url = await runtime.async_export_csv()
-        return {"path": path, "url": url}
-
-    async def _reset(call: ServiceCall) -> None:
-        runtime = _runtime_from_call(hass, call)
-        if not call.data.get(CONF_CONFIRM):
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="confirm_required",
-            )
-        try:
-            runtime.reset()
-        except BackfillError as err:
-            raise _service_error(err) from err
-
-    # admin-only like reset: reset_first can erase the same data
-    async_register_admin_service(
-        hass,
-        DOMAIN,
-        SERVICE_IMPORT_HISTORY,
-        _import_history,
-        schema=SERVICE_SCHEMA_IMPORT_HISTORY,
-    )
-    # admin-only as well: reset_first can erase the same data as reset
-    async_register_admin_service(
-        hass,
-        DOMAIN,
-        SERVICE_IMPORT_CSV,
-        _import_csv,
-        schema=SERVICE_SCHEMA_IMPORT_CSV,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_EXPORT_CSV,
-        _export_csv,
-        schema=SERVICE_SCHEMA_ENTRY,
-        supports_response=True,
-    )
-    async_register_admin_service(
-        hass, DOMAIN, SERVICE_RESET, _reset, schema=SERVICE_SCHEMA_RESET
-    )

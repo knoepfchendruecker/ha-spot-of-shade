@@ -132,12 +132,12 @@ def test_selector_labels_carry_the_pixel_size() -> None:
 def test_retention_placeholders(monkeypatch) -> None:
     from custom_components.wattmap import config_flow
 
-    monkeypatch.setattr(config_flow.backfill, "purge_keep_days", lambda _hass: 10)
+    monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: 10)
     placeholders = _retention_placeholders(None)
     assert placeholders["retention_days"] == "10"
     assert re.match(r"^\d{4}-\d{2}-\d{2}$", placeholders["retention_date"])
 
-    monkeypatch.setattr(config_flow.backfill, "purge_keep_days", lambda _hass: None)
+    monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: None)
     unknown = _retention_placeholders(None)
     assert unknown["retention_days"] == "-"
     assert unknown["retention_date"] == "-"
@@ -347,7 +347,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
 
     import yaml
 
-    import custom_components.wattmap as integration
+    from custom_components.wattmap import services
     from custom_components.wattmap.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_IMPORT_CSV,
@@ -361,10 +361,10 @@ def test_services_yaml_matches_the_service_schemas() -> None:
         )
     )
     declared = {
-        "import_history": integration.SERVICE_SCHEMA_IMPORT_HISTORY,
-        "import_csv": integration.SERVICE_SCHEMA_IMPORT_CSV,
-        "export_csv": integration.SERVICE_SCHEMA_ENTRY,
-        "reset": integration.SERVICE_SCHEMA_RESET,
+        "import_history": services.SERVICE_SCHEMA_IMPORT_HISTORY,
+        "import_csv": services.SERVICE_SCHEMA_IMPORT_CSV,
+        "export_csv": services.SERVICE_SCHEMA_ENTRY,
+        "reset": services.SERVICE_SCHEMA_RESET,
     }
     assert set(schema) == {
         SERVICE_IMPORT_HISTORY,
@@ -604,9 +604,9 @@ async def test_notification_failure_logs_once(
         raise RuntimeError("no notification for you")
 
     monkeypatch.setattr(messages, "message", boom)
-    with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.runtime"):
-        await runtime._async_notify_user("import_failed", error="x")
-        await runtime._async_notify_user("import_failed", error="x")
+    with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.importer"):
+        await runtime.imports.async_notify_user("import_failed", error="x")
+        await runtime.imports.async_notify_user("import_failed", error="x")
 
     lines = [
         record
@@ -824,3 +824,29 @@ async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
     assert runtime.data.heatmap.filled_cells == 0  # nothing was merged
     assert runtime.reset() is True
     assert runtime.data.stats.last_import is None
+
+
+async def test_download_ticket_expires_and_binds_one_token() -> None:
+    """The ticket is the whole rule: ten minutes, one token, one file."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.wattmap.export import DOWNLOAD_LIFETIME, DownloadTicket
+
+    now = datetime(2026, 6, 21, 12, 0, tzinfo=UTC)
+    ticket = DownloadTicket.issue("/config/wattmap/exports/a.csv", now=now)
+
+    assert ticket.expires_at == now + DOWNLOAD_LIFETIME
+    assert ticket.path == "/config/wattmap/exports/a.csv"
+    assert ticket.url("entry1") == (
+        f"/api/wattmap/export/entry1?token={ticket.token}"
+    )
+    assert ticket.is_valid(ticket.token, now=now + timedelta(minutes=9))
+    # valid *at* the expiry instant, refused one second later
+    assert ticket.is_valid(ticket.token, now=now + DOWNLOAD_LIFETIME)
+    assert not ticket.is_valid(
+        ticket.token, now=now + DOWNLOAD_LIFETIME + timedelta(seconds=1)
+    )
+    assert not ticket.is_valid(ticket.token, now=now + timedelta(minutes=11))
+    assert not ticket.is_valid("0123456789abcdef", now=now)
+    assert not ticket.is_valid(None, now=now)
+    assert not ticket.is_valid("", now=now)

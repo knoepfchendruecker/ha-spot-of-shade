@@ -578,7 +578,7 @@ async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -
 async def test_backfill_fills_only_the_hours_without_raw_data(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -610,9 +610,9 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
             for hour in (9, 10, 11, 12, 13)
         ]
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", fake_raw)
-    monkeypatch.setattr(backfill, "_async_statistics", fake_statistics)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", fake_raw)
+    monkeypatch.setattr(backfill, "async_statistics", fake_statistics)
 
     result = await backfill.async_import_history(
         runtime,
@@ -705,7 +705,7 @@ async def test_progress_does_not_rotate_the_image_token(hass: HomeAssistant) -> 
     assert image_id is not None
     before = hass.states.get(image_id).attributes["entity_picture"]
 
-    runtime.progress = {"phase": "history", "processed": 3, "total": 10}
+    runtime.imports.progress = {"phase": "history", "processed": 3, "total": 10}
     runtime.async_notify()
     await hass.async_block_till_done()
     assert hass.states.get(image_id).attributes["entity_picture"] == before
@@ -830,7 +830,7 @@ async def test_download_token_expiry_and_rotation(
 
 
 async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -853,9 +853,9 @@ async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatc
             for hour in (10, 11)
         ]
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", no_raw)
-    monkeypatch.setattr(backfill, "_async_statistics", two_hours)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", no_raw)
+    monkeypatch.setattr(backfill, "async_statistics", two_hours)
 
     result = await backfill.async_import_history(
         runtime,
@@ -969,7 +969,7 @@ async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> No
     ours.write_text(rows + "\n", encoding="utf-8")
 
     runtime.start_import_csv(ours, cleanup=True)
-    runtime.import_task.cancel()
+    runtime.imports.task.cancel()
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1014,7 +1014,7 @@ async def test_options_upload_is_cleaned_up(
 
 async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
     """A refused start must not clear anything, not even with reset_first."""
-    from custom_components.wattmap.backfill import BackfillError
+    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1032,7 +1032,7 @@ async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
 async def test_reset_first_clears_when_the_import_really_starts(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1044,10 +1044,10 @@ async def test_reset_first_clears_when_the_import_really_starts(
     async def stats(hass_, statistic_id, start, end):
         return []
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", no_rows)
-    monkeypatch.setattr(backfill, "_async_statistics", stats)
-    monkeypatch.setattr(backfill, "async_unit_factor", _fake_unit)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", no_rows)
+    monkeypatch.setattr(backfill, "async_statistics", stats)
+    monkeypatch.setattr(recorder, "async_unit_factor", _fake_unit)
 
     await runtime.start_import_history(
         dt_util.utcnow() - timedelta(days=1), include_lts=False, reset_first=True
@@ -1107,7 +1107,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
     import asyncio
 
-    from custom_components.wattmap.backfill import BackfillError
+    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1115,7 +1115,7 @@ async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> Non
 
     # a task that is still running stands in for a real import
     pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
-    runtime.import_task = pending
+    runtime.imports.task = pending
     try:
         with pytest.raises(BackfillError) as caught:
             runtime.reset()
@@ -1130,7 +1130,7 @@ async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> Non
 async def test_options_reset_reports_a_running_import(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap.backfill import BackfillError
+    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1165,7 +1165,7 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
 
 
 async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import analysis, config_flow
+    from custom_components.wattmap import analysis, config_flow, recorder
 
     monkeypatch.setattr(config_flow, "analysis_days", lambda _hass: 3)
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
@@ -1186,9 +1186,7 @@ async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeyp
     assert result["description_placeholders"]["days"] == "3"
 
     # and the helper itself clamps to the retention
-    from custom_components.wattmap import backfill
-
-    monkeypatch.setattr(backfill, "purge_keep_days", lambda _hass: 4)
+    monkeypatch.setattr(recorder, "purge_keep_days", lambda _hass: 4)
     assert analysis.analysis_days(hass) == 4
 
 
@@ -1252,20 +1250,17 @@ async def test_export_paths_are_unique_per_entry(
 
 
 async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import backfill
-    from custom_components.wattmap.backfill import BackfillError
+    from custom_components.wattmap import backfill, recorder
+    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_remove("sensor.pv")
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
 
-    async def no_metadata(hass_, entity_id):
-        return None
-
-    monkeypatch.setattr(backfill, "_query_statistic_unit", no_metadata, raising=False)
-    # the executor call goes through the recorder; patch the async wrapper instead
+    # the direct call into backfill resolves the unit factor in backfill's
+    # namespace, so patching it there is what this test exercises
     async def unit_unknown(hass_, entity_id):
         raise BackfillError("unit_unknown", entity=entity_id)
 
@@ -1281,7 +1276,7 @@ async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) 
 async def test_history_rows_before_the_chunk_are_ignored(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -1304,9 +1299,9 @@ async def test_history_rows_before_the_chunk_are_ignored(
     async def unit(hass_, entity_id):
         return 1.0
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", carried_state)
-    monkeypatch.setattr(backfill, "_async_statistics", stats)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", carried_state)
+    monkeypatch.setattr(backfill, "async_statistics", stats)
     monkeypatch.setattr(backfill, "async_unit_factor", unit)
 
     result = await backfill.async_import_history(
@@ -1428,7 +1423,8 @@ async def test_failed_start_discards_the_upload_copy(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A copy that never became an import must not be left behind."""
-    from custom_components.wattmap import backfill, config_flow
+    from custom_components.wattmap import config_flow
+    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     directory = Path(hass.config.path("wattmap", "imports"))
@@ -1439,7 +1435,7 @@ async def test_failed_start_discards_the_upload_copy(
     monkeypatch.setattr(config_flow, "store_uploaded_file", lambda *a: copy)
 
     def refuse(*args, **kwargs):
-        raise backfill.BackfillError("already_running")
+        raise BackfillError("already_running")
 
     monkeypatch.setattr(entry.runtime_data, "start_import_csv", refuse)
 
@@ -1513,7 +1509,7 @@ async def test_status_keeps_the_sensor_state_during_an_import(hass: HomeAssistan
     import asyncio
 
     pending = hass.async_create_task(asyncio.sleep(30), "pretend import")
-    runtime.import_task = pending
+    runtime.imports.task = pending
     hass.states.async_set("sensor.pv", "unavailable")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
@@ -1615,7 +1611,7 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
 async def test_csv_import_with_a_missing_file_keeps_the_data(
     hass: HomeAssistant,
 ) -> None:
-    from custom_components.wattmap.backfill import BackfillError
+    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
