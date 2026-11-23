@@ -16,7 +16,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 
-from .backfill import BackfillError, parse_start
+from .backfill import parse_start
 from .const import (
     ATTR_ENTRY_ID,
     CONF_CONFIRM,
@@ -31,6 +31,7 @@ from .const import (
     SERVICE_IMPORT_HISTORY,
     SERVICE_RESET,
 )
+from .errors import BackfillError
 from .runtime import WattMapRuntime
 
 SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(

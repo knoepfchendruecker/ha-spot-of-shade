@@ -18,7 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .analysis import build_sun_positioner
-from .backfill import BackfillError, parse_start
+from .backfill import parse_start
 from .const import (
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
@@ -27,6 +27,7 @@ from .const import (
     CONF_START,
     DOMAIN,
 )
+from .errors import BackfillError
 from .http import WattMapExportView
 from .model import WattMapConfig
 from .runtime import WattMapRuntime

@@ -578,7 +578,7 @@ async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -
 async def test_backfill_fills_only_the_hours_without_raw_data(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -610,9 +610,9 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
             for hour in (9, 10, 11, 12, 13)
         ]
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", fake_raw)
-    monkeypatch.setattr(backfill, "_async_statistics", fake_statistics)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", fake_raw)
+    monkeypatch.setattr(backfill, "async_statistics", fake_statistics)
 
     result = await backfill.async_import_history(
         runtime,
@@ -830,7 +830,7 @@ async def test_download_token_expiry_and_rotation(
 
 
 async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -853,9 +853,9 @@ async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatc
             for hour in (10, 11)
         ]
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", no_raw)
-    monkeypatch.setattr(backfill, "_async_statistics", two_hours)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", no_raw)
+    monkeypatch.setattr(backfill, "async_statistics", two_hours)
 
     result = await backfill.async_import_history(
         runtime,
@@ -1032,7 +1032,7 @@ async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
 async def test_reset_first_clears_when_the_import_really_starts(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1044,10 +1044,10 @@ async def test_reset_first_clears_when_the_import_really_starts(
     async def stats(hass_, statistic_id, start, end):
         return []
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", no_rows)
-    monkeypatch.setattr(backfill, "_async_statistics", stats)
-    monkeypatch.setattr(backfill, "async_unit_factor", _fake_unit)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", no_rows)
+    monkeypatch.setattr(backfill, "async_statistics", stats)
+    monkeypatch.setattr(recorder, "async_unit_factor", _fake_unit)
 
     await runtime.start_import_history(
         dt_util.utcnow() - timedelta(days=1), include_lts=False, reset_first=True
@@ -1165,7 +1165,7 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
 
 
 async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import analysis, config_flow
+    from custom_components.wattmap import analysis, config_flow, recorder
 
     monkeypatch.setattr(config_flow, "analysis_days", lambda _hass: 3)
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
@@ -1186,9 +1186,7 @@ async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeyp
     assert result["description_placeholders"]["days"] == "3"
 
     # and the helper itself clamps to the retention
-    from custom_components.wattmap import backfill
-
-    monkeypatch.setattr(backfill, "purge_keep_days", lambda _hass: 4)
+    monkeypatch.setattr(recorder, "purge_keep_days", lambda _hass: 4)
     assert analysis.analysis_days(hass) == 4
 
 
@@ -1252,19 +1250,19 @@ async def test_export_paths_are_unique_per_entry(
 
 
 async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
     from custom_components.wattmap.backfill import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_remove("sensor.pv")
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
 
     async def no_metadata(hass_, entity_id):
         return None
 
-    monkeypatch.setattr(backfill, "_query_statistic_unit", no_metadata, raising=False)
+    monkeypatch.setattr(recorder, "_query_statistic_unit", no_metadata, raising=False)
     # the executor call goes through the recorder; patch the async wrapper instead
     async def unit_unknown(hass_, entity_id):
         raise BackfillError("unit_unknown", entity=entity_id)
@@ -1281,7 +1279,7 @@ async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) 
 async def test_history_rows_before_the_chunk_are_ignored(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill
+    from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -1304,9 +1302,9 @@ async def test_history_rows_before_the_chunk_are_ignored(
     async def unit(hass_, entity_id):
         return 1.0
 
-    monkeypatch.setattr(backfill, "recorder_available", lambda hass_: True)
-    monkeypatch.setattr(backfill, "_async_raw_states", carried_state)
-    monkeypatch.setattr(backfill, "_async_statistics", stats)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", carried_state)
+    monkeypatch.setattr(backfill, "async_statistics", stats)
     monkeypatch.setattr(backfill, "async_unit_factor", unit)
 
     result = await backfill.async_import_history(

@@ -18,7 +18,6 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import backfill
 from .const import (
     DOMAIN,
     ISSUE_SENSOR_MISSING,
@@ -28,6 +27,7 @@ from .const import (
     SensorHealth,
 )
 from .data import WattMapData
+from .errors import BackfillError
 from .export import Exporter
 from .importer import Importer
 from .model import WattMapConfig
@@ -286,7 +286,7 @@ class WattMapRuntime:
     def reset(self) -> bool:
         if self.import_running:
             # clearing the grid under a running import would silently refill it
-            raise backfill.BackfillError("already_running")
+            raise BackfillError("already_running")
         changed = self.data.reset()
         if changed:
             self.async_notify()

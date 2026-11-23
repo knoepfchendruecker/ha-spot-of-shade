@@ -16,8 +16,9 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
 
-from . import backfill, messages
+from . import backfill, messages, recorder
 from .const import DOMAIN
+from .errors import BackfillError
 
 if TYPE_CHECKING:
     from .runtime import WattMapRuntime
@@ -47,12 +48,12 @@ class Importer:
     ) -> None:
         runtime = self._runtime
         if self.running:
-            raise backfill.BackfillError("already_running")
+            raise BackfillError("already_running")
         # Validate before touching anything: a refused import must not leave an
         # empty heatmap behind. The unit check is the authoritative one, so a
         # unitless sensor without statistics still fails before the reset.
-        start, end = backfill.validate_import_window(runtime.hass, start, end)
-        unit = await backfill.async_unit_factor(
+        start, end = recorder.validate_import_window(runtime.hass, start, end)
+        unit = await recorder.async_unit_factor(
             runtime.hass, runtime.config.power_sensor
         )
         if reset_first:
@@ -89,11 +90,11 @@ class Importer:
         """
         runtime = self._runtime
         if self.running:
-            raise backfill.BackfillError("already_running")
+            raise BackfillError("already_running")
         if not path.exists():
             # a fast UX guard only; the authoritative check (readable, at least one
             # row) happens in the task before anything is reset
-            raise backfill.BackfillError("file_missing", path=str(path))
+            raise BackfillError("file_missing", path=str(path))
         self.progress = {"phase": "queued", "source": "csv"}
         runtime.async_notify()
         self.task = runtime.entry.async_create_background_task(

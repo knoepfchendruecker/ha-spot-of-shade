@@ -132,12 +132,12 @@ def test_selector_labels_carry_the_pixel_size() -> None:
 def test_retention_placeholders(monkeypatch) -> None:
     from custom_components.wattmap import config_flow
 
-    monkeypatch.setattr(config_flow.backfill, "purge_keep_days", lambda _hass: 10)
+    monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: 10)
     placeholders = _retention_placeholders(None)
     assert placeholders["retention_days"] == "10"
     assert re.match(r"^\d{4}-\d{2}-\d{2}$", placeholders["retention_date"])
 
-    monkeypatch.setattr(config_flow.backfill, "purge_keep_days", lambda _hass: None)
+    monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: None)
     unknown = _retention_placeholders(None)
     assert unknown["retention_days"] == "-"
     assert unknown["retention_date"] == "-"
