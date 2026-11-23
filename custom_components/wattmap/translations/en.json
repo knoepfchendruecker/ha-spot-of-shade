@@ -156,7 +156,7 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral; compass letters name east in the system language (E or O).",
-          "crop": "Auto follows the measurements and stays on the sun path when there are too few; manual uses the four fields below.",
+          "crop": "Auto follows the measurements and stays on the sun path when there are too few. Sun shows the astronomical day: the sun path from the horizon to its top. Manual uses the four fields below. A path that runs over north - southern latitudes, or a grid bounded elsewhere - cannot be cropped and stays whole.",
           "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the picture shows. The horizon stays visible when it is inside.",

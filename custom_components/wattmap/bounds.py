@@ -23,6 +23,11 @@ from typing import Final
 from .heatmap import NO_VALUE, Grid, Heatmap, round_degrees
 
 AXIAL_TILT: Final = 23.44
+#: from here towards the polar circle the extreme azimuths come from the
+#: grazing moments, not from sunrise: the sun stays up north of the zenith at
+#: local midnight, and the sunrise formula cannot see that. The arc is nearly
+#: the whole circle anyway, so "no restriction" is the honest answer.
+PATH_LIMIT: Final = 62
 #: degrees of room left around the measured data, so its edge never sits on the
 #: bound (the same rounding that makes a measurement land in a cell twice)
 ARC_PADDING: Final = 3
@@ -60,8 +65,9 @@ def sun_arc(latitude: float) -> SunArc | None:
     if lat <= AXIAL_TILT:
         # the sun crosses the zenith: it rises and sets at every azimuth
         return None
-    if lat >= 90 - AXIAL_TILT:
-        # midnight sun / polar night: azimuth depends on the season, not the day
+    if lat >= PATH_LIMIT:
+        # midnight sun / polar night, or close enough that the grazing moments
+        # decide the extremes
         return None
     offset = degrees(acos(sin(radians(AXIAL_TILT)) / cos(radians(lat))))
     if offset <= ARC_PADDING:

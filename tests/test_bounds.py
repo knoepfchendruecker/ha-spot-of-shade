@@ -432,3 +432,22 @@ def test_sun_window_crops_even_a_night_sensor() -> None:
     assert bounds.window_for(
         "sun", extent=extent, latitude=BERLIN, grid=grid, manual=None
     ).columns is not None
+
+
+def test_the_arc_gives_up_near_the_polar_circles() -> None:
+    """From ~62 degrees the grazing moments set the extremes; the formula can't."""
+    assert bounds.sun_arc(64) is None
+    assert bounds.sun_arc(-64) is None
+    assert bounds.sun_arc(62.5) is None
+    # and it still works south of that
+    assert bounds.sun_arc(60) is not None
+
+
+def test_a_southern_sun_window_crops_rows_but_not_columns() -> None:
+    """The mirrored arc wraps over north, so the default grid keeps its width."""
+    grid = _pv_grid()  # 0..360, so the arc 238..122 covers two strips
+    window = bounds.window_for(
+        "sun", extent=None, latitude=-34.0, grid=grid, manual=None
+    )
+    assert window.columns is None
+    assert window.rows is not None

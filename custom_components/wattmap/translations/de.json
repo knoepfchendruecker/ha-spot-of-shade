@@ -156,7 +156,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O).",
-          "crop": "Automatisch folgt den Messwerten und bleibt auf der Sonnenbahn, wenn es zu wenige sind; manuell nutzt die vier Felder darunter.",
+          "crop": "Automatisch folgt den Messwerten und bleibt auf der Sonnenbahn, wenn es zu wenige sind. Sonnenbahn zeigt den astronomischen Tag: den Bogen vom Horizont bis zum Höchststand. Manuell nutzt die vier Felder darunter. Ein Bogen, der über Norden läuft — Südhalbkugel oder anders begrenztes Raster — lässt sich nicht zuschneiden und bleibt ganz.",
           "crop_azimuth_min": "0 oder leer bedeutet den vollen Kreis. Wirkt, wenn Zuschnitt auf manuell steht.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",

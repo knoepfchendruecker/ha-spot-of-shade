@@ -2054,3 +2054,29 @@ async def test_window_without_any_tick_still_shows_the_axis(hass: HomeAssistant)
     view = view_for(grid, window)
     bottom = IMAGE_MARGIN + view.rows * 2
     assert TICK_GREY in pixels[bottom * width : (bottom + 2) * width]
+
+
+async def test_options_step_accepts_the_sun_crop(hass: HomeAssistant) -> None:
+    """`sun` is a first-class value, not just a label in the selector."""
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {
+            CONF_LABELS: "degrees",
+            CONF_CROP: "sun",
+            CONF_CROP_AZIMUTH_MIN: 0,
+            CONF_CROP_AZIMUTH_MAX: 360,
+            CONF_CROP_ELEVATION_MIN: -5,
+            CONF_CROP_ELEVATION_MAX: 90,
+        },
+    )
+    await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    assert runtime.config.crop == "sun"
+    # the harness home is mid-latitude, so the sun window crops the top
+    assert runtime.window.rows is not None
