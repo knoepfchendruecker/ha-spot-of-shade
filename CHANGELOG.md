@@ -2,6 +2,8 @@
 
 ## 0.1.6 (2026-11-23)
 
+- the status sensor reports `window`: which part of the grid the picture shows,
+  in degrees and cells, so a crop can be checked without looking at the image
 - the setup wizard asks how the picture should look (labels and crop mode) before
   the import step. No data exists yet at that point, so the crop shows the sun
   path until the first import arrives; both settings stay changeable in the

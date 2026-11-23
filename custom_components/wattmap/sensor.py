@@ -108,6 +108,7 @@ class WattMapStatusSensor(SensorEntity):
             "analysis": data.stats.analysis,
             "last_import": _as_dict(data.stats.last_import),
             "suggestion": self._runtime.suggestion,
+            "window": self._runtime.window_info,
         }
         if self._runtime.progress:
             attributes["import_progress"] = self._runtime.progress

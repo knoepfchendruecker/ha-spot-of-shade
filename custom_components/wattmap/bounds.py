@@ -352,6 +352,37 @@ def sun_window(*, latitude: float | None, grid: Grid) -> Window:
     return Window(columns=columns, rows=_rows_between(grid, 0, top))
 
 
+def window_details(grid: Grid, window: Window) -> dict[str, object]:
+    """The window in degrees and cells, for the status sensor and the flows."""
+    if window.columns:
+        first, last = window.columns
+        azimuth_min = (grid.azimuth_min + first * grid.bin_size) % 360
+        azimuth_max = (grid.azimuth_min + (last + 1) * grid.bin_size) % 360 or 360
+        columns = last - first + 1
+    else:
+        azimuth_min, azimuth_max, columns = 0, 360, grid.columns
+    if window.rows:
+        first, last = window.rows
+        elevation_min = grid.elevation_min + first * grid.bin_size
+        elevation_max = min(
+            grid.elevation_max, grid.elevation_min + (last + 1) * grid.bin_size
+        )
+        rows = last - first + 1
+    else:
+        elevation_min = grid.elevation_min
+        elevation_max = grid.elevation_max
+        rows = grid.rows
+    return {
+        "azimuth_min": azimuth_min,
+        "azimuth_max": azimuth_max,
+        "elevation_min": elevation_min,
+        "elevation_max": elevation_max,
+        "columns": columns,
+        "rows": rows,
+        "cropped": window.crops,
+    }
+
+
 def window_for(
     mode: str,
     *,

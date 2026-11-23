@@ -451,3 +451,30 @@ def test_a_southern_sun_window_crops_rows_but_not_columns() -> None:
     )
     assert window.columns is None
     assert window.rows is not None
+
+
+def test_window_details_describes_degrees_and_cells() -> None:
+    grid = _pv_grid()  # 0..360, bin 5, 72x19 rows
+    full = bounds.window_details(grid, bounds.Window())
+    assert full["azimuth_min"] == 0 and full["azimuth_max"] == 360
+    assert full["columns"] == grid.columns and full["rows"] == grid.rows
+    assert full["cropped"] is False
+
+    window = bounds.manual_window(
+        azimuth_min=120, azimuth_max=200, elevation_min=0, elevation_max=40, grid=grid
+    )
+    details = bounds.window_details(grid, window)
+    assert details["cropped"] is True
+    assert details["columns"] < grid.columns
+    assert details["rows"] < grid.rows
+    assert details["azimuth_min"] == 115  # one cell of slack each side
+    assert details["elevation_max"] >= 40
+
+
+def test_window_details_of_a_window_that_ends_at_the_circle() -> None:
+    grid = _pv_grid()
+    window = bounds.manual_window(
+        azimuth_min=300, azimuth_max=360, elevation_min=0, elevation_max=40, grid=grid
+    )
+    details = bounds.window_details(grid, window)
+    assert details["azimuth_max"] == 360  # not 0, which the modulo would give

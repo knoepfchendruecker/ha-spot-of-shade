@@ -147,23 +147,13 @@ def recommended_scale(columns: int, rows: int) -> int:
 
 def _window_degrees(grid: Grid, window: Any) -> tuple[int, int, int, int]:
     """The window in degrees, for prefilling the manual fields."""
-    columns = getattr(window, "columns", None)
-    rows = getattr(window, "rows", None)
-    if columns:
-        azimuth_min = (grid.azimuth_min + columns[0] * grid.bin_size) % 360
-        azimuth_max = (
-            grid.azimuth_min + (columns[1] + 1) * grid.bin_size
-        ) % 360 or 360
-    else:
-        azimuth_min, azimuth_max = 0, 360
-    if rows:
-        elevation_min = grid.elevation_min + rows[0] * grid.bin_size
-        elevation_max = min(
-            grid.elevation_max, grid.elevation_min + (rows[1] + 1) * grid.bin_size
-        )
-    else:
-        elevation_min, elevation_max = grid.elevation_min, grid.elevation_max
-    return azimuth_min, azimuth_max, elevation_min, elevation_max
+    details = bounds.window_details(grid, window)
+    return (
+        int(details["azimuth_min"]),
+        int(details["azimuth_max"]),
+        int(details["elevation_min"]),
+        int(details["elevation_max"]),
+    )
 
 
 def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int, int]:

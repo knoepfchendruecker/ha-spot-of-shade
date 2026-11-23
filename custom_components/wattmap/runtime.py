@@ -73,6 +73,8 @@ class WattMapRuntime:
         self.suggestion: dict[str, object] | None = None
         #: the part of the grid the image shows, refreshed with the suggestion
         self.window: bounds.Window = bounds.Window()
+        #: the same window in degrees and cells, for the status sensor
+        self.window_info: dict[str, object] | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -274,6 +276,7 @@ class WattMapRuntime:
                 "elevation_max": self.config.crop_elevation_max,
             },
         )
+        self.window_info = bounds.window_details(self.data.grid, self.window)
 
     # -- imports --------------------------------------------------------------
     @property

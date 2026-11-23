@@ -2116,3 +2116,27 @@ async def test_resolution_size_drops_the_label_line_when_it_is_off(
     )
     assert result["step_id"] == "resolution"
     assert result["description_placeholders"]["size"] == "366×102"
+
+
+async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None:
+    """The crop must be checkable from the outside, not only by looking at the PNG."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    await hass.async_block_till_done()
+
+    status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
+    assert status is not None
+    window = status.attributes["window"]
+    assert window["cropped"] is False  # no data yet, nothing to crop
+    assert window["columns"] == runtime.data.grid.columns
+    assert window["rows"] == runtime.data.grid.rows
+
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+    runtime.async_notify()  # the attributes are written on notify, not on refresh
+    await hass.async_block_till_done()
+
+    window = hass.states.get(_entity_id(hass, "sensor", "testentry_status")).attributes["window"]
+    assert window["cropped"] is True
+    assert window["columns"] < runtime.data.grid.columns
+    assert window["azimuth_min"] > 0
