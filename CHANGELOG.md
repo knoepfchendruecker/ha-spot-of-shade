@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-11-23)
 
 - a sensor that keeps reporting the same value is no longer counted as silent:
   liveness follows the sensor's reports instead of its value changes, so a

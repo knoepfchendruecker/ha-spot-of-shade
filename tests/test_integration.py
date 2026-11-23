@@ -22,6 +22,7 @@ from datetime import timedelta  # noqa: E402
 from homeassistant.config_entries import ConfigEntryState  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
+from homeassistant.loader import async_get_integration  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 from pytest_homeassistant_custom_component.common import (  # noqa: E402
@@ -111,7 +112,9 @@ async def test_setup_creates_entities(hass: HomeAssistant) -> None:
     assert status.state == "empty"
     assert status.attributes["cells"] == 34_560
     assert status.attributes["heartbeat"] == 60
-    assert status.attributes["version"] == "0.1.0"
+    integration = await async_get_integration(hass, DOMAIN)
+    # the status mirrors the manifest, so a version bump must not break this test
+    assert status.attributes["version"] == integration.version
 
 
 async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
