@@ -642,9 +642,9 @@ class WattMapOptionsFlow(OptionsFlow):
                 errors["base"] = err.translation_key
             else:
                 return self.async_abort(reason="import_started")
-        last = self._runtime.data.stats.get("last_import") or {}
+        last = self._runtime.data.stats.last_import
         placeholders = _retention_placeholders(self.hass)
-        placeholders["last"] = str(last.get("finished") or "-")
+        placeholders["last"] = (last.finished if last and last.finished else "-")
         return self.async_show_form(
             step_id="import_history",
             data_schema=vol.Schema(

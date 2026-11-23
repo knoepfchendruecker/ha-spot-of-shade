@@ -42,6 +42,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_SCALE,
     DOMAIN,
 )
+from custom_components.wattmap.stats import ImportRecord  # noqa: E402
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
 
@@ -553,14 +554,25 @@ async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -
 
     old = dt_util.utcnow() - timedelta(days=400)
     runtime.add_measurement(180, 30, 300, at=old)
-    assert runtime.data.stats["last_sample"]["at"] == dt_util.as_utc(old).isoformat()
+    assert runtime.data.stats.last_sample.at == dt_util.as_utc(old)
+    assert runtime.data.stats.last_sample.to_dict()["at"] == (
+        dt_util.as_utc(old).isoformat()
+    )
 
     # a CSV import carries no timestamp and must not fake a fresh measurement
     runtime.add_measurement(181, 31, 310)
-    assert runtime.data.stats["last_sample"]["at"] == dt_util.as_utc(old).isoformat()
+    assert runtime.data.stats.last_sample.at == dt_util.as_utc(old)
 
     runtime.add_measurement(182, 32, 320, at=dt_util.utcnow())
     assert runtime.data.last_sample_at > old
+
+    # the same stamp twice: the value that arrived last is what the sensor shows
+    # (>= on purpose, unchanged since the first release), the cell keeps its max
+    stamp = runtime.data.last_sample_at + timedelta(seconds=1)
+    runtime.add_measurement(183, 33, 330, at=stamp)
+    runtime.add_measurement(183, 33, 340, at=stamp)
+    assert runtime.data.stats.last_sample.watt == 340
+    assert runtime.data.heatmap.reference == 340
 
 
 async def test_backfill_fills_only_the_hours_without_raw_data(
@@ -1143,13 +1155,13 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-    runtime.data.record_import({"kind": "csv", "csv_rows": 10})
+    runtime.data.record_import(ImportRecord(kind="csv", duration=1.0, finished="", csv_rows=10))
 
     assert runtime.reset() is True
     assert runtime.data.heatmap.filled_cells == 0
-    assert runtime.data.stats["samples"] == 0
-    assert runtime.data.stats["last_sample"] is None
-    assert runtime.data.stats["last_import"] is None
+    assert runtime.data.stats.samples == 0
+    assert runtime.data.stats.last_sample is None
+    assert runtime.data.stats.last_import is None
 
 
 async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeypatch) -> None:

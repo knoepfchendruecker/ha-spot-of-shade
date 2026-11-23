@@ -21,7 +21,7 @@ async def async_get_config_entry_diagnostics(
         "integration_version": runtime.version,
         "config": runtime.config.as_dict(),
         "grid": data.heatmap.summary(),
-        "stats": data.stats,
+        "stats": data.stats.to_dict(),
         "progress": runtime.progress,
         "import_running": runtime.import_running,
         "data_version": data.version,

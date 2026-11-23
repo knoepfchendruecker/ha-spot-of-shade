@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- internal: the counters next to the heatmap are typed (`Stats`, `SampleRecord`,
+  `ImportRecord`); the stored file keeps the same shape. A damaged counter now
+  degrades to its default instead of being able to block the heatmap.
+
 ## 0.1.1 (2026-11-23)
 
 - a sensor that keeps reporting the same value is no longer counted as silent:

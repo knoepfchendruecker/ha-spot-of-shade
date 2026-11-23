@@ -615,3 +615,212 @@ async def test_notification_failure_logs_once(
     ]
     assert len(lines) == 1
     assert lines[0].levelname == "WARNING"
+
+
+async def test_stats_serialize_to_the_stored_shape() -> None:
+    """to_dict() must reproduce the dict the store and the sensor published."""
+    from datetime import UTC, datetime
+
+    from custom_components.wattmap.stats import ImportRecord, SampleRecord, Stats
+
+    at = datetime(2026, 6, 21, 10, 30, tzinfo=UTC)
+    stats = Stats(
+        samples=7,
+        last_sample=SampleRecord(at=at, azimuth=180.0, elevation=31.5, watt=420),
+        last_import=ImportRecord(
+            kind="history",
+            start="2026-06-01T00:00:00+00:00",
+            end="2026-06-02T00:00:00+00:00",
+            raw_samples=10,
+            lts_samples=5,
+            lts_hours=2,
+            spread_cells=8,
+            outside=3,
+            limit=1,
+            chunks=4,
+            include_lts=True,
+            spread_hours=True,
+            duration=1.4,
+            finished="2026-06-21T10:31:00+00:00",
+        ),
+        analysis={"sample_count": 3},
+    )
+
+    assert stats.to_dict() == {
+        "samples": 7,
+        "last_sample": {
+            "at": "2026-06-21T10:30:00+00:00",
+            "azimuth": 180.0,
+            "elevation": 31.5,
+            "watt": 420,
+        },
+        "last_import": {
+            "kind": "history",
+            "start": "2026-06-01T00:00:00+00:00",
+            "end": "2026-06-02T00:00:00+00:00",
+            "raw_samples": 10,
+            "lts_samples": 5,
+            "lts_hours": 2,
+            "spread_cells": 8,
+            "outside": 3,
+            "limit": 1,
+            "chunks": 4,
+            "include_lts": True,
+            "spread_hours": True,
+            "duration": 1.4,
+            "finished": "2026-06-21T10:31:00+00:00",
+        },
+        "analysis": {"sample_count": 3},
+    }
+
+    # a CSV record carries no history keys, exactly like the dict it replaced
+    csv_record = ImportRecord(
+        kind="csv",
+        file="bkw.csv",
+        csv_rows=12,
+        raw_samples=10,
+        outside=2,
+        duration=0.3,
+        finished="2026-06-21T10:32:00+00:00",
+    )
+    assert csv_record.to_dict() == {
+        "kind": "csv",
+        "file": "bkw.csv",
+        "csv_rows": 12,
+        "raw_samples": 10,
+        "outside": 2,
+        "limit": 0,
+        "duration": 0.3,
+        "finished": "2026-06-21T10:32:00+00:00",
+    }
+
+
+async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
+    """A counter from another version must never keep the heatmap from loading."""
+    from datetime import UTC, datetime
+
+    from custom_components.wattmap.stats import (
+        ImportRecord,
+        SampleRecord,
+        Stats,
+    )
+
+    original = Stats(
+        samples=9,
+        last_sample=SampleRecord(
+            at=datetime(2026, 6, 21, 10, 30, tzinfo=UTC),
+            azimuth=180.0,
+            elevation=31.5,
+            watt=420,
+        ),
+        last_import=ImportRecord(
+            kind="csv", file="a.csv", csv_rows=3, duration=0.1, finished=""
+        ),
+        analysis={"recommendation": 3},
+    )
+    assert Stats.from_dict(original.to_dict()) == original
+
+    assert Stats.from_dict(None) == Stats()
+    assert Stats.from_dict({}) == Stats()
+    assert Stats.from_dict("kaputt") == Stats()
+    # unknown keys are ignored, unusable values fall back to the defaults
+    assert Stats.from_dict(
+        {
+            "samples": "viele",
+            "last_sample": {"azimuth": 1.0},
+            "last_import": {"kind": ""},
+            "analysis": ["kein", "dict"],
+            "zukunft": {"x": 1},
+        }
+    ) == Stats()
+    # parse_datetime raises for a well-formed but impossible date (day 30 in
+    # February) - that must not escape from_dict
+    assert Stats.from_dict(
+        {"last_sample": {"at": "2026-02-30T10:00:00+00:00", "watt": 5}}
+    ).last_sample is None
+    # "inf"/"nan" are parseable floats and must not reach the attributes or JSON
+    broken_numbers = Stats.from_dict(
+        {
+            "last_sample": {
+                "at": "2026-06-21T10:30:00+00:00",
+                "azimuth": "inf",
+                "elevation": "nan",
+                "watt": "nan",
+            },
+            "last_import": {"kind": "csv", "duration": "inf"},
+        }
+    )
+    assert broken_numbers.last_sample is not None
+    assert broken_numbers.last_sample.azimuth == 0.0
+    assert broken_numbers.last_sample.elevation == 0.0
+    assert broken_numbers.last_sample.watt == 0
+    assert broken_numbers.last_import is not None
+    assert broken_numbers.last_import.duration == 0.0
+    # a half-broken sample keeps what is usable instead of throwing it away
+    half = Stats.from_dict(
+        {"samples": 3, "last_sample": {"at": "2026-06-21T10:30:00+00:00", "watt": 5}}
+    )
+    assert half.samples == 3
+    assert half.last_sample is not None
+    assert half.last_sample.watt == 5
+    assert half.last_sample.azimuth == 0.0
+
+
+async def test_store_loads_a_payload_written_by_the_dict_version(
+    hass: HomeAssistant,
+) -> None:
+    """The 0.1.1 file shape (plain stats dict) still loads."""
+    from custom_components.wattmap.stats import SampleRecord, Stats
+
+    entry = await _setup_entry(hass)
+    data = entry.runtime_data.data
+
+    data.stats = Stats.from_dict(
+        {
+            "samples": 201278,
+            "last_sample": {
+                "at": "2026-11-23T07:44:32.517294+00:00",
+                "azimuth": 131.9,
+                "elevation": 6.7,
+                "watt": 0,
+            },
+            "last_import": {
+                "kind": "csv",
+                "file": "bkw.csv",
+                "csv_rows": 157530,
+                "raw_samples": 100639,
+                "outside": 56891,
+                "limit": 0,
+                "duration": 12.1,
+                "finished": "2026-11-23T01:19:50.655723+00:00",
+            },
+            "analysis": None,
+        }
+    )
+    assert data.stats.samples == 201278
+    assert data.stats.last_sample == SampleRecord(
+        at=dt_util.parse_datetime("2026-11-23T07:44:32.517294+00:00"),
+        azimuth=131.9,
+        elevation=6.7,
+        watt=0,
+    )
+    assert data.last_sample_at is not None
+    assert data.stats.last_import is not None
+    assert data.stats.last_import.csv_rows == 157530
+    # and it goes back out unchanged
+    assert data.stats.to_dict()["last_import"]["csv_rows"] == 157530
+
+
+async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
+    """An import that filled no cell still leaves state that reset must drop."""
+    from custom_components.wattmap.stats import ImportRecord
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.data.record_import(
+        ImportRecord(kind="csv", file="leer.csv", csv_rows=0, duration=0.1, finished="")
+    )
+
+    assert runtime.data.heatmap.filled_cells == 0  # nothing was merged
+    assert runtime.reset() is True
+    assert runtime.data.stats.last_import is None

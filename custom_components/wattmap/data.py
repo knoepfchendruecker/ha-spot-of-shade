@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import logging
 from datetime import datetime
 from typing import Any
@@ -14,6 +13,7 @@ from homeassistant.util import dt as dt_util
 from .codec import CODEC_NAME, decode, encode
 from .const import DOMAIN, SAVE_DELAY, STORAGE_VERSION
 from .heatmap import Grid, Heatmap
+from .stats import ImportRecord, SampleRecord, Stats
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,12 +29,7 @@ class WattMapData:
         # token for a counter that changed - the single exception is
         # record_import(), which forces one refresh per finished import
         self.pixel_version = 0
-        self.stats: dict[str, Any] = {
-            "samples": 0,
-            "last_sample": None,
-            "last_import": None,
-            "analysis": None,
-        }
+        self.stats = Stats()
         # serialize_in_event_loop=False: the delayed save builds and compresses
         # its payload in a worker thread (a one-degree grid takes a few
         # milliseconds to encode)
@@ -69,9 +64,9 @@ class WattMapData:
             heatmap = heatmap.remap(grid)
         self.heatmap = heatmap
         self.pixel_version += 1
-        for key, value in (stored.get("stats") or {}).items():
-            if key in self.stats:
-                self.stats[key] = value
+        # tolerant on purpose: a counter from another version must never keep
+        # the heatmap itself from loading
+        self.stats = Stats.from_dict(stored.get("stats"))
         self.version += 1
 
     def _snapshot(self) -> tuple[dict[str, int], list[int], list[int], dict[str, Any]]:
@@ -85,7 +80,7 @@ class WattMapData:
             heatmap.grid.as_dict(),
             list(heatmap.maxima),
             list(heatmap.counts),
-            copy.deepcopy(self.stats),
+            self.stats.to_dict(),
         )
 
     @staticmethod
@@ -142,16 +137,16 @@ class WattMapData:
             return False
         if index is not None and self.heatmap.maxima[index] != previous:
             self.pixel_version += 1
-        self.stats["samples"] = int(self.stats.get("samples") or 0) + 1
+        self.stats.samples += 1
         if at is not None:
             previous = self.last_sample_at
             if previous is None or at >= previous:
-                self.stats["last_sample"] = {
-                    "at": dt_util.as_utc(at).isoformat(),
-                    "azimuth": round(azimuth, 1),
-                    "elevation": round(elevation, 1),
-                    "watt": int(round(watt)),
-                }
+                self.stats.last_sample = SampleRecord(
+                    at=at,
+                    azimuth=round(azimuth, 1),
+                    elevation=round(elevation, 1),
+                    watt=int(round(watt)),
+                )
         self.version += 1
         if schedule_save:
             self.async_schedule_save()
@@ -175,11 +170,11 @@ class WattMapData:
         """
         had_data = self.heatmap.reset()
         had_stats = bool(
-            self.stats.get("samples") or self.stats.get("last_sample")
+            self.stats.samples or self.stats.last_sample or self.stats.last_import
         )
-        self.stats["samples"] = 0
-        self.stats["last_sample"] = None
-        self.stats["last_import"] = None
+        self.stats.samples = 0
+        self.stats.last_sample = None
+        self.stats.last_import = None
         if had_data or had_stats:
             self.version += 1
             self.pixel_version += 1
@@ -187,8 +182,8 @@ class WattMapData:
             return True
         return False
 
-    def record_import(self, result: dict[str, Any]) -> None:
-        self.stats["last_import"] = result
+    def record_import(self, record: ImportRecord) -> None:
+        self.stats.last_import = record
         self.version += 1
         # One visible refresh per import: the image compares pixel_version, and an
         # import that improves no maximum would otherwise leave the browser on its
@@ -197,7 +192,7 @@ class WattMapData:
         self.async_schedule_save()
 
     def record_analysis(self, analysis: dict[str, Any] | None) -> None:
-        self.stats["analysis"] = analysis
+        self.stats.analysis = analysis
         self.async_schedule_save()
 
     @property
@@ -206,8 +201,5 @@ class WattMapData:
 
     @property
     def last_sample_at(self) -> datetime | None:
-        sample = self.stats.get("last_sample") or {}
-        stamp = sample.get("at")
-        if not isinstance(stamp, str):
-            return None
-        return dt_util.parse_datetime(stamp)
+        sample = self.stats.last_sample
+        return None if sample is None else dt_util.as_utc(sample.at)
