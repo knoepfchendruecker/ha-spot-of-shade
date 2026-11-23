@@ -34,6 +34,12 @@ class Sampler:
       delayed or restored value must not be attributed to the current sun.
 
     ``clock`` is injectable so tests do not have to fight the wall clock.
+
+    Liveness follows ``state.last_reported``, not ``last_updated``: a plateau
+    (same value, same attributes) still means the integration is talking, while
+    a dead one stops reporting altogether.  The flip side is deliberate - an
+    entity that re-renders a constant value from another source (template, group)
+    reports on every source update, so a dead upstream stays invisible here.
     """
 
     def __init__(
@@ -58,7 +64,7 @@ class Sampler:
         self._last_reported: datetime | None = None
 
     def seed(self, state: State | None, when: datetime | None) -> None:
-        """Start the staleness clock (setup, or after a reset)."""
+        """Start the staleness clock at entry setup."""
         self.last_seen = None if when is None else dt_util.as_utc(when)
         self._last_reported = None if state is None else state.last_reported
 

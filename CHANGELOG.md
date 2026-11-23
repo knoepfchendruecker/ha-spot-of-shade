@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- a sensor that keeps reporting the same value is no longer counted as silent:
+  liveness follows the sensor's reports instead of its value changes, so a
+  24 h plateau no longer raises a false "sensor silent" repair issue
+- internal cleanups with no behaviour change: one sampler object for the four
+  timestamps, imports get a small `Ingest` value instead of the runtime, the
+  runtime is resolved through the config entry instead of a second registry,
+  and the storage payload is compressed off the event loop
+
 ## 0.1.0 (2026-11-22)
 
 First release.

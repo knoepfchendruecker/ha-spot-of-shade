@@ -89,8 +89,11 @@ class WattMapRuntime:
         )
         state = self.hass.states.get(self.config.power_sensor)
         if state is not None:
-            # a sensor that died during a Home Assistant downtime must not get a
-            # fresh 24 hour grace period just because its state object survived
+            # A sensor that died during a Home Assistant downtime must not get a
+            # fresh 24 hour grace period just because its state object survived.
+            # Therefore the seed uses last_updated, although sampling counts
+            # last_reported as liveness: a restored state gets a fresh
+            # last_reported at startup, which would hide exactly that downtime.
             seen = state.last_updated or dt_util.utcnow()
             self.sampler.seed(
                 state, min(dt_util.as_utc(seen), dt_util.utcnow())

@@ -481,12 +481,27 @@ async def test_sampler_uses_its_own_clock_and_the_state_timestamp(
     # the very same stamp is a duplicate
     assert sampler.sample(first) is False
 
-    # a new value closer than the minimum spacing is skipped
-    hass.states.async_set("sensor.pv", "410", {"unit_of_measurement": "W"})
-    assert sampler.sample(hass.states.get("sensor.pv")) is False
+    # a new value closer than the minimum spacing is skipped. The stamps are set
+    # explicitly: two async_set calls can share one clock tick, and then the
+    # dedupe branch would stop the sample before the spacing branch is reached.
+    hass.states.async_set(
+        "sensor.pv",
+        "410",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_updated.timestamp() + 1,
+    )
+    closer = hass.states.get("sensor.pv")
+    assert closer.last_updated > first.last_updated
+    assert sampler.sample(closer) is False
+    assert closer.last_reported is not None  # it reported, it just was skipped
 
     now[0] += timedelta(seconds=61)
-    hass.states.async_set("sensor.pv", "420", {"unit_of_measurement": "W"})
+    hass.states.async_set(
+        "sensor.pv",
+        "420",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_updated.timestamp() + 2,
+    )
     assert sampler.sample(hass.states.get("sensor.pv")) is True
 
 
@@ -521,7 +536,12 @@ async def test_sampler_counts_a_plateau_as_alive(hass: HomeAssistant) -> None:
 
 
 async def test_store_writes_the_scheduled_snapshot(hass: HomeAssistant) -> None:
-    """The payload is encoded later, so it must not read live arrays."""
+    """The payload is encoded later, so it must not read live arrays.
+
+    Pins the HA ``Store`` internals this relies on: the delayed save keeps the
+    callable in ``_data["data_func"]`` and the flag in ``_serialize_in_event_loop``.
+    A Store refactor that renames them fails here, not on the instance.
+    """
     from custom_components.wattmap.codec import decode
 
     entry = await _setup_entry(hass)
@@ -553,3 +573,45 @@ async def test_sensor_health_is_an_enum(hass: HomeAssistant) -> None:
 
     hass.states.async_remove("sensor.pv")
     assert runtime.sensor_health() is SensorHealth.MISSING
+
+
+async def test_translation_cache_lives_on_the_instance(hass: HomeAssistant) -> None:
+    """No module globals: a second HomeAssistant must not see the first cache."""
+    from custom_components.wattmap import messages
+
+    assert messages._DATA_KEY not in hass.data
+    text = await messages.message(hass, "import_failed", error="x")
+
+    cache, _missing = messages._cache(hass)
+    assert hass.data[messages._DATA_KEY]["cache"] is cache
+    assert cache  # the language file was parsed exactly once, into hass.data
+    assert text  # and the text came out of that cache
+    assert not [name for name in dir(messages) if name.startswith("_CACHE")]
+
+
+async def test_notification_failure_logs_once(
+    hass: HomeAssistant, caplog, monkeypatch
+) -> None:
+    """A broken notification is a warning, and repeating it adds no lines."""
+    import logging
+
+    from custom_components.wattmap import messages
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("no notification for you")
+
+    monkeypatch.setattr(messages, "message", boom)
+    with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.runtime"):
+        await runtime._async_notify_user("import_failed", error="x")
+        await runtime._async_notify_user("import_failed", error="x")
+
+    lines = [
+        record
+        for record in caplog.records
+        if "Could not create the WattMap notification" in record.message
+    ]
+    assert len(lines) == 1
+    assert lines[0].levelname == "WARNING"

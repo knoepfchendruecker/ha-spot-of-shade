@@ -35,8 +35,9 @@ class WattMapData:
             "last_import": None,
             "analysis": None,
         }
-        # serialize_in_event_loop=False: the compressed payload is built in a
-        # worker thread (a one-degree grid takes a few milliseconds to encode)
+        # serialize_in_event_loop=False: the delayed save builds and compresses
+        # its payload in a worker thread (a one-degree grid takes a few
+        # milliseconds to encode)
         self._store: Store[dict[str, Any]] = Store(
             hass,
             STORAGE_VERSION,
@@ -104,7 +105,10 @@ class WattMapData:
         self._store.async_delay_save(lambda: self._encode(snapshot), SAVE_DELAY)
 
     async def async_save(self) -> None:
-        await self._store.async_save(self._encode(self._snapshot()))
+        # the immediate paths (unload, import flush) encode in a worker thread as
+        # well; the snapshot itself is taken here, on the event loop
+        payload = await self.hass.async_add_executor_job(self._encode, self._snapshot())
+        await self._store.async_save(payload)
 
     async def async_remove_store(self) -> None:
         """Delete the storage file of this entry (used when the entry is removed).

@@ -92,14 +92,28 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   bumped the version per sample, and an unchanged picture needs no new token.
 - Imports get an `Ingest` (grid, sun, add-callable, max_power) instead of the
   runtime: the placement logic stays testable with a plain grid and a fake sink.
-- The store encodes its payload in a worker thread (`serialize_in_event_loop` off),
-  so `_snapshot()` copies the arrays on the event loop first.
+- The store encodes its payload in a worker thread (`serialize_in_event_loop` off)
+  for the delayed save, and `async_save()` hands `_encode` to the executor for the
+  immediate paths (unload, import flush). Either way `_snapshot()` copies the
+  arrays on the event loop first; the lambda a delayed save keeps must never
+  reach live state.
 - `data.pixel_version` bumps only when a maximum changes; the image compares
   that, while counters and import records use `data.version`. Otherwise a
   count-only change would rotate the image token.
-- A measurement belongs to `state.last_updated`; `_last_seen` tracks the
+- A measurement belongs to `state.last_updated`; `sampler.last_seen` tracks the
   sensor's health independently of the heatmap, so a reset cannot hide a dead
   sensor and a sensor that never delivered still gets the stale issue.
+- Liveness counts a **report**, not a change: `sample()` advances `last_seen` when
+  `state.last_reported` moved, so a plateau (same value, same attributes) keeps a
+  live sensor alive while a dead integration - which stops reporting - still
+  triggers the stale issue after 24 h. This depends on the 60 s heartbeat, because
+  `async_track_state_change_event` only sees `EVENT_STATE_CHANGED`. Deliberate
+  blind spot: an entity that re-renders a constant from another source (template,
+  group) reports on every source update and can mask a dead upstream. The setup
+  seed on purpose uses `last_updated` instead: a state restored at startup carries
+  a fresh `last_reported`, which would hide a sensor that died during a downtime.
+  Consequence: reloading an entry while the sensor sits on a plateau older than
+  24 h shows the stale issue for one reporting interval and then drops it.
 - Validation happens before any reset (`backfill.validate_import_window`), so a
   refused import never leaves an empty heatmap; `import_history` is admin-only
   because `reset_first` can erase data.
@@ -147,7 +161,11 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 - Statistics fill only the hours without raw data: an `elif` over the whole day
   chunk is wrong because days at the purge boundary are only partly retained.
 - Saving goes through `Store.async_delay_save(..., 60)` plus `async_save()` on
-  unload; `_as_dict` runs on the event loop (the `Store` default).
+  unload. `Store` runs a `data_func` **in a worker thread** when
+  `serialize_in_event_loop=False`, so such a callable must be pure and read only
+  the snapshot taken on the loop - never `self.heatmap` (a sample may land while
+  zlib works). Thus `_snapshot()` copies and `_encode()` is the static payload
+  builder; both saves share it.
 - **No prose inside placeholders.** Flow texts and notifications belong in the
   translations; placeholders carry data only (entity id, number, date, `120×32`,
   `-`, download link). `tests/test_features.py` enforces that with patterns.
@@ -186,7 +204,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 159 tests with HA
+.venv-ha/bin/python -m pytest tests             # 161 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
