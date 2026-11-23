@@ -63,6 +63,14 @@ def _heatmap(*cells: tuple[float, float, int], grid: Grid | None = None) -> Heat
     return heatmap
 
 
+def test_covering_arc_treats_a_nearly_full_circle_as_full() -> None:
+    """An inverter reporting all night leaves only a small gap - no bound worth it."""
+    assert bounds.covering_arc([a for a in range(0, 360, 10) if a != 60]) is None
+    # a real gap survives
+    closed = [a for a in range(0, 360, 10) if 40 < a < 320]  # 50..310
+    assert bounds.covering_arc(closed) == (50, 310)
+
+
 def test_measure_reports_the_used_box() -> None:
     extent = bounds.measure(_heatmap((180, 30, 500), (190, 10, 400)))
     assert extent is not None
@@ -133,6 +141,26 @@ def test_suggest_keeps_the_measured_box_for_a_night_sensor() -> None:
     assert suggestion.kind == "mixed"
     assert suggestion.elevation_min < 0
     assert suggestion.azimuth_min == 180 and suggestion.azimuth_max == 180
+
+
+def test_suggest_widens_only_when_the_bottom_is_clipped() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+    )
+    # one used cell in the bottom row: the current bound sits on the data
+    extent = bounds.measure(_heatmap((180, -5, 500), grid=grid))
+    assert extent is not None and "elevation_min" in extent.clipped
+    suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert suggestion.elevation_min < -5
+
+
+def test_suggest_keeps_the_dusk_band_when_nothing_is_clipped() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+    )
+    extent = bounds.measure(_heatmap((180, 20, 500), grid=grid))
+    suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert suggestion.elevation_min == -5
 
 
 def test_suggest_without_data_uses_the_sun_path() -> None:

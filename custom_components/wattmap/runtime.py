@@ -250,8 +250,13 @@ class WattMapRuntime:
         which is fine on the event loop at that frequency.
         """
         extent = bounds.measure(self.data.heatmap)
+        # the same fallback the observer uses: a freshly created entry carries no
+        # location, and without one the sun path is unknown
+        latitude = self.config.latitude
+        if latitude is None:
+            latitude = self.hass.config.latitude
         self.suggestion = bounds.suggest(
-            latitude=self.config.latitude, extent=extent, grid=self.data.grid
+            latitude=latitude, extent=extent, grid=self.data.grid
         ).as_dict()
 
     # -- imports --------------------------------------------------------------

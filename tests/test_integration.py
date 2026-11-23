@@ -1907,3 +1907,19 @@ async def test_image_labels_change_with_the_mode(hass: HomeAssistant) -> None:
 
     assert degrees != german  # numbers vs letters
     assert german != english  # O vs E for east is the one letter that differs
+
+
+async def test_suggestion_uses_the_home_location_when_the_entry_has_none(
+    hass: HomeAssistant,
+) -> None:
+    """A fresh entry carries no location; the observer falls back, so must we."""
+    data = dict(ENTRY_DATA)
+    data.pop(CONF_LOCATION)
+    entry = await _setup_entry(hass, data)
+
+    suggestion = entry.runtime_data.suggestion
+    assert suggestion is not None
+    assert suggestion["kind"] == "unknown"
+    # the harness home is neither at the equator nor inside a polar circle
+    span = (suggestion["azimuth_max"] - suggestion["azimuth_min"]) % 360
+    assert 100 < span < 360

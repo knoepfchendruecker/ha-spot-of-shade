@@ -26,9 +26,10 @@ AXIAL_TILT: Final = 23.44
 #: degrees of room left around the measured data, so its edge never sits on the
 #: bound (the same rounding that makes a measurement land in a cell twice)
 ARC_PADDING: Final = 3
-#: a gap this small means the data covers the circle: restricting it would save
-#: less than 10 degrees, which is not worth a bound that later cuts data off
-FULL_CIRCLE_GAP: Final = 10
+#: a gap this small means the data covers the circle. An inverter that reports all
+#: night produced a 12 degree gap here, and the result was a nonsense bound "62 to
+#: 50" that is 348 degrees wide but claims to restrict something
+FULL_CIRCLE_GAP: Final = 30
 #: a cell counts as "used" from this share of the brightest cell upwards; below
 #: it the value is noise of a sensor that never really saw the sun
 USED_SHARE: Final = 0.02
@@ -220,10 +221,15 @@ def suggest(
             kind="unknown",
         )
     if extent.is_pv:
+        # only widen downwards when data really sits on the bound: otherwise keep
+        # the configured dusk band instead of nudging it by a degree
+        elevation_min = grid.elevation_min
+        if "elevation_min" in extent.clipped:
+            elevation_min = min(elevation_min, extent.elevation_min)
         return Suggestion(
             azimuth_min=arc.azimuth_min if arc else 0,
             azimuth_max=arc.azimuth_max if arc else 360,
-            elevation_min=min(grid.elevation_min, extent.elevation_min),
+            elevation_min=elevation_min,
             elevation_max=top,
             kind="pv",
             clipped=extent.clipped,
