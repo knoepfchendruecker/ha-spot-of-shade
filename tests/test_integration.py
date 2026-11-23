@@ -52,7 +52,13 @@ ENTRY_DATA = {
     CONF_ELEVATION_MIN: -5,
     CONF_BIN_SIZE: 1,
     CONF_SCALE: 1,
+    CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32},
 }
+
+# a frozen midday keeps every test that needs a real measurement independent of
+# the wall clock (the harness location is San Diego, where the sun is down most
+# of the day in UTC terms)
+NOON = "2026-06-21 12:00:00+00:00"
 
 
 @pytest.fixture(autouse=True)
@@ -108,6 +114,7 @@ async def test_setup_creates_entities(hass: HomeAssistant) -> None:
 
 
 async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
@@ -119,6 +126,9 @@ async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
     freezer.tick(timedelta(seconds=61))
     hass.states.async_set("sensor.pv", "260", _power(260))
     await hass.async_block_till_done()
+    print("DEBUG stamp", runtime._last_stamp, "state", hass.states.get("sensor.pv").state,
+          "sun", runtime.sun.at(dt_util.utcnow()), "count", runtime.data.heatmap.sample_count,
+          "grid", runtime.data.heatmap.grid.elevation_min, runtime.data.heatmap.grid.elevation_max)
     # a minute of sun travel may reach the neighbouring cell, but the maximum
     # of the first cell must survive
     assert runtime.data.heatmap.reference == 420
@@ -131,6 +141,7 @@ async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
 async def test_sampling_skips_values_faster_than_the_geometry(
     hass: HomeAssistant, freezer
 ) -> None:
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
@@ -152,7 +163,10 @@ async def test_status_reports_a_missing_sensor(hass: HomeAssistant) -> None:
     assert hass.states.get(sensor_id).state == "sensor_missing"
 
 
-async def test_max_power_discards_outliers(hass: HomeAssistant) -> None:
+async def test_max_power_discards_outliers(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
     data[CONF_MAX_POWER] = 300
     entry = await _setup_entry(hass, data)
@@ -162,12 +176,16 @@ async def test_max_power_discards_outliers(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 0
 
+    freezer.tick(timedelta(seconds=61))
     hass.states.async_set("sensor.pv", "250", _power(250))
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
 
-async def test_kilowatt_sensor_is_converted(hass: HomeAssistant) -> None:
+async def test_kilowatt_sensor_is_converted(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_set("sensor.pv", "1.2", {"unit_of_measurement": "kW"})
@@ -299,7 +317,8 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     assert len(lines) == 3
 
 
-async def test_reset_clears_data(hass: HomeAssistant) -> None:
+async def test_reset_clears_data(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_set("sensor.pv", "500", _power(500))
@@ -311,7 +330,10 @@ async def test_reset_clears_data(hass: HomeAssistant) -> None:
     assert runtime.data.heatmap.reference == -1
 
 
-async def test_regrid_on_configuration_change(hass: HomeAssistant) -> None:
+async def test_regrid_on_configuration_change(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_set("sensor.pv", "700", _power(700))
@@ -396,7 +418,8 @@ async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
     assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
 
 
-async def test_options_reset_and_export(hass: HomeAssistant) -> None:
+async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_set("sensor.pv", "650", _power(650))
@@ -717,6 +740,7 @@ async def test_stale_state_is_not_refreshed_to_now(
 ) -> None:
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+    freezer.move_to(NOON)
     # a sensor whose last value is three hours old when the entry is set up
     hass.states.async_set("sensor.pv", "300", _power(300))
     recorded_at = dt_util.utcnow()
@@ -1415,9 +1439,12 @@ async def test_failed_start_discards_the_upload_copy(
     assert not copy.exists()
 
 
-async def test_status_reports_an_unavailable_sensor(hass: HomeAssistant) -> None:
+async def test_status_reports_an_unavailable_sensor(
+    hass: HomeAssistant, freezer
+) -> None:
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+    freezer.move_to(NOON)
     await _setup_entry(hass)
     sensor_id = _entity_id(hass, "sensor", "testentry_status")
     hass.states.async_set("sensor.pv", "1", {"unit_of_measurement": "W"})
@@ -1530,7 +1557,20 @@ async def test_import_republishes_the_image_without_new_maxima(
     assert hass.states.get(image_id).attributes["entity_picture"] != before
 
 
-async def test_csv_import_can_reset_first(hass: HomeAssistant) -> None:
+async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> None:
+    # a slow read lets the task suspend, so reset() would see its own task -
+    # exactly the ordering that broke on the real instance
+    import time as time_module
+
+    from custom_components.wattmap import backfill
+
+    original_read = backfill._read_text
+
+    def slow_read(path):
+        time_module.sleep(0.05)
+        return original_read(path)
+
+    monkeypatch.setattr(backfill, "_read_text", slow_read)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
@@ -1542,10 +1582,14 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant) -> None:
     source.write_text("180,30,400\n", encoding="utf-8")
 
     runtime.start_import_csv(source, reset_first=True)
-    for _ in range(50):
-        await hass.async_block_till_done()
+    # the read runs in an executor thread, which block_till_done does not wait for
+    import asyncio
+
+    for _ in range(200):
+        await asyncio.sleep(0.01)
         if not runtime.import_running:
             break
+    await hass.async_block_till_done()
 
     assert runtime.data.heatmap.reference == 400  # the old 900 W value is gone
     assert runtime.data.heatmap.filled_cells == 1

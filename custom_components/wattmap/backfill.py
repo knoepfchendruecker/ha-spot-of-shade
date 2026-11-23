@@ -467,7 +467,10 @@ async def async_import_csv(
     if first is None:
         raise BackfillError("empty_file", path=str(path))
     if reset_first:
-        runtime.reset()
+        # the guarded runtime.reset() would refuse: the import that does the reset
+        # is the task calling it. Use the data layer and notify the entities.
+        if runtime.data.reset():
+            runtime.async_notify()
 
     tracker = _Progress(progress, 0, "csv")
     tracker.update(force=True)
