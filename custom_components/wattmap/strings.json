@@ -80,7 +80,7 @@
       },
       "image": {
         "title": "Picture",
-        "description": "How the heatmap will look. The labels take effect immediately; the crop follows the imported measurements once they arrive - until then the frame covers only the area the sun can reach. Both can be changed later under Options - Picture.",
+        "description": "How the heatmap will look. The labels take effect immediately. Sun shows the astronomical day from the start; auto and off keep the whole grid until measurements arrive, then auto follows them. Both can be changed later under Options - Picture.",
         "data": {
           "labels": "Azimuth ticks",
           "crop": "Crop"

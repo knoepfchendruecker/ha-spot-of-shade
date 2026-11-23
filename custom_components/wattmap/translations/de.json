@@ -80,7 +80,7 @@
       },
       "image": {
         "title": "Bild",
-        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort; der Zuschnitt folgt den importierten Messwerten, sobald sie da sind - bis dahin umfasst der Ausschnitt nur den Bereich, den die Sonne erreichen kann. Beides lässt sich später unter Optionen - Bild ändern.",
+        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort. Sonnenbahn zeigt von Anfang an den astronomischen Tag; Automatisch und Aus lassen das volle Raster stehen, bis Messwerte da sind - danach folgt Automatisch den Messwerten. Beides lässt sich später unter Optionen - Bild ändern.",
         "data": {
           "labels": "Azimut-Beschriftung",
           "crop": "Zuschnitt"
@@ -338,7 +338,7 @@
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Mit den Standard-3 % ist das der Produktionsbeginn (Streulicht inklusive); für eine Kurve entlang der Direktsonne die Schwelle auf etwa 15 % heben. Wird atomar an den angegebenen Pfad geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
+      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Mit den voreingestellten 3 % ist das der Produktionsbeginn (Streulicht inklusive); für eine Kurve entlang der Direktsonne die Schwelle auf etwa 15 % heben. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
           "name": "Dienst"
@@ -350,7 +350,7 @@
           "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
         },
         "share": {
-          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. 3 % ist der Produktionsbeginn inklusive Streulicht; etwa 15 % folgen der Direktsonne, und das meint ein Horizont - bei flacher Sonne erreicht selbst ein unverschattetes Paneel kaum mehr."
+          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. 3 % ist der Produktionsbeginn inklusive Streulicht; etwa 15 % folgen der Direktsonne, und das meint ein Horizont - bei flacher Sonne erreicht selbst ein unverschattetes Paneel kaum deutlich mehr."
         }
       }
     }

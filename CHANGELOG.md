@@ -13,8 +13,8 @@
   horizon - and recommends `share: 15` for a curve that follows direct sunlight
   instead of the diffuse floor. Both are consequences of the first real run, which
   sat 10-20 degrees below a panorama of the same site
-- the picture step no longer claims the heatmap "shows the sun path": the crop
-  limits the frame to the area the sun can reach
+- the picture step no longer claims the heatmap "shows the sun path": it now says
+  which mode keeps the whole grid and which shows only the astronomical day
 
 ## 0.1.8 (2026-11-23)
 
