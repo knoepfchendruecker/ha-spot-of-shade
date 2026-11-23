@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 from datetime import datetime
 from typing import Any
@@ -34,8 +35,14 @@ class WattMapData:
             "last_import": None,
             "analysis": None,
         }
+        # serialize_in_event_loop=False: the delayed save builds and compresses
+        # its payload in a worker thread (a one-degree grid takes a few
+        # milliseconds to encode)
         self._store: Store[dict[str, Any]] = Store(
-            hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}"
+            hass,
+            STORAGE_VERSION,
+            f"{DOMAIN}.{entry_id}",
+            serialize_in_event_loop=False,
         )
 
     # -- persistence ----------------------------------------------------------
@@ -67,21 +74,41 @@ class WattMapData:
                 self.stats[key] = value
         self.version += 1
 
-    def _as_dict(self) -> dict[str, Any]:
+    def _snapshot(self) -> tuple[dict[str, int], list[int], list[int], dict[str, Any]]:
+        """Copy what a save needs, on the event loop.
+
+        The payload is encoded in a worker thread (``serialize_in_event_loop`` is
+        off), so the arrays handed over must not change while it runs.
+        """
+        heatmap = self.heatmap
+        return (
+            heatmap.grid.as_dict(),
+            list(heatmap.maxima),
+            list(heatmap.counts),
+            copy.deepcopy(self.stats),
+        )
+
+    @staticmethod
+    def _encode(snapshot: tuple[dict[str, int], list[int], list[int], dict[str, Any]]) -> dict[str, Any]:
+        grid, maxima, counts, stats = snapshot
         return {
             "data": {
                 "codec": CODEC_NAME,
-                "grid": self.heatmap.grid.as_dict(),
-                "payload": encode(self.heatmap.maxima, self.heatmap.counts),
+                "grid": grid,
+                "payload": encode(maxima, counts),
             },
-            "stats": self.stats,
+            "stats": stats,
         }
 
     def async_schedule_save(self) -> None:
-        self._store.async_delay_save(self._as_dict, SAVE_DELAY)
+        snapshot = self._snapshot()
+        self._store.async_delay_save(lambda: self._encode(snapshot), SAVE_DELAY)
 
     async def async_save(self) -> None:
-        await self._store.async_save(self._as_dict())
+        # the immediate paths (unload, import flush) encode in a worker thread as
+        # well; the snapshot itself is taken here, on the event loop
+        payload = await self.hass.async_add_executor_job(self._encode, self._snapshot())
+        await self._store.async_save(payload)
 
     async def async_remove_store(self) -> None:
         """Delete the storage file of this entry (used when the entry is removed).

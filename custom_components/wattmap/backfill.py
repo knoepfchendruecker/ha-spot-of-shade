@@ -20,6 +20,7 @@ import logging
 import math
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -31,6 +32,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import EXPORT_SUBDIR, IMPORT_SUBDIR, RECORDER_DOMAIN
 from .csvimport import encode_rows, parse_rows
+from .heatmap import Grid
 from .values import state_timestamp, state_value, unit_factor, unit_is_supported
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -221,59 +223,68 @@ def _chunks(start: datetime, end: datetime) -> Iterator[tuple[datetime, datetime
 LTS_SPREAD_STEP = timedelta(minutes=2)
 
 
-def classify(runtime: WattMapRuntime, azimuth: float, elevation: float, watt: float) -> str:
-    """Why a measurement is taken or dropped: ok, outside or limit."""
-    if not runtime.grid.contains(azimuth, elevation):
-        return "outside"
-    if runtime.config.max_power and watt > runtime.config.max_power:
-        return "limit"
-    return "ok"
+@dataclass(frozen=True)
+class Ingest:
+    """Everything an import needs to place a measurement, without the runtime.
 
-
-def _merge_hour(
-    runtime: WattMapRuntime,
-    hour_start: datetime,
-    watt: float,
-    *,
-    spread: bool,
-) -> tuple[int, str]:
-    """Merge one hourly statistics value, optionally along the hour's arc.
-
-    An hourly value belongs to one unknown moment of that hour; the sun moves up
-    to 15 degrees in azimuth meanwhile.  Writing it into every cell the sun
-    crosses keeps the ridge continuous instead of leaving a dot every fifth
-    cell, at the price of being an estimate.  Each cell is written once per hour,
-    so the counter stays comparable to a real measurement per cell.
+    Passing the four primitives instead of the runtime keeps this module free of
+    the runtime's other responsibilities and lets a test build an ingest with a
+    plain grid and a fake sink.
     """
-    midpoint = hour_start + timedelta(minutes=30)
-    if not spread:
-        azimuth, elevation = runtime.sun.at(midpoint)
-        verdict = classify(runtime, azimuth, elevation, watt)
-        if verdict != "ok":
-            return 0, verdict
-        runtime.add_measurement(azimuth, elevation, watt, at=midpoint)
-        return 1, "ok"
 
-    seen: set[int] = set()
-    written = 0
-    verdict = "outside"
-    moment = hour_start
-    while moment < hour_start + timedelta(hours=1):
-        azimuth, elevation = runtime.sun.at(moment)
-        cell = runtime.grid.cell(azimuth, elevation)
-        if cell is not None and cell not in seen:
-            seen.add(cell)
-            cell_verdict = classify(runtime, azimuth, elevation, watt)
-            if cell_verdict == "ok":
-                verdict = "ok"
-                if runtime.add_measurement(azimuth, elevation, watt, at=midpoint):
-                    written += 1
-            else:
-                verdict = cell_verdict
-        moment += LTS_SPREAD_STEP
-    if written:
-        verdict = "ok"
-    return written, verdict
+    grid: Grid
+    sun: Callable[[datetime], tuple[float, float]]
+    add: Callable[..., bool]
+    max_power: int = 0
+
+    def classify(self, azimuth: float, elevation: float, watt: float) -> str:
+        """Why a measurement is taken or dropped: ok, outside or limit."""
+        if not self.grid.contains(azimuth, elevation):
+            return "outside"
+        if self.max_power and watt > self.max_power:
+            return "limit"
+        return "ok"
+
+    def merge_hour(
+        self, hour_start: datetime, watt: float, *, spread: bool
+    ) -> tuple[int, str]:
+        """Merge one hourly statistics value, optionally along the hour's arc.
+
+        An hourly value belongs to one unknown moment of that hour; the sun moves
+        up to 15 degrees in azimuth meanwhile.  Writing it into every cell the sun
+        crosses keeps the ridge continuous instead of leaving a dot every fifth
+        cell, at the price of being an estimate.  Each cell is written once per
+        hour, so the counter stays comparable to a real measurement per cell.
+        """
+        midpoint = hour_start + timedelta(minutes=30)
+        if not spread:
+            azimuth, elevation = self.sun(midpoint)
+            verdict = self.classify(azimuth, elevation, watt)
+            if verdict != "ok":
+                return 0, verdict
+            self.add(azimuth, elevation, watt, at=midpoint)
+            return 1, "ok"
+
+        seen: set[int] = set()
+        written = 0
+        verdict = "outside"
+        moment = hour_start
+        while moment < hour_start + timedelta(hours=1):
+            azimuth, elevation = self.sun(moment)
+            cell = self.grid.cell(azimuth, elevation)
+            if cell is not None and cell not in seen:
+                seen.add(cell)
+                cell_verdict = self.classify(azimuth, elevation, watt)
+                if cell_verdict == "ok":
+                    verdict = "ok"
+                    if self.add(azimuth, elevation, watt, at=midpoint):
+                        written += 1
+                else:
+                    verdict = cell_verdict
+            moment += LTS_SPREAD_STEP
+        if written:
+            verdict = "ok"
+        return written, verdict
 
 
 def _hour_bucket(moment: datetime) -> datetime:
@@ -341,6 +352,12 @@ async def async_import_history(
     hass = runtime.hass
     start, end = validate_import_window(hass, start, end)
     sensor = runtime.config.power_sensor
+    ingest = Ingest(
+        grid=runtime.grid,
+        sun=runtime.sun.at,
+        add=runtime.add_measurement,
+        max_power=runtime.config.max_power,
+    )
     if unit is None:
         unit = await async_unit_factor(hass, sensor)
     chunks = list(_chunks(start, end))
@@ -368,8 +385,8 @@ async def async_import_history(
             watt = _state_watts(row, unit)
             if watt is None:
                 continue
-            azimuth, elevation = runtime.sun.at(stamp)
-            verdict = classify(runtime, azimuth, elevation, watt)
+            azimuth, elevation = ingest.sun(stamp)
+            verdict = ingest.classify(azimuth, elevation, watt)
             if verdict == "outside":
                 outside += 1
                 continue
@@ -393,8 +410,8 @@ async def async_import_history(
                 if bucket in hours_with_raw:
                     continue
                 watt = value * unit
-                written, verdict = _merge_hour(
-                    runtime, bucket, watt, spread=spread_hours
+                written, verdict = ingest.merge_hour(
+                    bucket, watt, spread=spread_hours
                 )
                 if written:
                     lts_samples += written
@@ -462,6 +479,12 @@ async def async_import_csv(
     except (OSError, UnicodeDecodeError) as err:
         raise BackfillError("file_unreadable", path=str(path)) from err
 
+    ingest = Ingest(
+        grid=runtime.grid,
+        sun=runtime.sun.at,
+        add=runtime.add_measurement,
+        max_power=runtime.config.max_power,
+    )
     parsed = parse_rows(text)
     first = next(parsed, None)
     if first is None:
@@ -482,7 +505,7 @@ async def async_import_csv(
     began = time.monotonic()
     for azimuth, elevation, watt in itertools.chain([first], parsed):
         rows += 1
-        verdict = classify(runtime, azimuth, elevation, watt)
+        verdict = ingest.classify(azimuth, elevation, watt)
         if verdict == "outside":
             outside += 1
         elif verdict == "limit":

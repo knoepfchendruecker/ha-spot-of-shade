@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Final
 
 DOMAIN: Final = "wattmap"
@@ -88,6 +89,15 @@ ATTR_ENTRY_ID: Final = "entry_id"
 ISSUE_SENSOR_MISSING: Final = "sensor_missing"
 ISSUE_SENSOR_STALE: Final = "sensor_stale"
 STALE_AFTER_HOURS: Final = 24
+
+# --- vocabulary -------------------------------------------------------------
+class SensorHealth(StrEnum):
+    """What the configured power sensor currently is."""
+
+    OK = "ok"
+    MISSING = "missing"
+    UNAVAILABLE = "unavailable"
+
 
 # --- misc -------------------------------------------------------------------
 RECORDER_DOMAIN: Final = "recorder"

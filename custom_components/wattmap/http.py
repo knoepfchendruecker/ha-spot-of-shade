@@ -31,7 +31,12 @@ class WattMapExportView(HomeAssistantView):
     async def get(
         self, request: web.Request, entry_id: str
     ) -> web.StreamResponse:
-        runtime = self._hass.data.get(DOMAIN, {}).get(entry_id)
+        entry = self._hass.config_entries.async_get_entry(entry_id)
+        runtime = (
+            getattr(entry, "runtime_data", None)
+            if entry is not None and entry.domain == DOMAIN
+            else None
+        )
         if runtime is None:
             raise web.HTTPNotFound()
         if not runtime.download_allowed(request.query.get(TOKEN_PARAM)):

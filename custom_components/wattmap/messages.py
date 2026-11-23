@@ -15,12 +15,21 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from .const import DOMAIN
+
 FALLBACK_LANGUAGE = "en"
 TRANSLATION_DIR = Path(__file__).parent / "translations"
 
 _LOGGER = logging.getLogger(__name__)
-_CACHE: dict[str, dict[str, Any]] = {}
-_MISSING: set[str] = set()
+
+# per Home Assistant instance, not per process: two instances in one test run
+# must not share a translation cache
+_DATA_KEY = f"{DOMAIN}_translations"
+
+
+def _cache(hass: HomeAssistant) -> tuple[dict[str, dict[str, Any]], set[str]]:
+    data = hass.data.setdefault(_DATA_KEY, {"cache": {}, "missing": set()})
+    return data["cache"], data["missing"]
 
 
 def _load_file(path: Path) -> dict[str, Any]:
@@ -28,26 +37,27 @@ def _load_file(path: Path) -> dict[str, Any]:
 
 
 async def _read(hass: HomeAssistant, language: str) -> dict[str, Any] | None:
-    if language in _CACHE:
-        return _CACHE[language]
-    if language in _MISSING:
+    cache, missing = _cache(hass)
+    if language in cache:
+        return cache[language]
+    if language in missing:
         # no file for this language: remember it instead of probing every time
         return None
     path = TRANSLATION_DIR / f"{language}.json"
     if not path.exists():
-        _MISSING.add(language)
+        missing.add(language)
         return None
     try:
         data = await hass.async_add_executor_job(_load_file, path)
     except (OSError, ValueError) as err:
         _LOGGER.warning("Cannot read %s: %s", path.name, err)
-        _MISSING.add(language)
+        missing.add(language)
         return None
     if not isinstance(data, dict):
         _LOGGER.warning("%s does not contain a translation object", path.name)
-        _MISSING.add(language)
+        missing.add(language)
         return None
-    _CACHE[language] = data
+    cache[language] = data
     return data
 
 
