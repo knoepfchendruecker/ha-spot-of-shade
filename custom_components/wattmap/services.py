@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
@@ -244,12 +250,15 @@ def async_register_services(hass: HomeAssistant) -> None:
         schema=SERVICE_SCHEMA_ENTRY,
         supports_response=True,
     )
-    hass.services.async_register(
+    # admin-only: the caller names the file it writes, and inside the config
+    # folder that is everything from secrets.yaml to another integration's code
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_EXPORT_HORIZON,
         export_horizon,
         schema=SERVICE_SCHEMA_HORIZON,
-        supports_response=True,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     async_register_admin_service(
         hass, DOMAIN, SERVICE_RESET, reset, schema=SERVICE_SCHEMA_RESET

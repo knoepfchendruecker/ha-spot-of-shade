@@ -20,7 +20,7 @@ pytest.importorskip(
 from datetime import timedelta  # noqa: E402
 
 from homeassistant.config_entries import ConfigEntryState  # noqa: E402
-from homeassistant.core import HomeAssistant  # noqa: E402
+from homeassistant.core import Context, HomeAssistant  # noqa: E402
 from homeassistant.exceptions import ServiceValidationError  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.loader import async_get_integration  # noqa: E402
@@ -2253,4 +2253,26 @@ async def test_export_horizon_refuses_a_directory(hass: HomeAssistant) -> None:
             {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap"},
             blocking=True,
             return_response=True,
+        )
+
+
+async def test_export_horizon_is_admin_only(hass: HomeAssistant) -> None:
+    """It writes a file the caller names, so it gets the same gate as the imports."""
+    from homeassistant.exceptions import Unauthorized
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+    assert user.is_admin is False
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: "testentry", CONF_PATH: "configuration.yaml"},
+            blocking=True,
+            context=Context(user_id=user.id),
         )

@@ -7,7 +7,8 @@
   a horizon file. `path` chooses where it lands (written atomically, so a reader
   never sees half a file), `compare` diffs it against an existing horizon and
   names the reason for each difference, `share` raises the production threshold
-  for sites where leaves matter
+  for sites where leaves matter. The service needs an administrator, because it
+  writes a file whose path the caller names inside the config folder
 
 ## 0.1.6 (2026-11-23)
 

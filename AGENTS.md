@@ -157,7 +157,9 @@ but not the pixel matrix.
   `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,
   `flush` + `fsync`, `os.replace`; a reader never sees half a horizon. The path
-  must stay inside the config folder and must not be a directory.
+  must stay inside the config folder and must not be a directory; the service is
+  **admin-only** for that reason (a non-admin could otherwise replace
+  `configuration.yaml` or an integration's source inside `/config`).
 - The bounds suggestion is a **union**, never an intersection: the annual sun
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the

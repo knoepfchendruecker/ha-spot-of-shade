@@ -64,10 +64,27 @@ def test_estimate_ignores_the_noise_floor() -> None:
 
 
 def test_the_median_filter_drops_a_single_outlier() -> None:
+    """One cloudless gap at low elevation must not pull a bucket down."""
     points = _sun(horizon_elevation=20)
-    points += [(180, 50, 900)]  # a lone cell high up must not lift the bucket
+    points += [(180, 5, 900)]  # a lone producing cell far below the horizon
     estimated = horizon.estimate(_map(points))
-    assert 20 <= estimated.elevation_at(180) <= 21
+    # without the filter this bucket would read 5; the neighbours keep it at 20
+    assert estimated.elevation_at(180) >= 19
+
+
+def test_the_horizon_is_the_cells_lower_bound() -> None:
+    """A producing cell [20, 25) means the sun got above 20, not above 22."""
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=0, elevation_max=90, bin_size=5
+    )
+    heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
+    for elevation in range(20, 60, 5):
+        index = grid.cell(180, elevation)
+        assert index is not None
+        heatmap.maxima[index] = 500
+        heatmap.counts[index] = 1
+    estimated = horizon.estimate(heatmap)
+    assert estimated.elevation_at(180) == 20.0
 
 
 def test_the_file_closes_the_circle() -> None:

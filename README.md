@@ -182,8 +182,8 @@ Exports are written to `/config/wattmap/exports/` as
 
 ## Services
 
-All three data-changing services — `import_history`, `import_csv` and `reset` —
-require an administrator; a non-admin call is refused with `Unauthorized`. Both
+All services that change data or write a file — `import_history`, `import_csv`,
+`reset` and `export_horizon` — require an administrator; a non-admin call is refused with `Unauthorized`. Both
 import services take `reset_first`, and both validate before they reset: a refused
 start never clears anything. A failure *after* a reset (recorder error mid-import,
 cancellation) does leave an empty heatmap — the import is the

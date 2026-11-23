@@ -22,7 +22,7 @@ not a survey:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from .heatmap import NO_VALUE, Heatmap
@@ -83,19 +83,26 @@ def _scan(
     """Per bucket: lowest producing elevation, and lowest elevation measured at all."""
     grid = heatmap.grid
     producing: dict[int, float] = {}
-    measured: dict[int, float] = {}
+    seen: dict[int, float] = {}
     for index, value in enumerate(heatmap.maxima):
         if heatmap.counts[index] <= 0:
             continue  # the sun was never here in the recorded period
-        azimuth, elevation = grid.coordinates(index)
+        azimuth, _centre = grid.coordinates(index)
         bucket = int(azimuth // step) * step
-        if elevation < measured.get(bucket, 999.0):
-            measured[bucket] = elevation
+        # the horizon is where the sun got above: the cell's lower bound, not the
+        # centre `coordinates()` reports (that one is for regridding)
+        elevation = min(
+            grid.elevation_min
+            + (index // grid.columns) * grid.bin_size,
+            grid.elevation_max,
+        )
+        if elevation < seen.get(bucket, 999.0):
+            seen[bucket] = elevation
         if value == NO_VALUE or value < threshold:
             continue
         if elevation < producing.get(bucket, 999.0):
             producing[bucket] = elevation
-    return producing, measured
+    return producing, seen
 
 
 def _smooth(lowest: Mapping[int, float], step: int, window: int) -> dict[int, float]:
@@ -107,9 +114,9 @@ def _smooth(lowest: Mapping[int, float], step: int, window: int) -> dict[int, fl
     smoothed: dict[int, float] = {}
     for azimuth in lowest:
         neighbours = [
-            lowest[azimuth + offset * step]
+            lowest[(azimuth + offset * step) % 360]
             for offset in range(-window, window + 1)
-            if azimuth + offset * step in lowest
+            if (azimuth + offset * step) % 360 in lowest
         ]
         neighbours.sort()
         smoothed[azimuth] = neighbours[len(neighbours) // 2]
@@ -129,12 +136,12 @@ def estimate(
         # nothing measured at all: no horizon can be claimed
         return Horizon()
     threshold = max(1, int(reference * share))
-    producing, measured = _scan(heatmap, threshold, step)
+    producing, seen = _scan(heatmap, threshold, step)
     lowest = _smooth(producing, step, window)
     thin = frozenset(
         azimuth
         for azimuth, elevation in lowest.items()
-        if measured.get(azimuth, 999.0) > elevation - THIN_MARGIN
+        if seen.get(azimuth, 999.0) > elevation - THIN_MARGIN
     )
 
     points: list[Point] = []
@@ -199,7 +206,3 @@ def deviations(
                 }
             )
     return found
-
-
-def buckets_without_data(horizon: Horizon) -> Iterable[int]:
-    return (point.azimuth for point in horizon.points if not point.measured)

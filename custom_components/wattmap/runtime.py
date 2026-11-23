@@ -330,6 +330,8 @@ class WattMapRuntime:
         compare: Path | None = None,
         *,
         destination: Path | None = None,
+        # a fraction (0.03), not percent: the service layer converts, a direct
+        # caller passing 3 would set 300 % and get an empty horizon
         share: float = horizon.THRESHOLD_SHARE,
     ) -> dict[str, Any]:
         """Estimate a horizon from the measurements and write it.
@@ -340,7 +342,12 @@ class WattMapRuntime:
         snapshot = export.copy_heatmap(self.data.heatmap)
         compare_text = None
         if compare is not None:
-            compare_text = await self.hass.async_add_executor_job(_read_text, compare)
+            try:
+                compare_text = await self.hass.async_add_executor_job(
+                    _read_text, compare
+                )
+            except OSError as err:
+                raise BackfillError("file_unreadable") from err
         target = destination or (
             Path(self.hass.config.path(*EXPORT_SUBDIR))
             / f"{slugify(self.config.name)}-horizon.txt"

@@ -58,6 +58,20 @@ async def async_write_csv(
     return await hass.async_add_executor_job(_write)
 
 
+def _sync_directory(directory: Path) -> None:
+    """Make the rename itself durable; some filesystems refuse the fsync."""
+    try:
+        handle = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(handle)
+    except OSError:
+        pass
+    finally:
+        os.close(handle)
+
+
 def copy_heatmap(heatmap: Heatmap) -> Heatmap:
     """A snapshot the worker thread may read while the loop keeps writing."""
     return Heatmap.from_arrays(
@@ -90,6 +104,7 @@ def write_horizon(
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, target)
+        _sync_directory(target.parent)
     finally:
         temporary.unlink(missing_ok=True)
     summary: dict[str, object] = {
@@ -169,10 +184,7 @@ class Exporter:
         rendered in a worker thread (the same reason the image entity snapshots).
         """
         runtime = self._runtime
-        heatmap = runtime.data.heatmap
-        snapshot = Heatmap.from_arrays(
-            heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
-        )
+        snapshot = copy_heatmap(runtime.data.heatmap)
         stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
         # the entry id keeps two entries with the same name from overwriting each
         # other's file; the token itself is scoped by the view resolving the
