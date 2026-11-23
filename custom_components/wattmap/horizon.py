@@ -1,0 +1,208 @@
+"""A horizon estimated from what the panels actually produced.
+
+A horizon file says, per azimuth, how high an obstacle stands: below that
+elevation the sun is shaded.  WattMap has the data to estimate it - but only in
+the form the measurements happen to have, so the result is an *apparent* horizon,
+not a survey:
+
+* an obstacle's angular height does not change with the season, but the data
+  does: a cell keeps its best moment, so shading that only happens sometimes -
+  leaves in summer, a railing over part of the array, one cloudless gap - leaves
+  a producing cell behind.  The estimate therefore leans towards "too little
+  obstacle", and a curve cannot express "leaves from May to October" anyway.
+* the lowest producing cell is where the panels *started* to work, which is the
+  real horizon plus the inverter's cut-in.  At 3 % of the brightest cell that is
+  a couple of degrees.
+* the other direction is possible too: a dark winter can keep the lowest cells
+  under that cut-in, so the estimate reports an obstacle where there was only
+  weather.  ``thin`` marks the buckets where the claim rests on no evidence.
+* nothing here knows about partial shading (a handrail, one row of modules); it
+  reports the lowest elevation that ever produced.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from .heatmap import NO_VALUE, Heatmap
+
+#: azimuth resolution of the result; finer than this the cells are too sparse
+STEP = 5
+#: a cell counts as "producing" from this share of the brightest cell upwards
+THRESHOLD_SHARE = 0.03
+#: a horizon this high means "never unshaded" - above the sun's own maximum
+NEVER = 90.0
+#: how many buckets on each side the median filter looks at
+SMOOTHING = 2
+#: a bucket is "thin" when no measurement exists this far below its horizon:
+#: then the value means "nothing was seen down there", not "something blocks it"
+THIN_MARGIN = 3.0
+
+
+@dataclass(frozen=True, slots=True)
+class Point:
+    """One azimuth of the horizon."""
+
+    azimuth: int
+    elevation: float
+    #: False when no bucket in the neighbourhood produced anything
+    measured: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Horizon:
+    points: list[Point] = field(default_factory=list)
+    #: buckets that carry production
+    measured: int = 0
+    #: buckets where nothing ever produced (always shaded, or the sun never goes)
+    never: int = 0
+    #: buckets whose value rests on no measurement below it - an obstacle or the
+    #: weather, the data cannot say
+    thin: frozenset[int] = frozenset()
+
+    def is_thin(self, azimuth: int) -> bool:
+        return azimuth % 360 in self.thin
+
+    def elevation_at(self, azimuth: int) -> float | None:
+        for point in self.points:
+            if point.azimuth == azimuth:
+                return point.elevation
+        return None
+
+    def as_text(self) -> str:
+        """The file format: ``azimuth<TAB>elevation`` per 5 degrees, 0 to 360."""
+        return "\n".join(
+            f"{point.azimuth}.0\t{point.elevation:.1f}" for point in self.points
+        ) + "\n"
+
+
+def _scan(
+    heatmap: Heatmap, threshold: int, step: int
+) -> tuple[dict[int, float], dict[int, float]]:
+    """Per bucket: lowest producing elevation, and lowest elevation measured at all."""
+    grid = heatmap.grid
+    producing: dict[int, float] = {}
+    seen: dict[int, float] = {}
+    for index, value in enumerate(heatmap.maxima):
+        if heatmap.counts[index] <= 0:
+            continue  # the sun was never here in the recorded period
+        azimuth, _centre = grid.coordinates(index)
+        bucket = int(azimuth // step) * step
+        # the horizon is where the sun got above: the cell's lower bound, not the
+        # centre `coordinates()` reports (that one is for regridding)
+        elevation = min(
+            grid.elevation_min
+            + (index // grid.columns) * grid.bin_size,
+            grid.elevation_max,
+        )
+        if elevation < seen.get(bucket, 999.0):
+            seen[bucket] = elevation
+        if value == NO_VALUE or value < threshold:
+            continue
+        if elevation < producing.get(bucket, 999.0):
+            producing[bucket] = elevation
+    return producing, seen
+
+
+def _smooth(lowest: Mapping[int, float], step: int, window: int) -> dict[int, float]:
+    """Median over the neighbours, so one outlier cell cannot fake an obstacle.
+
+    Only buckets that measured something take part: an unmeasured neighbour must
+    not drag the median towards the "never" value.
+    """
+    smoothed: dict[int, float] = {}
+    for azimuth in lowest:
+        neighbours = [
+            lowest[(azimuth + offset * step) % 360]
+            for offset in range(-window, window + 1)
+            if (azimuth + offset * step) % 360 in lowest
+        ]
+        neighbours.sort()
+        smoothed[azimuth] = neighbours[len(neighbours) // 2]
+    return smoothed
+
+
+def estimate(
+    heatmap: Heatmap,
+    *,
+    step: int = STEP,
+    share: float = THRESHOLD_SHARE,
+    window: int = SMOOTHING,
+) -> Horizon:
+    """Estimate the apparent horizon from the stored maxima."""
+    reference = heatmap.reference
+    if reference <= 0:
+        # nothing measured at all: no horizon can be claimed
+        return Horizon()
+    threshold = max(1, int(reference * share))
+    producing, seen = _scan(heatmap, threshold, step)
+    lowest = _smooth(producing, step, window)
+    thin = frozenset(
+        azimuth
+        for azimuth, elevation in lowest.items()
+        if seen.get(azimuth, 999.0) > elevation - THIN_MARGIN
+    )
+
+    points: list[Point] = []
+    measured = 0
+    never = 0
+    for azimuth in range(0, 360, step):
+        elevation = lowest.get(azimuth)
+        if elevation is None:
+            never += 1
+            points.append(Point(azimuth=azimuth, elevation=NEVER, measured=False))
+        else:
+            measured += 1
+            points.append(Point(azimuth=azimuth, elevation=round(elevation, 1)))
+    # the file closes the circle: 360 is the same azimuth as 0
+    points.append(
+        Point(azimuth=360, elevation=points[0].elevation, measured=points[0].measured)
+    )
+    return Horizon(
+        points=points, measured=measured, never=never, thin=thin
+    )
+
+
+def parse(text: str) -> dict[int, float]:
+    """Read a horizon file: one ``azimuth<tab>elevation`` pair per line."""
+    values: dict[int, float] = {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("#", ";")):
+            continue
+        parts = stripped.replace(",", ".").split()
+        if len(parts) < 2:
+            continue
+        try:
+            azimuth = int(round(float(parts[0]))) % 360
+            elevation = float(parts[1])
+        except ValueError:
+            continue
+        values[azimuth] = elevation
+    return values
+
+
+def deviations(
+    ours: Horizon, theirs: Mapping[int, float], *, tolerance: float = 3.0
+) -> list[dict[str, object]]:
+    """Where our estimate and another horizon disagree by more than tolerance."""
+    found: list[dict[str, object]] = []
+    for point in ours.points:
+        if point.azimuth == 360:
+            continue
+        other = theirs.get(point.azimuth)
+        if other is None:
+            continue
+        if abs(other - point.elevation) > tolerance:
+            found.append(
+                {
+                    "azimuth": point.azimuth,
+                    "measured": point.elevation,
+                    "given": round(other, 1),
+                    # "thin": nothing was measured below our value, so it may be
+                    # weather rather than an obstacle
+                    "reason": "thin" if ours.is_thin(point.azimuth) else "obstacle",
+                }
+            )
+    return found

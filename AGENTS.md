@@ -27,6 +27,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
+| `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered), `parse()`/`deviations()` for comparing a given horizon file |
 | `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
@@ -141,6 +142,24 @@ but not the pixel matrix.
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
   grid stores row 0 at `elevation_min` - every row index in the renderer has to
   be flipped, one test pins it. The flow prints the size *including* the band.
+- The horizon export is an **apparent** horizon, not a survey, and it can be
+  wrong in **both** directions. Too low: a cell keeps its best moment, so shading
+  that only happens sometimes - leaves from May to October, a railing over part of
+  the array - leaves a producing cell behind; and a curve cannot say "leaves" at
+  all, because the grid has no timestamps and one maxima per cell. Too high: the
+  3 % threshold is the inverter's cut-in, and a dark winter can keep the lowest
+  cells under it, so weather becomes an obstacle. `Horizon.thin` marks the buckets
+  whose value rests on no measurement below it (`THIN_MARGIN`); `deviations()`
+  reports that as `reason: "thin"` instead of `"obstacle"`. The `share` service
+  parameter is the lever for the first case: raising it ignores the dim low winter
+  sun and leans towards the leafy season.
+- The horizon file is written **atomically** to a path the caller names (default
+  `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
+  point is a fixed path a forecast reads). Temporary file in the same directory,
+  `flush` + `fsync`, `os.replace`; a reader never sees half a horizon. The path
+  must stay inside the config folder and must not be a directory; the service is
+  **admin-only** for that reason (a non-admin could otherwise replace
+  `configuration.yaml` or an integration's source inside `/config`).
 - The bounds suggestion is a **union**, never an intersection: the annual sun
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the

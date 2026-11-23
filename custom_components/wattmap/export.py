@@ -10,6 +10,7 @@ bearer token.
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -18,6 +19,8 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
+
+from . import horizon
 
 # the file-name helper stays with the import pipeline; the export only borrows it
 from .backfill import slugify
@@ -53,6 +56,69 @@ async def async_write_csv(
         return str(target)
 
     return await hass.async_add_executor_job(_write)
+
+
+def _sync_directory(directory: Path) -> None:
+    """Make the rename itself durable; some filesystems refuse the fsync."""
+    try:
+        handle = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(handle)
+    except OSError:
+        pass
+    finally:
+        os.close(handle)
+
+
+def copy_heatmap(heatmap: Heatmap) -> Heatmap:
+    """A snapshot the worker thread may read while the loop keeps writing."""
+    return Heatmap.from_arrays(
+        heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
+    )
+
+
+def write_horizon(
+    heatmap: Heatmap,
+    target: Path,
+    *,
+    share: float = horizon.THRESHOLD_SHARE,
+    compare_text: str | None = None,
+) -> dict[str, object]:
+    """Estimate the horizon and replace ``target`` with it, atomically.
+
+    A forecast that reads the file while it is being written would otherwise see
+    half a horizon: the text goes to a temporary file in the same directory
+    first, is flushed to disk, and then replaces the target in one step.
+    """
+    estimated = horizon.estimate(heatmap, share=share)
+    if not estimated.points:
+        return {}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target.exists()
+    temporary = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(estimated.as_text())
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+        _sync_directory(target.parent)
+    finally:
+        temporary.unlink(missing_ok=True)
+    summary: dict[str, object] = {
+        "path": str(target),
+        "replaced": replaced,
+        "measured_buckets": estimated.measured,
+        "empty_buckets": estimated.never,
+        "thin_buckets": len(estimated.thin),
+    }
+    if compare_text is not None:
+        summary["deviations"] = horizon.deviations(
+            estimated, horizon.parse(compare_text)
+        )
+    return summary
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,10 +184,7 @@ class Exporter:
         rendered in a worker thread (the same reason the image entity snapshots).
         """
         runtime = self._runtime
-        heatmap = runtime.data.heatmap
-        snapshot = Heatmap.from_arrays(
-            heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
-        )
+        snapshot = copy_heatmap(runtime.data.heatmap)
         stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
         # the entry id keeps two entries with the same name from overwriting each
         # other's file; the token itself is scoped by the view resolving the

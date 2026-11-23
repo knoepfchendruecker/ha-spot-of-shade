@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.7 (2026-11-23)
+
+- `wattmap.export_horizon`: estimate the apparent horizon from the measurements
+  and write it as `azimuth<TAB>elevation` per 5°, ready for a forecast that reads
+  a horizon file. `path` chooses where it lands (written atomically, so a reader
+  never sees half a file), `compare` diffs it against an existing horizon and
+  names the reason for each difference, `share` raises the production threshold
+  for sites where leaves matter. The service needs an administrator, because it
+  writes a file whose path the caller names inside the config folder
+
 ## 0.1.6 (2026-11-23)
 
 - the status sensor reports `window`: which part of the grid the picture shows,

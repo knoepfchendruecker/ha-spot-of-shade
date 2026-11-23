@@ -182,8 +182,8 @@ Exports are written to `/config/wattmap/exports/` as
 
 ## Services
 
-All three data-changing services — `import_history`, `import_csv` and `reset` —
-require an administrator; a non-admin call is refused with `Unauthorized`. Both
+All services that change data or write a file — `import_history`, `import_csv`,
+`reset` and `export_horizon` — require an administrator; a non-admin call is refused with `Unauthorized`. Both
 import services take `reset_first`, and both validate before they reset: a refused
 start never clears anything. A failure *after* a reset (recorder error mid-import,
 cancellation) does leave an empty heatmap — the import is the
@@ -209,12 +209,51 @@ data:
   entry_id: 01JABCDEF...
   response_variable: result
 
+# estimate the apparent horizon from the measurements and write it as
+# "azimuth<TAB>elevation" per 5 degrees. `path` is where a forecast reads it,
+# `compare` an existing horizon to diff against, `share` the production threshold
+action: wattmap.export_horizon
+data:
+  entry_id: 01JABCDEF...
+  path: wattmap/exports/horizon-balkon.txt
+  compare: custom_components/open_meteo_solar_forecast/horizon.txt
+  share: 3
+  response_variable: result
+
 # delete every measurement (needs confirm)
 action: wattmap.reset
 data:
   entry_id: 01JABCDEF...
   confirm: true
 ```
+
+### Horizon export
+
+`export_horizon` turns the stored maxima into a horizon file: for every 5° of
+azimuth it reports the lowest elevation at which the panels produced anything
+(3 % of the brightest cell by default, so the inverter's cut-in is included).
+Azimuths where nothing ever produced get `90.0` - "never unshaded", which is what
+a forecast needs for a direction the sun does not reach.
+
+The file is written **atomically** to the path you name: it appears complete or
+not at all, so a forecast reading it during an export never sees half a curve. The
+default name carries no entry id on purpose - a horizon belongs to a site, and a
+fixed path is what a forecast integration wants.
+
+The result is an **apparent** horizon and can be off in both directions:
+
+- **too low**: a cell keeps its best moment, so shading that only happens
+  sometimes - leaves from May to October, a railing over part of the array - still
+  leaves a producing cell behind. The curve cannot say "leaves" at all: the grid
+  has no timestamps and one maximum per cell.
+- **too high**: a dark winter can keep the lowest cells under the threshold, so
+  weather shows up as an obstacle.
+
+`share` is the lever for the first case - raising it ignores the dim low winter
+sun and leans towards the leafy season. The answer names `thin_buckets`, and with
+`compare` every deviation carries a `reason`: `thin` where nothing was measured
+below our value (so it may be weather), `obstacle` where the sun was seen there
+and produced nothing.
 
 ## Entities
 

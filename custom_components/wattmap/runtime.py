@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -18,9 +19,11 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds
+from . import bounds, export, horizon
+from .backfill import slugify
 from .const import (
     DOMAIN,
+    EXPORT_SUBDIR,
     ISSUE_SENSOR_MISSING,
     ISSUE_SENSOR_STALE,
     SAMPLE_MIN_SPACING,
@@ -36,6 +39,10 @@ from .sampler import Sampler
 from .sunpos import SunPositioner
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
 class WattMapRuntime:
@@ -317,6 +324,46 @@ class WattMapRuntime:
     async def async_export_csv(self) -> tuple[str, str]:
         """Write the CSV and return (path, short-lived download url)."""
         return await self.exporter.async_export_csv()
+
+    async def async_export_horizon(
+        self,
+        compare: Path | None = None,
+        *,
+        destination: Path | None = None,
+        # a fraction (0.03), not percent: the service layer converts, a direct
+        # caller passing 3 would set 300 % and get an empty horizon
+        share: float = horizon.THRESHOLD_SHARE,
+    ) -> dict[str, Any]:
+        """Estimate a horizon from the measurements and write it.
+
+        The default name carries no entry id: the file is meant to sit at a fixed
+        path that a forecast reads, so overwriting it in place is the point.
+        """
+        snapshot = export.copy_heatmap(self.data.heatmap)
+        compare_text = None
+        if compare is not None:
+            try:
+                compare_text = await self.hass.async_add_executor_job(
+                    _read_text, compare
+                )
+            except OSError as err:
+                raise BackfillError("file_unreadable") from err
+        target = destination or (
+            Path(self.hass.config.path(*EXPORT_SUBDIR))
+            / f"{slugify(self.config.name)}-horizon.txt"
+        )
+        summary = await self.hass.async_add_executor_job(
+            functools.partial(
+                export.write_horizon,
+                snapshot,
+                target,
+                share=share,
+                compare_text=compare_text,
+            )
+        )
+        if not summary:
+            raise BackfillError("horizon_empty")
+        return summary
 
     def download_file(self) -> tuple[bytes, str] | None:
         """Read the exported file the outstanding token points at."""

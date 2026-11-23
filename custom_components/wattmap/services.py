@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
@@ -19,14 +25,17 @@ from homeassistant.helpers.service import async_register_admin_service
 from .backfill import parse_start
 from .const import (
     ATTR_ENTRY_ID,
+    CONF_COMPARE,
     CONF_CONFIRM,
     CONF_INCLUDE_LTS,
     CONF_PATH,
     CONF_RESET_FIRST,
+    CONF_SHARE,
     CONF_SPREAD_HOURS,
     CONF_START,
     DOMAIN,
     SERVICE_EXPORT_CSV,
+    SERVICE_EXPORT_HORIZON,
     SERVICE_IMPORT_CSV,
     SERVICE_IMPORT_HISTORY,
     SERVICE_RESET,
@@ -51,12 +60,43 @@ SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
     }
 )
 SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
+SERVICE_SCHEMA_HORIZON = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Optional(CONF_COMPARE): cv.string,
+        vol.Optional(CONF_PATH): cv.string,
+        vol.Optional(CONF_SHARE, default=3.0): vol.All(
+            vol.Coerce(float), vol.Range(min=0.5, max=50)
+        ),
+    }
+)
 SERVICE_SCHEMA_RESET = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Required(CONF_CONFIRM, default=False): cv.boolean,
     }
 )
+
+
+def _config_path(hass: HomeAssistant, value: str | None) -> Path | None:
+    """Resolve a user supplied path, kept inside the config folder."""
+    if not value:
+        return None
+    candidate = Path(hass.config.path(value)).resolve()
+    config_dir = Path(hass.config.config_dir).resolve()
+    if not candidate.is_relative_to(config_dir):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="path_outside_config",
+            translation_placeholders={"path": str(candidate)},
+        )
+    if candidate.is_dir():
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="path_is_directory",
+            translation_placeholders={"path": str(candidate)},
+        )
+    return candidate
 
 
 def _service_error(err: BackfillError) -> ServiceValidationError:
@@ -137,6 +177,21 @@ async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
     return {"path": path, "url": url}
 
 
+async def _export_horizon(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    runtime = _runtime_from_call(hass, call)
+    compare = _config_path(hass, call.data.get(CONF_COMPARE))
+    destination = _config_path(hass, call.data.get(CONF_PATH))
+    share = float(call.data.get(CONF_SHARE, 3.0)) / 100
+    try:
+        return await runtime.async_export_horizon(
+            compare, destination=destination, share=share
+        )
+    except BackfillError as err:
+        raise _service_error(err) from err
+
+
 async def _reset(hass: HomeAssistant, call: ServiceCall) -> None:
     runtime = _runtime_from_call(hass, call)
     if not call.data.get(CONF_CONFIRM):
@@ -166,6 +221,9 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def export_csv(call: ServiceCall) -> ServiceResponse:
         return await _export_csv(hass, call)
 
+    async def export_horizon(call: ServiceCall) -> ServiceResponse:
+        return await _export_horizon(hass, call)
+
     async def reset(call: ServiceCall) -> None:
         await _reset(hass, call)
 
@@ -191,6 +249,16 @@ def async_register_services(hass: HomeAssistant) -> None:
         export_csv,
         schema=SERVICE_SCHEMA_ENTRY,
         supports_response=True,
+    )
+    # admin-only: the caller names the file it writes, and inside the config
+    # folder that is everything from secrets.yaml to another integration's code
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        export_horizon,
+        schema=SERVICE_SCHEMA_HORIZON,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     async_register_admin_service(
         hass, DOMAIN, SERVICE_RESET, reset, schema=SERVICE_SCHEMA_RESET

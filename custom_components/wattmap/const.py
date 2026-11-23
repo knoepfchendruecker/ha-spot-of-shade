@@ -58,6 +58,8 @@ CROP_SUN: Final = "sun"
 DEFAULT_CROP: Final = CROP_AUTO
 DEFAULT_CROP_AZIMUTH_MIN: Final = 0
 DEFAULT_CROP_AZIMUTH_MAX: Final = 360
+CONF_COMPARE: Final = "compare"
+CONF_SHARE: Final = "share"
 CONF_LABELS: Final = "labels"
 LABELS_NONE: Final = "none"
 LABELS_DEGREES: Final = "degrees"
@@ -103,6 +105,7 @@ SERVICE_IMPORT_HISTORY: Final = "import_history"
 SERVICE_IMPORT_CSV: Final = "import_csv"
 SERVICE_EXPORT_CSV: Final = "export_csv"
 SERVICE_RESET: Final = "reset"
+SERVICE_EXPORT_HORIZON: Final = "export_horizon"
 ATTR_ENTRY_ID: Final = "entry_id"
 
 # --- repair issues ----------------------------------------------------------

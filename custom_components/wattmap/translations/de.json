@@ -256,6 +256,12 @@
     },
     "path_outside_config": {
       "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
+    },
+    "horizon_empty": {
+      "message": "Noch keine Messwerte, ein Horizont lässt sich nicht schätzen"
+    },
+    "path_is_directory": {
+      "message": "Der Pfad ist ein Verzeichnis, keine Datei"
     }
   },
   "issues": {
@@ -331,6 +337,24 @@
         "confirm": {
           "name": "Wirklich löschen",
           "description": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      }
+    },
+    "export_horizon": {
+      "name": "Horizont exportieren",
+      "description": "Den scheinbaren Horizont aus den Messwerten schätzen (Azimut und Elevation je 5 Grad, tabgetrennt) und nach /config/wattmap/exports/ schreiben. Optional gegen eine vorhandene Horizontdatei vergleichen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        },
+        "compare": {
+          "name": "Horizontdatei zum Vergleichen, relativ zum Konfigurationsordner"
+        },
+        "path": {
+          "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
+        },
+        "share": {
+          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. Höhere Werte ignorieren die schwache Wintersonne und liegen eher am belaubten Horizont."
         }
       }
     }
