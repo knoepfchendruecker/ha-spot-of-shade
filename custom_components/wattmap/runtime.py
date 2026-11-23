@@ -358,10 +358,10 @@ class WattMapRuntime:
             self.progress = {"phase": "failed", "error": key}
             self.async_notify()
             await self._async_flush_partial()
-            self._async_notify_user(
+            await self._async_notify_user(
                 "import_failed",
                 name=self.config.name,
-                error=messages.exception(
+                error=await messages.exception(
                     self.hass, key, **getattr(err, "placeholders", {})
                 ),
             )
@@ -375,7 +375,7 @@ class WattMapRuntime:
                     await self._async_remove_file(cleanup_path)
                 except Exception:  # noqa: BLE001 - never lose the report
                     _LOGGER.debug("Cleanup failed", exc_info=True)
-            self._async_notify_user(
+            await self._async_notify_user(
                 "import_finished_history"
                 if result.get("kind") == "history"
                 else "import_finished_csv",
@@ -412,16 +412,15 @@ class WattMapRuntime:
         except Exception:  # noqa: BLE001 - a failed save must not mask the import
             _LOGGER.exception("Could not save the WattMap data")
 
-    @callback
-    def _async_notify_user(self, key: str, **placeholders: Any) -> None:
+    async def _async_notify_user(self, key: str, **placeholders: Any) -> None:
         """Show a notification in the language of the instance."""
         from homeassistant.components import persistent_notification  # noqa: PLC0415
 
         try:
             persistent_notification.async_create(
                 self.hass,
-                messages.message(self.hass, key, **placeholders),
-                title=messages.title(self.hass, key),
+                await messages.message(self.hass, key, **placeholders),
+                title=await messages.title(self.hass, key),
                 notification_id=f"{DOMAIN}_{self.entry.entry_id}",
             )
         except Exception:  # noqa: BLE001 - a notification must never fail the import

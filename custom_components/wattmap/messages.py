@@ -2,8 +2,8 @@
 
 Persistent notifications take a finished string, so the integration reads its own
 ``translations/<language>.json`` (the same files the frontend uses) and formats
-the entry.  The files are small and read once per language, so the synchronous
-read stays off the hot path.
+the entry.  Reading a file is I/O and therefore runs in the executor; the parsed
+document is cached per language, which makes every later access free.
 """
 
 from __future__ import annotations
@@ -22,14 +22,18 @@ _LOGGER = logging.getLogger(__name__)
 _CACHE: dict[str, dict[str, Any]] = {}
 
 
-def _read(language: str) -> dict[str, Any] | None:
+def _load_file(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+async def _read(hass: HomeAssistant, language: str) -> dict[str, Any] | None:
     if language in _CACHE:
         return _CACHE[language]
     path = TRANSLATION_DIR / f"{language}.json"
     if not path.exists():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = await hass.async_add_executor_job(_load_file, path)
     except (OSError, ValueError) as err:
         _LOGGER.warning("Cannot read %s: %s", path.name, err)
         return None
@@ -37,7 +41,7 @@ def _read(language: str) -> dict[str, Any] | None:
     return data
 
 
-def _translations(hass: HomeAssistant) -> dict[str, Any]:
+async def _translations(hass: HomeAssistant) -> dict[str, Any]:
     language = getattr(hass.config, "language", FALLBACK_LANGUAGE) or FALLBACK_LANGUAGE
     candidates = [language]
     if "_" in language:
@@ -45,39 +49,40 @@ def _translations(hass: HomeAssistant) -> dict[str, Any]:
     if language != FALLBACK_LANGUAGE:
         candidates.append(FALLBACK_LANGUAGE)
     for candidate in candidates:
-        data = _read(candidate)
+        data = await _read(hass, candidate)
         if data is not None:
             return data
     return {}
 
 
-def message(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
+def _format(text: str, key: str, placeholders: dict[str, Any]) -> str:
+    try:
+        return text.format(**placeholders)
+    except (KeyError, IndexError, ValueError):
+        _LOGGER.warning("Placeholders of %s do not match", key)
+        return text
+
+
+async def message(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
     """Return ``notifications.<key>.message`` in the language of the instance."""
-    entry = _translations(hass).get("notifications", {}).get(key)
+    entry = (await _translations(hass)).get("notifications", {}).get(key)
     text = entry.get("message") if isinstance(entry, dict) else None
     if not isinstance(text, str):
         return ""
-    try:
-        return text.format(**placeholders)
-    except (KeyError, IndexError, ValueError):
-        _LOGGER.warning("Placeholders of notifications.%s do not match", key)
-        return text
+    return _format(text, f"notifications.{key}.message", placeholders)
 
 
-def exception(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
+async def title(hass: HomeAssistant, key: str) -> str:
+    """Return ``notifications.<key>.title``."""
+    entry = (await _translations(hass)).get("notifications", {}).get(key)
+    text = entry.get("title") if isinstance(entry, dict) else None
+    return text if isinstance(text, str) else "WattMap"
+
+
+async def exception(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
     """Return ``exceptions.<key>.message`` in the language of the instance."""
-    entry = _translations(hass).get("exceptions", {}).get(key)
+    entry = (await _translations(hass)).get("exceptions", {}).get(key)
     text = entry.get("message") if isinstance(entry, dict) else None
     if not isinstance(text, str):
         return key
-    try:
-        return text.format(**placeholders)
-    except (KeyError, IndexError, ValueError):
-        return text
-
-
-def title(hass: HomeAssistant, key: str) -> str:
-    """Return ``notifications.<key>.title``."""
-    entry = _translations(hass).get("notifications", {}).get(key)
-    text = entry.get("title") if isinstance(entry, dict) else None
-    return text if isinstance(text, str) else "WattMap"
+    return _format(text, f"exceptions.{key}.message", placeholders)

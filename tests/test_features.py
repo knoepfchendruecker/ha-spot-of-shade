@@ -279,7 +279,7 @@ async def test_notifications_follow_the_instance_language(
     hass: HomeAssistant,
 ) -> None:
     hass.config.language = "de"
-    german = messages.message(
+    german = await messages.message(
         hass,
         "import_finished_csv",
         name="BKW",
@@ -293,7 +293,7 @@ async def test_notifications_follow_the_instance_language(
     assert "1000" in german
 
     hass.config.language = "en"
-    english = messages.message(
+    english = await messages.message(
         hass,
         "import_finished_csv",
         name="BKW",
@@ -304,7 +304,10 @@ async def test_notifications_follow_the_instance_language(
         duration=3,
     )
     assert "lines read" in english
-    assert messages.title(hass, "import_finished_csv") == "WattMap CSV import finished"
+    assert (
+        await messages.title(hass, "import_finished_csv")
+        == "WattMap CSV import finished"
+    )
 
 
 

@@ -8,6 +8,7 @@ Run with the harness installed (see README):
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -1714,3 +1715,20 @@ async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None
             break
 
     assert runtime.data.heatmap.reference == 200
+
+
+async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) -> None:
+    """Reading the translation file must happen in the executor (HA logs it)."""
+    from custom_components.wattmap import messages
+
+    messages._CACHE.clear()
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    with patch.object(
+        hass, "async_add_executor_job", wraps=hass.async_add_executor_job
+    ) as executor:
+        text = await messages.message(runtime.hass, "import_failed", name="X", error="Y")
+
+    assert executor.called  # the file was read off the loop
+    assert text

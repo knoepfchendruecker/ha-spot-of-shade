@@ -151,8 +151,11 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   together with the new placeholders and reports
   "Translation [formatjs Error: MISSING_VALUE]" - reload the page (`Cmd+Shift+R`)
   before believing a translation is broken on disk.
-- Notifications: `messages.message/title` read the integration's own
+- Notifications: `messages.message/title/exception` read the integration's own
   `translations/` file because `persistent_notification` has no `translation_key`.
+  They are coroutines and load the file through the executor: reading it on the
+  event loop trips Home Assistant's blocking-call detector (seen on the live
+  instance). The parsed document is cached per language.
 - The update listener reloads only when `WattMapConfig` really changed —
   bookkeeping writes (clearing the initial-import marker) must not trigger a
   reload, otherwise it kills the running import.
@@ -175,7 +178,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 154 tests with HA
+.venv-ha/bin/python -m pytest tests             # 155 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
