@@ -154,7 +154,12 @@ def estimate(
             points.append(Point(azimuth=azimuth, elevation=NEVER, measured=False))
         else:
             measured += 1
-            points.append(Point(azimuth=azimuth, elevation=round(elevation, 1)))
+            # a panel produces a little below the geometric horizon (diffuse light,
+            # tilt); a negative horizon would say "the obstacle stands below the
+            # sky", which no forecast can use
+            points.append(
+                Point(azimuth=azimuth, elevation=round(max(0.0, elevation), 1))
+            )
     # the file closes the circle: 360 is the same azimuth as 0
     points.append(
         Point(azimuth=360, elevation=points[0].elevation, measured=points[0].measured)
@@ -184,15 +189,30 @@ def parse(text: str) -> dict[int, float]:
 
 
 def deviations(
-    ours: Horizon, theirs: Mapping[int, float], *, tolerance: float = 3.0
+    ours: Horizon,
+    theirs: Mapping[int, float],
+    *,
+    tolerance: float = 3.0,
+    ignore_above: float | None = None,
 ) -> list[dict[str, object]]:
-    """Where our estimate and another horizon disagree by more than tolerance."""
+    """Where our estimate and another horizon disagree by more than tolerance.
+
+    ``ignore_above`` is the sun's own maximum elevation: where both horizons sit
+    above it, neither can shade anything, and the difference between 85 and 90
+    would only be noise about how the "never" is spelled.
+    """
     found: list[dict[str, object]] = []
     for point in ours.points:
         if point.azimuth == 360:
             continue
         other = theirs.get(point.azimuth)
         if other is None:
+            continue
+        if (
+            ignore_above is not None
+            and point.elevation >= ignore_above
+            and other >= ignore_above
+        ):
             continue
         if abs(other - point.elevation) > tolerance:
             found.append(

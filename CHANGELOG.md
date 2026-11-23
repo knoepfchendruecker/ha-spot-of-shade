@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.9 (2026-11-23)
+
+- the horizon export never reports an elevation below 0: a panel produces a little
+  below the geometric horizon, and "-1 degrees" is not an obstacle a forecast can
+  use
+- the comparison ignores directions where both horizons sit above the sun's own
+  maximum: "90" and "85" mean the same thing there, and reporting them as a
+  disagreement only produced noise (the first real run had 70 deviations, 20 of
+  them from that alone)
+- the documentation now says what the curve really is - a production onset, not a
+  horizon - and recommends `share: 15` for a curve that follows direct sunlight
+  instead of the diffuse floor. Both are consequences of the first real run, which
+  sat 10-20 degrees below a panorama of the same site
+- the picture step no longer claims the heatmap "shows the sun path": it now says
+  which mode keeps the whole grid and which shows only the astronomical day
+- a forecast sensor is no longer "mixed": twilight (down to -10°) produces for
+  every array, so only power deeper than that counts as night. With the new full
+  grid this misclassified every forecast that reports a little after sunset
+- the crop no longer depends on that classification: a sensor whose box covers
+  the sun path is cropped to it, a thin PV box gets the sun path, everything else
+  keeps the full azimuth. A short night arc keeps it too - a battery discharging
+  into the evening reports over the north, where the sun path crop would hide it
+- only a sensor that produced above the horizon at least once is a PV sensor: a
+  battery that runs empty before it gets dark no longer passes as a panel
+- the bounds proposal on the full default grid no longer offers -90 degrees: for a
+  PV sensor it follows the data down, but at least to the night level and never
+  below the grid's own bottom. The forecast that triggered all of this is proposed
+  -11 degrees of frame instead of 90
+
 ## 0.1.8 (2026-11-23)
 
 - a new service starts with the full grid (0–360°, −90…90°) and the bounds move to

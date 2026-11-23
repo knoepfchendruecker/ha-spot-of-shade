@@ -85,6 +85,7 @@ def write_horizon(
     *,
     share: float = horizon.THRESHOLD_SHARE,
     compare_text: str | None = None,
+    ignore_above: float | None = None,
 ) -> dict[str, object]:
     """Estimate the horizon and replace ``target`` with it, atomically.
 
@@ -116,7 +117,7 @@ def write_horizon(
     }
     if compare_text is not None:
         summary["deviations"] = horizon.deviations(
-            estimated, horizon.parse(compare_text)
+            estimated, horizon.parse(compare_text), ignore_above=ignore_above
         )
     return summary
 

@@ -80,7 +80,7 @@
       },
       "image": {
         "title": "Bild",
-        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort; der Zuschnitt folgt den importierten Messwerten, sobald sie da sind, und zeigt bis dahin die Sonnenbahn. Beides lässt sich später unter Optionen - Bild ändern.",
+        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort. Sonnenbahn zeigt von Anfang an den astronomischen Tag; Automatisch und Aus lassen das volle Raster stehen, bis Messwerte da sind - danach folgt Automatisch den Messwerten. Beides lässt sich später unter Optionen - Bild ändern.",
         "data": {
           "labels": "Azimut-Beschriftung",
           "crop": "Zuschnitt"
@@ -164,7 +164,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O).",
-          "crop": "Automatisch folgt den Messwerten und bleibt auf der Sonnenbahn, wenn es zu wenige sind. Sonnenbahn zeigt den astronomischen Tag: den Bogen vom Horizont bis zum Höchststand. Manuell nutzt die vier Felder darunter. Ein Bogen, der über Norden läuft — Südhalbkugel oder anders begrenztes Raster — lässt sich nicht zuschneiden und bleibt ganz.",
+          "crop": "Automatisch folgt den Messwerten und nimmt sonst den Sonnenbereich. Sonnenbahn nimmt nur diesen: den astronomischen Tag vom Horizont bis zum Höchststand. Manuell nutzt die vier Felder darunter. Ein Ausschnitt, der über Norden liefe - Südhalbkugel oder anders begrenztes Raster - lässt sich nicht beschneiden und bleibt ganz.",
           "crop_azimuth_min": "0 oder leer bedeutet den vollen Kreis. Wirkt, wenn Zuschnitt auf manuell steht.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
@@ -338,7 +338,7 @@
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Den scheinbaren Horizont aus den Messwerten schätzen (Azimut und Elevation je 5 Grad, tabgetrennt) und nach /config/wattmap/exports/ schreiben. Optional gegen eine vorhandene Horizontdatei vergleichen.",
+      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Mit den voreingestellten 3 % ist das der Produktionsbeginn (Streulicht inklusive); für eine Kurve entlang der Direktsonne die Schwelle auf etwa 15 % heben. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
           "name": "Dienst"
@@ -350,7 +350,7 @@
           "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
         },
         "share": {
-          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. Höhere Werte ignorieren die schwache Wintersonne und liegen eher am belaubten Horizont."
+          "name": "Ab welchem Anteil des hellsten Werts eine Zelle als produzierend gilt. 3 % ist der Produktionsbeginn inklusive Streulicht; etwa 15 % folgen der Direktsonne, und das meint ein Horizont - bei flacher Sonne erreicht selbst ein unverschattetes Paneel kaum deutlich mehr."
         }
       }
     }

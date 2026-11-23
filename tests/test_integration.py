@@ -1776,11 +1776,14 @@ async def test_status_suggestion_follows_the_measurements(
 ) -> None:
     """Once power shows up below the horizon, the suggestion stops being a PV one."""
     freezer.move_to(NOON)
-    entry = await _setup_entry(hass)
+    data = dict(ENTRY_DATA)
+    data[CONF_ELEVATION_MIN] = -90  # a battery grid reaches the night
+    entry = await _setup_entry(hass, data)
     runtime = entry.runtime_data
 
     runtime.add_measurement(180, 20, 500, at=dt_util.utcnow())
-    runtime.add_measurement(181, -3, 400, at=dt_util.utcnow())
+    # -3 degrees is twilight, not night: a battery shows up deeper
+    runtime.add_measurement(181, -30, 400, at=dt_util.utcnow())
     runtime.async_refresh_suggestion()
 
     assert runtime.suggestion is not None
@@ -2255,3 +2258,33 @@ async def test_export_horizon_is_admin_only(hass: HomeAssistant) -> None:
             blocking=True,
             context=Context(user_id=user.id),
         )
+
+
+async def test_horizon_comparison_skips_directions_out_of_the_suns_reach(
+    hass: HomeAssistant,
+) -> None:
+    """The service must pass the sun's maximum down, not just compute it.
+
+    A north-facing gap is "never" in the estimate (90) and 85 in the panorama;
+    both are above the sun at this latitude, so it is not a deviation. The only
+    pair that really differs sits at 180 degrees.
+    """
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    given = hass.config.path("given-horizon.txt")
+    Path(given).write_text("0.0\t85.0\n180.0\t20.0\n", encoding="utf-8")
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id, "compare": "given-horizon.txt"},
+        blocking=True,
+        return_response=True,
+    )
+    azimuths = [row["azimuth"] for row in result["deviations"]]
+    assert 0 not in azimuths  # both above the sun's reach -> not reported
+    assert 180 in azimuths

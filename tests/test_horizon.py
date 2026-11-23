@@ -146,3 +146,43 @@ def test_a_higher_share_moves_the_horizon_up() -> None:
     lenient = horizon.estimate(_map(points), share=0.03)
     strict = horizon.estimate(_map(points), share=0.10)
     assert lenient.elevation_at(180) < strict.elevation_at(180)
+
+
+def test_a_horizon_never_goes_below_the_horizon() -> None:
+    """A panel produces a little below 0 degrees; the file must not say -1."""
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-10, elevation_max=90, bin_size=1
+    )
+    heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
+    for elevation in range(-4, 30, 2):
+        index = grid.cell(180, elevation)
+        assert index is not None
+        heatmap.maxima[index] = 500
+        heatmap.counts[index] = 1
+    estimated = horizon.estimate(heatmap)
+    assert estimated.elevation_at(180) == 0.0
+
+
+def test_two_directions_out_of_the_suns_reach_do_not_disagree() -> None:
+    """90 vs 85 at north means the same thing; it is not a deviation."""
+    # a south-facing balcony: nothing produces in the north
+    points = [
+        (azimuth, elevation, watt)
+        for azimuth, elevation, watt in _sun(horizon_elevation=20)
+        if 90 <= azimuth <= 270
+    ]
+    estimated = horizon.estimate(_map(points))
+    assert estimated.elevation_at(0) == horizon.NEVER
+
+    # the same horizon, except that the north says 85 instead of "never"
+    theirs = {
+        point.azimuth: point.elevation
+        for point in estimated.points
+        if point.azimuth != 360
+    }
+    for azimuth in (0, 5, 10):
+        theirs[azimuth] = 85.0
+    # both are out of the sun's reach there - no deviation worth reporting
+    assert horizon.deviations(estimated, theirs, ignore_above=64.0) == []
+    # without the sun's top the two spellings of "never" would be compared
+    assert horizon.deviations(estimated, theirs) != []

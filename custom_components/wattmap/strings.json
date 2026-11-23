@@ -80,7 +80,7 @@
       },
       "image": {
         "title": "Picture",
-        "description": "How the heatmap will look. The labels take effect immediately; the crop follows the imported measurements once they arrive, and until then shows the sun path. Both can be changed later under Options - Picture.",
+        "description": "How the heatmap will look. The labels take effect immediately. Sun shows the astronomical day from the start; auto and off keep the whole grid until measurements arrive, then auto follows them. Both can be changed later under Options - Picture.",
         "data": {
           "labels": "Azimuth ticks",
           "crop": "Crop"
@@ -164,7 +164,7 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral; compass letters name east in the system language (E or O).",
-          "crop": "Auto follows the measurements and stays on the sun path when there are too few. Sun shows the astronomical day: the sun path from the horizon to its top. Manual uses the four fields below. A path that runs over north - southern latitudes, or a grid bounded elsewhere - cannot be cropped and stays whole.",
+          "crop": "Auto follows the measurements and falls back to the sun's area when there are too few. Sun uses that area alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would run over north - southern latitudes, or a grid bounded elsewhere - cannot be cropped and stays whole.",
           "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the picture shows. The horizon stays visible when it is inside.",
@@ -338,7 +338,7 @@
     },
     "export_horizon": {
       "name": "Export horizon",
-      "description": "Estimate the apparent horizon from the measurements (azimuth and elevation per 5 degrees, tab separated) and write it to /config/wattmap/exports/. Optionally compare it with an existing horizon file.",
+      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. With the default 3 % that is the onset (diffuse light included); raise share towards 15 % for a curve that follows direct sunlight. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
           "name": "Service"
@@ -350,7 +350,7 @@
           "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
         },
         "share": {
-          "name": "A cell counts as producing from this share of the brightest cell. Higher values ignore the dim low sun of winter and lean towards the leafy season."
+          "name": "A cell counts as producing from this share of the brightest cell. 3 % is the onset, diffuse light included; about 15 % follows direct sunlight, which is what a horizon means - at low elevations even an unshaded panel rarely reaches much more."
         }
       }
     }
