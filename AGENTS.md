@@ -114,7 +114,8 @@ but not the pixel matrix.
   (`CROP_MIN_SHARE`) - a December install with three days of data would otherwise
   be cropped to a sliver that hides where the June data will land - and applies to
   **every** sensor. Below that share a PV sensor gets the sun path (it cannot see
-  outside it), a non-PV one keeps the full azimuth: a battery discharging into the
+  outside it; without a latitude - or from 62° on - also the full azimuth), a
+  non-PV one keeps the full azimuth: a battery discharging into the
   evening reports over the north, where the sun never is. Rows always run from
   `min(0, measured floor)` to the sun top, so a nightly sensor keeps the full
   azimuth but still loses the empty sky above the data. The `kind` in the
@@ -185,10 +186,13 @@ but not the pixel matrix.
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the
   summer arc off - so only `elevation_min` follows the data, and only downwards.
-  On a full-sky grid (bottom at or below `NIGHT_LEVEL`) the PV branch follows the
-  data down to the night level instead of proposing the grid's own -90: that frame
-  was 90 degrees of empty sky, which a forecast sensor on the default grid got.
-  A grid configured above the night level keeps its dusk band.
+  On a full-sky grid (bottom at or below `NIGHT_LEVEL`) the PV branch proposes the
+  deeper of the padded data floor and the night level, clamped to the grid bottom -
+  never the grid's own -90, which was 90 degrees of empty sky that a forecast
+  sensor on the default grid really got. Keep the `min(..., NIGHT_LEVEL)`: taking
+  `NIGHT_LEVEL` alone would cut a night cell off the proposal that the store still
+  holds, and the regrid would then drop it. A grid configured above the night level
+  keeps its dusk band.
   `measure()` runs on the event loop, but only at setup, after an import and
   after a reset (it walks the maxima once), never per sample.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` must produce

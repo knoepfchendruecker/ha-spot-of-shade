@@ -206,10 +206,13 @@ def test_suggest_widens_only_when_the_bottom_is_clipped() -> None:
     grid = Grid(
         azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
     )
-    # one used cell in the bottom row: the current bound sits on the data
-    extent = bounds.measure(_heatmap((180, -5, 500), grid=grid))
+    # one used cell in the bottom row: the current bound sits on the data. The
+    # day cell keeps the sensor pv, otherwise it would take the mixed branch and
+    # the assertion would pass without this branch being reached at all.
+    extent = bounds.measure(_heatmap((180, -5, 500), (185, 30, 400), grid=grid))
     assert extent is not None and "elevation_min" in extent.clipped
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert suggestion.kind == "pv"
     assert suggestion.elevation_min < -5
 
 
