@@ -10,6 +10,11 @@ from .const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
+    CONF_CROP,
+    CONF_CROP_AZIMUTH_MAX,
+    CONF_CROP_AZIMUTH_MIN,
+    CONF_CROP_ELEVATION_MAX,
+    CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
     CONF_LABELS,
     CONF_LOCATION,
@@ -17,9 +22,15 @@ from .const import (
     CONF_NAME,
     CONF_POWER_SENSOR,
     CONF_SCALE,
+    CROP_AUTO,
+    CROP_MANUAL,
+    CROP_OFF,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
     DEFAULT_BIN_SIZE,
+    DEFAULT_CROP,
+    DEFAULT_CROP_AZIMUTH_MAX,
+    DEFAULT_CROP_AZIMUTH_MIN,
     DEFAULT_ELEVATION_MIN,
     DEFAULT_LABELS,
     DEFAULT_MAX_POWER,
@@ -46,6 +57,11 @@ class WattMapConfig:
     grid: Grid
     scale: int
     labels: str
+    crop: str
+    crop_azimuth_min: int
+    crop_azimuth_max: int
+    crop_elevation_min: int
+    crop_elevation_max: int
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WattMapConfig:
@@ -61,6 +77,9 @@ class WattMapConfig:
             bin_size=int(data.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE)),
             elevation_max=ELEVATION_TOP,
         )
+        crop = str(data.get(CONF_CROP, DEFAULT_CROP))
+        if crop not in (CROP_AUTO, CROP_OFF, CROP_MANUAL):
+            crop = DEFAULT_CROP
         labels = str(data.get(CONF_LABELS, DEFAULT_LABELS))
         if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
             # an unknown value must not keep the entry from loading
@@ -68,6 +87,19 @@ class WattMapConfig:
         return cls(
             name=str(data.get(CONF_NAME) or "WattMap"),
             labels=labels,
+            crop=crop,
+            crop_azimuth_min=int(
+                data.get(CONF_CROP_AZIMUTH_MIN, DEFAULT_CROP_AZIMUTH_MIN)
+            ),
+            crop_azimuth_max=int(
+                data.get(CONF_CROP_AZIMUTH_MAX, DEFAULT_CROP_AZIMUTH_MAX)
+            ),
+            crop_elevation_min=int(
+                data.get(CONF_CROP_ELEVATION_MIN, grid.elevation_min)
+            ),
+            crop_elevation_max=int(
+                data.get(CONF_CROP_ELEVATION_MAX, grid.elevation_max)
+            ),
             power_sensor=str(data[CONF_POWER_SENSOR]),
             max_power=max(0, int(data.get(CONF_MAX_POWER, DEFAULT_MAX_POWER) or 0)),
             latitude=None if latitude is None else float(latitude),

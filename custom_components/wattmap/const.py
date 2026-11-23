@@ -46,6 +46,17 @@ DEFAULT_RESET_FIRST: Final = False
 IMAGE_MARGIN: Final = 3  # pixels of frame band around the scaled heatmap
 #: what the azimuth ticks say: nothing, degrees, or compass letters in the
 #: instance language (German names east "Ost", so its letter is O, not E)
+CONF_CROP: Final = "crop"
+CONF_CROP_AZIMUTH_MIN: Final = "crop_azimuth_min"
+CONF_CROP_AZIMUTH_MAX: Final = "crop_azimuth_max"
+CONF_CROP_ELEVATION_MIN: Final = "crop_elevation_min"
+CONF_CROP_ELEVATION_MAX: Final = "crop_elevation_max"
+CROP_AUTO: Final = "auto"
+CROP_OFF: Final = "off"
+CROP_MANUAL: Final = "manual"
+DEFAULT_CROP: Final = CROP_AUTO
+DEFAULT_CROP_AZIMUTH_MIN: Final = 0
+DEFAULT_CROP_AZIMUTH_MAX: Final = 360
 CONF_LABELS: Final = "labels"
 LABELS_NONE: Final = "none"
 LABELS_DEGREES: Final = "degrees"

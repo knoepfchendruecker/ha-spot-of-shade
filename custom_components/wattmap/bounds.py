@@ -124,6 +124,9 @@ class Extent:
     full_circle: bool = False
     #: sides where a used cell touches the current bound, i.e. data may be cut
     clipped: tuple[str, ...] = field(default=())
+    #: cell range that carries data, inclusive on both ends
+    columns: tuple[int, int] = (0, 0)
+    rows: tuple[int, int] = (0, 0)
 
     @property
     def is_pv(self) -> bool:
@@ -188,8 +191,130 @@ def measure(heatmap: Heatmap) -> Extent | None:
         used_cells=used,
         night_share=night / used,
         full_circle=full_circle,
+        columns=(min_column or 0, max_column if max_column is not None else 0),
+        rows=(min_row or 0, max_row if max_row is not None else 0),
         clipped=tuple(clipped),
     )
+
+
+#: how much of the sun path the measured box has to cover before the crop may
+#: follow the data. Below it the frame stays at the sun path: a December install
+#: with three days of measurements would otherwise be cropped to a sliver that
+#: hides where the June data will land.
+CROP_MIN_SHARE: Final = 0.4
+
+
+@dataclass(frozen=True, slots=True)
+class Window:
+    """What part of the grid the picture shows; None means the whole axis."""
+
+    columns: tuple[int, int] | None = None
+    rows: tuple[int, int] | None = None
+
+    @property
+    def crops(self) -> bool:
+        return self.columns is not None or self.rows is not None
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "columns": list(self.columns) if self.columns else None,
+            "rows": list(self.rows) if self.rows else None,
+        }
+
+
+def _column_of(grid: Grid, azimuth: float) -> int:
+    return min(
+        grid.columns - 1,
+        max(0, int(((azimuth - grid.azimuth_min) % 360) // grid.bin_size)),
+    )
+
+
+def _row_of(grid: Grid, elevation: float) -> int:
+    return min(
+        grid.rows - 1,
+        max(0, int((elevation - grid.elevation_min) // grid.bin_size)),
+    )
+
+
+def _cells_between(grid: Grid, azimuth_min: float, azimuth_max: float) -> tuple[int, int]:
+    """Column range for an arc, one cell of slack on both ends."""
+    start = _column_of(grid, azimuth_min)
+    end = _column_of(grid, azimuth_max)
+    return max(0, start - 1), min(grid.columns - 1, end + 1)
+
+
+def _rows_between(grid: Grid, elevation_min: float, elevation_max: float) -> tuple[int, int]:
+    return (
+        max(0, _row_of(grid, elevation_min) - 1),
+        min(grid.rows - 1, _row_of(grid, elevation_max) + 1),
+    )
+
+
+def auto_window(
+    *, extent: Extent | None, latitude: float | None, grid: Grid
+) -> Window:
+    """The crop the data deserves: tight where it is populated, safe where not."""
+    if extent is None:
+        return Window()
+    if not extent.is_pv:
+        # a night sensor uses the whole sky; there is nothing to trim
+        return Window()
+
+    top = grid.elevation_max
+    if latitude is not None:
+        top = min(top, sun_top(latitude))
+    bottom = min(0, extent.elevation_min)
+    rows = _rows_between(grid, bottom, top)
+
+    if extent.full_circle:
+        columns = None
+    else:
+        arc = sun_arc(latitude) if latitude is not None else None
+        span = (extent.azimuth_max - extent.azimuth_min) % 360
+        share = span / (arc.span if arc and arc.span else 360)
+        if share >= CROP_MIN_SHARE:
+            start, end = extent.columns
+            columns = (max(0, start - 1), min(grid.columns - 1, end + 1))
+        elif arc is not None:
+            columns = _cells_between(grid, arc.azimuth_min, arc.azimuth_max)
+        else:
+            columns = None
+    return Window(columns=columns, rows=rows)
+
+
+def manual_window(
+    *,
+    azimuth_min: int,
+    azimuth_max: int,
+    elevation_min: int,
+    elevation_max: int,
+    grid: Grid,
+) -> Window:
+    """The window a user typed. A wrapping arc is not cropped: that would be two
+    strips with a seam, and the wrap case is rare enough to leave it whole."""
+    span = (azimuth_max - azimuth_min) % 360
+    columns: tuple[int, int] | None = None
+    if 0 < span < 360 and azimuth_max > azimuth_min:
+        columns = _cells_between(grid, azimuth_min, azimuth_max)
+    rows: tuple[int, int] | None = None
+    if elevation_min < elevation_max:
+        rows = _rows_between(grid, elevation_min, elevation_max)
+    return Window(columns=columns, rows=rows)
+
+
+def window_for(
+    mode: str,
+    *,
+    extent: Extent | None,
+    latitude: float | None,
+    grid: Grid,
+    manual: dict[str, int] | None = None,
+) -> Window:
+    if mode == "manual" and manual:
+        return manual_window(grid=grid, **manual)
+    if mode == "off":
+        return Window()
+    return auto_window(extent=extent, latitude=latitude, grid=grid)
 
 
 @dataclass(frozen=True, slots=True)

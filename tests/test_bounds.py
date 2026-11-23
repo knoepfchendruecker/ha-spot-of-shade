@@ -239,3 +239,109 @@ def test_suggestion_serializes_for_the_status_sensor() -> None:
         "kind": "mixed",
         "clipped": [],
     }
+
+
+def _pv_grid() -> Grid:
+    return Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=5
+    )
+
+
+def _fill(grid: Grid, azimuths: range, elevation: float, watt: int = 500) -> Heatmap:
+    heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
+    for azimuth in azimuths:
+        index = grid.cell(azimuth, elevation)
+        assert index is not None
+        heatmap.maxima[index] = watt
+        heatmap.counts[index] = 1
+    return heatmap
+
+
+def test_auto_window_follows_a_populated_box() -> None:
+    """Data covering most of the sun path is worth cropping to."""
+    grid = _pv_grid()
+    extent = bounds.measure(_fill(grid, range(120, 300, 5), 30))
+    assert extent is not None
+    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
+    assert window.columns is not None
+    start, end = window.columns
+    assert 20 <= start <= 25  # 120 degrees at bin 5, minus one cell of slack
+    assert 55 <= end <= 60
+    # the top follows the sun, not the grid
+    assert window.rows is not None
+    top = grid.elevation_min + (window.rows[1] + 1) * grid.bin_size
+    assert top <= bounds.sun_top(BERLIN) + 2 * grid.bin_size
+
+
+def test_auto_window_keeps_the_sun_path_when_the_data_is_thin() -> None:
+    """A December install must not be cropped to its three days of data."""
+    grid = _pv_grid()
+    extent = bounds.measure(_fill(grid, range(150, 210, 5), 8))
+    assert extent is not None
+    arc = bounds.sun_arc(BERLIN)
+    assert arc is not None
+    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
+    assert window.columns is not None
+    start, end = window.columns
+    first = grid.azimuth_min + start * grid.bin_size
+    last = grid.azimuth_min + (end + 1) * grid.bin_size
+    assert first <= arc.azimuth_min + grid.bin_size
+    assert last >= arc.azimuth_max
+
+
+def test_auto_window_leaves_a_night_sensor_alone() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+    )
+    heatmap = _fill(grid, range(0, 360, 10), 20)
+    night = _fill(grid, range(0, 360, 10), -20)
+    for index, value in enumerate(night.maxima):
+        if value != NO_VALUE:
+            heatmap.maxima[index] = value
+            heatmap.counts[index] = 1
+    extent = bounds.measure(heatmap)
+    assert extent is not None and not extent.is_pv
+    assert not bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid).crops
+
+
+def test_manual_window_does_not_cut_a_wrapping_arc() -> None:
+    grid = _pv_grid()
+    window = bounds.manual_window(
+        azimuth_min=300,
+        azimuth_max=40,
+        elevation_min=-5,
+        elevation_max=60,
+        grid=grid,
+    )
+    assert window.columns is None  # two strips with a seam is not worth it
+    assert window.rows is not None
+
+
+def test_manual_window_uses_the_typed_numbers() -> None:
+    grid = _pv_grid()
+    window = bounds.manual_window(
+        azimuth_min=120, azimuth_max=200, elevation_min=0, elevation_max=40, grid=grid
+    )
+    assert window.columns is not None
+    start, end = window.columns
+    assert 23 <= start <= 25 and 39 <= end <= 41
+    rows = window.rows
+    assert rows is not None
+
+
+def test_window_for_dispatches_on_the_mode() -> None:
+    grid = _pv_grid()
+    extent = bounds.measure(_fill(grid, range(120, 300, 5), 30))
+    manual = {
+        "azimuth_min": 120,
+        "azimuth_max": 200,
+        "elevation_min": 0,
+        "elevation_max": 40,
+    }
+    assert not bounds.window_for("off", extent=extent, latitude=BERLIN, grid=grid).crops
+    assert bounds.window_for(
+        "manual", extent=extent, latitude=BERLIN, grid=grid, manual=manual
+    ).columns == bounds.manual_window(grid=grid, **manual).columns
+    assert bounds.window_for(
+        "auto", extent=extent, latitude=BERLIN, grid=grid
+    ).columns is not None

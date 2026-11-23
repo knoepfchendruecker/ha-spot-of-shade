@@ -48,6 +48,11 @@ from .const import (
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
     CONF_CONFIRM,
+    CONF_CROP,
+    CONF_CROP_AZIMUTH_MAX,
+    CONF_CROP_AZIMUTH_MIN,
+    CONF_CROP_ELEVATION_MAX,
+    CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
     CONF_FILE,
     CONF_INCLUDE_LTS,
@@ -61,9 +66,13 @@ from .const import (
     CONF_SCALE,
     CONF_SPREAD_HOURS,
     CONF_START,
+    CROP_AUTO,
+    CROP_MANUAL,
+    CROP_OFF,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
     DEFAULT_BIN_SIZE,
+    DEFAULT_CROP,
     DEFAULT_ELEVATION_MIN,
     DEFAULT_INCLUDE_LTS,
     DEFAULT_LABELS,
@@ -85,7 +94,7 @@ from .const import (
 )
 from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
-from .image import image_size
+from .image import image_size, view_for
 from .model import WattMapConfig
 from .recorder import purge_keep_days
 from .runtime import WattMapRuntime
@@ -132,6 +141,27 @@ def recommended_scale(columns: int, rows: int) -> int:
     width = math.ceil(TARGET_IMAGE_WIDTH / columns) if columns else MAX_SCALE
     height = math.ceil(TARGET_IMAGE_HEIGHT / rows) if rows else MAX_SCALE
     return min(MAX_SCALE, max(MIN_SCALE, min(width, height)))
+
+
+def _window_degrees(grid: Grid, window: Any) -> tuple[int, int, int, int]:
+    """The window in degrees, for prefilling the manual fields."""
+    columns = getattr(window, "columns", None)
+    rows = getattr(window, "rows", None)
+    if columns:
+        azimuth_min = (grid.azimuth_min + columns[0] * grid.bin_size) % 360
+        azimuth_max = (
+            grid.azimuth_min + (columns[1] + 1) * grid.bin_size
+        ) % 360 or 360
+    else:
+        azimuth_min, azimuth_max = 0, 360
+    if rows:
+        elevation_min = grid.elevation_min + rows[0] * grid.bin_size
+        elevation_max = min(
+            grid.elevation_max, grid.elevation_min + (rows[1] + 1) * grid.bin_size
+        )
+    else:
+        elevation_min, elevation_max = grid.elevation_min, grid.elevation_max
+    return azimuth_min, azimuth_max, elevation_min, elevation_max
 
 
 def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int, int]:
@@ -657,29 +687,53 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_image(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """How the picture is drawn: what the ticks say."""
+        """How the picture is drawn: labels, and what part of the grid it shows."""
         if self._loaded_runtime is None:
             return self.async_abort(reason="entry_not_loaded")
         entry = self.config_entry
-        current = str(entry.data.get(CONF_LABELS, DEFAULT_LABELS))
-        if current not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
-            current = DEFAULT_LABELS
+        runtime = self._runtime
+        labels = str(entry.data.get(CONF_LABELS, DEFAULT_LABELS))
+        if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
+            labels = DEFAULT_LABELS
+        crop = str(entry.data.get(CONF_CROP, DEFAULT_CROP))
+        if crop not in (CROP_AUTO, CROP_OFF, CROP_MANUAL):
+            crop = DEFAULT_CROP
         if user_input is not None:
-            labels = str(user_input.get(CONF_LABELS, current))
-            if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
-                labels = DEFAULT_LABELS
-            if labels != current:
+            data = dict(entry.data)
+            data[CONF_LABELS] = (
+                labels
+                if str(user_input.get(CONF_LABELS, labels))
+                not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS)
+                else str(user_input[CONF_LABELS])
+            )
+            data[CONF_CROP] = (
+                DEFAULT_CROP
+                if str(user_input.get(CONF_CROP, crop))
+                not in (CROP_AUTO, CROP_OFF, CROP_MANUAL)
+                else str(user_input[CONF_CROP])
+            )
+            for key in (
+                CONF_CROP_AZIMUTH_MIN,
+                CONF_CROP_AZIMUTH_MAX,
+                CONF_CROP_ELEVATION_MIN,
+                CONF_CROP_ELEVATION_MAX,
+            ):
+                if key in user_input:
+                    data[key] = _as_int(user_input[key], int(data.get(key, 0)))
+            if data != entry.data:
                 # a setting in entry.data, like every other one: the update
                 # listener reloads the entry and the renderer picks it up
-                self.hass.config_entries.async_update_entry(
-                    entry, data={**entry.data, CONF_LABELS: labels}
-                )
+                self.hass.config_entries.async_update_entry(entry, data=data)
             return self.async_create_entry(title="", data=dict(entry.options))
+        window = runtime.window
+        grid = runtime.data.grid
+        view = view_for(grid, window)
+        size = _image_size(view.columns, view.rows, 1, labels)
         return self.async_show_form(
             step_id="image",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_LABELS, default=current): SelectSelector(
+                    vol.Optional(CONF_LABELS, default=labels): SelectSelector(
                         SelectSelectorConfig(
                             options=[
                                 LABELS_NONE,
@@ -689,8 +743,49 @@ class WattMapOptionsFlow(OptionsFlow):
                             translation_key="labels_mode",
                         )
                     ),
+                    vol.Optional(CONF_CROP, default=crop): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[CROP_AUTO, CROP_OFF, CROP_MANUAL],
+                            translation_key="crop_mode",
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_CROP_AZIMUTH_MIN, default=_window_degrees(grid, window)[0]
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0, max=359, step=1, unit_of_measurement="°",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_CROP_AZIMUTH_MAX, default=_window_degrees(grid, window)[1]
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=1, max=360, step=1, unit_of_measurement="°",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_CROP_ELEVATION_MIN,
+                        default=_window_degrees(grid, window)[2],
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=ELEVATION_MIN_ALLOWED, max=ELEVATION_TOP - 1, step=1,
+                            unit_of_measurement="°", mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_CROP_ELEVATION_MAX,
+                        default=_window_degrees(grid, window)[3],
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=ELEVATION_MIN_ALLOWED + 1, max=ELEVATION_TOP, step=1,
+                            unit_of_measurement="°", mode=NumberSelectorMode.BOX,
+                        )
+                    ),
                 }
             ),
+            description_placeholders={"size": f"{size[0]}×{size[1]}"},
         )
 
     @property

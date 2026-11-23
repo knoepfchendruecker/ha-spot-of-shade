@@ -145,12 +145,22 @@
       },
       "image": {
         "title": "Picture",
-        "description": "How the heatmap is drawn. The picture is rendered once by Home Assistant, so the compass letters follow the system language, not the language of the user who opens it.",
+        "description": "How the heatmap is drawn. The crop only affects the picture, never the stored data: enlarging the window again brings back what it trimmed.\n\nCurrent size: {size} px.",
         "data": {
-          "labels": "Azimuth ticks"
+          "labels": "Azimuth ticks",
+          "crop": "Crop",
+          "crop_azimuth_min": "Crop from (azimuth)",
+          "crop_azimuth_max": "Crop to (azimuth)",
+          "crop_elevation_min": "Crop from (elevation)",
+          "crop_elevation_max": "Crop to (elevation)"
         },
         "data_description": {
-          "labels": "Degrees are language neutral; compass letters name east in the system language (E or O)."
+          "labels": "Degrees are language neutral; compass letters name east in the system language (E or O).",
+          "crop": "Auto follows the measurements and stays on the sun path when there are too few; manual uses the four fields below.",
+          "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
+          "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
+          "crop_elevation_min": "Lowest elevation the picture shows. The horizon stays visible when it is inside.",
+          "crop_elevation_max": "Highest elevation the picture shows; above the sun's own maximum there is nothing to see."
         }
       }
     },
@@ -333,6 +343,13 @@
         "none": "No labels",
         "degrees": "Degrees (90°)",
         "bearings": "Compass letters (E, SE, S, …)"
+      }
+    },
+    "crop_mode": {
+      "options": {
+        "auto": "Automatic",
+        "off": "Off (whole grid)",
+        "manual": "Manual"
       }
     }
   }

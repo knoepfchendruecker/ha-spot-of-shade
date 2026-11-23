@@ -27,7 +27,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
-| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude), `measure()` (box of the used cells, night share, clipped sides), `suggest()` (union of both) |
+| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
@@ -106,6 +106,15 @@ but not the pixel matrix.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- The crop (`crop`: `auto`/`off`/`manual`, default `auto`) is **presentation
+  only**: the renderer slices the brightness buffer, the grid, the store and the
+  CSV export stay whole, so enlarging the window brings trimmed data back.
+  `auto` follows the measured box only when it covers ≥ 40 % of the sun path
+  (`CROP_MIN_SHARE`); a December install with three days of data would otherwise
+  be cropped to a sliver that hides where the June data will land. Night sensors
+  are never cropped, a wrapping manual arc is not cropped either (two strips
+  with a seam), and every drawn element - ticks, horizon, labels - works on the
+  window's origin via `image.view_for()`.
 - Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
   default `degrees`), set in the options flow step "image". A server-rendered
   PNG cannot know the language of the user opening it - `image_proxy`

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import timedelta
 
 from homeassistant.components.image import ImageEntity
@@ -21,7 +22,7 @@ from .const import (
     LABELS_NONE,
 )
 from .entity import device_info, unique_id
-from .heatmap import Heatmap
+from .heatmap import Grid, Heatmap
 from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray
 from .runtime import WattMapRuntime
 
@@ -37,6 +38,36 @@ TICK_LENGTH = 2
 #: zoom instead of turning into specks (a fixed 3 px was the same mistake as the
 #: cell-sized ticks)
 DASH_SCALE = 3
+
+
+@dataclass(frozen=True, slots=True)
+class View:
+    """The part of the grid a render shows, in cells and degrees."""
+
+    columns: int
+    rows: int
+    azimuth_min: int
+    elevation_min: int
+    bin_size: int
+    column0: int = 0
+    row0: int = 0
+
+
+def view_for(grid: Grid, window: object | None) -> View:
+    """Turn a ``bounds.Window`` into what the renderer needs."""
+    columns = getattr(window, "columns", None)
+    rows = getattr(window, "rows", None)
+    c0, c1 = columns if columns else (0, grid.columns - 1)
+    r0, r1 = rows if rows else (0, grid.rows - 1)
+    return View(
+        columns=c1 - c0 + 1,
+        rows=r1 - r0 + 1,
+        azimuth_min=(grid.azimuth_min + c0 * grid.bin_size) % 360,
+        elevation_min=grid.elevation_min + r0 * grid.bin_size,
+        bin_size=grid.bin_size,
+        column0=c0,
+        row0=r0,
+    )
 
 
 def image_size(
@@ -72,7 +103,7 @@ class WattMapHeatmapImage(ImageEntity):
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.entry.entry_id, "heatmap")
         self._attr_device_info = device_info(runtime.entry.entry_id, runtime.config.name)
-        self._cached: tuple[int, int, str, str, bytes] | None = None
+        self._cached: tuple[object, ...] | None = None
         self._last_version = -1
         self._last_rotate = None
         self._flush_handle: CALLBACK_TYPE | None = None
@@ -145,16 +176,16 @@ class WattMapHeatmapImage(ImageEntity):
         labels = self._runtime.config.labels
         # the system language can change without a reload, so it belongs in the key
         language = self.hass.config.language
-        if self._cached is not None:
-            cached = self._cached
-            if cached[:4] == (version, scale, labels, language):
-                return cached[4]
+        window = self._runtime.window
+        key = (version, scale, labels, language, window)
+        if self._cached is not None and self._cached[:-1] == key:
+            return self._cached[-1]
 
         snapshot = self._snapshot()
         payload = await self.hass.async_add_executor_job(
-            _render, snapshot, scale, labels, language
+            _render, snapshot, scale, labels, language, window
         )
-        self._cached = (version, scale, labels, language, payload)
+        self._cached = (*key, payload)
         return payload
 
     def _snapshot(self) -> Heatmap:
@@ -170,38 +201,46 @@ def _render(
     scale: int,
     labels: str = LABELS_DEGREES,
     language: str = "en",
+    window: object | None = None,
 ) -> bytes:
     """The scaled grid, a frame band around it, and tick marks in that band.
 
-    The band and the ticks are drawn in pixels, after scaling, so a tick is a
-    one pixel line at every scale - drawn in cells it became a 10 pixel block at
-    scale 10 and read as a rendering artifact.
+    ``window`` is a ``bounds.Window``: the cells this render shows.  Everything
+    below works on that view, so a crop moves the ticks and the horizon with it.
     """
     grid = heatmap.grid
-    width, height = image_size(grid.columns, grid.rows, scale, labels)
+    view = view_for(grid, window)
+    width, height = image_size(view.columns, view.rows, scale, labels)
     if width > MAX_DIMENSION or height > MAX_DIMENSION or width * height > MAX_PIXELS:
         raise ValueError(f"scaled image exceeds the limits: {width}x{height}")
 
     buffer = bytearray([FRAME_GREY] * (width * height))
     cells = heatmap.brightness()
+    # brightness row 0 is the highest elevation, so the view's top row is flipped
+    top = grid.rows - 1 - (view.row0 + view.rows - 1)
     band = bytes([FRAME_GREY]) * IMAGE_MARGIN
-    for row in range(grid.rows):
-        source = cells[row * grid.columns : (row + 1) * grid.columns]
+    for offset in range(view.rows):
+        source = cells[
+            (top + offset) * grid.columns
+            + view.column0 : (top + offset) * grid.columns
+            + view.column0
+            + view.columns
+        ]
         line = bytearray(band)
         for value in source:
             line += bytes([value]) * scale
         line += band
-        start = (IMAGE_MARGIN + row * scale) * width
-        for offset in range(scale):
-            at = start + offset * width
+        start = (IMAGE_MARGIN + offset * scale) * width
+        for pixel_row in range(scale):
+            at = start + pixel_row * width
             buffer[at : at + width] = line
 
-    _draw_horizon(buffer, heatmap, scale, width)
-    _draw_azimuth_ticks(buffer, heatmap, scale, width, labels, language)
+    _draw_horizon(buffer, view, scale, width)
+    _draw_azimuth_ticks(buffer, view, scale, width, labels, language)
     return encode_gray(width, height, bytes(buffer), 1)
 
 
-def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -> None:
+def _draw_horizon(buffer: bytearray, view: View, scale: int, width: int) -> None:
     """Mark elevation 0 with a dashed line, without ever covering a measurement.
 
     Elevation ticks every 10 degrees were noise on a deep grid (an inverter
@@ -213,13 +252,12 @@ def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -
     puts the highest elevation in row 0 while the grid stores row 0 at
     ``elevation_min``, so the row is flipped like everywhere else here.
     """
-    grid = heatmap.grid
-    if not grid.elevation_min <= 0 <= grid.elevation_max:
+    if not view.elevation_min <= 0 <= view.elevation_min + view.rows * view.bin_size:
         return
-    row = (0 - grid.elevation_min) // grid.bin_size
-    if not 0 <= row < grid.rows:
+    row = (0 - view.elevation_min) // view.bin_size
+    if not 0 <= row < view.rows:
         return
-    y = IMAGE_MARGIN + (grid.rows - 1 - row) * scale + scale // 2
+    y = IMAGE_MARGIN + (view.rows - 1 - row) * scale + scale // 2
 
     # the band on both sides, so the row can be followed out of the picture
     for offset in range(IMAGE_MARGIN):
@@ -228,7 +266,7 @@ def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -
 
     dash = max(3, DASH_SCALE * scale)
     left = IMAGE_MARGIN
-    for column in range(grid.columns * scale):
+    for column in range(view.columns * scale):
         x = left + column
         if (column // dash) % 2 == 0 and buffer[y * width + x] == 0:
             buffer[y * width + x] = HORIZON_GREY
@@ -236,22 +274,23 @@ def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -
 
 def _draw_azimuth_ticks(
     buffer: bytearray,
-    heatmap: Heatmap,
+    view: View,
     scale: int,
     width: int,
     labels: str,
     language: str,
 ) -> None:
     """Every 30 degrees with numbers, every 45 with compass letters."""
-    grid = heatmap.grid
-    step = font.label_step(grid.bin_size, scale, labels) if labels != LABELS_NONE else 30
-    top = IMAGE_MARGIN + grid.rows * scale
+    step = (
+        font.label_step(view.bin_size, scale, labels) if labels != LABELS_NONE else 30
+    )
+    top = IMAGE_MARGIN + view.rows * scale
     text_scale = font.label_scale(scale)
     text_y = top + IMAGE_MARGIN + font.LABEL_PAD
     right_edge = -1
     for azimuth in range(0, 360, step):
-        column = (azimuth - grid.azimuth_min) % 360 // grid.bin_size
-        if not 0 <= column < grid.columns:
+        column = (azimuth - view.azimuth_min) % 360 // view.bin_size
+        if not 0 <= column < view.columns:
             continue
         x = IMAGE_MARGIN + column * scale + scale // 2
         for offset in range(TICK_LENGTH):
@@ -269,7 +308,7 @@ def _draw_azimuth_ticks(
             continue
         wanted = x - text_width // 2
         left = min(max(1, wanted), width - text_width - 1)
-        spacing = max(1, step * scale // grid.bin_size)
+        spacing = max(1, step * scale // view.bin_size)
         if abs(left - wanted) > spacing // 2:
             # pushed so far that it no longer sits under its own tick
             continue

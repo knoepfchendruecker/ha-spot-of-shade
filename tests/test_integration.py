@@ -34,7 +34,13 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
     CONF_CONFIRM,
+    CONF_CROP,
+    CONF_CROP_AZIMUTH_MAX,
+    CONF_CROP_AZIMUTH_MIN,
+    CONF_CROP_ELEVATION_MAX,
+    CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
+    CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
@@ -1923,3 +1929,84 @@ async def test_suggestion_uses_the_home_location_when_the_entry_has_none(
     # the harness home is neither at the equator nor inside a polar circle
     span = (suggestion["azimuth_max"] - suggestion["azimuth_min"]) % 360
     assert 100 < span < 360
+
+
+async def test_image_honours_the_crop_window(hass: HomeAssistant) -> None:
+    """A cropped render is smaller, and its ticks move with the window."""
+    from custom_components.wattmap import bounds, font
+    from custom_components.wattmap.const import IMAGE_MARGIN
+    from custom_components.wattmap.image import (
+        FRAME_GREY,
+        TICK_GREY,
+        _render,
+        view_for,
+    )
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    window = bounds.manual_window(
+        azimuth_min=120, azimuth_max=240, elevation_min=0, elevation_max=60, grid=grid
+    )
+    scale = 2
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, scale, "degrees", "de", window
+    )
+    width, height, pixels = _decode_gray(payload)
+    view = view_for(grid, window)
+    assert (width, height) == (
+        view.columns * scale + 2 * IMAGE_MARGIN,
+        view.rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, "degrees"),
+    )
+    assert view.columns < grid.columns
+    assert view.rows < grid.rows
+
+    # the first tick at or inside the window sits where the window starts
+    bottom = IMAGE_MARGIN + view.rows * scale
+    tick_columns = [
+        x
+        for x in range(width)
+        if pixels[bottom * width + x] == TICK_GREY
+    ]
+    assert tick_columns  # at least one 30 degree tick is inside
+    assert min(tick_columns) >= IMAGE_MARGIN
+    # the frame still closes on all sides
+    assert pixels[0] == FRAME_GREY
+    assert pixels[-1] == FRAME_GREY
+
+
+async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
+    """The manual window is stored in the entry and reaches the runtime."""
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    assert form["step_id"] == "image"
+    assert set(form["data_schema"].schema) >= {
+        CONF_CROP,
+        CONF_CROP_AZIMUTH_MIN,
+        CONF_CROP_AZIMUTH_MAX,
+        CONF_CROP_ELEVATION_MIN,
+        CONF_CROP_ELEVATION_MAX,
+    }
+
+    await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {
+            CONF_LABELS: "degrees",
+            CONF_CROP: "manual",
+            CONF_CROP_AZIMUTH_MIN: 120,
+            CONF_CROP_AZIMUTH_MAX: 240,
+            CONF_CROP_ELEVATION_MIN: 0,
+            CONF_CROP_ELEVATION_MAX: 60,
+        },
+    )
+    await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    assert runtime.config.crop == "manual"
+    assert runtime.window.columns is not None
+    assert runtime.window.rows is not None

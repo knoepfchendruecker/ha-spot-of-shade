@@ -145,12 +145,22 @@
       },
       "image": {
         "title": "Bild",
-        "description": "Wie die Heatmap gezeichnet wird. Das Bild rendert Home Assistant einmal, deshalb folgen die Himmelsrichtungen der Systemsprache und nicht der Sprache des Nutzers, der es öffnet.",
+        "description": "Wie die Heatmap gezeichnet wird. Der Zuschnitt betrifft nur das Bild, nie die gespeicherten Daten: ein größeres Fenster holt zurück, was abgeschnitten war.\n\nAktuelle Größe: {size} px.",
         "data": {
-          "labels": "Azimut-Beschriftung"
+          "labels": "Azimut-Beschriftung",
+          "crop": "Zuschnitt",
+          "crop_azimuth_min": "Zuschnitt ab (Azimut)",
+          "crop_azimuth_max": "Zuschnitt bis (Azimut)",
+          "crop_elevation_min": "Zuschnitt ab (Elevation)",
+          "crop_elevation_max": "Zuschnitt bis (Elevation)"
         },
         "data_description": {
-          "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O)."
+          "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O).",
+          "crop": "Automatisch folgt den Messwerten und bleibt auf der Sonnenbahn, wenn es zu wenige sind; manuell nutzt die vier Felder darunter.",
+          "crop_azimuth_min": "0 oder leer bedeutet den vollen Kreis. Wirkt, wenn Zuschnitt auf manuell steht.",
+          "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
+          "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
+          "crop_elevation_max": "Höchste Elevation im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
         }
       }
     },
@@ -333,6 +343,13 @@
         "none": "Keine Beschriftung (nur Ticks)",
         "degrees": "Gradzahlen (90°)",
         "bearings": "Himmelsrichtungen (O, SO, S, …)"
+      }
+    },
+    "crop_mode": {
+      "options": {
+        "auto": "Automatisch",
+        "off": "Aus (volles Raster)",
+        "manual": "Manuell"
       }
     }
   }

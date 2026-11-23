@@ -71,6 +71,8 @@ class WattMapRuntime:
         #: what the bounds step and the status sensor propose; refreshed at
         #: setup, after an import and after a reset (not per sample)
         self.suggestion: dict[str, object] | None = None
+        #: the part of the grid the image shows, refreshed with the suggestion
+        self.window: bounds.Window = bounds.Window()
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -260,6 +262,18 @@ class WattMapRuntime:
         self.suggestion = bounds.suggest(
             latitude=latitude, extent=extent, grid=self.data.grid
         ).as_dict()
+        self.window = bounds.window_for(
+            self.config.crop,
+            extent=extent,
+            latitude=latitude,
+            grid=self.data.grid,
+            manual={
+                "azimuth_min": self.config.crop_azimuth_min,
+                "azimuth_max": self.config.crop_azimuth_max,
+                "elevation_min": self.config.crop_elevation_min,
+                "elevation_max": self.config.crop_elevation_max,
+            },
+        )
 
     # -- imports --------------------------------------------------------------
     @property

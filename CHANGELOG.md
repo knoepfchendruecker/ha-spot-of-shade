@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 (2026-11-23)
+
+- the picture can be cropped to the measured area (options step "Picture"): `auto`
+  follows the measurements, `off` shows the whole grid, `manual` takes four
+  numbers. The crop is presentation only - the stored data is untouched, and a
+  larger window brings back what was trimmed
+- `auto` keeps the sun path when the measurements cover less than 40 % of it, so a
+  fresh winter install is not cropped to a sliver; night sensors are never cropped
+
 ## 0.1.3 (2026-11-23)
 
 - the bounds suggestion keeps a full circle whole: padding turned "0 to 360"
