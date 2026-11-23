@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 (2026-11-23)
+
+- the bounds suggestion keeps a full circle whole: padding turned "0 to 360"
+  into a six degree sliver over north for a sensor that reports all night
+
 ## 0.1.2 (2026-11-23)
 
 - azimuth ticks can be labelled: no label, degrees every 30°, or compass

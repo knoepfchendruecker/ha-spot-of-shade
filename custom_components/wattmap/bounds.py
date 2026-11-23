@@ -120,6 +120,8 @@ class Extent:
     elevation_max: int
     used_cells: int
     night_share: float
+    #: the data covers the circle, so ``(0, 360)`` is not a real arc
+    full_circle: bool = False
     #: sides where a used cell touches the current bound, i.e. data may be cut
     clipped: tuple[str, ...] = field(default=())
 
@@ -164,6 +166,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
         return None
     arc = covering_arc(azimuths)
     azimuth_min, azimuth_max = arc if arc else (0, 360)
+    full_circle = arc is None
     clipped: list[str] = []
     if min_column is not None and min_column == 0:
         clipped.append("azimuth_min")
@@ -180,6 +183,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
         elevation_max=round_degrees(max(elevations) + ARC_PADDING),
         used_cells=used,
         night_share=night / used,
+        full_circle=full_circle,
         clipped=tuple(clipped),
     )
 
@@ -244,9 +248,15 @@ def suggest(
             kind="pv",
             clipped=extent.clipped,
         )
+    if extent.full_circle:
+        # padding "0 to 360" would wrap into a six degree sliver over north
+        azimuth_min, azimuth_max = 0, 360
+    else:
+        azimuth_min = (extent.azimuth_min - ARC_PADDING) % 360
+        azimuth_max = (extent.azimuth_max + ARC_PADDING) % 360
     return Suggestion(
-        azimuth_min=(extent.azimuth_min - ARC_PADDING) % 360,
-        azimuth_max=(extent.azimuth_max + ARC_PADDING) % 360,
+        azimuth_min=azimuth_min,
+        azimuth_max=azimuth_max,
         elevation_min=max(-90, extent.elevation_min),
         elevation_max=min(89, max(extent.elevation_max, 0)),
         kind="mixed",

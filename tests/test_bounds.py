@@ -181,6 +181,40 @@ def test_suggest_keeps_the_dusk_band_when_nothing_is_clipped() -> None:
     assert suggestion.elevation_min == -5
 
 
+def test_suggest_keeps_a_full_circle_whole() -> None:
+    """Padding must not turn "0 to 360" into a sliver over north."""
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+    )
+    extent = bounds.Extent(
+        azimuth_min=0,
+        azimuth_max=360,
+        elevation_min=-60,
+        elevation_max=60,
+        used_cells=100,
+        night_share=0.5,
+        full_circle=True,
+    )
+    suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert (suggestion.azimuth_min, suggestion.azimuth_max) == (0, 360)
+    assert suggestion.is_full_circle
+
+
+def test_measure_marks_a_full_circle() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=5
+    )
+    heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
+    for azimuth in range(0, 360, 10):
+        index = grid.cell(azimuth, 20)
+        assert index is not None
+        heatmap.maxima[index] = 500
+        heatmap.counts[index] = 1
+    extent = bounds.measure(heatmap)
+    assert extent is not None
+    assert extent.full_circle
+
+
 def test_suggest_without_data_uses_the_sun_path() -> None:
     grid = Grid(
         azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
