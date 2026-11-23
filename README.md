@@ -235,31 +235,30 @@ data:
 
 ### Horizon export
 
-`export_horizon` turns the stored maxima into a horizon file: for every 5° of
-azimuth it reports the lowest elevation at which the panels produced anything
-(3 % of the brightest cell by default, so the inverter's cut-in is included).
-Azimuths where nothing ever produced get `90.0` - "never unshaded", which is what
-a forecast needs for a direction the sun does not reach.
+`export_horizon` writes the **production onset** of the array: for every 5° of
+azimuth, the lowest elevation at which it produced enough to count (3 % of the
+brightest cell by default). That is *not* the same as a horizon, and the
+difference matters:
+
+- diffuse sky light alone gives 10–20 % of the local clear sky, and a lot of that
+  is well above a 3 % threshold. Under partial shading the cell therefore still
+  produces, and the curve sits at the horizon instead of at the obstacle.
+- `share` is the lever. At about **15 %** of the brightest cell the diffuse floor
+  falls out and the curve follows direct sunlight, which is what a horizon means.
+  Higher values start to fail at low elevations, where even an unshaded panel
+  rarely reaches a large share of the brightest cell.
+- the panel's own orientation is inside the curve: a south-facing balcony produces
+  little in the east at the same elevation without any obstacle being there. A
+  measurement cannot separate orientation from shading.
+
+So this is a **cross-check**, not a replacement for a horizon derived from a site
+survey or panorama: it answers "does the array produce where the horizon says it
+should", using no model and no weather data.
 
 The file is written **atomically** to the path you name: it appears complete or
-not at all, so a forecast reading it during an export never sees half a curve. The
-default name carries no entry id on purpose - a horizon belongs to a site, and a
-fixed path is what a forecast integration wants.
-
-The result is an **apparent** horizon and can be off in both directions:
-
-- **too low**: a cell keeps its best moment, so shading that only happens
-  sometimes - leaves from May to October, a railing over part of the array - still
-  leaves a producing cell behind. The curve cannot say "leaves" at all: the grid
-  has no timestamps and one maximum per cell.
-- **too high**: a dark winter can keep the lowest cells under the threshold, so
-  weather shows up as an obstacle.
-
-`share` is the lever for the first case - raising it ignores the dim low winter
-sun and leans towards the leafy season. The answer names `thin_buckets`, and with
-`compare` every deviation carries a `reason`: `thin` where nothing was measured
-below our value (so it may be weather), `obstacle` where the sun was seen there
-and produced nothing.
+not at all. Azimuths where nothing ever produced get `90.0` ("never unshaded"),
+and elevations are clamped at `0.0` - a panel produces a little below the
+geometric horizon, but a negative horizon is nothing a forecast can use.
 
 ## Entities
 

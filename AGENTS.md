@@ -151,17 +151,22 @@ but not the pixel matrix.
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
   grid stores row 0 at `elevation_min` - every row index in the renderer has to
   be flipped, one test pins it. The flow prints the size *including* the band.
-- The horizon export is an **apparent** horizon, not a survey, and it can be
-  wrong in **both** directions. Too low: a cell keeps its best moment, so shading
-  that only happens sometimes - leaves from May to October, a railing over part of
-  the array - leaves a producing cell behind; and a curve cannot say "leaves" at
-  all, because the grid has no timestamps and one maxima per cell. Too high: the
-  3 % threshold is the inverter's cut-in, and a dark winter can keep the lowest
-  cells under it, so weather becomes an obstacle. `Horizon.thin` marks the buckets
-  whose value rests on no measurement below it (`THIN_MARGIN`); `deviations()`
-  reports that as `reason: "thin"` instead of `"obstacle"`. The `share` service
-  parameter is the lever for the first case: raising it ignores the dim low winter
-  sun and leans towards the leafy season.
+- The horizon export is a **production onset**, not a horizon, and the difference
+  is not cosmetic. Diffuse sky light alone gives 10-20 % of the local clear sky and
+  clears a 3 % threshold easily, so under partial shading the curve sits at the
+  horizon instead of the obstacle - the first real run put it 10-20 degrees below a
+  panorama of the same site. `share` is the lever: at about 15 % the diffuse floor
+  falls out and the curve follows direct sun; higher values fail at low elevations,
+  where even an unshaded panel reaches little of the brightest cell. The panel's
+  orientation is inside the curve as well (a south balcony produces little in the
+  east at the same elevation), so the file is a **cross-check**, not a horizon to
+  feed a forecast.
+  Also: a cell keeps its best moment, so shading that happens only sometimes
+  (leaves, a railing) leaves a producing cell behind; a dark winter can keep the
+  lowest cells under the threshold, turning weather into an obstacle. `thin` marks
+  the buckets whose value rests on no measurement below it, and `deviations()`
+  reports that as `reason`, skipping pairs where both horizons sit above the sun's
+  maximum (`ignore_above`) - there "90" and "85" mean the same thing.
 - The horizon file is written **atomically** to a path the caller names (default
   `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,
