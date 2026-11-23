@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from .const import LABELS_NONE
+from .const import LABELS_BEARINGS, LABELS_NONE
 
 GLYPH_WIDTH = 5
 GLYPH_HEIGHT = 7
@@ -68,6 +68,21 @@ def label_height(scale: int, labels: str) -> int:
         return 0
     # band gap, the glyphs, and the same margin the picture has on its other sides
     return LABEL_PAD + text_height(label_scale(scale)) + 3
+
+
+def label_step(bin_size: int, scale: int, labels: str) -> int:
+    """Degrees between two labelled ticks, widened until the labels fit.
+
+    Ticks and labels use the same step: dropping every other label while the
+    ticks stay put looks like a rendering bug, not like a decision.
+    """
+    base = 45 if labels == LABELS_BEARINGS else 30
+    sample = "NW" if labels == LABELS_BEARINGS else "330\u00b0"
+    needed = text_width(sample, label_scale(scale)) + 4
+    step = base
+    while step < 360 and step * scale / bin_size < needed:
+        step += base
+    return step
 
 
 def text_width(text: str, scale: int) -> int:

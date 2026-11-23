@@ -244,7 +244,7 @@ def _draw_azimuth_ticks(
 ) -> None:
     """Every 30 degrees with numbers, every 45 with compass letters."""
     grid = heatmap.grid
-    step = 45 if labels == LABELS_BEARINGS else 30
+    step = font.label_step(grid.bin_size, scale, labels) if labels != LABELS_NONE else 30
     top = IMAGE_MARGIN + grid.rows * scale
     text_scale = font.label_scale(scale)
     text_y = top + IMAGE_MARGIN + font.LABEL_PAD
