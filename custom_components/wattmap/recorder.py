@@ -178,7 +178,6 @@ def chunk_ranges(start: datetime, end: datetime) -> Iterator[tuple[datetime, dat
         cursor = following
 
 
-
 async def async_collect_timestamps(
     hass: HomeAssistant,
     entity_id: str,

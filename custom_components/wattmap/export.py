@@ -123,8 +123,9 @@ class Exporter:
             heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
         )
         stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
-        # the entry id keeps two entries with the same name apart; without it one
-        # entry's download token could serve the other entry's file
+        # the entry id keeps two entries with the same name from overwriting each
+        # other's file; the token itself is scoped by the view resolving the
+        # runtime of the entry in the url
         name = (
             f"{slugify(runtime.config.name)}-{stamp}-"
             f"{runtime.entry.entry_id[:8]}.csv"

@@ -604,7 +604,7 @@ async def test_notification_failure_logs_once(
         raise RuntimeError("no notification for you")
 
     monkeypatch.setattr(messages, "message", boom)
-    with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.runtime"):
+    with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.importer"):
         await runtime.imports.async_notify_user("import_failed", error="x")
         await runtime.imports.async_notify_user("import_failed", error="x")
 
@@ -841,6 +841,11 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
         f"/api/wattmap/export/entry1?token={ticket.token}"
     )
     assert ticket.is_valid(ticket.token, now=now + timedelta(minutes=9))
+    # valid *at* the expiry instant, refused one second later
+    assert ticket.is_valid(ticket.token, now=now + DOWNLOAD_LIFETIME)
+    assert not ticket.is_valid(
+        ticket.token, now=now + DOWNLOAD_LIFETIME + timedelta(seconds=1)
+    )
     assert not ticket.is_valid(ticket.token, now=now + timedelta(minutes=11))
     assert not ticket.is_valid("0123456789abcdef", now=now)
     assert not ticket.is_valid(None, now=now)
