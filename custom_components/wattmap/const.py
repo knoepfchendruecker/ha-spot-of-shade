@@ -44,6 +44,13 @@ DEFAULT_RESET_FIRST: Final = False
 # faster only repeats the same cell. Doubles as the heartbeat that catches
 # a plateau after a restart and runs the repair checks.
 IMAGE_MARGIN: Final = 3  # pixels of frame band around the scaled heatmap
+#: what the azimuth ticks say: nothing, degrees, or compass letters in the
+#: instance language (German names east "Ost", so its letter is O, not E)
+CONF_LABELS: Final = "labels"
+LABELS_NONE: Final = "none"
+LABELS_DEGREES: Final = "degrees"
+LABELS_BEARINGS: Final = "bearings"
+DEFAULT_LABELS: Final = LABELS_DEGREES
 SAMPLE_MIN_SPACING: Final = 60
 IMAGE_THROTTLE: Final = 30  # seconds between image re-renders
 

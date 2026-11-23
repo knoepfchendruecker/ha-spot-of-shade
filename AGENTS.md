@@ -26,6 +26,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
+| `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
 | `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude), `measure()` (box of the used cells, night share, clipped sides), `suggest()` (union of both) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
@@ -105,6 +106,12 @@ but not the pixel matrix.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
+  default `degrees`), set in the options flow step "image". A server-rendered
+  PNG cannot know the language of the user opening it - `image_proxy`
+  authenticates the token, not the user, and `hass.config.language` is one
+  value - so compass letters follow the **system** language and digits are the
+  neutral default. Degrees label every 30 degrees, bearings every 45.
 - The image carries a 3 px frame band (`const.IMAGE_MARGIN`) in grey 90, azimuth
   ticks every 30° in the bottom margin, and a **dashed horizon line** at 0°:
   it only paints pixels that hold no data, so a measurement is never covered,

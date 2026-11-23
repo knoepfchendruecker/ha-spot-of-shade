@@ -2,6 +2,10 @@
 
 ## 0.1.2 (2026-11-23)
 
+- azimuth ticks can be labelled: no label, degrees every 30°, or compass
+  letters every 45° (option "Picture" in the entry's options). The letters
+  follow the system language, because the image is rendered once for all users
+  and degrees are the language-neutral default
 - the image has a 3 px frame band with azimuth ticks every 30° and a dashed
   horizon line at 0°, so the picture keeps a visible edge on a white dashboard
   and the point where the sun sets is readable. The horizon only paints pixels

@@ -248,7 +248,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["step_id"] == "resolution"
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
-    assert result["description_placeholders"]["size"] == "366×102"
+    assert result["description_placeholders"]["size"] == "366×111"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
@@ -282,6 +282,7 @@ async def test_options_menu(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "menu"
     assert set(result["menu_options"]) == {
+        "image",
         "import_history",
         "import_csv",
         "export_csv",
@@ -496,7 +497,7 @@ async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) 
     payload = await response.read()
     assert payload[:8] == b"\x89PNG\r\n\x1a\n"
     width, height = struct.unpack(">II", payload[16:24])
-    assert (width, height) == (366, 102)  # grid plus the frame band
+    assert (width, height) == (366, 111)  # grid, frame band and label line
 
 
 async def test_reconfigure_writes_data_and_lets_the_listener_reload(
@@ -1106,7 +1107,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
-    assert placeholders["size"] == "126×38"  # the selected grid plus the frame band
+    assert placeholders["size"] == "126×47"  # grid, frame band and label line
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
@@ -1812,6 +1813,7 @@ def _decode_gray(payload: bytes) -> tuple[int, int, bytes]:
 
 async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None:
     """The frame is what keeps a bright maximum visible on a white dashboard."""
+    from custom_components.wattmap import font
     from custom_components.wattmap.const import IMAGE_MARGIN
     from custom_components.wattmap.image import (
         FRAME_GREY,
@@ -1835,7 +1837,7 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     width, height, pixels = _decode_gray(payload)
     assert (width, height) == (
         grid.columns * scale + 2 * IMAGE_MARGIN,
-        grid.rows * scale + 2 * IMAGE_MARGIN,
+        grid.rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, "degrees"),
     )
 
     # frame on all four sides, one pixel of it is enough
@@ -1880,3 +1882,28 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     tick_column = (30 - grid.azimuth_min) % 360 // grid.bin_size
     x = IMAGE_MARGIN + tick_column * scale + scale // 2
     assert pixels[(IMAGE_MARGIN + grid.rows * scale) * width + x] == TICK_GREY
+
+
+async def test_image_labels_change_with_the_mode(hass: HomeAssistant) -> None:
+    """No labels saves the line, degrees and compass letters render differently."""
+    from custom_components.wattmap import font
+    from custom_components.wattmap.image import _render
+
+    entry = await _setup_entry(hass, data=dict(ENTRY_DATA, **{CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}))
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    heatmap = runtime.data.heatmap
+
+    none = await hass.async_add_executor_job(_render, heatmap, 4, "none", "de")
+    degrees = await hass.async_add_executor_job(_render, heatmap, 4, "degrees", "de")
+    german = await hass.async_add_executor_job(_render, heatmap, 4, "bearings", "de")
+    english = await hass.async_add_executor_job(_render, heatmap, 4, "bearings", "en")
+
+    width_none, height_none, _ = _decode_gray(none)
+    width_deg, height_deg, _ = _decode_gray(degrees)
+    assert width_none == width_deg
+    # the label line is the only difference in height
+    assert height_deg - height_none == font.label_height(4, "degrees")
+
+    assert degrees != german  # numbers vs letters
+    assert german != english  # O vs E for east is the one letter that differs

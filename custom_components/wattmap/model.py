@@ -11,6 +11,7 @@ from .const import (
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
     CONF_ELEVATION_MIN,
+    CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
@@ -20,9 +21,13 @@ from .const import (
     DEFAULT_AZIMUTH_MIN,
     DEFAULT_BIN_SIZE,
     DEFAULT_ELEVATION_MIN,
+    DEFAULT_LABELS,
     DEFAULT_MAX_POWER,
     DEFAULT_SCALE,
     ELEVATION_TOP,
+    LABELS_BEARINGS,
+    LABELS_DEGREES,
+    LABELS_NONE,
     MAX_SCALE,
     MIN_SCALE,
 )
@@ -40,6 +45,7 @@ class WattMapConfig:
     longitude: float | None
     grid: Grid
     scale: int
+    labels: str
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WattMapConfig:
@@ -55,8 +61,13 @@ class WattMapConfig:
             bin_size=int(data.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE)),
             elevation_max=ELEVATION_TOP,
         )
+        labels = str(data.get(CONF_LABELS, DEFAULT_LABELS))
+        if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
+            # an unknown value must not keep the entry from loading
+            labels = DEFAULT_LABELS
         return cls(
             name=str(data.get(CONF_NAME) or "WattMap"),
+            labels=labels,
             power_sensor=str(data[CONF_POWER_SENSOR]),
             max_power=max(0, int(data.get(CONF_MAX_POWER, DEFAULT_MAX_POWER) or 0)),
             latitude=None if latitude is None else float(latitude),

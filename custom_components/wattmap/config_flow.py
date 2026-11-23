@@ -39,7 +39,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds
+from . import bounds, font
 from .analysis import analysis_days, async_analyze
 from .backfill import store_uploaded_file
 from .const import (
@@ -52,6 +52,7 @@ from .const import (
     CONF_FILE,
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
+    CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
@@ -65,6 +66,7 @@ from .const import (
     DEFAULT_BIN_SIZE,
     DEFAULT_ELEVATION_MIN,
     DEFAULT_INCLUDE_LTS,
+    DEFAULT_LABELS,
     DEFAULT_MAX_POWER,
     DEFAULT_RESET_FIRST,
     DEFAULT_SCALE,
@@ -73,6 +75,9 @@ from .const import (
     ELEVATION_MIN_ALLOWED,
     ELEVATION_TOP,
     IMAGE_MARGIN,
+    LABELS_BEARINGS,
+    LABELS_DEGREES,
+    LABELS_NONE,
     MAX_POWER_LIMIT,
     MAX_SCALE,
     MIN_SCALE,
@@ -129,31 +134,42 @@ def recommended_scale(columns: int, rows: int) -> int:
     return min(MAX_SCALE, max(MIN_SCALE, min(width, height)))
 
 
-def _bin_options(grid: Grid) -> list[SelectOptionDict]:
+def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int, int]:
+    """Pixels of the rendered image, label line included."""
+    return (
+        columns * factor + 2 * IMAGE_MARGIN,
+        rows * factor + 2 * IMAGE_MARGIN + font.label_height(factor, labels),
+    )
+
+
+def _bin_options(
+    grid: Grid, labels: str = DEFAULT_LABELS
+) -> list[SelectOptionDict]:
     """One option per bin size, labelled with the pixel size it produces."""
     options: list[SelectOptionDict] = []
     for size in range(MIN_BIN_SIZE, MAX_BIN_SIZE + 1):
         candidate = replace(grid, bin_size=size)
+        width, height = _image_size(candidate.columns, candidate.rows, 1, labels)
         options.append(
             {
                 "value": str(size),
-                "label": f"{size}° – {candidate.columns + 2 * IMAGE_MARGIN}×"
-                f"{candidate.rows + 2 * IMAGE_MARGIN} px",
+                "label": f"{size}° – {width}×{height} px",
             }
         )
     return options
 
 
-def _scale_options(columns: int, rows: int) -> list[SelectOptionDict]:
+def _scale_options(
+    columns: int, rows: int, labels: str = DEFAULT_LABELS
+) -> list[SelectOptionDict]:
     """One option per scaling factor, labelled with the resulting size."""
-    return [
-        {
-            "value": str(factor),
-            "label": f"{factor}x – {columns * factor + 2 * IMAGE_MARGIN}×"
-                f"{rows * factor + 2 * IMAGE_MARGIN} px",
-        }
-        for factor in range(MIN_SCALE, MAX_SCALE + 1)
-    ]
+    options: list[SelectOptionDict] = []
+    for factor in range(MIN_SCALE, MAX_SCALE + 1):
+        width, height = _image_size(columns, rows, factor, labels)
+        options.append(
+            {"value": str(factor), "label": f"{factor}x – {width}×{height} px"}
+        )
+    return options
 
 
 def _retention_placeholders(hass: Any) -> dict[str, str]:
@@ -513,8 +529,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 else f"{analysis.azimuth_jump_p95:.1f}"
             ),
             "recommendation": f"{measured}°",
-            "size": f"{grid.columns + 2 * IMAGE_MARGIN}×"
-            f"{grid.rows + 2 * IMAGE_MARGIN}",
+            "size": "{}×{}".format(
+                *_image_size(grid.columns, grid.rows, 1, self._labels())
+            ),
         }
         if step_id != STEP_RESOLUTION:
             placeholders["stored_bin"] = str(self._stored_bin_size())
@@ -526,7 +543,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_BIN_SIZE, default=str(selected)
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=_bin_options(grid),
+                            options=_bin_options(grid, self._labels()),
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
@@ -534,7 +551,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_SCALE, default=str(scale)
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=_scale_options(grid.columns, grid.rows),
+                            options=_scale_options(
+                                grid.columns, grid.rows, self._labels()
+                            ),
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
@@ -542,6 +561,13 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             description_placeholders=placeholders,
         )
+
+    def _labels(self) -> str:
+        """The label mode this entry has (or the default while configuring)."""
+        labels = str(self._merged().get(CONF_LABELS, DEFAULT_LABELS))
+        if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
+            return DEFAULT_LABELS
+        return labels
 
     def _stored_bin_size(self) -> int:
         """Bin width the stored data was recorded with."""
@@ -623,11 +649,51 @@ class WattMapOptionsFlow(OptionsFlow):
         return self.async_show_menu(
             step_id="init",
             menu_options=[
+                "image",
                 "import_history",
                 "import_csv",
                 "export_csv",
                 "reset",
             ],
+        )
+
+    async def async_step_image(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """How the picture is drawn: what the ticks say."""
+        if self._loaded_runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
+        entry = self.config_entry
+        current = str(entry.data.get(CONF_LABELS, DEFAULT_LABELS))
+        if current not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
+            current = DEFAULT_LABELS
+        if user_input is not None:
+            labels = str(user_input.get(CONF_LABELS, current))
+            if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
+                labels = DEFAULT_LABELS
+            if labels != current:
+                # a setting in entry.data, like every other one: the update
+                # listener reloads the entry and the renderer picks it up
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_LABELS: labels}
+                )
+            return self.async_create_entry(title="", data=dict(entry.options))
+        return self.async_show_form(
+            step_id="image",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_LABELS, default=current): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                LABELS_NONE,
+                                LABELS_DEGREES,
+                                LABELS_BEARINGS,
+                            ],
+                            translation_key="labels_mode",
+                        )
+                    ),
+                }
+            ),
         )
 
     @property

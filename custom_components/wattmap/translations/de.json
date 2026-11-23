@@ -101,7 +101,8 @@
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
           "export_csv": "CSV exportieren",
-          "reset": "Daten zurücksetzen"
+          "reset": "Daten zurücksetzen",
+          "image": "Bild"
         }
       },
       "import_history": {
@@ -140,6 +141,16 @@
         },
         "data_description": {
           "confirm": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      },
+      "image": {
+        "title": "Bild",
+        "description": "Wie die Heatmap gezeichnet wird. Das Bild rendert Home Assistant einmal, deshalb folgen die Himmelsrichtungen der Systemsprache und nicht der Sprache des Nutzers, der es öffnet.",
+        "data": {
+          "labels": "Azimut-Beschriftung"
+        },
+        "data_description": {
+          "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O)."
         }
       }
     },
@@ -314,6 +325,15 @@
     "import_failed": {
       "title": "WattMap-Import fehlgeschlagen",
       "message": "{name}: {error}"
+    }
+  },
+  "selector": {
+    "labels_mode": {
+      "options": {
+        "none": "Keine Beschriftung (nur Ticks)",
+        "degrees": "Gradzahlen (90°)",
+        "bearings": "Himmelsrichtungen (O, SO, S, …)"
+      }
     }
   }
 }

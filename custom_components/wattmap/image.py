@@ -12,7 +12,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import IMAGE_MARGIN, IMAGE_THROTTLE
+from . import font
+from .const import (
+    IMAGE_MARGIN,
+    IMAGE_THROTTLE,
+    LABELS_BEARINGS,
+    LABELS_DEGREES,
+    LABELS_NONE,
+)
 from .entity import device_info, unique_id
 from .heatmap import Heatmap
 from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray
@@ -30,9 +37,14 @@ TICK_LENGTH = 2
 DASH = 3
 
 
-def image_size(columns: int, rows: int, scale: int) -> tuple[int, int]:
-    """Pixels of the rendered image: the scaled grid plus the frame band."""
-    return columns * scale + 2 * IMAGE_MARGIN, rows * scale + 2 * IMAGE_MARGIN
+def image_size(
+    columns: int, rows: int, scale: int, labels: str = LABELS_DEGREES
+) -> tuple[int, int]:
+    """Pixels of the rendered image: the grid, the frame band, the label line."""
+    return (
+        columns * scale + 2 * IMAGE_MARGIN,
+        rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, labels),
+    )
 
 
 async def async_setup_entry(
@@ -134,8 +146,10 @@ class WattMapHeatmapImage(ImageEntity):
                 return payload
 
         snapshot = self._snapshot()
+        labels = self._runtime.config.labels
+        language = self.hass.config.language
         payload = await self.hass.async_add_executor_job(
-            _render, snapshot, scale
+            _render, snapshot, scale, labels, language
         )
         self._cached = (version, scale, payload)
         return payload
@@ -148,7 +162,12 @@ class WattMapHeatmapImage(ImageEntity):
         )
 
 
-def _render(heatmap: Heatmap, scale: int) -> bytes:
+def _render(
+    heatmap: Heatmap,
+    scale: int,
+    labels: str = LABELS_DEGREES,
+    language: str = "en",
+) -> bytes:
     """The scaled grid, a frame band around it, and tick marks in that band.
 
     The band and the ticks are drawn in pixels, after scaling, so a tick is a
@@ -156,7 +175,7 @@ def _render(heatmap: Heatmap, scale: int) -> bytes:
     scale 10 and read as a rendering artifact.
     """
     grid = heatmap.grid
-    width, height = image_size(grid.columns, grid.rows, scale)
+    width, height = image_size(grid.columns, grid.rows, scale, labels)
     if width > MAX_DIMENSION or height > MAX_DIMENSION or width * height > MAX_PIXELS:
         raise ValueError(f"scaled image exceeds the limits: {width}x{height}")
 
@@ -175,7 +194,7 @@ def _render(heatmap: Heatmap, scale: int) -> bytes:
             buffer[at : at + width] = line
 
     _draw_horizon(buffer, heatmap, scale, width)
-    _draw_azimuth_ticks(buffer, heatmap, scale, width)
+    _draw_azimuth_ticks(buffer, heatmap, scale, width, labels, language)
     return encode_gray(width, height, bytes(buffer), 1)
 
 
@@ -212,15 +231,40 @@ def _draw_horizon(buffer: bytearray, heatmap: Heatmap, scale: int, width: int) -
 
 
 def _draw_azimuth_ticks(
-    buffer: bytearray, heatmap: Heatmap, scale: int, width: int
+    buffer: bytearray,
+    heatmap: Heatmap,
+    scale: int,
+    width: int,
+    labels: str,
+    language: str,
 ) -> None:
-    """Every 30 degrees along the bottom margin."""
+    """Every 30 degrees with numbers, every 45 with compass letters."""
     grid = heatmap.grid
+    step = 45 if labels == LABELS_BEARINGS else 30
     top = IMAGE_MARGIN + grid.rows * scale
-    for azimuth in range(0, 360, 30):
+    text_scale = font.label_scale(scale)
+    text_y = top + IMAGE_MARGIN
+    right_edge = -1
+    for azimuth in range(0, 360, step):
         column = (azimuth - grid.azimuth_min) % 360 // grid.bin_size
         if not 0 <= column < grid.columns:
             continue
         x = IMAGE_MARGIN + column * scale + scale // 2
         for offset in range(TICK_LENGTH):
             buffer[(top + offset) * width + x] = TICK_GREY
+        if labels == LABELS_NONE:
+            continue
+        text = (
+            font.bearing_label(azimuth, language)
+            if labels == LABELS_BEARINGS
+            else f"{azimuth}°"
+        )
+        text_width = font.text_width(text, text_scale)
+        left = min(max(1, x - text_width // 2), width - text_width - 1)
+        if left <= right_edge:
+            # no room between the neighbours: a label is better than a smear
+            continue
+        font.draw_text(
+            buffer, width, len(buffer) // width, left, text_y, text, TICK_GREY, text_scale
+        )
+        right_edge = left + text_width
