@@ -27,6 +27,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
+| `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered), `parse()`/`deviations()` for comparing a given horizon file |
 | `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
@@ -141,6 +142,13 @@ but not the pixel matrix.
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
   grid stores row 0 at `elevation_min` - every row index in the renderer has to
   be flipped, one test pins it. The flow prints the size *including* the band.
+- The horizon export is an **apparent** horizon, not a survey: it reports the
+  lowest elevation that produced 3 % of the brightest cell, so the inverter's
+  cut-in is inside the value, and cells store maxima - a shadow that only
+  appears in winter is hidden by the summer value. That bias is deliberate in
+  one direction (too little obstacle, so a forecast is too optimistic) and is
+  documented in the README instead of compensated for. `90.0` means "never
+  unshaded" for a bucket where nothing ever produced.
 - The bounds suggestion is a **union**, never an intersection: the annual sun
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the

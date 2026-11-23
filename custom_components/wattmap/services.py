@@ -19,6 +19,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from .backfill import parse_start
 from .const import (
     ATTR_ENTRY_ID,
+    CONF_COMPARE,
     CONF_CONFIRM,
     CONF_INCLUDE_LTS,
     CONF_PATH,
@@ -27,6 +28,7 @@ from .const import (
     CONF_START,
     DOMAIN,
     SERVICE_EXPORT_CSV,
+    SERVICE_EXPORT_HORIZON,
     SERVICE_IMPORT_CSV,
     SERVICE_IMPORT_HISTORY,
     SERVICE_RESET,
@@ -51,6 +53,12 @@ SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
     }
 )
 SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
+SERVICE_SCHEMA_HORIZON = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Optional(CONF_COMPARE): cv.string,
+    }
+)
 SERVICE_SCHEMA_RESET = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
@@ -137,6 +145,28 @@ async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
     return {"path": path, "url": url}
 
 
+async def _export_horizon(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    runtime = _runtime_from_call(hass, call)
+    compare = call.data.get(CONF_COMPARE)
+    path = None
+    if compare:
+        candidate = Path(hass.config.path(compare)).resolve()
+        config_dir = Path(hass.config.config_dir).resolve()
+        if not candidate.is_relative_to(config_dir):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="path_outside_config",
+                translation_placeholders={"path": str(candidate)},
+            )
+        path = candidate
+    try:
+        return await runtime.async_export_horizon(path)
+    except BackfillError as err:
+        raise _service_error(err) from err
+
+
 async def _reset(hass: HomeAssistant, call: ServiceCall) -> None:
     runtime = _runtime_from_call(hass, call)
     if not call.data.get(CONF_CONFIRM):
@@ -166,6 +196,9 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def export_csv(call: ServiceCall) -> ServiceResponse:
         return await _export_csv(hass, call)
 
+    async def export_horizon(call: ServiceCall) -> ServiceResponse:
+        return await _export_horizon(hass, call)
+
     async def reset(call: ServiceCall) -> None:
         await _reset(hass, call)
 
@@ -190,6 +223,13 @@ def async_register_services(hass: HomeAssistant) -> None:
         SERVICE_EXPORT_CSV,
         export_csv,
         schema=SERVICE_SCHEMA_ENTRY,
+        supports_response=True,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        export_horizon,
+        schema=SERVICE_SCHEMA_HORIZON,
         supports_response=True,
     )
     async_register_admin_service(

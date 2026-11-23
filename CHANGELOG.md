@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 (2026-11-23)
+
+- `wattmap.export_horizon`: estimate the apparent horizon from the measurements
+  and write it as `azimuth<TAB>elevation` per 5°, ready for a forecast that reads
+  a horizon file. An optional `compare` path reports where the estimate and a
+  given file disagree
+
 ## 0.1.6 (2026-11-23)
 
 - the status sensor reports `window`: which part of the grid the picture shows,

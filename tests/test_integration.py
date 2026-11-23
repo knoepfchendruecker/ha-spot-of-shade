@@ -21,6 +21,7 @@ from datetime import timedelta  # noqa: E402
 
 from homeassistant.config_entries import ConfigEntryState  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
+from homeassistant.exceptions import ServiceValidationError  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.loader import async_get_integration  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
@@ -30,6 +31,7 @@ from pytest_homeassistant_custom_component.common import (  # noqa: E402
 )
 
 from custom_components.wattmap.const import (  # noqa: E402
+    ATTR_ENTRY_ID,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
@@ -2140,3 +2142,68 @@ async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None
     assert window["cropped"] is True
     assert window["columns"] < runtime.data.grid.columns
     assert window["azimuth_min"] > 0
+
+
+async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
+    """The service turns the measurements into a horizon file and reports the shape."""
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    for elevation in range(15, 60, 5):
+        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["measured_buckets"] == 1
+    assert result["empty_buckets"] == 71
+
+    path = Path(result["path"])
+    assert path.exists()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 73  # 0..355 plus 360
+    azimuth, elevation = lines[0].split("\t")
+    assert azimuth == "0.0" and float(elevation) == 90.0
+
+
+async def test_export_horizon_compares_with_a_given_file(hass: HomeAssistant) -> None:
+    """A panorama horizon can be passed in; the answer names the differences."""
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    for elevation in range(15, 60, 5):
+        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
+
+    given = hass.config.path("given-horizon.txt")
+    Path(given).write_text("180.0\t40.0\n", encoding="utf-8")
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id, "compare": "given-horizon.txt"},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["deviations"] == [
+        {"azimuth": 180, "measured": 15.0, "given": 40.0}
+    ]
+
+
+async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: entry.entry_id},
+            blocking=True,
+            return_response=True,
+        )

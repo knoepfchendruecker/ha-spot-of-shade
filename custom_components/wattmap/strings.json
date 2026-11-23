@@ -256,6 +256,9 @@
     },
     "path_outside_config": {
       "message": "The file {path} is outside the Home Assistant configuration directory."
+    },
+    "horizon_empty": {
+      "message": "No measurements yet, so no horizon can be estimated"
     }
   },
   "issues": {
@@ -331,6 +334,18 @@
         "confirm": {
           "name": "Really delete",
           "description": "Must be enabled, otherwise nothing happens."
+        }
+      }
+    },
+    "export_horizon": {
+      "name": "Export horizon",
+      "description": "Estimate the apparent horizon from the measurements (azimuth and elevation per 5 degrees, tab separated) and write it to /config/wattmap/exports/. Optionally compare it with an existing horizon file.",
+      "fields": {
+        "entry_id": {
+          "name": "Instance"
+        },
+        "compare": {
+          "name": "Horizon file to compare against, relative to the config folder"
         }
       }
     }

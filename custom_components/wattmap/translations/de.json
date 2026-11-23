@@ -256,6 +256,9 @@
     },
     "path_outside_config": {
       "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
+    },
+    "horizon_empty": {
+      "message": "Noch keine Messwerte, ein Horizont lässt sich nicht schätzen"
     }
   },
   "issues": {
@@ -331,6 +334,18 @@
         "confirm": {
           "name": "Wirklich löschen",
           "description": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      }
+    },
+    "export_horizon": {
+      "name": "Horizont exportieren",
+      "description": "Den scheinbaren Horizont aus den Messwerten schätzen (Azimut und Elevation je 5 Grad, tabgetrennt) und nach /config/wattmap/exports/ schreiben. Optional gegen eine vorhandene Horizontdatei vergleichen.",
+      "fields": {
+        "entry_id": {
+          "name": "Instanz"
+        },
+        "compare": {
+          "name": "Horizontdatei zum Vergleichen, relativ zum Konfigurationsordner"
         }
       }
     }

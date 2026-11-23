@@ -209,12 +209,31 @@ data:
   entry_id: 01JABCDEF...
   response_variable: result
 
+# estimate the apparent horizon from the measurements and write it as
+# "azimuth<TAB>elevation" per 5 degrees; `compare` is optional
+action: wattmap.export_horizon
+data:
+  entry_id: 01JABCDEF...
+  compare: custom_components/open_meteo_solar_forecast/horizon.txt
+  response_variable: result
+
 # delete every measurement (needs confirm)
 action: wattmap.reset
 data:
   entry_id: 01JABCDEF...
   confirm: true
 ```
+
+### Horizon export
+
+`export_horizon` turns the stored maxima into a horizon file: for every 5° of
+azimuth it reports the lowest elevation at which the panels produced anything
+(3 % of the brightest cell, so the inverter's cut-in is included). Azimuths where
+nothing ever produced get `90.0` - "never unshaded", which is what a forecast
+needs for a direction the sun does not reach. The result is an *apparent* horizon,
+not a survey: cells store maxima, so a shadow that only appears in winter is
+hidden by the summer value, and the estimate errs towards too little obstacle.
+Compare it with what you know about the site before handing it to a forecast.
 
 ## Entities
 

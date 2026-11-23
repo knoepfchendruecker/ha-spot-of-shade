@@ -18,7 +18,8 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds
+from . import bounds, export
+from .backfill import slugify
 from .const import (
     DOMAIN,
     ISSUE_SENSOR_MISSING,
@@ -36,6 +37,10 @@ from .sampler import Sampler
 from .sunpos import SunPositioner
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
 class WattMapRuntime:
@@ -317,6 +322,22 @@ class WattMapRuntime:
     async def async_export_csv(self) -> tuple[str, str]:
         """Write the CSV and return (path, short-lived download url)."""
         return await self.exporter.async_export_csv()
+
+    async def async_export_horizon(self, compare: Path | None = None) -> dict[str, Any]:
+        """Estimate a horizon from the measurements and write it next to the CSVs."""
+        snapshot = export.copy_heatmap(self.data.heatmap)
+        compare_text = None
+        if compare is not None:
+            compare_text = await self.hass.async_add_executor_job(
+                _read_text, compare
+            )
+        filename = f"{slugify(self.config.name)}-horizon.txt"
+        _path, summary = await self.hass.async_add_executor_job(
+            export.write_horizon, self.hass, snapshot, filename, compare_text
+        )
+        if not summary:
+            raise BackfillError("horizon_empty")
+        return summary
 
     def download_file(self) -> tuple[bytes, str] | None:
         """Read the exported file the outstanding token points at."""

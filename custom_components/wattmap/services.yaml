@@ -44,6 +44,16 @@ export_csv:
       required: true
       selector:
         text:
+export_horizon:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+    compare:
+      required: false
+      selector:
+        text:
 reset:
   fields:
     entry_id:

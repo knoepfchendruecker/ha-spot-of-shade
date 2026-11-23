@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
+from . import horizon
+
 # the file-name helper stays with the import pipeline; the export only borrows it
 from .backfill import slugify
 from .const import DOMAIN, EXPORT_SUBDIR
@@ -53,6 +55,42 @@ async def async_write_csv(
         return str(target)
 
     return await hass.async_add_executor_job(_write)
+
+
+def copy_heatmap(heatmap: Heatmap) -> Heatmap:
+    """A snapshot the worker thread may read while the loop keeps writing."""
+    return Heatmap.from_arrays(
+        heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
+    )
+
+
+def write_horizon(
+    hass: HomeAssistant,
+    heatmap: Heatmap,
+    filename: str,
+    compare_text: str | None = None,
+) -> tuple[str, dict[str, object]]:
+    """Estimate the horizon, write it and report what is behind the numbers.
+
+    Runs in the worker thread: it walks every cell and writes a file.
+    """
+    estimated = horizon.estimate(heatmap)
+    if not estimated.points:
+        return "", {}
+    directory = Path(hass.config.path(*EXPORT_SUBDIR))
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / filename
+    target.write_text(estimated.as_text(), encoding="utf-8")
+    summary: dict[str, object] = {
+        "path": str(target),
+        "measured_buckets": estimated.measured,
+        "empty_buckets": estimated.never,
+    }
+    if compare_text is not None:
+        summary["deviations"] = horizon.deviations(
+            estimated, horizon.parse(compare_text)
+        )
+    return str(target), summary
 
 
 @dataclass(frozen=True, slots=True)
