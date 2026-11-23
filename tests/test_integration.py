@@ -127,9 +127,6 @@ async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
     freezer.tick(timedelta(seconds=61))
     hass.states.async_set("sensor.pv", "260", _power(260))
     await hass.async_block_till_done()
-    print("DEBUG stamp", runtime._last_stamp, "state", hass.states.get("sensor.pv").state,
-          "sun", runtime.sun.at(dt_util.utcnow()), "count", runtime.data.heatmap.sample_count,
-          "grid", runtime.data.heatmap.grid.elevation_min, runtime.data.heatmap.grid.elevation_max)
     # a minute of sun travel may reach the neighbouring cell, but the maximum
     # of the first cell must survive
     assert runtime.data.heatmap.reference == 420
@@ -1657,7 +1654,7 @@ async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
 
 
 async def test_csv_import_via_the_options_flow_can_reset_first(
-    hass: HomeAssistant,
+    hass: HomeAssistant, monkeypatch
 ) -> None:
     from custom_components.wattmap import config_flow
 
@@ -1669,7 +1666,7 @@ async def test_csv_import_via_the_options_flow_can_reset_first(
     directory.mkdir(parents=True, exist_ok=True)
     copy = directory / "bkw-20261123-010000-abcdef12.csv"
     copy.write_text("180,30,300\n", encoding="utf-8")
-    config_flow.store_uploaded_file = lambda *args: copy  # type: ignore[assignment]
+    monkeypatch.setattr(config_flow, "store_uploaded_file", lambda *args: copy)
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     form = await hass.config_entries.options.async_configure(
@@ -1731,4 +1728,4 @@ async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) ->
         text = await messages.message(runtime.hass, "import_failed", name="X", error="Y")
 
     assert executor.called  # the file was read off the loop
-    assert text
+    assert text == "X: Y"

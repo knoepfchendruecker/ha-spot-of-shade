@@ -155,7 +155,9 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   `translations/` file because `persistent_notification` has no `translation_key`.
   They are coroutines and load the file through the executor: reading it on the
   event loop trips Home Assistant's blocking-call detector (seen on the live
-  instance). The parsed document is cached per language.
+  instance). The parsed document is cached per language, missing languages and
+  files that are not a translation object are remembered so the fallback probes
+  only once.
 - The update listener reloads only when `WattMapConfig` really changed —
   bookkeeping writes (clearing the initial-import marker) must not trigger a
   reload, otherwise it kills the running import.
