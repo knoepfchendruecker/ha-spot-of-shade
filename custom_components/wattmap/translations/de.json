@@ -124,10 +124,12 @@
         "title": "CSV importieren",
         "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
-          "file": "CSV-Datei"
+          "file": "CSV-Datei",
+          "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
-          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt."
+          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt.",
+          "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
       "reset": {
@@ -259,6 +261,10 @@
         "path": {
           "name": "Datei",
           "description": "Pfad relativ zum HA-Konfigurationsverzeichnis, z. B. wattmap/imports/daten.csv"
+        },
+        "reset_first": {
+          "name": "Vorhandene Daten löschen",
+          "description": "Leert die Heatmap vor dem Import."
         }
       }
     },

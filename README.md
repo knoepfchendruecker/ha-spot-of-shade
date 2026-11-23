@@ -158,7 +158,11 @@ recorder states and CSV rows are placed exactly where they belong.
 The switch is a per-import choice, not a stored setting: it sits in the history
 step of the wizard, in *Configure → Import recorder history*, and as
 `spread_hours` on the `wattmap.import_history` service. *Delete existing data
-first* next to it is per import as well.
+first* next to it is per import as well, and the CSV step has the same switch (and
+`reset_first` on both import services): it empties the heatmap before merging, so
+a single file becomes the whole picture instead of mixing with old values.
+Validation runs before the reset, so a missing file or a refused start leaves the
+data alone.
 
 ### CSV format
 

@@ -33,6 +33,11 @@ import_csv:
       required: true
       selector:
         text:
+    reset_first:
+      required: false
+      default: false
+      selector:
+        boolean:
 export_csv:
   fields:
     entry_id:

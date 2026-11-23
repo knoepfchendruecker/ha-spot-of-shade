@@ -124,10 +124,12 @@
         "title": "Import CSV",
         "description": "File content: one azimuth, elevation and watt value per line — an optional timestamp column in front is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
         "data": {
-          "file": "CSV file"
+          "file": "CSV file",
+          "reset_first": "Delete existing data first"
         },
         "data_description": {
-          "file": "CSV file, one azimuth, elevation and watt value per line."
+          "file": "CSV file, one azimuth, elevation and watt value per line.",
+          "reset_first": "Empties the heatmap before the import, so a file becomes the whole picture instead of mixing with old values."
         }
       },
       "reset": {
@@ -259,6 +261,10 @@
         "path": {
           "name": "File",
           "description": "Path relative to the Home Assistant config directory, e.g. wattmap/imports/data.csv"
+        },
+        "reset_first": {
+          "name": "Delete existing data",
+          "description": "Empties the heatmap before importing."
         }
       }
     },

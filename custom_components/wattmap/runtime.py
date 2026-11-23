@@ -308,15 +308,23 @@ class WattMapRuntime:
             name=f"{DOMAIN} import history",
         )
 
-    def start_import_csv(self, path: Path, *, cleanup: bool = False) -> None:
+    def start_import_csv(
+        self, path: Path, *, cleanup: bool = False, reset_first: bool = False
+    ) -> None:
         """Start a CSV import.
 
         ``cleanup`` removes the file once the import succeeded; the upload flow
         uses it for the copy it made, so no leftovers stay behind. A file the
-        user placed itself is never touched.
+        user placed itself is never touched. ``reset_first`` empties the heatmap
+        before merging, which is the way to get a clean picture from one file.
         """
         if self.import_running:
             raise backfill.BackfillError("already_running")
+        if not path.exists():
+            # validate before the reset: a typo must not wipe the data
+            raise backfill.BackfillError("file_missing", path=str(path))
+        if reset_first:
+            self.reset()
         self.progress = {"phase": "queued", "source": "csv"}
         self.async_notify()
         self.import_task = self.entry.async_create_background_task(

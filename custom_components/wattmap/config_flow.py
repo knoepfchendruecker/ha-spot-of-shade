@@ -680,7 +680,13 @@ class WattMapOptionsFlow(OptionsFlow):
                     upload_id,
                     self.config_entry.title,
                 )
-                self._runtime.start_import_csv(stored, cleanup=True)
+                self._runtime.start_import_csv(
+                    stored,
+                    cleanup=True,
+                    reset_first=bool(
+                        user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
+                    ),
+                )
             except BackfillError as err:
                 await self._runtime.async_discard_file(stored)
                 errors["base"] = err.translation_key
@@ -695,7 +701,10 @@ class WattMapOptionsFlow(OptionsFlow):
                 {
                     vol.Required(CONF_FILE): FileSelector(
                         FileSelectorConfig(accept=".csv,text/csv")
-                    )
+                    ),
+                    vol.Optional(
+                        CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
+                    ): BooleanSelector(),
                 }
             ),
             errors=errors,

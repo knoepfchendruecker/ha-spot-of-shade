@@ -180,6 +180,7 @@ SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Required(CONF_PATH): cv.string,
+        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
     }
 )
 SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
@@ -264,7 +265,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
         runtime = _runtime_from_call(hass, call)
         path = hass.config.path(call.data[CONF_PATH])
         try:
-            runtime.start_import_csv(path)
+            runtime.start_import_csv(
+                path, reset_first=bool(call.data.get(CONF_RESET_FIRST, False))
+            )
         except BackfillError as err:
             raise _service_error(err) from err
 

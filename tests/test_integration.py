@@ -1528,3 +1528,42 @@ async def test_import_republishes_the_image_without_new_maxima(
     assert runtime.data.heatmap.reference == 800  # no maximum changed
     assert runtime.data.heatmap.sample_count > before_count  # counters grew
     assert hass.states.get(image_id).attributes["entity_picture"] != before
+
+
+async def test_csv_import_can_reset_first(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+    assert runtime.data.heatmap.reference == 900
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "clean.csv"
+    source.write_text("180,30,400\n", encoding="utf-8")
+
+    runtime.start_import_csv(source, reset_first=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.reference == 400  # the old 900 W value is gone
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_import_with_a_missing_file_keeps_the_data(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.wattmap.backfill import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    with pytest.raises(BackfillError) as caught:
+        runtime.start_import_csv(
+            Path(hass.config.path("wattmap", "nope.csv")), reset_first=True
+        )
+
+    assert caught.value.translation_key == "file_missing"
+    assert runtime.data.heatmap.reference == 900
