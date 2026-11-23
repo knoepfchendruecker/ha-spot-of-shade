@@ -2220,6 +2220,22 @@ async def test_export_horizon_default_share_is_the_band_share(
     assert elevation_at(loose["path"], 180) == 30.0  # production at 3 %
 
 
+async def test_a_percent_share_is_rejected_before_it_overwrites(
+    hass: HomeAssistant,
+) -> None:
+    """share=3 would not raise on its own: it would write "never" everywhere.
+
+    The service schema bounds the value, but a direct caller reaches the runtime
+    without it, and an all-90 horizon is the worst thing to hand a forecast.
+    """
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    with pytest.raises(ValueError):
+        await runtime.async_export_horizon(share=3)
+
+
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

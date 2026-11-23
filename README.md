@@ -261,6 +261,10 @@ Two limits stay, and both would need a model rather than data:
   little in the east at the same elevation without any obstacle being there.
 - a cell keeps its best moment, so shading that happens only sometimes — leaves,
   a railing over part of the array — leaves a producing cell behind.
+- at the default 25 % an unshaded but off-facing low band can sit right at the
+  threshold: a "never" in the east at 10–15° is then more likely the panel's
+  orientation than a wall. The first `compare` run after setup settles it, and
+  `share` is the correction — raise it only if the north-west moves too.
 
 So this is a **cross-check**, not a replacement for a horizon derived from a site
 survey or panorama: it answers "does the array produce where the horizon says it

@@ -350,7 +350,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
 
     from custom_components.wattmap import services
     from custom_components.wattmap.const import (
-    SERVICE_EXPORT_CSV,
+        SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
         SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,

@@ -17,6 +17,10 @@
   the handler runs, so the old 3 there meant every call without `share` - a
   forecast script, an automation - still got the onset curve. A test now pins both
   service defaults against `services.yaml`, which is what the UI prefills
+- 25 % is derived, not yet calibrated against a panorama: at the threshold an
+  unshaded but off-facing low band can sit at the edge, so a "never" in the east
+  at 10-15 degrees is more likely orientation than an obstacle. The first compare
+  run on the instance is what settles the number
 - the test counts in the developer docs were three rounds stale
 
 

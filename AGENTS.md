@@ -176,7 +176,10 @@ but not the pixel matrix.
   told from the signal. `thin` marks the buckets whose value rests on no
   measurement below it, and `deviations()` reports that as `reason`, skipping pairs
   where both horizons sit above the sun's maximum (`ignore_above`) - there "90" and
-  "85" mean the same thing.
+  "85" mean the same thing. Last open number: 25 % is theory (diffuse is 10-20 %
+  of the local clear sky) and one live `compare` run decides it; the east at
+  10-15 degrees sits at the threshold by construction (orientation), so a "never"
+  there is expected to be ambiguity, not a bug.
 - The horizon file is written **atomically** to a path the caller names (default
   `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,
@@ -308,7 +311,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 266 tests with HA
+.venv-ha/bin/python -m pytest tests             # 267 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
