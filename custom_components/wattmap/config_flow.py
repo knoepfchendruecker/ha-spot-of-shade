@@ -69,6 +69,7 @@ from .const import (
     CROP_AUTO,
     CROP_MANUAL,
     CROP_OFF,
+    CROP_SUN,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
     DEFAULT_BIN_SIZE,
@@ -696,7 +697,7 @@ class WattMapOptionsFlow(OptionsFlow):
         if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
             labels = DEFAULT_LABELS
         crop = str(entry.data.get(CONF_CROP, DEFAULT_CROP))
-        if crop not in (CROP_AUTO, CROP_OFF, CROP_MANUAL):
+        if crop not in (CROP_AUTO, CROP_OFF, CROP_MANUAL, CROP_SUN):
             crop = DEFAULT_CROP
         if user_input is not None:
             data = dict(entry.data)
@@ -709,7 +710,7 @@ class WattMapOptionsFlow(OptionsFlow):
             submitted_crop = str(user_input.get(CONF_CROP, crop))
             data[CONF_CROP] = (
                 submitted_crop
-                if submitted_crop in (CROP_AUTO, CROP_OFF, CROP_MANUAL)
+                if submitted_crop in (CROP_AUTO, CROP_SUN, CROP_OFF, CROP_MANUAL)
                 else crop
             )
             for key in (
@@ -746,7 +747,7 @@ class WattMapOptionsFlow(OptionsFlow):
                     ),
                     vol.Optional(CONF_CROP, default=crop): SelectSelector(
                         SelectSelectorConfig(
-                            options=[CROP_AUTO, CROP_OFF, CROP_MANUAL],
+                            options=[CROP_AUTO, CROP_SUN, CROP_OFF, CROP_MANUAL],
                             translation_key="crop_mode",
                         )
                     ),

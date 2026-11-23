@@ -349,7 +349,8 @@
       "options": {
         "auto": "Automatic",
         "off": "Off (whole grid)",
-        "manual": "Manual"
+        "manual": "Manual",
+        "sun": "Sun path (day only)"
       }
     }
   }

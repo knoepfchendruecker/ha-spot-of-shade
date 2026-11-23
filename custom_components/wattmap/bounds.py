@@ -68,9 +68,12 @@ def sun_arc(latitude: float) -> SunArc | None:
         # the sun misses only a sliver over north; a padded arc would wrap into
         # that sliver and claim to be a 6 degree restriction of the full circle
         return None
+    # south of the equator the path runs over north, i.e. the same arc rotated
+    # by 180 degrees; astral confirms it (at -34: 241..119 instead of 61..299)
+    shift = 180 if latitude < 0 else 0
     return SunArc(
-        azimuth_min=round_degrees(offset - ARC_PADDING) % 360,
-        azimuth_max=round_degrees(360 - offset + ARC_PADDING) % 360,
+        azimuth_min=(round_degrees(offset - ARC_PADDING) + shift) % 360,
+        azimuth_max=(round_degrees(360 - offset + ARC_PADDING) + shift) % 360,
     )
 
 
@@ -333,6 +336,16 @@ def manual_window(
     return Window(columns=columns, rows=rows)
 
 
+def sun_window(*, latitude: float | None, grid: Grid) -> Window:
+    """The astronomical day: the sun path, from the horizon to its top."""
+    arc = sun_arc(latitude) if latitude is not None else None
+    top = sun_top(latitude) if latitude is not None else grid.elevation_max
+    columns = (
+        _cells_between(grid, arc.azimuth_min, arc.azimuth_max) if arc else None
+    )
+    return Window(columns=columns, rows=_rows_between(grid, 0, top))
+
+
 def window_for(
     mode: str,
     *,
@@ -348,6 +361,8 @@ def window_for(
         return manual_window(grid=grid, **manual)
     if mode == "off":
         return Window()
+    if mode == "sun":
+        return sun_window(latitude=latitude, grid=grid)
     return auto_window(extent=extent, latitude=latitude, grid=grid)
 
 

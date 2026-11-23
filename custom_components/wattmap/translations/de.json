@@ -349,7 +349,8 @@
       "options": {
         "auto": "Automatisch",
         "off": "Aus (volles Raster)",
-        "manual": "Manuell"
+        "manual": "Manuell",
+        "sun": "Sonnenbahn (nur Tag)"
       }
     }
   }

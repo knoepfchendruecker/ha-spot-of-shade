@@ -54,6 +54,7 @@ CONF_CROP_ELEVATION_MAX: Final = "crop_elevation_max"
 CROP_AUTO: Final = "auto"
 CROP_OFF: Final = "off"
 CROP_MANUAL: Final = "manual"
+CROP_SUN: Final = "sun"
 DEFAULT_CROP: Final = CROP_AUTO
 DEFAULT_CROP_AZIMUTH_MIN: Final = 0
 DEFAULT_CROP_AZIMUTH_MAX: Final = 360

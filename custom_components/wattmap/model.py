@@ -25,6 +25,7 @@ from .const import (
     CROP_AUTO,
     CROP_MANUAL,
     CROP_OFF,
+    CROP_SUN,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
     DEFAULT_BIN_SIZE,
@@ -78,7 +79,7 @@ class WattMapConfig:
             elevation_max=ELEVATION_TOP,
         )
         crop = str(data.get(CONF_CROP, DEFAULT_CROP))
-        if crop not in (CROP_AUTO, CROP_OFF, CROP_MANUAL):
+        if crop not in (CROP_AUTO, CROP_OFF, CROP_MANUAL, CROP_SUN):
             crop = DEFAULT_CROP
         labels = str(data.get(CONF_LABELS, DEFAULT_LABELS))
         if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):

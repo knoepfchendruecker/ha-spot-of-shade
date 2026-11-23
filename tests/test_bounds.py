@@ -387,3 +387,48 @@ def test_manual_without_values_is_no_crop_not_auto() -> None:
         "manual", extent=extent, latitude=BERLIN, grid=grid, manual=None
     )
     assert not window.crops
+
+
+def test_sun_arc_is_rotated_on_the_southern_hemisphere() -> None:
+    """Astral says the sun runs over north there: -34 gives 241..119."""
+    south = bounds.sun_arc(-34.0)
+    assert south is not None
+    span = (south.azimuth_max - south.azimuth_min) % 360
+    # over north means the arc wraps: its complementary gap is small
+    assert 360 - span < 150
+    assert 235 <= south.azimuth_min <= 245
+    assert 115 <= south.azimuth_max <= 125
+    # the southern arc is the northern one rotated by 180 degrees
+    north = bounds.sun_arc(34.0)
+    assert north is not None
+    assert (north.azimuth_min + 180) % 360 == south.azimuth_min
+
+
+def test_sun_window_shows_the_astronomical_day() -> None:
+    grid = _pv_grid()
+    window = bounds.window_for(
+        "sun", extent=None, latitude=BERLIN, grid=grid, manual=None
+    )
+    assert window.columns is not None
+    assert window.rows is not None
+    # day only: the bottom row is the horizon, not the grid's own bottom
+    assert grid.elevation_min + window.rows[0] * grid.bin_size >= -grid.bin_size
+
+
+def test_sun_window_crops_even_a_night_sensor() -> None:
+    """Someone who asks for the sun path may hide the night band on purpose."""
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+    )
+    heatmap = _fill(grid, range(0, 360, 10), 20)
+    night = _fill(grid, range(0, 360, 10), -20)
+    for index, value in enumerate(night.maxima):
+        if value != NO_VALUE:
+            heatmap.maxima[index] = value
+            heatmap.counts[index] = 1
+    extent = bounds.measure(heatmap)
+    assert extent is not None and not extent.is_pv
+    assert not bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid).crops
+    assert bounds.window_for(
+        "sun", extent=extent, latitude=BERLIN, grid=grid, manual=None
+    ).columns is not None

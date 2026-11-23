@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5 (2026-11-23)
+
+- the sun path is mirrored south of the equator: there it runs over north, and the
+  suggestion and the crop had been using the northern arc (180° off). No effect on
+  the entries here, but the fix makes the recommendation correct everywhere
+- `crop: sun` shows the astronomical day - the sun path from the horizon to its
+  top - whatever the sensor reports, for anyone who does not want the night band
+
 ## 0.1.4 (2026-11-23)
 
 - the picture can be cropped to the measured area (options step "Picture"): `auto`
