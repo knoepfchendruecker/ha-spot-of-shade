@@ -22,7 +22,7 @@ from .const import (
     LABELS_NONE,
 )
 from .entity import device_info, unique_id
-from .heatmap import Grid, Heatmap
+from .heatmap import NO_VALUE, Grid, Heatmap
 from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray
 from .runtime import WattMapRuntime
 
@@ -54,9 +54,17 @@ class View:
 
 
 def view_for(grid: Grid, window: object | None) -> View:
-    """Turn a ``bounds.Window`` into what the renderer needs."""
+    """Turn a ``bounds.Window`` into what the renderer needs.
+
+    An inverted or empty range is treated as "no crop" rather than trusted:
+    a bad window must not turn into a negative width and break the picture.
+    """
     columns = getattr(window, "columns", None)
     rows = getattr(window, "rows", None)
+    if columns and columns[1] < columns[0]:
+        columns = None
+    if rows and rows[1] < rows[0]:
+        rows = None
     c0, c1 = columns if columns else (0, grid.columns - 1)
     r0, r1 = rows if rows else (0, grid.rows - 1)
     return View(
@@ -211,13 +219,19 @@ def _render(
     grid = heatmap.grid
     view = view_for(grid, window)
     width, height = image_size(view.columns, view.rows, scale, labels)
+    if width < 1 or height < 1:
+        # never reach the encoder with a broken window: show the whole grid
+        view = view_for(grid, None)
+        width, height = image_size(view.columns, view.rows, scale, labels)
     if width > MAX_DIMENSION or height > MAX_DIMENSION or width * height > MAX_PIXELS:
         raise ValueError(f"scaled image exceeds the limits: {width}x{height}")
 
-    buffer = bytearray([FRAME_GREY] * (width * height))
-    cells = heatmap.brightness()
     # brightness row 0 is the highest elevation, so the view's top row is flipped
     top = grid.rows - 1 - (view.row0 + view.rows - 1)
+    # the white point of a cropped picture is its own brightest cell: with the
+    # global maximum cropped out, the visible data would wash out to grey
+    cells = heatmap.brightness(reference=_window_reference(heatmap, view))
+    buffer = bytearray([FRAME_GREY] * (width * height))
     band = bytes([FRAME_GREY]) * IMAGE_MARGIN
     for offset in range(view.rows):
         source = cells[
@@ -238,6 +252,16 @@ def _render(
     _draw_horizon(buffer, view, scale, width)
     _draw_azimuth_ticks(buffer, view, scale, width, labels, language)
     return encode_gray(width, height, bytes(buffer), 1)
+
+
+def _window_reference(heatmap: Heatmap, view: View) -> int:
+    """Largest maximum the window shows, NO_VALUE when it shows nothing."""
+    grid = heatmap.grid
+    best = NO_VALUE
+    for offset in range(view.rows):
+        base = (view.row0 + offset) * grid.columns + view.column0
+        best = max(best, max(heatmap.maxima[base : base + view.columns], default=NO_VALUE))
+    return best
 
 
 def _draw_horizon(buffer: bytearray, view: View, scale: int, width: int) -> None:
@@ -288,6 +312,7 @@ def _draw_azimuth_ticks(
     text_scale = font.label_scale(scale)
     text_y = top + IMAGE_MARGIN + font.LABEL_PAD
     right_edge = -1
+    drawn = 0
     for azimuth in range(0, 360, step):
         column = (azimuth - view.azimuth_min) % 360 // view.bin_size
         if not 0 <= column < view.columns:
@@ -295,6 +320,7 @@ def _draw_azimuth_ticks(
         x = IMAGE_MARGIN + column * scale + scale // 2
         for offset in range(TICK_LENGTH):
             buffer[(top + offset) * width + x] = TICK_GREY
+        drawn += 1
         if labels == LABELS_NONE:
             continue
         text = (
@@ -319,3 +345,28 @@ def _draw_azimuth_ticks(
             buffer, width, len(buffer) // width, left, text_y, text, TICK_GREY, text_scale
         )
         right_edge = left + text_width
+
+    if drawn == 0:
+        # a crop that happens to avoid every 30 degree mark would leave the axis
+        # unreadable; anchor one tick at the window's own edge
+        edge = IMAGE_MARGIN + scale // 2
+        for offset in range(TICK_LENGTH):
+            buffer[(top + offset) * width + edge] = TICK_GREY
+        if labels != LABELS_NONE:
+            text = (
+                font.bearing_label(view.azimuth_min, language)
+                if labels == LABELS_BEARINGS
+                else f"{view.azimuth_min}\u00b0"
+            )
+            text_width = font.text_width(text, text_scale)
+            if text_width < width - 2:
+                font.draw_text(
+                    buffer,
+                    width,
+                    len(buffer) // width,
+                    min(max(1, edge - text_width // 2), width - text_width - 1),
+                    text_y,
+                    text,
+                    TICK_GREY,
+                    text_scale,
+                )

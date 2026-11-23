@@ -700,17 +700,17 @@ class WattMapOptionsFlow(OptionsFlow):
             crop = DEFAULT_CROP
         if user_input is not None:
             data = dict(entry.data)
+            submitted = str(user_input.get(CONF_LABELS, labels))
             data[CONF_LABELS] = (
-                labels
-                if str(user_input.get(CONF_LABELS, labels))
-                not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS)
-                else str(user_input[CONF_LABELS])
+                submitted
+                if submitted in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS)
+                else labels
             )
+            submitted_crop = str(user_input.get(CONF_CROP, crop))
             data[CONF_CROP] = (
-                DEFAULT_CROP
-                if str(user_input.get(CONF_CROP, crop))
-                not in (CROP_AUTO, CROP_OFF, CROP_MANUAL)
-                else str(user_input[CONF_CROP])
+                submitted_crop
+                if submitted_crop in (CROP_AUTO, CROP_OFF, CROP_MANUAL)
+                else crop
             )
             for key in (
                 CONF_CROP_AZIMUTH_MIN,
@@ -729,6 +729,7 @@ class WattMapOptionsFlow(OptionsFlow):
         grid = runtime.data.grid
         view = view_for(grid, window)
         size = _image_size(view.columns, view.rows, 1, labels)
+        degrees = _window_degrees(grid, window)
         return self.async_show_form(
             step_id="image",
             data_schema=vol.Schema(
@@ -750,7 +751,7 @@ class WattMapOptionsFlow(OptionsFlow):
                         )
                     ),
                     vol.Optional(
-                        CONF_CROP_AZIMUTH_MIN, default=_window_degrees(grid, window)[0]
+                        CONF_CROP_AZIMUTH_MIN, default=degrees[0]
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=0, max=359, step=1, unit_of_measurement="°",
@@ -758,7 +759,7 @@ class WattMapOptionsFlow(OptionsFlow):
                         )
                     ),
                     vol.Optional(
-                        CONF_CROP_AZIMUTH_MAX, default=_window_degrees(grid, window)[1]
+                        CONF_CROP_AZIMUTH_MAX, default=degrees[1]
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=1, max=360, step=1, unit_of_measurement="°",
@@ -766,8 +767,7 @@ class WattMapOptionsFlow(OptionsFlow):
                         )
                     ),
                     vol.Optional(
-                        CONF_CROP_ELEVATION_MIN,
-                        default=_window_degrees(grid, window)[2],
+                        CONF_CROP_ELEVATION_MIN, default=degrees[2]
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=ELEVATION_MIN_ALLOWED, max=ELEVATION_TOP - 1, step=1,
@@ -775,8 +775,7 @@ class WattMapOptionsFlow(OptionsFlow):
                         )
                     ),
                     vol.Optional(
-                        CONF_CROP_ELEVATION_MAX,
-                        default=_window_degrees(grid, window)[3],
+                        CONF_CROP_ELEVATION_MAX, default=degrees[3]
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=ELEVATION_MIN_ALLOWED + 1, max=ELEVATION_TOP, step=1,

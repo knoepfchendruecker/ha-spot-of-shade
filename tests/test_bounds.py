@@ -345,3 +345,45 @@ def test_window_for_dispatches_on_the_mode() -> None:
     assert bounds.window_for(
         "auto", extent=extent, latitude=BERLIN, grid=grid
     ).columns is not None
+
+
+def test_arc_ending_at_360_is_not_folded_onto_the_start() -> None:
+    """The reviewer's blocker: 90..360 mapped to columns (89, 1) and crashed."""
+    grid = _pv_grid()  # 0..360, bin 5
+    columns = bounds._cells_between(grid, 90, 360)
+    assert columns is not None
+    assert columns[0] < columns[1]
+    window = bounds.manual_window(
+        azimuth_min=90, azimuth_max=360, elevation_min=-5, elevation_max=60, grid=grid
+    )
+    assert window.columns is not None
+    assert window.columns[1] > window.columns[0]
+
+
+def test_arc_wider_than_a_wrapping_grid_means_no_crop() -> None:
+    """A grid running over north with the sun path across it: leave it whole."""
+    grid = Grid(
+        azimuth_min=300, azimuth_span=120, elevation_min=-5, elevation_max=90, bin_size=5
+    )
+    assert bounds._cells_between(grid, 45, 315) is None
+    extent = bounds.measure(_fill(grid, range(305, 360, 5), 20))
+    assert extent is not None
+    window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
+    assert window.columns is None  # no inverted range, no crash
+
+
+def test_arc_covering_a_short_grid_means_no_crop() -> None:
+    """The sun path covers the whole grid: cropping to it would hide nothing."""
+    grid = Grid(
+        azimuth_min=100, azimuth_span=100, elevation_min=-5, elevation_max=90, bin_size=5
+    )
+    assert bounds._cells_between(grid, 45, 315) is None
+
+
+def test_manual_without_values_is_no_crop_not_auto() -> None:
+    grid = _pv_grid()
+    extent = bounds.measure(_fill(grid, range(120, 300, 5), 30))
+    window = bounds.window_for(
+        "manual", extent=extent, latitude=BERLIN, grid=grid, manual=None
+    )
+    assert not window.crops

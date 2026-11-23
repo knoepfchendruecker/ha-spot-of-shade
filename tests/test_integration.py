@@ -2010,3 +2010,47 @@ async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
     assert runtime.config.crop == "manual"
     assert runtime.window.columns is not None
     assert runtime.window.rows is not None
+
+
+async def test_cropped_view_uses_its_own_white_point(hass: HomeAssistant) -> None:
+    """A bright cell outside the window must not wash out the visible data."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.image import _render
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(180, 30, 900, at=dt_util.utcnow())  # outside
+    runtime.add_measurement(100, 20, 100, at=dt_util.utcnow())  # inside
+
+    window = bounds.manual_window(
+        azimuth_min=90, azimuth_max=110, elevation_min=10, elevation_max=30, grid=grid
+    )
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, 1, "none", "de", window
+    )
+    _width, _height, pixels = _decode_gray(payload)
+
+    # the 100 W cell is the brightest thing in this window, so it is white
+    assert max(pixels) == 255
+
+
+async def test_window_without_any_tick_still_shows_the_axis(hass: HomeAssistant) -> None:
+    """A crop that avoids every 30 degree mark would otherwise lose its scale."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import IMAGE_MARGIN
+    from custom_components.wattmap.image import TICK_GREY, _render, view_for
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    window = bounds.manual_window(
+        azimuth_min=121, azimuth_max=149, elevation_min=0, elevation_max=40, grid=grid
+    )
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, 2, "degrees", "de", window
+    )
+    width, _height, pixels = _decode_gray(payload)
+    view = view_for(grid, window)
+    bottom = IMAGE_MARGIN + view.rows * 2
+    assert TICK_GREY in pixels[bottom * width : (bottom + 2) * width]

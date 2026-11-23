@@ -191,8 +191,11 @@ def measure(heatmap: Heatmap) -> Extent | None:
         used_cells=used,
         night_share=night / used,
         full_circle=full_circle,
-        columns=(min_column or 0, max_column if max_column is not None else 0),
-        rows=(min_row or 0, max_row if max_row is not None else 0),
+        columns=(
+            min_column if min_column is not None else 0,
+            max_column if max_column is not None else 0,
+        ),
+        rows=(min_row if min_row is not None else 0, max_row if max_row is not None else 0),
         clipped=tuple(clipped),
     )
 
@@ -236,11 +239,39 @@ def _row_of(grid: Grid, elevation: float) -> int:
     )
 
 
-def _cells_between(grid: Grid, azimuth_min: float, azimuth_max: float) -> tuple[int, int]:
-    """Column range for an arc, one cell of slack on both ends."""
-    start = _column_of(grid, azimuth_min)
-    end = _column_of(grid, azimuth_max)
-    return max(0, start - 1), min(grid.columns - 1, end + 1)
+def _cells_between(
+    grid: Grid, azimuth_min: float, azimuth_max: float
+) -> tuple[int, int] | None:
+    """Columns an arc covers, or None when it would be two strips.
+
+    Works in offsets from the grid's start.  Mapping the degrees with a plain
+    modulo folded an arc that ends at 360 - or that lies before a grid starting
+    elsewhere - onto the opposite end and produced an inverted range, which the
+    renderer turned into a negative width.
+    """
+    span = grid.azimuth_span
+    lo = (azimuth_min - grid.azimuth_min) % 360
+    hi = (azimuth_max - grid.azimuth_min) % 360
+    pieces: list[tuple[float, float]] = []
+    if hi > lo:
+        if lo < span:
+            pieces.append((lo, min(hi, span)))
+    else:
+        # the arc runs over the grid's wrap point: two pieces, or one if the
+        # grid itself is shorter than the arc
+        if lo < span:
+            pieces.append((lo, span))
+        if 0 < hi <= span:
+            pieces.append((0.0, hi))
+    usable = [piece for piece in pieces if piece[1] > piece[0]]
+    if len(usable) != 1:
+        return None
+    start, end = usable[0]
+    first = max(0, int(start // grid.bin_size) - 1)
+    last = min(grid.columns - 1, int((end - 1) // grid.bin_size) + 1)
+    if last < first:
+        return None
+    return first, last
 
 
 def _rows_between(grid: Grid, elevation_min: float, elevation_max: float) -> tuple[int, int]:
@@ -294,7 +325,7 @@ def manual_window(
     strips with a seam, and the wrap case is rare enough to leave it whole."""
     span = (azimuth_max - azimuth_min) % 360
     columns: tuple[int, int] | None = None
-    if 0 < span < 360 and azimuth_max > azimuth_min:
+    if 0 < span < 360:
         columns = _cells_between(grid, azimuth_min, azimuth_max)
     rows: tuple[int, int] | None = None
     if elevation_min < elevation_max:
@@ -310,7 +341,10 @@ def window_for(
     grid: Grid,
     manual: dict[str, int] | None = None,
 ) -> Window:
-    if mode == "manual" and manual:
+    """The window for a mode.  Manual without values is no crop, not auto."""
+    if mode == "manual":
+        if not manual:
+            return Window()
         return manual_window(grid=grid, **manual)
     if mode == "off":
         return Window()
