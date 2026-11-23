@@ -223,7 +223,7 @@ data:
   entry_id: 01JABCDEF...
   path: wattmap/exports/horizon-balkon.txt
   compare: custom_components/open_meteo_solar_forecast/horizon.txt
-  share: 3
+  # share: 25 (the default) follows direct sunlight; 3 is the onset curve
   response_variable: result
 
 # delete every measurement (needs confirm)

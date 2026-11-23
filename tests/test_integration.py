@@ -2179,6 +2179,47 @@ async def test_export_horizon_compares_with_a_given_file(hass: HomeAssistant) ->
     ]
 
 
+async def test_export_horizon_default_share_is_the_band_share(
+    hass: HomeAssistant,
+) -> None:
+    """The schema injects the default before the handler, so it must be right.
+
+    30 W against 900 W in the same elevation band is diffuse at 25 % and
+    production at 3 %. If both calls returned the same file, the handler's
+    fallback would be decoration and every caller without `share` would silently
+    get the onset curve - the one that reads 10-20 degrees too low.
+    """
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    now = dt_util.utcnow()
+    runtime.add_measurement(120, 30, 900, at=now)
+    runtime.add_measurement(180, 30, 30, at=now)
+
+    def elevation_at(path: str, azimuth: int) -> float:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+        return float(lines[azimuth // 5].split("\t")[1])
+
+    default = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert elevation_at(default["path"], 180) == 90.0  # never: diffuse at 25 %
+
+    loose = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id, "share": 3},
+        blocking=True,
+        return_response=True,
+    )
+    assert elevation_at(loose["path"], 180) == 30.0  # production at 3 %
+
+
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

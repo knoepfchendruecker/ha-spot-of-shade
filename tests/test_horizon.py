@@ -211,3 +211,15 @@ def test_two_directions_out_of_the_suns_reach_do_not_disagree() -> None:
     assert horizon.deviations(estimated, theirs, ignore_above=64.0) == []
     # without the sun's top the two spellings of "never" would be compared
     assert horizon.deviations(estimated, theirs) != []
+
+
+def test_a_spike_in_a_narrow_band_becomes_the_reference() -> None:
+    """The documented limit: the percentile needs cells to sort.
+
+    Five cells are below the 95th percentile's reach, so the spike is the band
+    and the ordinary cells fall out - a real notch that only a reset can undo.
+    """
+    points = [(azimuth, 30, 900) for azimuth in range(100, 125, 5)]
+    points += [(110, 30, 5000)]
+    estimated = horizon.estimate(_map(points), share=0.25)
+    assert estimated.elevation_at(100) == horizon.NEVER

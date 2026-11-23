@@ -102,7 +102,8 @@ def _band_thresholds(heatmap: Heatmap, share: float) -> list[float]:
         if value == NO_VALUE or heatmap.counts[index] <= 0:
             continue
         rows[index // grid.columns].append(value)
-    floor = max(1.0, heatmap.reference * NOISE_SHARE)
+    # truncated like bounds.USED_SHARE: both spell the same 2 % idea
+    floor = max(1, int(heatmap.reference * NOISE_SHARE))
     thresholds: list[float] = []
     for values in rows:
         if not values:

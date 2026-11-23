@@ -13,8 +13,11 @@
   nothing but noise must not be its own reference and declare production
 - a band's reference ignores its brightest 5 %, so one stuck spike - maxima are
   monotone - cannot lift the whole band out of reach
-- the service default follows the constant instead of repeating it, and the test
-  counts in the developer docs were three rounds stale
+- the service *schema* default carries the new number: it injects the value before
+  the handler runs, so the old 3 there meant every call without `share` - a
+  forecast script, an automation - still got the onset curve. A test now pins both
+  service defaults against `services.yaml`, which is what the UI prefills
+- the test counts in the developer docs were three rounds stale
 
 
 ## 0.1.9 (2026-11-23)

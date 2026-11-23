@@ -66,7 +66,10 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Optional(CONF_COMPARE): cv.string,
         vol.Optional(CONF_PATH): cv.string,
-        vol.Optional(CONF_SHARE, default=3.0): vol.All(
+        # the schema injects the default before the handler sees the call, so
+        # this number has to be the real one - a fallback in the handler below
+        # never runs
+        vol.Optional(CONF_SHARE, default=horizon.THRESHOLD_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0.5, max=50)
         ),
     }
