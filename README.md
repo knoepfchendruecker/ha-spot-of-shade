@@ -239,6 +239,10 @@ data:
 * Recorder retention applies to the raw part of an import. If you want a year of
   history, either raise `purge_keep_days`, use the long term statistics or
   import a CSV.
+* A device that reports `unknown` or `unavailable` while it sleeps (a battery
+  inverter at night, for example) makes the status sensor say
+  `sensor_unavailable` until the first value comes back. That is not a fault;
+  the repair issue only appears after 24 hours without any usable value.
 
 ## Data
 
