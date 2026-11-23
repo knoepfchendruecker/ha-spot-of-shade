@@ -120,13 +120,13 @@ def test_recommended_scale() -> None:
 
 def test_selector_labels_carry_the_pixel_size() -> None:
     bins = {option["value"]: option["label"] for option in _bin_options(Grid())}
-    assert bins["1"] == "1° – 362×98 px"  # grid plus the frame band
-    assert bins["3"] == "3° – 122×34 px"
+    assert bins["1"] == "1° – 366×102 px"  # grid plus the frame band (3 px each side)
+    assert bins["3"] == "3° – 126×38 px"
 
     scales = {option["value"]: option["label"] for option in _scale_options(120, 32)}
-    assert scales["1"] == "1x – 122×34 px"
-    assert scales["5"] == "5x – 610×170 px"
-    assert scales["10"] == "10x – 1220×340 px"
+    assert scales["1"] == "1x – 126×38 px"
+    assert scales["5"] == "5x – 606×166 px"
+    assert scales["10"] == "10x – 1206×326 px"
 
 
 def test_retention_placeholders(monkeypatch) -> None:

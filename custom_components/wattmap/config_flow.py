@@ -149,8 +149,8 @@ def _scale_options(columns: int, rows: int) -> list[SelectOptionDict]:
     return [
         {
             "value": str(factor),
-            "label": f"{factor}x – {(columns + 2 * IMAGE_MARGIN) * factor}×"
-                f"{(rows + 2 * IMAGE_MARGIN) * factor} px",
+            "label": f"{factor}x – {columns * factor + 2 * IMAGE_MARGIN}×"
+                f"{rows * factor + 2 * IMAGE_MARGIN} px",
         }
         for factor in range(MIN_SCALE, MAX_SCALE + 1)
     ]

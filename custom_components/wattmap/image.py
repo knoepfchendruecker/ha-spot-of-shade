@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from .const import IMAGE_MARGIN, IMAGE_THROTTLE
 from .entity import device_info, unique_id
 from .heatmap import Heatmap
-from .png import encode_gray
+from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray
 from .runtime import WattMapRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,11 +25,12 @@ PARALLEL_UPDATES = 0
 FRAME_GREY = 90
 TICK_GREY = 200
 HORIZON_GREY = 255
+TICK_LENGTH = 2
 
 
-def image_size(columns: int, rows: int) -> tuple[int, int]:
-    """Cells of the rendered image: the grid plus the frame band."""
-    return columns + 2 * IMAGE_MARGIN, rows + 2 * IMAGE_MARGIN
+def image_size(columns: int, rows: int, scale: int) -> tuple[int, int]:
+    """Pixels of the rendered image: the scaled grid plus the frame band."""
+    return columns * scale + 2 * IMAGE_MARGIN, rows * scale + 2 * IMAGE_MARGIN
 
 
 async def async_setup_entry(
@@ -146,35 +147,67 @@ class WattMapHeatmapImage(ImageEntity):
 
 
 def _render(heatmap: Heatmap, scale: int) -> bytes:
-    """The grid, a frame band around it, and tick marks in that band."""
+    """The scaled grid, a frame band around it, and tick marks in that band.
+
+    The band and the ticks are drawn in pixels, after scaling, so a tick is a
+    one pixel line at every scale - drawn in cells it became a 10 pixel block at
+    scale 10 and read as a rendering artifact.
+    """
     grid = heatmap.grid
-    width, height = image_size(grid.columns, grid.rows)
+    width, height = image_size(grid.columns, grid.rows, scale)
+    if width > MAX_DIMENSION or height > MAX_DIMENSION or width * height > MAX_PIXELS:
+        raise ValueError(f"scaled image exceeds the limits: {width}x{height}")
+
     buffer = bytearray([FRAME_GREY] * (width * height))
-
-    pixels = heatmap.brightness()
+    cells = heatmap.brightness()
+    band = bytes([FRAME_GREY]) * IMAGE_MARGIN
     for row in range(grid.rows):
-        source = row * grid.columns
-        target = (row + IMAGE_MARGIN) * width + IMAGE_MARGIN
-        buffer[target : target + grid.columns] = pixels[
-            source : source + grid.columns
-        ]
+        source = cells[row * grid.columns : (row + 1) * grid.columns]
+        line = bytearray(band)
+        for value in source:
+            line += bytes([value]) * scale
+        line += band
+        start = (IMAGE_MARGIN + row * scale) * width
+        for offset in range(scale):
+            at = start + offset * width
+            buffer[at : at + width] = line
 
-    # elevation ticks: every 10 degrees, the horizon brighter than the rest.
-    # brightness() puts the highest elevation in row 0, so the tick has to be
-    # flipped the same way or it would sit on the wrong side of the image.
+    _draw_elevation_ticks(buffer, heatmap, scale, width)
+    _draw_azimuth_ticks(buffer, heatmap, scale, width)
+    return encode_gray(width, height, bytes(buffer), 1)
+
+
+def _draw_elevation_ticks(
+    buffer: bytearray, heatmap: Heatmap, scale: int, width: int
+) -> None:
+    """Every 10 degrees in both side margins, the horizon brighter.
+
+    ``brightness()`` puts the highest elevation in row 0 while the grid stores
+    row 0 at ``elevation_min``, so the row index is flipped here as well.
+    """
+    grid = heatmap.grid
     first = -((-grid.elevation_min) // 10) * 10
     for elevation in range(first, grid.elevation_max + 1, 10):
         row = (elevation - grid.elevation_min) // grid.bin_size
-        if 0 <= row < grid.rows:
-            colour = HORIZON_GREY if elevation == 0 else TICK_GREY
-            base = (grid.rows - 1 - row + IMAGE_MARGIN) * width
-            buffer[base] = colour
-            buffer[base + width - 1] = colour
+        if not 0 <= row < grid.rows:
+            continue
+        colour = HORIZON_GREY if elevation == 0 else TICK_GREY
+        y = IMAGE_MARGIN + (grid.rows - 1 - row) * scale + scale // 2
+        for offset in range(TICK_LENGTH):
+            buffer[y * width + offset] = colour
+            buffer[y * width + width - 1 - offset] = colour
 
-    # azimuth ticks: every 30 degrees
+
+def _draw_azimuth_ticks(
+    buffer: bytearray, heatmap: Heatmap, scale: int, width: int
+) -> None:
+    """Every 30 degrees along the bottom margin."""
+    grid = heatmap.grid
+    top = IMAGE_MARGIN + grid.rows * scale
     for azimuth in range(0, 360, 30):
         column = (azimuth - grid.azimuth_min) % 360 // grid.bin_size
-        if 0 <= column < grid.columns:
-            buffer[(height - 1) * width + column + IMAGE_MARGIN] = TICK_GREY
-
-    return encode_gray(width, height, bytes(buffer), scale)
+        if not 0 <= column < grid.columns:
+            continue
+        x = IMAGE_MARGIN + column * scale + scale // 2
+        for offset in range(TICK_LENGTH):
+            buffer[(top + offset) * width + x] = TICK_GREY
