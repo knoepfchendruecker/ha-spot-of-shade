@@ -213,6 +213,8 @@ def test_measure_marks_a_full_circle() -> None:
     extent = bounds.measure(heatmap)
     assert extent is not None
     assert extent.full_circle
+    # the first and last column are neighbours here, not a cut
+    assert not [side for side in extent.clipped if side.startswith("azimuth")]
 
 
 def test_suggest_without_data_uses_the_sun_path() -> None:

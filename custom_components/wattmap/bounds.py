@@ -176,6 +176,10 @@ def measure(heatmap: Heatmap) -> Extent | None:
         clipped.append("elevation_min")
     if max_row is not None and max_row == grid.rows - 1:
         clipped.append("elevation_max")
+    if full_circle:
+        # a full circle has no azimuth edge to be cut at: the first and last
+        # column are neighbours, not a bound
+        clipped = [side for side in clipped if not side.startswith("azimuth")]
     return Extent(
         azimuth_min=azimuth_min,
         azimuth_max=azimuth_max,
