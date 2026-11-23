@@ -1,0 +1,159 @@
+"""Where the bounds suggestion comes from: sun path, measurements, their union."""
+
+from __future__ import annotations
+
+import pytest
+from wattmap import bounds
+from wattmap.heatmap import NO_VALUE, Grid, Heatmap
+
+BERLIN = 52.46
+
+
+def test_sun_arc_for_berlin() -> None:
+    """The sun above the horizon spans a bit more than 260° at 52° N."""
+    arc = bounds.sun_arc(BERLIN)
+    assert arc is not None
+    assert 44 <= arc.azimuth_min <= 50
+    assert 310 <= arc.azimuth_max <= 316
+    assert 258 <= arc.span <= 272
+    # the gap is the arc over north, and that is where the sun never is
+    assert arc.azimuth_max - arc.azimuth_min == arc.span
+
+
+def test_sun_arc_gives_up_where_it_cannot_help() -> None:
+    """Tropics and polar circles: every azimuth is possible, so no restriction."""
+    assert bounds.sun_arc(0) is None
+    assert bounds.sun_arc(10) is None
+    assert bounds.sun_arc(70) is None
+    assert bounds.sun_arc(-70) is None
+
+
+def test_sun_top_follows_the_latitude() -> None:
+    assert bounds.sun_top(BERLIN) == 61
+    assert bounds.sun_top(0) == 90
+    assert bounds.sun_top(89) == 24
+
+
+@pytest.mark.parametrize(
+    ("points", "expected"),
+    [
+        ([], None),
+        ([180], (180, 180)),
+        ([180, 190], (180, 190)),
+        ([10, 20, 280, 300], (280, 20)),  # over north
+        (list(range(0, 360, 10)), None),  # the whole circle
+    ],
+)
+def test_covering_arc_handles_the_wrap(points, expected) -> None:
+    assert bounds.covering_arc(points) == expected
+
+
+def _heatmap(*cells: tuple[float, float, int], grid: Grid | None = None) -> Heatmap:
+    grid = grid or Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-10, elevation_max=90, bin_size=1
+    )
+    heatmap = Heatmap(
+        grid=grid, maxima=[NO_VALUE] * grid.size, counts=[0] * grid.size
+    )
+    for azimuth, elevation, watt in cells:
+        index = grid.cell(azimuth, elevation)
+        assert index is not None
+        heatmap.maxima[index] = watt
+        heatmap.counts[index] = 1
+    return heatmap
+
+
+def test_measure_reports_the_used_box() -> None:
+    extent = bounds.measure(_heatmap((180, 30, 500), (190, 10, 400)))
+    assert extent is not None
+    assert (extent.azimuth_min, extent.azimuth_max) == (180, 190)
+    assert extent.elevation_min == 7  # 10° minus the padding
+    assert extent.elevation_max == 33
+    assert extent.used_cells == 2
+    assert extent.night_share == 0.0
+    assert extent.is_pv
+
+
+def test_measure_ignores_what_the_sensor_never_saw() -> None:
+    """A value far below the brightest cell is noise, not a used area."""
+    heatmap = _heatmap((180, 30, 500), (20, 0, 3))
+    extent = bounds.measure(heatmap)
+    assert extent is not None
+    assert extent.used_cells == 1
+    assert (extent.azimuth_min, extent.azimuth_max) == (180, 180)
+
+
+def test_measure_sees_power_below_the_horizon() -> None:
+    extent = bounds.measure(
+        _heatmap((180, 30, 500), (180, 10, 400), (180, -5, 200))
+    )
+    assert extent is not None
+    assert extent.elevation_min == -8
+    assert extent.night_share == pytest.approx(1 / 3)
+    assert not extent.is_pv
+
+
+def test_measure_reports_a_clipped_side() -> None:
+    """A used cell on the bound means the current frame may cut data off."""
+    grid = Grid(
+        azimuth_min=20, azimuth_span=40, elevation_min=0, elevation_max=90, bin_size=1
+    )
+    extent = bounds.measure(_heatmap((20, 10, 500), (59, 20, 400), grid=grid))
+    assert extent is not None
+    assert "azimuth_min" in extent.clipped
+    assert "azimuth_max" in extent.clipped
+
+
+def test_measure_of_an_empty_map_is_none() -> None:
+    assert bounds.measure(Heatmap.empty(Grid())) is None
+
+
+def test_suggest_prefers_the_sun_path_for_a_pv_sensor() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+    )
+    suggestion = bounds.suggest(
+        latitude=BERLIN, extent=bounds.measure(_heatmap((180, 30, 500))), grid=grid
+    )
+    assert suggestion.kind == "pv"
+    # the sun path wins over the single measured azimuth: a short window must
+    # never cut the June evening off
+    assert suggestion.azimuth_min < 50
+    assert suggestion.azimuth_max > 310
+    assert suggestion.elevation_min == -5  # the configured dusk band stays
+    assert suggestion.elevation_max == 61
+
+
+def test_suggest_keeps_the_measured_box_for_a_night_sensor() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+    )
+    extent = bounds.measure(_heatmap((180, 30, 500), (180, -5, 400)))
+    suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
+    assert suggestion.kind == "mixed"
+    assert suggestion.elevation_min < 0
+    assert suggestion.azimuth_min == 180 and suggestion.azimuth_max == 180
+
+
+def test_suggest_without_data_uses_the_sun_path() -> None:
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+    )
+    suggestion = bounds.suggest(latitude=BERLIN, extent=None, grid=grid)
+    assert suggestion.kind == "unknown"
+    assert suggestion.azimuth_min < 50
+    assert suggestion.elevation_min == -5
+
+
+def test_suggestion_serializes_for_the_status_sensor() -> None:
+    suggestion = bounds.Suggestion(
+        azimuth_min=280, azimuth_max=20, elevation_min=-5, elevation_max=61, kind="mixed"
+    )
+    assert suggestion.as_dict() == {
+        "azimuth_min": 280,
+        "azimuth_max": 20,
+        "elevation_min": -5,
+        "elevation_max": 61,
+        "kind": "mixed",
+        "clipped": [],
+    }

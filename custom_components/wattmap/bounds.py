@@ -1,0 +1,238 @@
+"""Which bounds are worth configuring.
+
+Two sources answer two different questions and a good suggestion needs both:
+
+* the **annual sun path** says where the sun can be at all.  It comes from the
+  latitude alone, so it is season-proof - a ten day window in November would
+  otherwise recommend a frame that cuts the June evening off.
+* the **measurements** say where this sensor actually reports.  That range may
+  leave the sun path entirely: an inverter fed by a battery keeps delivering
+  after sunset, which shows up as power at negative elevation.
+
+The suggestion is a union, never an intersection: a recommendation that drops
+cells the user already has is worse than a frame that is a little too large.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from math import acos, cos, degrees, radians, sin
+from typing import Final
+
+from .heatmap import NO_VALUE, Grid, Heatmap
+
+AXIAL_TILT: Final = 23.44
+#: degrees of room left around the measured data, so its edge never sits on the
+#: bound (the same rounding that makes a measurement land in a cell twice)
+ARC_PADDING: Final = 3
+#: a gap this small means the data covers the circle: restricting it would save
+#: less than 10 degrees, which is not worth a bound that later cuts data off
+FULL_CIRCLE_GAP: Final = 10
+#: a cell counts as "used" from this share of the brightest cell upwards; below
+#: it the value is noise of a sensor that never really saw the sun
+USED_SHARE: Final = 0.02
+#: share of the used cells below the horizon from which the sensor is not a PV
+#: sensor (battery, inverter, consumption meter)
+NIGHT_SHARE: Final = 0.05
+
+
+@dataclass(frozen=True, slots=True)
+class SunArc:
+    """Azimuths the sun passes while it is above the horizon."""
+
+    azimuth_min: int
+    azimuth_max: int
+
+    @property
+    def span(self) -> int:
+        return (self.azimuth_max - self.azimuth_min) % 360
+
+
+def sun_arc(latitude: float) -> SunArc | None:
+    """The azimuth arc of the sun over a year, or None for the full circle.
+
+    ``None`` means "no useful restriction": between the tropics the sun passes
+    every azimuth, and inside the polar circles it circles the sky.
+    """
+    lat = abs(latitude)
+    if lat <= AXIAL_TILT:
+        # the sun crosses the zenith: it rises and sets at every azimuth
+        return None
+    if lat >= 90 - AXIAL_TILT:
+        # midnight sun / polar night: azimuth depends on the season, not the day
+        return None
+    offset = degrees(acos(sin(radians(AXIAL_TILT)) / cos(radians(lat))))
+    return SunArc(
+        azimuth_min=int(round(offset - ARC_PADDING)) % 360,
+        azimuth_max=int(round(360 - offset + ARC_PADDING)) % 360,
+    )
+
+
+def sun_top(latitude: float) -> int:
+    """Highest elevation the sun reaches at this latitude (summer solstice)."""
+    return int(round(min(90.0, 90.0 - abs(latitude) + AXIAL_TILT)))
+
+
+def covering_arc(points: Iterable[float]) -> tuple[int, int] | None:
+    """Smallest azimuth arc that contains all points, wrap included.
+
+    The arc is the complement of the largest gap between two neighbouring
+    points on the circle, so a sensor that reports from 280° to 20° yields
+    ``(280, 20)`` - a bound pair that runs over north, exactly the convention
+    the grid and the flow already use.
+    """
+    values = sorted({int(round(point)) % 360 for point in points})
+    if not values:
+        return None
+    if len(values) == 1:
+        return values[0], values[0]
+    best_gap, best_index = -1, 0
+    for index, value in enumerate(values):
+        following = values[(index + 1) % len(values)]
+        gap = (following - value) % 360
+        if gap > best_gap:
+            best_gap, best_index = gap, index
+    if best_gap <= FULL_CIRCLE_GAP:
+        # no real gap left: the data covers the circle
+        return None
+    return values[(best_index + 1) % len(values)], values[best_index]
+
+
+@dataclass(frozen=True, slots=True)
+class Extent:
+    """Where the stored heatmap actually has usable measurements."""
+
+    azimuth_min: int
+    azimuth_max: int
+    elevation_min: int
+    elevation_max: int
+    used_cells: int
+    night_share: float
+    #: sides where a used cell touches the current bound, i.e. data may be cut
+    clipped: tuple[str, ...] = field(default=())
+
+    @property
+    def is_pv(self) -> bool:
+        return self.night_share < NIGHT_SHARE
+
+
+def measure(heatmap: Heatmap) -> Extent | None:
+    """Bounding box of the cells that carry a meaningful maximum.
+
+    Cells above ``USED_SHARE`` of the brightest cell count; the rest is noise
+    from a sensor that reports values it never really saw.  ``None`` when
+    nothing is usable (an empty map).
+    """
+    reference = heatmap.reference
+    if reference <= 0:
+        return None
+    threshold = max(1, int(reference * USED_SHARE))
+    grid = heatmap.grid
+    azimuths: list[float] = []
+    elevations: list[float] = []
+    night = 0
+    used = 0
+    min_column = max_column = None
+    min_row = max_row = None
+    for index, value in enumerate(heatmap.maxima):
+        if value == NO_VALUE or value < threshold:
+            continue
+        row, column = divmod(index, grid.columns)
+        used += 1
+        azimuth, elevation = grid.coordinates(index)
+        azimuths.append(azimuth)
+        elevations.append(elevation)
+        if elevation < 0:
+            night += 1
+        min_column = column if min_column is None else min(min_column, column)
+        max_column = column if max_column is None else max(max_column, column)
+        min_row = row if min_row is None else min(min_row, row)
+        max_row = row if max_row is None else max(max_row, row)
+    if not azimuths:
+        return None
+    arc = covering_arc(azimuths)
+    azimuth_min, azimuth_max = arc if arc else (0, 360)
+    clipped: list[str] = []
+    if min_column is not None and min_column == 0:
+        clipped.append("azimuth_min")
+    if max_column is not None and max_column == grid.columns - 1:
+        clipped.append("azimuth_max")
+    if min_row is not None and min_row == 0:
+        clipped.append("elevation_min")
+    if max_row is not None and max_row == grid.rows - 1:
+        clipped.append("elevation_max")
+    return Extent(
+        azimuth_min=azimuth_min,
+        azimuth_max=azimuth_max,
+        elevation_min=int(round(min(elevations) - ARC_PADDING)),
+        elevation_max=int(round(max(elevations) + ARC_PADDING)),
+        used_cells=used,
+        night_share=night / used,
+        clipped=tuple(clipped),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Suggestion:
+    """What the flow and the status sensor should propose."""
+
+    azimuth_min: int
+    azimuth_max: int
+    elevation_min: int
+    elevation_max: int
+    kind: str  # "pv", "mixed" or "unknown"
+    clipped: tuple[str, ...] = field(default=())
+
+    @property
+    def is_full_circle(self) -> bool:
+        return self.azimuth_min % 360 == self.azimuth_max % 360
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "azimuth_min": self.azimuth_min,
+            "azimuth_max": self.azimuth_max,
+            "elevation_min": self.elevation_min,
+            "elevation_max": self.elevation_max,
+            "kind": self.kind,
+            "clipped": list(self.clipped),
+        }
+
+
+def suggest(
+    *, latitude: float | None, extent: Extent | None, grid: Grid
+) -> Suggestion:
+    """Combine the sun path with what was measured into one proposal.
+
+    * PV sensors get the sun path: it is season-proof and the panels cannot be
+      hit by a sun outside it.
+    * Everything else keeps everything it reports - the measured box - because
+      an inverter at night is data, not noise.
+    """
+    arc = sun_arc(latitude) if latitude is not None else None
+    top = sun_top(latitude) if latitude is not None else grid.elevation_max
+    if extent is None:
+        return Suggestion(
+            azimuth_min=arc.azimuth_min if arc else 0,
+            azimuth_max=arc.azimuth_max if arc else 360,
+            elevation_min=grid.elevation_min,
+            elevation_max=top,
+            kind="unknown",
+        )
+    if extent.is_pv:
+        return Suggestion(
+            azimuth_min=arc.azimuth_min if arc else 0,
+            azimuth_max=arc.azimuth_max if arc else 360,
+            elevation_min=min(grid.elevation_min, extent.elevation_min),
+            elevation_max=top,
+            kind="pv",
+            clipped=extent.clipped,
+        )
+    return Suggestion(
+        azimuth_min=extent.azimuth_min,
+        azimuth_max=extent.azimuth_max,
+        elevation_min=max(-90, extent.elevation_min),
+        elevation_max=min(90, max(extent.elevation_max, 0)),
+        kind="mixed",
+        clipped=extent.clipped,
+    )

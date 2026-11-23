@@ -26,6 +26,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
+| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude), `measure()` (box of the used cells, night share, clipped sides), `suggest()` (union of both) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
@@ -104,6 +105,12 @@ but not the pixel matrix.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- The bounds suggestion is a **union**, never an intersection: the annual sun
+  path (season-proof, from the latitude) for a PV sensor, the measured box for
+  everything else. A short window must never tighten a bound - it would cut the
+  summer arc off - so only `elevation_min` follows the data, and only downwards.
+  `measure()` runs on the event loop, but only at setup, after an import and
+  after a reset (it walks the maxima once), never per sample.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` must produce
   exactly the dict the plain-dict version wrote (keys per import kind, `at` as
   an ISO string, `watt` as `int`), and `from_dict()` must never raise - an

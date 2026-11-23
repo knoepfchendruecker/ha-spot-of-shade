@@ -231,6 +231,11 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "bounds"
+    # the hint carries numbers only; the sentence lives in the translation
+    placeholders = result["description_placeholders"]
+    assert set(placeholders) == {"azimuth", "elevation_min"}
+    assert placeholders["azimuth"].endswith("°")
+    assert placeholders["elevation_min"].endswith("°")
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
@@ -1743,3 +1748,39 @@ async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) ->
 
     assert executor.called  # the file was read off the loop
     assert text == "X: Y"
+
+
+async def test_status_suggests_bounds_from_the_sun_path(hass: HomeAssistant) -> None:
+    """An empty entry already knows where the sun can be."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    await hass.async_block_till_done()
+
+    suggestion = runtime.suggestion
+    assert suggestion is not None
+    assert suggestion["kind"] == "unknown"
+    # the harness entry has no location of its own: Home Assistant's (San Diego)
+    # latitude decides, so the arc is only required to be a real pair
+    assert 0 <= suggestion["azimuth_min"] < 360
+    assert 0 <= suggestion["azimuth_max"] <= 360
+
+    status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
+    assert status is not None
+    assert status.attributes["suggestion"] == suggestion
+
+
+async def test_status_suggestion_follows_the_measurements(
+    hass: HomeAssistant, freezer
+) -> None:
+    """Once power shows up below the horizon, the suggestion stops being a PV one."""
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    runtime.add_measurement(180, 20, 500, at=dt_util.utcnow())
+    runtime.add_measurement(181, -3, 400, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+
+    assert runtime.suggestion is not None
+    assert runtime.suggestion["kind"] == "mixed"
+    assert runtime.suggestion["elevation_min"] < 0

@@ -107,6 +107,7 @@ class WattMapStatusSensor(SensorEntity):
             "heartbeat": SAMPLE_MIN_SPACING,
             "analysis": data.stats.analysis,
             "last_import": _as_dict(data.stats.last_import),
+            "suggestion": self._runtime.suggestion,
         }
         if self._runtime.progress:
             attributes["import_progress"] = self._runtime.progress

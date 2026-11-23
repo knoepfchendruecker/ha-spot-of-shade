@@ -39,6 +39,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
+from . import bounds
 from .analysis import analysis_days, async_analyze
 from .backfill import store_uploaded_file
 from .const import (
@@ -432,7 +433,35 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders=self._bounds_placeholders(defaults),
         )
+
+    def _bounds_placeholders(self, defaults: dict[str, Any]) -> dict[str, str]:
+        """What the sun path and the stored data suggest, as pure data.
+
+        The prose lives in the translation; here only the numbers are built, so
+        the two languages cannot drift apart.
+        """
+        suggestion: dict[str, Any] | None = None
+        if self._reconfiguring:
+            runtime = getattr(self._get_reconfigure_entry(), "runtime_data", None)
+            if runtime is not None:
+                suggestion = runtime.suggestion
+        if suggestion is None:
+            location = defaults.get(CONF_LOCATION) or {}
+            grid = self._grid_for(
+                defaults, int(defaults.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE))
+            )
+            suggestion = bounds.suggest(
+                latitude=location.get("latitude"), extent=None, grid=grid
+            ).as_dict()
+        low = int(suggestion["azimuth_min"])
+        high = int(suggestion["azimuth_max"])
+        azimuth = "0°–360°" if low % 360 == high % 360 else f"{low}°–{high}°"
+        return {
+            "azimuth": azimuth,
+            "elevation_min": f"{int(suggestion['elevation_min'])}°",
+        }
 
     # -- step 4: resolution ---------------------------------------------------
     async def async_step_resolution(

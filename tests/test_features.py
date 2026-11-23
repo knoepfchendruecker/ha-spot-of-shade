@@ -384,7 +384,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
 
 
 def test_config_step_placeholders_match_the_code() -> None:
-    """The resolution step is the only one with placeholders - lock that in."""
+    """Every step's placeholders are data only - lock the set in."""
     import json
     import pathlib
     import string
@@ -408,7 +408,7 @@ def test_config_step_placeholders_match_the_code() -> None:
     expected = {
         "user": set(),
         "location": {"latitude", "longitude"},
-        "bounds": set(),
+        "bounds": {"azimuth", "elevation_min"},
         "resolution": {"sensor", "days", "median", "jump", "recommendation", "size"},
         "reconfigure_resolution": {
             "sensor",

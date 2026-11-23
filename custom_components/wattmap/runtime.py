@@ -18,6 +18,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
+from . import bounds
 from .const import (
     DOMAIN,
     ISSUE_SENSOR_MISSING,
@@ -67,6 +68,9 @@ class WattMapRuntime:
             add=self.data.add_sample,
         )
         self.exporter = Exporter(self)
+        #: what the bounds step and the status sensor propose; refreshed at
+        #: setup, after an import and after a reset (not per sample)
+        self.suggestion: dict[str, object] | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -94,6 +98,7 @@ class WattMapRuntime:
             self.sampler.seed(
                 state, min(dt_util.as_utc(seen), dt_util.utcnow())
             )
+        self.async_refresh_suggestion()
         self._check_issues()
         self.entry.async_create_background_task(
             self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
@@ -233,7 +238,21 @@ class WattMapRuntime:
         if analysis is None:
             return
         self.data.record_analysis(analysis.summary())
+        self.async_refresh_suggestion()
         self.async_notify()
+
+    @callback
+    def async_refresh_suggestion(self) -> None:
+        """Recompute the bounds suggestion from the stored measurements.
+
+        Coarse on purpose: it runs at setup, after an import and after a reset,
+        not per sample.  Measuring walks the maxima once (a few thousand cells),
+        which is fine on the event loop at that frequency.
+        """
+        extent = bounds.measure(self.data.heatmap)
+        self.suggestion = bounds.suggest(
+            latitude=self.config.latitude, extent=extent, grid=self.data.grid
+        ).as_dict()
 
     # -- imports --------------------------------------------------------------
     @property
@@ -289,6 +308,7 @@ class WattMapRuntime:
             raise BackfillError("already_running")
         changed = self.data.reset()
         if changed:
+            self.async_refresh_suggestion()
             self.async_notify()
         return changed
 

@@ -28,7 +28,7 @@
       },
       "bounds": {
         "title": "Grenzen",
-        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Die Elevation endet immer bei 90°.",
+        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Die Elevation endet immer bei 90°.\n\nVorschlag aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}.",
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",

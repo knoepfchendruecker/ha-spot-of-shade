@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- the bounds step suggests an azimuth arc and a lowest elevation, derived from
+  the annual sun path and from the measurements; the status sensor publishes
+  the same suggestion as `suggestion`. Sensors that report power below the
+  horizon (battery, inverter) keep their measured range instead of the sun path.
 - internal: the counters next to the heatmap are typed (`Stats`, `SampleRecord`,
   `ImportRecord`); the stored file keeps the same shape. A damaged counter now
   degrades to its default instead of being able to block the heatmap.
