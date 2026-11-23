@@ -566,6 +566,14 @@ async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -
     runtime.add_measurement(182, 32, 320, at=dt_util.utcnow())
     assert runtime.data.last_sample_at > old
 
+    # the same stamp twice: the value that arrived last is what the sensor shows
+    # (>= on purpose, unchanged since the first release), the cell keeps its max
+    stamp = runtime.data.last_sample_at + timedelta(seconds=1)
+    runtime.add_measurement(183, 33, 330, at=stamp)
+    runtime.add_measurement(183, 33, 340, at=stamp)
+    assert runtime.data.stats.last_sample.watt == 340
+    assert runtime.data.heatmap.reference == 340
+
 
 async def test_backfill_fills_only_the_hours_without_raw_data(
     hass: HomeAssistant, monkeypatch

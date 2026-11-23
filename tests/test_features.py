@@ -733,6 +733,29 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
             "zukunft": {"x": 1},
         }
     ) == Stats()
+    # parse_datetime raises for a well-formed but impossible date (day 30 in
+    # February) - that must not escape from_dict
+    assert Stats.from_dict(
+        {"last_sample": {"at": "2026-02-30T10:00:00+00:00", "watt": 5}}
+    ).last_sample is None
+    # "inf"/"nan" are parseable floats and must not reach the attributes or JSON
+    broken_numbers = Stats.from_dict(
+        {
+            "last_sample": {
+                "at": "2026-06-21T10:30:00+00:00",
+                "azimuth": "inf",
+                "elevation": "nan",
+                "watt": "nan",
+            },
+            "last_import": {"kind": "csv", "duration": "inf"},
+        }
+    )
+    assert broken_numbers.last_sample is not None
+    assert broken_numbers.last_sample.azimuth == 0.0
+    assert broken_numbers.last_sample.elevation == 0.0
+    assert broken_numbers.last_sample.watt == 0
+    assert broken_numbers.last_import is not None
+    assert broken_numbers.last_import.duration == 0.0
     # a half-broken sample keeps what is usable instead of throwing it away
     half = Stats.from_dict(
         {"samples": 3, "last_sample": {"at": "2026-06-21T10:30:00+00:00", "watt": 5}}
@@ -786,3 +809,18 @@ async def test_store_loads_a_payload_written_by_the_dict_version(
     assert data.stats.last_import.csv_rows == 157530
     # and it goes back out unchanged
     assert data.stats.to_dict()["last_import"]["csv_rows"] == 157530
+
+
+async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
+    """An import that filled no cell still leaves state that reset must drop."""
+    from custom_components.wattmap.stats import ImportRecord
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.data.record_import(
+        ImportRecord(kind="csv", file="leer.csv", csv_rows=0, duration=0.1, finished="")
+    )
+
+    assert runtime.data.heatmap.filled_cells == 0  # nothing was merged
+    assert runtime.reset() is True
+    assert runtime.data.stats.last_import is None

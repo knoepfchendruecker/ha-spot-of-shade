@@ -169,7 +169,9 @@ class WattMapData:
         that no longer exists (and keep the stale-sensor check quiet).
         """
         had_data = self.heatmap.reset()
-        had_stats = bool(self.stats.samples or self.stats.last_sample)
+        had_stats = bool(
+            self.stats.samples or self.stats.last_sample or self.stats.last_import
+        )
         self.stats.samples = 0
         self.stats.last_sample = None
         self.stats.last_import = None

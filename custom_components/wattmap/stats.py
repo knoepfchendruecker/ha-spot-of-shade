@@ -12,6 +12,7 @@ raising - a damaged counter must not keep the heatmap from loading.
 from __future__ import annotations
 
 import copy
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,10 +22,18 @@ from homeassistant.util import dt as dt_util
 
 
 def _moment(value: Any) -> datetime | None:
-    """Parse a stored ISO timestamp, None if it is unusable."""
+    """Parse a stored ISO timestamp, None if it is unusable.
+
+    ``parse_datetime`` raises for a string that is well formed but no real date
+    ("2026-02-30T10:00:00+00:00"): its regex matches, the constructor then
+    refuses.  Such a value must degrade to ``None`` like any other damage.
+    """
     if not isinstance(value, str):
         return None
-    return dt_util.parse_datetime(value)
+    try:
+        return dt_util.parse_datetime(value)
+    except ValueError:
+        return None
 
 
 def _int(value: Any, default: int = 0) -> int:
@@ -40,9 +49,11 @@ def _float(value: Any, default: float = 0.0) -> float:
     if isinstance(value, bool):
         return default
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return default
+    # "inf"/"nan" parse fine and would land in the attributes and the JSON file
+    return number if math.isfinite(number) else default
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,5 +218,8 @@ class Stats:
             samples=_int(data.get("samples")),
             last_sample=SampleRecord.from_dict(data.get("last_sample")),
             last_import=ImportRecord.from_dict(data.get("last_import")),
-            analysis=copy.deepcopy(analysis) if isinstance(analysis, dict) else None,
+            # read any Mapping, keep a plain dict: the store can only serialize one
+            analysis=copy.deepcopy(dict(analysis))
+            if isinstance(analysis, Mapping)
+            else None,
         )
