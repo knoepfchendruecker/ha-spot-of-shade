@@ -158,10 +158,11 @@ class Importer:
             record = runtime.data.stats.last_import
             self.progress = None
             await self._async_flush_partial()
-            runtime.async_notify()
             # not through the analysis: that one may return None or fail, and the
-            # data changed either way
+            # data changed either way.  Before the notify, so a listener already
+            # sees the new window (reset() and the analysis do it in this order).
             runtime.async_refresh_suggestion()
+            runtime.async_notify()
             if cleanup_path is not None:
                 try:
                     await self._async_remove_file(cleanup_path)

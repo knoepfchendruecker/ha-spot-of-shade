@@ -209,16 +209,16 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
             CONF_ELEVATION_MIN: -5,
         },
     )
+    assert result["step_id"] == "image"
+    _assert_data_only(result["description_placeholders"] or {}, result["step_id"])
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
     _assert_data_only(result["description_placeholders"], result["step_id"])
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "3", CONF_SCALE: "5"}
     )
-    assert result["step_id"] == "image"
-    _assert_data_only(result["description_placeholders"] or {}, result["step_id"])
-
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "history"
     _assert_data_only(result["description_placeholders"], result["step_id"])
 
@@ -245,8 +245,8 @@ async def test_resolution_defaults_follow_the_recommendation(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     # the picture step: keep the defaults
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"import_now": False}

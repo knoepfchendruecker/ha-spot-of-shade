@@ -435,7 +435,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._collected[CONF_ELEVATION_MIN] = elevation_min
                 if self._reconfiguring:
                     return await self.async_step_reconfigure_resolution()
-                return await self.async_step_resolution()
+                return await self.async_step_image()
         return self.async_show_form(
             step_id=STEP_BOUNDS,
             data_schema=vol.Schema(
@@ -537,7 +537,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if self._reconfiguring:
                 return self._async_finish()
-            return await self.async_step_image()
+            return await self.async_step_history()
 
         measured = self._measured_bin_size(analysis)
         selected = self._preselected_bin_size(defaults, measured)
@@ -624,15 +624,15 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             self._collected[CONF_LABELS] = (
                 submitted
                 if submitted in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS)
-                else DEFAULT_LABELS
+                else labels
             )
             submitted_crop = str(user_input.get(CONF_CROP, crop))
             self._collected[CONF_CROP] = (
                 submitted_crop
                 if submitted_crop in (CROP_AUTO, CROP_SUN, CROP_OFF)
-                else DEFAULT_CROP
+                else crop
             )
-            return await self.async_step_history()
+            return await self.async_step_resolution()
         return self.async_show_form(
             step_id=STEP_IMAGE,
             data_schema=vol.Schema(

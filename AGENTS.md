@@ -27,8 +27,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
-| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated
-  by 180° south of the equator, the sun runs over north there), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
+| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
@@ -113,16 +112,23 @@ but not the pixel matrix.
   `auto` follows the measured box only when it covers ≥ 40 % of the sun path
   (`CROP_MIN_SHARE`); a December install with three days of data would otherwise
   be cropped to a sliver that hides where the June data will land. Night sensors
-  are never cropped, `sun` shows the astronomical day (the astral sun path, from
-  the horizon to its top) regardless of the sensor, a wrapping manual arc is not
-  cropped either (two strips with a seam), and every drawn element - ticks, horizon, labels - works on the
-  window's origin via `image.view_for()`.
+  are never cropped, `sun` shows the astronomical day (the sun path from the
+  horizon to its top) regardless of the sensor, a wrapping arc is not cropped
+  either (two strips with a seam; on a default 0-360 grid that is why a southern
+  `sun` window only trims rows). Every drawn element - ticks, horizon, labels -
+  works on the window's origin via `image.view_for()`, which treats an inverted
+  or empty range as "no crop": a bad window must never reach the encoder as a
+  negative width. The white point of a cropped picture is the window's own
+  brightest cell (`_window_reference`), otherwise cropping the noon away washes
+  the evening out to grey.
 - Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
   default `degrees`), set in the options flow step "image". A server-rendered
   PNG cannot know the language of the user opening it - `image_proxy`
   authenticates the token, not the user, and `hass.config.language` is one
   value - so compass letters follow the **system** language and digits are the
-  neutral default. Degrees label every 30 degrees, bearings every 45.
+  neutral default. Ticks and labels share one step (`font.label_step()`), chosen
+  so the labels fit the spacing; a window without any tick gets one anchored at
+  its edge, or it would lose its azimuth scale.
 - The image carries a 3 px frame band (`const.IMAGE_MARGIN`) in grey 90, azimuth
   ticks every 30° in the bottom margin, and a **dashed horizon line** at 0°:
   it only paints pixels that hold no data, so a measurement is never covered,
@@ -248,11 +254,11 @@ but not the pixel matrix.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 73 logic tests, no HA
+.venv/bin/python -m pytest                     # 128 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 161 tests with HA
+.venv-ha/bin/python -m pytest tests             # 231 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

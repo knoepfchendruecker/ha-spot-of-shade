@@ -251,19 +251,21 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
             CONF_ELEVATION_MIN: -5,
         },
     )
-    assert result["step_id"] == "resolution"
-    # without recorder data the recommendation falls back to one degree
-    assert result["description_placeholders"]["recommendation"] == "1°"
-    assert result["description_placeholders"]["size"] == "366×114"
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
-    )
+    # the picture comes first, so the size promise below can know the labels
     assert result["step_id"] == "image"
     assert set(result["data_schema"].schema) == {CONF_LABELS, CONF_CROP}
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_LABELS: "bearings", CONF_CROP: "sun"}
+    )
+    assert result["step_id"] == "resolution"
+    # without recorder data the recommendation falls back to one degree
+    assert result["description_placeholders"]["recommendation"] == "1°"
+    # the size promise knows the labels (bearings keeps the line, like degrees)
+    assert result["description_placeholders"]["size"] == "366×114"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
     )
     assert result["step_id"] == "history"
 
@@ -1202,6 +1204,8 @@ async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeyp
         result["flow_id"],
         {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
     )
+    assert result["step_id"] == "image"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
     assert result["description_placeholders"]["days"] == "3"
 
@@ -2088,3 +2092,27 @@ async def test_options_step_accepts_the_sun_crop(hass: HomeAssistant) -> None:
     assert runtime.config.crop == "sun"
     # the harness home is mid-latitude, so the sun window crops the top
     assert runtime.window.rows is not None
+
+
+async def test_resolution_size_drops_the_label_line_when_it_is_off(
+    hass: HomeAssistant,
+) -> None:
+    """The step after the picture must promise the size that will really render."""
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
+    )
+    assert result["step_id"] == "resolution"
+    assert result["description_placeholders"]["size"] == "366×102"
