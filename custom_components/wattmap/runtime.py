@@ -18,6 +18,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
+from . import bounds
 from .const import (
     DOMAIN,
     ISSUE_SENSOR_MISSING,
@@ -67,6 +68,13 @@ class WattMapRuntime:
             add=self.data.add_sample,
         )
         self.exporter = Exporter(self)
+        #: what the bounds step and the status sensor propose; refreshed at
+        #: setup, after an import and after a reset (not per sample)
+        self.suggestion: dict[str, object] | None = None
+        #: the part of the grid the image shows, refreshed with the suggestion
+        self.window: bounds.Window = bounds.Window()
+        #: the same window in degrees and cells, for the status sensor
+        self.window_info: dict[str, object] | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -94,6 +102,7 @@ class WattMapRuntime:
             self.sampler.seed(
                 state, min(dt_util.as_utc(seen), dt_util.utcnow())
             )
+        self.async_refresh_suggestion()
         self._check_issues()
         self.entry.async_create_background_task(
             self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
@@ -233,7 +242,41 @@ class WattMapRuntime:
         if analysis is None:
             return
         self.data.record_analysis(analysis.summary())
+        self.async_refresh_suggestion()
         self.async_notify()
+
+    @callback
+    def async_refresh_suggestion(self) -> None:
+        """Recompute the bounds suggestion from the stored measurements.
+
+        Coarse on purpose: it runs at setup, after an import and after a reset,
+        not per sample.  Measuring walks the maxima twice with plain arithmetic
+        and no await - 34 560 cells at bin 1, a few milliseconds - so it stays on
+        the event loop; the expensive part (rendering the PNG) snapshots into an
+        executor already.
+        """
+        extent = bounds.measure(self.data.heatmap)
+        # the same fallback the observer uses: a freshly created entry carries no
+        # location, and without one the sun path is unknown
+        latitude = self.config.latitude
+        if latitude is None:
+            latitude = self.hass.config.latitude
+        self.suggestion = bounds.suggest(
+            latitude=latitude, extent=extent, grid=self.data.grid
+        ).as_dict()
+        self.window = bounds.window_for(
+            self.config.crop,
+            extent=extent,
+            latitude=latitude,
+            grid=self.data.grid,
+            manual={
+                "azimuth_min": self.config.crop_azimuth_min,
+                "azimuth_max": self.config.crop_azimuth_max,
+                "elevation_min": self.config.crop_elevation_min,
+                "elevation_max": self.config.crop_elevation_max,
+            },
+        )
+        self.window_info = bounds.window_details(self.data.grid, self.window)
 
     # -- imports --------------------------------------------------------------
     @property
@@ -289,6 +332,7 @@ class WattMapRuntime:
             raise BackfillError("already_running")
         changed = self.data.reset()
         if changed:
+            self.async_refresh_suggestion()
             self.async_notify()
         return changed
 

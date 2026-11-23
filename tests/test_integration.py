@@ -34,7 +34,13 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
     CONF_CONFIRM,
+    CONF_CROP,
+    CONF_CROP_AZIMUTH_MAX,
+    CONF_CROP_AZIMUTH_MIN,
+    CONF_CROP_ELEVATION_MAX,
+    CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
+    CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
@@ -231,6 +237,11 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "bounds"
+    # the hint carries numbers only; the sentence lives in the translation
+    placeholders = result["description_placeholders"]
+    assert set(placeholders) == {"azimuth", "elevation_min"}
+    assert placeholders["azimuth"].endswith("°")
+    assert placeholders["elevation_min"].endswith("°")
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
@@ -240,10 +251,18 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
             CONF_ELEVATION_MIN: -5,
         },
     )
+    # the picture comes first, so the size promise below can know the labels
+    assert result["step_id"] == "image"
+    assert set(result["data_schema"].schema) == {CONF_LABELS, CONF_CROP}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "bearings", CONF_CROP: "sun"}
+    )
     assert result["step_id"] == "resolution"
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
-    assert result["description_placeholders"]["size"] == "360×96"
+    # the size promise knows the labels (bearings keeps the line, like degrees)
+    assert result["description_placeholders"]["size"] == "366×114"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "2", CONF_SCALE: "1"}
@@ -257,6 +276,8 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["title"] == "Ost"
     assert result["data"][CONF_BIN_SIZE] == 2
     assert result["data"][CONF_POWER_SENSOR] == "sensor.pv"
+    assert result["data"][CONF_LABELS] == "bearings"
+    assert result["data"][CONF_CROP] == "sun"
 
 
 async def test_config_flow_rejects_wrong_unit(hass: HomeAssistant) -> None:
@@ -277,6 +298,7 @@ async def test_options_menu(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "menu"
     assert set(result["menu_options"]) == {
+        "image",
         "import_history",
         "import_csv",
         "export_csv",
@@ -491,7 +513,7 @@ async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) 
     payload = await response.read()
     assert payload[:8] == b"\x89PNG\r\n\x1a\n"
     width, height = struct.unpack(">II", payload[16:24])
-    assert (width, height) == (360, 96)
+    assert (width, height) == (366, 114)  # grid, frame band and label line
 
 
 async def test_reconfigure_writes_data_and_lets_the_listener_reload(
@@ -1101,7 +1123,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
-    assert placeholders["size"] == "120×32"  # the size of the selected grid
+    assert placeholders["size"] == "126×50"  # grid, frame band and label line
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
@@ -1182,6 +1204,8 @@ async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeyp
         result["flow_id"],
         {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
     )
+    assert result["step_id"] == "image"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
     assert result["description_placeholders"]["days"] == "3"
 
@@ -1743,3 +1767,376 @@ async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) ->
 
     assert executor.called  # the file was read off the loop
     assert text == "X: Y"
+
+
+async def test_status_suggests_bounds_from_the_sun_path(hass: HomeAssistant) -> None:
+    """An empty entry already knows where the sun can be."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    await hass.async_block_till_done()
+
+    suggestion = runtime.suggestion
+    assert suggestion is not None
+    assert suggestion["kind"] == "unknown"
+    # the harness entry has no location of its own: Home Assistant's (San Diego)
+    # latitude decides, so the arc is only required to be a real pair
+    assert 0 <= suggestion["azimuth_min"] < 360
+    assert 0 <= suggestion["azimuth_max"] <= 360
+
+    status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
+    assert status is not None
+    assert status.attributes["suggestion"] == suggestion
+
+
+async def test_status_suggestion_follows_the_measurements(
+    hass: HomeAssistant, freezer
+) -> None:
+    """Once power shows up below the horizon, the suggestion stops being a PV one."""
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    runtime.add_measurement(180, 20, 500, at=dt_util.utcnow())
+    runtime.add_measurement(181, -3, 400, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+
+    assert runtime.suggestion is not None
+    assert runtime.suggestion["kind"] == "mixed"
+    assert runtime.suggestion["elevation_min"] < 0
+
+
+def _decode_gray(payload: bytes) -> tuple[int, int, bytes]:
+    """Width, height and raw pixels of one of our 8-bit grey PNGs."""
+    import struct
+    import zlib
+
+    width = height = 0
+    idat = b""
+    offset = 8
+    while offset < len(payload):
+        (length,) = struct.unpack(">I", payload[offset : offset + 4])
+        tag = payload[offset + 4 : offset + 8]
+        chunk = payload[offset + 8 : offset + 8 + length]
+        if tag == b"IHDR":
+            width, height = struct.unpack(">II", chunk[:8])
+        elif tag == b"IDAT":
+            idat += chunk
+        offset += 12 + length
+    raw = zlib.decompress(idat)
+    stride = width + 1
+    return width, height, b"".join(
+        raw[row * stride + 1 : (row + 1) * stride] for row in range(height)
+    )
+
+
+async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None:
+    """The frame is what keeps a bright maximum visible on a white dashboard."""
+    from custom_components.wattmap import font
+    from custom_components.wattmap.const import IMAGE_MARGIN
+    from custom_components.wattmap.image import (
+        FRAME_GREY,
+        HORIZON_GREY,
+        TICK_GREY,
+        TICK_LENGTH,
+        _render,
+    )
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    # one measurement sits exactly on the horizon, to prove the line skips it
+    runtime.add_measurement(170, 0, 500, at=dt_util.utcnow())
+
+    scale = 3
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, scale
+    )
+    width, height, pixels = _decode_gray(payload)
+    assert (width, height) == (
+        grid.columns * scale + 2 * IMAGE_MARGIN,
+        grid.rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, "degrees"),
+    )
+
+    # frame on all four sides, one pixel of it is enough
+    assert pixels[0] == FRAME_GREY
+    assert pixels[width - 1] == FRAME_GREY
+    assert pixels[(height - 1) * width] == FRAME_GREY
+    # the band is a constant number of pixels, so the ticks stay one pixel thin
+    # no matter how large the scale is
+    assert sum(1 for value in pixels[:width] if value != FRAME_GREY) <= (
+        2 * TICK_LENGTH + 1
+    )
+
+    # the measurement itself, inside the band
+    row = (30 - grid.elevation_min) // grid.bin_size
+    column = (180 - grid.azimuth_min) % 360 // grid.bin_size
+    flipped = grid.rows - 1 - row
+    assert pixels[(IMAGE_MARGIN + flipped * scale) * width + IMAGE_MARGIN + column * scale] == 255
+
+    # the horizon is the only elevation mark: a dashed line at 0 degrees, plus a
+    # mark in both margins so the row can be followed out of the picture
+    horizon_row = grid.rows - 1 - (0 - grid.elevation_min) // grid.bin_size
+    y = IMAGE_MARGIN + horizon_row * scale + scale // 2
+    assert pixels[y * width] == HORIZON_GREY
+    assert pixels[y * width + width - 1] == HORIZON_GREY
+
+    # no other elevation marks: the side band is frame everywhere else
+    band = [pixels[row * width] for row in range(height)]
+    assert sum(1 for value in band if value == HORIZON_GREY) == 1
+    assert set(band) <= {FRAME_GREY, HORIZON_GREY}
+
+    # the line is dashed, so it cannot be read as a measurement ...
+    inside = pixels[
+        y * width + IMAGE_MARGIN : y * width + IMAGE_MARGIN + grid.columns * scale
+    ]
+    painted = sum(1 for value in inside if value == HORIZON_GREY)
+    assert 0 < painted < len(inside)
+    # ... and it never covers one: the cell on the horizon keeps its value
+    horizon_column = (170 - grid.azimuth_min) % 360 // grid.bin_size
+    assert inside[horizon_column * scale + scale // 2] == 255
+
+    # azimuth tick in the bottom margin
+    tick_column = (30 - grid.azimuth_min) % 360 // grid.bin_size
+    x = IMAGE_MARGIN + tick_column * scale + scale // 2
+    assert pixels[(IMAGE_MARGIN + grid.rows * scale) * width + x] == TICK_GREY
+
+
+async def test_image_labels_change_with_the_mode(hass: HomeAssistant) -> None:
+    """No labels saves the line, degrees and compass letters render differently."""
+    from custom_components.wattmap import font
+    from custom_components.wattmap.image import _render
+
+    entry = await _setup_entry(hass, data=dict(ENTRY_DATA, **{CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}))
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    heatmap = runtime.data.heatmap
+
+    none = await hass.async_add_executor_job(_render, heatmap, 4, "none", "de")
+    degrees = await hass.async_add_executor_job(_render, heatmap, 4, "degrees", "de")
+    german = await hass.async_add_executor_job(_render, heatmap, 4, "bearings", "de")
+    english = await hass.async_add_executor_job(_render, heatmap, 4, "bearings", "en")
+
+    width_none, height_none, _ = _decode_gray(none)
+    width_deg, height_deg, _ = _decode_gray(degrees)
+    assert width_none == width_deg
+    # the label line is the only difference in height
+    assert height_deg - height_none == font.label_height(4, "degrees")
+
+    assert degrees != german  # numbers vs letters
+    assert german != english  # O vs E for east is the one letter that differs
+
+
+async def test_suggestion_uses_the_home_location_when_the_entry_has_none(
+    hass: HomeAssistant,
+) -> None:
+    """A fresh entry carries no location; the observer falls back, so must we."""
+    data = dict(ENTRY_DATA)
+    data.pop(CONF_LOCATION)
+    entry = await _setup_entry(hass, data)
+
+    suggestion = entry.runtime_data.suggestion
+    assert suggestion is not None
+    assert suggestion["kind"] == "unknown"
+    # the harness home is neither at the equator nor inside a polar circle
+    span = (suggestion["azimuth_max"] - suggestion["azimuth_min"]) % 360
+    assert 100 < span < 360
+
+
+async def test_image_honours_the_crop_window(hass: HomeAssistant) -> None:
+    """A cropped render is smaller, and its ticks move with the window."""
+    from custom_components.wattmap import bounds, font
+    from custom_components.wattmap.const import IMAGE_MARGIN
+    from custom_components.wattmap.image import (
+        FRAME_GREY,
+        TICK_GREY,
+        _render,
+        view_for,
+    )
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    window = bounds.manual_window(
+        azimuth_min=120, azimuth_max=240, elevation_min=0, elevation_max=60, grid=grid
+    )
+    scale = 2
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, scale, "degrees", "de", window
+    )
+    width, height, pixels = _decode_gray(payload)
+    view = view_for(grid, window)
+    assert (width, height) == (
+        view.columns * scale + 2 * IMAGE_MARGIN,
+        view.rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, "degrees"),
+    )
+    assert view.columns < grid.columns
+    assert view.rows < grid.rows
+
+    # the first tick at or inside the window sits where the window starts
+    bottom = IMAGE_MARGIN + view.rows * scale
+    tick_columns = [
+        x
+        for x in range(width)
+        if pixels[bottom * width + x] == TICK_GREY
+    ]
+    assert tick_columns  # at least one 30 degree tick is inside
+    assert min(tick_columns) >= IMAGE_MARGIN
+    # the frame still closes on all sides
+    assert pixels[0] == FRAME_GREY
+    assert pixels[-1] == FRAME_GREY
+
+
+async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
+    """The manual window is stored in the entry and reaches the runtime."""
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    assert form["step_id"] == "image"
+    assert set(form["data_schema"].schema) >= {
+        CONF_CROP,
+        CONF_CROP_AZIMUTH_MIN,
+        CONF_CROP_AZIMUTH_MAX,
+        CONF_CROP_ELEVATION_MIN,
+        CONF_CROP_ELEVATION_MAX,
+    }
+
+    await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {
+            CONF_LABELS: "degrees",
+            CONF_CROP: "manual",
+            CONF_CROP_AZIMUTH_MIN: 120,
+            CONF_CROP_AZIMUTH_MAX: 240,
+            CONF_CROP_ELEVATION_MIN: 0,
+            CONF_CROP_ELEVATION_MAX: 60,
+        },
+    )
+    await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    assert runtime.config.crop == "manual"
+    assert runtime.window.columns is not None
+    assert runtime.window.rows is not None
+
+
+async def test_cropped_view_uses_its_own_white_point(hass: HomeAssistant) -> None:
+    """A bright cell outside the window must not wash out the visible data."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.image import _render
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(180, 30, 900, at=dt_util.utcnow())  # outside
+    runtime.add_measurement(100, 20, 100, at=dt_util.utcnow())  # inside
+
+    window = bounds.manual_window(
+        azimuth_min=90, azimuth_max=110, elevation_min=10, elevation_max=30, grid=grid
+    )
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, 1, "none", "de", window
+    )
+    _width, _height, pixels = _decode_gray(payload)
+
+    # the 100 W cell is the brightest thing in this window, so it is white
+    assert max(pixels) == 255
+
+
+async def test_window_without_any_tick_still_shows_the_axis(hass: HomeAssistant) -> None:
+    """A crop that avoids every 30 degree mark would otherwise lose its scale."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import IMAGE_MARGIN
+    from custom_components.wattmap.image import TICK_GREY, _render, view_for
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    window = bounds.manual_window(
+        azimuth_min=121, azimuth_max=149, elevation_min=0, elevation_max=40, grid=grid
+    )
+    payload = await hass.async_add_executor_job(
+        _render, runtime.data.heatmap, 2, "degrees", "de", window
+    )
+    width, _height, pixels = _decode_gray(payload)
+    view = view_for(grid, window)
+    bottom = IMAGE_MARGIN + view.rows * 2
+    assert TICK_GREY in pixels[bottom * width : (bottom + 2) * width]
+
+
+async def test_options_step_accepts_the_sun_crop(hass: HomeAssistant) -> None:
+    """`sun` is a first-class value, not just a label in the selector."""
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {
+            CONF_LABELS: "degrees",
+            CONF_CROP: "sun",
+            CONF_CROP_AZIMUTH_MIN: 0,
+            CONF_CROP_AZIMUTH_MAX: 360,
+            CONF_CROP_ELEVATION_MIN: -5,
+            CONF_CROP_ELEVATION_MAX: 90,
+        },
+    )
+    await hass.async_block_till_done()
+
+    runtime = entry.runtime_data
+    assert runtime.config.crop == "sun"
+    # the harness home is mid-latitude, so the sun window crops the top
+    assert runtime.window.rows is not None
+
+
+async def test_resolution_size_drops_the_label_line_when_it_is_off(
+    hass: HomeAssistant,
+) -> None:
+    """The step after the picture must promise the size that will really render."""
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
+    )
+    assert result["step_id"] == "resolution"
+    assert result["description_placeholders"]["size"] == "366×102"
+
+
+async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None:
+    """The crop must be checkable from the outside, not only by looking at the PNG."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    await hass.async_block_till_done()
+
+    status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
+    assert status is not None
+    window = status.attributes["window"]
+    assert window["cropped"] is False  # no data yet, nothing to crop
+    assert window["columns"] == runtime.data.grid.columns
+    assert window["rows"] == runtime.data.grid.rows
+
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+    runtime.async_notify()  # the attributes are written on notify, not on refresh
+    await hass.async_block_till_done()
+
+    window = hass.states.get(_entity_id(hass, "sensor", "testentry_status")).attributes["window"]
+    assert window["cropped"] is True
+    assert window["columns"] < runtime.data.grid.columns
+    assert window["azimuth_min"] > 0

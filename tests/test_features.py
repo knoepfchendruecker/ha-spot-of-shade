@@ -120,13 +120,13 @@ def test_recommended_scale() -> None:
 
 def test_selector_labels_carry_the_pixel_size() -> None:
     bins = {option["value"]: option["label"] for option in _bin_options(Grid())}
-    assert bins["1"] == "1° – 360×96 px"
-    assert bins["3"] == "3° – 120×32 px"
+    assert bins["1"] == "1° – 366×114 px"  # grid, frame band, label line
+    assert bins["3"] == "3° – 126×50 px"
 
     scales = {option["value"]: option["label"] for option in _scale_options(120, 32)}
-    assert scales["1"] == "1x – 120×32 px"
-    assert scales["5"] == "5x – 600×160 px"
-    assert scales["10"] == "10x – 1200×320 px"
+    assert scales["1"] == "1x – 126×50 px"
+    assert scales["5"] == "5x – 606×185 px"
+    assert scales["10"] == "10x – 1206×366 px"
 
 
 def test_retention_placeholders(monkeypatch) -> None:
@@ -209,6 +209,10 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
             CONF_ELEVATION_MIN: -5,
         },
     )
+    assert result["step_id"] == "image"
+    _assert_data_only(result["description_placeholders"] or {}, result["step_id"])
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "resolution"
     _assert_data_only(result["description_placeholders"], result["step_id"])
 
@@ -241,6 +245,8 @@ async def test_resolution_defaults_follow_the_recommendation(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5}
     )
+    # the picture step: keep the defaults
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"import_now": False}
@@ -384,7 +390,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
 
 
 def test_config_step_placeholders_match_the_code() -> None:
-    """The resolution step is the only one with placeholders - lock that in."""
+    """Every step's placeholders are data only - lock the set in."""
     import json
     import pathlib
     import string
@@ -408,8 +414,9 @@ def test_config_step_placeholders_match_the_code() -> None:
     expected = {
         "user": set(),
         "location": {"latitude", "longitude"},
-        "bounds": set(),
+        "bounds": {"azimuth", "elevation_min"},
         "resolution": {"sensor", "days", "median", "jump", "recommendation", "size"},
+        "image": set(),
         "reconfigure_resolution": {
             "sensor",
             "days",

@@ -1,7 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 (2026-11-23)
 
+- the status sensor reports `window`: which part of the grid the picture shows,
+  in degrees and cells, so a crop can be checked without looking at the image
+- the setup wizard asks how the picture should look (labels and crop mode) before
+  the import step. No data exists yet at that point, so the crop shows the sun
+  path until the first import arrives; both settings stay changeable in the
+  entry's options
+
+## 0.1.5 (2026-11-23)
+
+- the sun path is mirrored south of the equator: there it runs over north, and the
+  suggestion and the crop had been using the northern arc (180° off). No effect on
+  the entries here, but the fix makes the recommendation correct everywhere
+- `crop: sun` shows the astronomical day - the sun path from the horizon to its
+  top - whatever the sensor reports, for anyone who does not want the night band
+
+## 0.1.4 (2026-11-23)
+
+- the picture can be cropped to the measured area (options step "Picture"): `auto`
+  follows the measurements, `off` shows the whole grid, `manual` takes four
+  numbers. The crop is presentation only - the stored data is untouched, and a
+  larger window brings back what was trimmed
+- `auto` keeps the sun path when the measurements cover less than 40 % of it, so a
+  fresh winter install is not cropped to a sliver; night sensors are never cropped
+
+## 0.1.3 (2026-11-23)
+
+- the bounds suggestion keeps a full circle whole: padding turned "0 to 360"
+  into a six degree sliver over north for a sensor that reports all night
+
+## 0.1.2 (2026-11-23)
+
+- azimuth ticks can be labelled: no label, degrees every 30°, or compass
+  letters every 45° (option "Picture" in the entry's options). The letters
+  follow the system language, because the image is rendered once for all users
+  and degrees are the language-neutral default
+- the image has a 3 px frame band with azimuth ticks every 30° and a dashed
+  horizon line at 0°, so the picture keeps a visible edge on a white dashboard
+  and the point where the sun sets is readable. The horizon only paints pixels
+  without a measurement and the band is a pixel width, so both stay 1 px thin
+  at every scale
+- the bounds step suggests an azimuth arc and a lowest elevation, derived from
+  the annual sun path and from the measurements; the status sensor publishes
+  the same suggestion as `suggestion`. Sensors that report power below the
+  horizon (battery, inverter) keep their measured range instead of the sun path.
 - internal: the counters next to the heatmap are typed (`Stats`, `SampleRecord`,
   `ImportRecord`); the stored file keeps the same shape. A damaged counter now
   degrades to its default instead of being able to block the heatmap.

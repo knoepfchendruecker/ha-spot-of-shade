@@ -28,7 +28,7 @@
       },
       "bounds": {
         "title": "Bounds",
-        "description": "Measurements outside these bounds are ignored and the image is cropped accordingly. Azimuth runs eastward from the minimum; a maximum below the minimum wraps over north (e.g. 300° to 60°). Equal values mean the full circle. Elevation always ends at 90°.",
+        "description": "Measurements outside these bounds are ignored and the image is cropped accordingly. Azimuth runs eastward from the minimum; a maximum below the minimum wraps over north (e.g. 300° to 60°). Equal values mean the full circle. Elevation always ends at 90°.\n\nSuggestion from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}.",
         "data": {
           "azimuth_min": "Azimuth from",
           "azimuth_max": "Azimuth to",
@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}** – preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {recommendation}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\nThe sizes are before cropping; the picture option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}**; your current grid of {stored_bin}° stays selected.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {stored_bin}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\n**The measurements you already have were recorded on a {stored_bin}° grid.** On a finer grid they appear as single dots: nothing is lost, but the gaps only close once you re-import the history **or** new measurements arrive.",
+        "description": "Your sensor `{sensor}` reported every **{median}** over the last {days} days; between two values the sun travels about **{jump}°** in azimuth.\n\n**Recommendation: {recommendation}**; your current grid of {stored_bin}° stays selected.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture; each option shows the pixel size it produces. With {stored_bin}° the image becomes {size} pixels before scaling, and the scaling list shows how large the file gets.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\n**The measurements you already have were recorded on a {stored_bin}° grid.** On a finer grid they appear as single dots: nothing is lost, but the gaps only close once you re-import the history **or** new measurements arrive.\n\nThe sizes are before cropping; the picture option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution",
           "scale": "Image scaling"
@@ -81,6 +81,18 @@
           "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
+      },
+      "image": {
+        "title": "Picture",
+        "description": "How the heatmap will look. The labels take effect immediately; the crop follows the imported measurements once they arrive, and until then shows the sun path. Both can be changed later under Options - Picture.",
+        "data": {
+          "labels": "Azimuth ticks",
+          "crop": "Crop"
+        },
+        "data_description": {
+          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters.",
+          "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
+        }
       }
     },
     "error": {
@@ -101,7 +113,8 @@
           "import_history": "Import recorder history",
           "import_csv": "Import CSV",
           "export_csv": "Export CSV",
-          "reset": "Reset data"
+          "reset": "Reset data",
+          "image": "Picture"
         }
       },
       "import_history": {
@@ -140,6 +153,26 @@
         },
         "data_description": {
           "confirm": "Must be enabled, otherwise nothing happens."
+        }
+      },
+      "image": {
+        "title": "Picture",
+        "description": "How the heatmap is drawn. The crop only affects the picture, never the stored data: enlarging the window again brings back what it trimmed.\n\nCurrent size: {size} px.",
+        "data": {
+          "labels": "Azimuth ticks",
+          "crop": "Crop",
+          "crop_azimuth_min": "Crop from (azimuth)",
+          "crop_azimuth_max": "Crop to (azimuth)",
+          "crop_elevation_min": "Crop from (elevation)",
+          "crop_elevation_max": "Crop to (elevation)"
+        },
+        "data_description": {
+          "labels": "Degrees are language neutral; compass letters name east in the system language (E or O).",
+          "crop": "Auto follows the measurements and stays on the sun path when there are too few. Sun shows the astronomical day: the sun path from the horizon to its top. Manual uses the four fields below. A path that runs over north - southern latitudes, or a grid bounded elsewhere - cannot be cropped and stays whole.",
+          "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
+          "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
+          "crop_elevation_min": "Lowest elevation the picture shows. The horizon stays visible when it is inside.",
+          "crop_elevation_max": "Highest elevation the picture shows; above the sun's own maximum there is nothing to see."
         }
       }
     },
@@ -314,6 +347,23 @@
     "import_failed": {
       "title": "WattMap import failed",
       "message": "{name}: {error}"
+    }
+  },
+  "selector": {
+    "labels_mode": {
+      "options": {
+        "none": "No labels",
+        "degrees": "Degrees (90°)",
+        "bearings": "Compass letters (E, SE, S, …)"
+      }
+    },
+    "crop_mode": {
+      "options": {
+        "auto": "Automatic",
+        "off": "Off (whole grid)",
+        "manual": "Manual",
+        "sun": "Sun path (day only)"
+      }
     }
   }
 }

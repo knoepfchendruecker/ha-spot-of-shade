@@ -43,6 +43,26 @@ DEFAULT_RESET_FIRST: Final = False
 # at 1 degree it needs roughly one to four minutes per cell, so anything
 # faster only repeats the same cell. Doubles as the heartbeat that catches
 # a plateau after a restart and runs the repair checks.
+IMAGE_MARGIN: Final = 3  # pixels of frame band around the scaled heatmap
+#: what the azimuth ticks say: nothing, degrees, or compass letters in the
+#: instance language (German names east "Ost", so its letter is O, not E)
+CONF_CROP: Final = "crop"
+CONF_CROP_AZIMUTH_MIN: Final = "crop_azimuth_min"
+CONF_CROP_AZIMUTH_MAX: Final = "crop_azimuth_max"
+CONF_CROP_ELEVATION_MIN: Final = "crop_elevation_min"
+CONF_CROP_ELEVATION_MAX: Final = "crop_elevation_max"
+CROP_AUTO: Final = "auto"
+CROP_OFF: Final = "off"
+CROP_MANUAL: Final = "manual"
+CROP_SUN: Final = "sun"
+DEFAULT_CROP: Final = CROP_AUTO
+DEFAULT_CROP_AZIMUTH_MIN: Final = 0
+DEFAULT_CROP_AZIMUTH_MAX: Final = 360
+CONF_LABELS: Final = "labels"
+LABELS_NONE: Final = "none"
+LABELS_DEGREES: Final = "degrees"
+LABELS_BEARINGS: Final = "bearings"
+DEFAULT_LABELS: Final = LABELS_DEGREES
 SAMPLE_MIN_SPACING: Final = 60
 IMAGE_THROTTLE: Final = 30  # seconds between image re-renders
 

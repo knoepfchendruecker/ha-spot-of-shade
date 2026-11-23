@@ -28,7 +28,7 @@
       },
       "bounds": {
         "title": "Grenzen",
-        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Die Elevation endet immer bei 90°.",
+        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Die Elevation endet immer bei 90°.\n\nVorschlag aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}.",
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",
@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}** – unten vorausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {recommendation}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.",
+        "description": "Dein Sensor `{sensor}` hat über die letzten {days} Tage im Median alle **{median}** gemeldet; zwischen zwei Werten wandert die Sonne im Azimut um etwa **{jump}°**.\n\n**Empfehlung: {recommendation}**; dein aktuelles Raster von {stored_bin}° bleibt ausgewählt.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild; jede Option zeigt die Pixelgröße, die sie erzeugt. Mit {stored_bin}° ist das Bild {size} Pixel groß vor der Skalierung, die zweite Liste zeigt die Dateigröße je Faktor.\n\n*Ohne auswertbare Recorder-Daten:*\n\n- jede Minute → 1°\n- alle fünf Minuten → 2–3°\n- trägere Sensoren → 4–5°\n\n**Die vorhandenen Messwerte wurden mit {stored_bin}° Raster aufgenommen.** Auf einem feineren Raster erscheinen sie als einzelne Punkte: Es geht nichts verloren, aber die Lücken schließen sich erst, wenn du die Historie erneut importierst **oder** neue Messwerte eintreffen.\n\nDie Größen gelten vor dem Zuschnitt; die Option „Bild“ schneidet die ungenutzte Fläche weg.",
         "data": {
           "bin_size": "Raster-Auflösung",
           "scale": "Bildskalierung"
@@ -81,6 +81,18 @@
           "spread_hours": "Schreibt einen Stundenwert in jede Zelle, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend statt ein Punkt je fünfter Zelle. Das ist eine Schätzung.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
+      },
+      "image": {
+        "title": "Bild",
+        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort; der Zuschnitt folgt den importierten Messwerten, sobald sie da sind, und zeigt bis dahin die Sonnenbahn. Beides lässt sich später unter Optionen - Bild ändern.",
+        "data": {
+          "labels": "Azimut-Beschriftung",
+          "crop": "Zuschnitt"
+        },
+        "data_description": {
+          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen.",
+          "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
+        }
       }
     },
     "error": {
@@ -101,7 +113,8 @@
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
           "export_csv": "CSV exportieren",
-          "reset": "Daten zurücksetzen"
+          "reset": "Daten zurücksetzen",
+          "image": "Bild"
         }
       },
       "import_history": {
@@ -140,6 +153,26 @@
         },
         "data_description": {
           "confirm": "Muss aktiviert sein, sonst passiert nichts."
+        }
+      },
+      "image": {
+        "title": "Bild",
+        "description": "Wie die Heatmap gezeichnet wird. Der Zuschnitt betrifft nur das Bild, nie die gespeicherten Daten: ein größeres Fenster holt zurück, was abgeschnitten war.\n\nAktuelle Größe: {size} px.",
+        "data": {
+          "labels": "Azimut-Beschriftung",
+          "crop": "Zuschnitt",
+          "crop_azimuth_min": "Zuschnitt ab (Azimut)",
+          "crop_azimuth_max": "Zuschnitt bis (Azimut)",
+          "crop_elevation_min": "Zuschnitt ab (Elevation)",
+          "crop_elevation_max": "Zuschnitt bis (Elevation)"
+        },
+        "data_description": {
+          "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O).",
+          "crop": "Automatisch folgt den Messwerten und bleibt auf der Sonnenbahn, wenn es zu wenige sind. Sonnenbahn zeigt den astronomischen Tag: den Bogen vom Horizont bis zum Höchststand. Manuell nutzt die vier Felder darunter. Ein Bogen, der über Norden läuft — Südhalbkugel oder anders begrenztes Raster — lässt sich nicht zuschneiden und bleibt ganz.",
+          "crop_azimuth_min": "0 oder leer bedeutet den vollen Kreis. Wirkt, wenn Zuschnitt auf manuell steht.",
+          "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
+          "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
+          "crop_elevation_max": "Höchste Elevation im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
         }
       }
     },
@@ -314,6 +347,23 @@
     "import_failed": {
       "title": "WattMap-Import fehlgeschlagen",
       "message": "{name}: {error}"
+    }
+  },
+  "selector": {
+    "labels_mode": {
+      "options": {
+        "none": "Keine Beschriftung (nur Ticks)",
+        "degrees": "Gradzahlen (90°)",
+        "bearings": "Himmelsrichtungen (O, SO, S, …)"
+      }
+    },
+    "crop_mode": {
+      "options": {
+        "auto": "Automatisch",
+        "off": "Aus (volles Raster)",
+        "manual": "Manuell",
+        "sun": "Sonnenbahn (nur Tag)"
+      }
     }
   }
 }

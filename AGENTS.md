@@ -26,6 +26,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
+| `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
+| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
@@ -34,8 +36,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
 | `services.py` | the four services, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
-| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic, carries `version` from the manifest) |
-| `config_flow.py` | wizard (five steps: sensor, location, bounds, resolution with the measured cadence, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
+| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries `version` from the manifest, the `suggestion`, and `window` - the crop in degrees and cells, so the picture can be checked without decoding the PNG) |
+| `config_flow.py` | wizard (six steps: sensor, location, bounds, resolution with the measured cadence, picture, history), reconfigure (extra note about the stored grid), options menu; `recommended_scale`, option labels with the pixel size |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
@@ -104,6 +106,47 @@ but not the pixel matrix.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- The crop (`crop`: `auto`/`sun`/`off`/`manual`, default `auto`) is **presentation
+  only**: the renderer slices the brightness buffer, the grid, the store and the
+  CSV export stay whole, so enlarging the window brings trimmed data back.
+  `auto` follows the measured box only when it covers ≥ 40 % of the sun path
+  (`CROP_MIN_SHARE`); a December install with three days of data would otherwise
+  be cropped to a sliver that hides where the June data will land. Night sensors
+  are never cropped, `sun` shows the astronomical day (the sun path from the
+  horizon to its top) regardless of the sensor, a wrapping arc is not cropped
+  either (two strips with a seam; on a default 0-360 grid that is why a southern
+  `sun` window only trims rows). Every drawn element - ticks, horizon, labels -
+  works on the window's origin via `image.view_for()`, which treats an inverted
+  or empty range as "no crop": a bad window must never reach the encoder as a
+  negative width. The white point of a cropped picture is the window's own
+  brightest cell (`_window_reference`), otherwise cropping the noon away washes
+  the evening out to grey.
+- Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
+  default `degrees`), set in the options flow step "image". A server-rendered
+  PNG cannot know the language of the user opening it - `image_proxy`
+  authenticates the token, not the user, and `hass.config.language` is one
+  value - so compass letters follow the **system** language and digits are the
+  neutral default. Ticks and labels share one step (`font.label_step()`), chosen
+  so the labels fit the spacing; a window without any tick gets one anchored at
+  its edge, or it would lose its azimuth scale.
+- The image carries a 3 px frame band (`const.IMAGE_MARGIN`) in grey 90, azimuth
+  ticks every 30° in the bottom margin, and a **dashed horizon line** at 0°:
+  it only paints pixels that hold no data, so a measurement is never covered,
+  and the dashes keep it from being read as one. Elevation ticks every 10° were
+  dropped - on a deep grid they were noise, and the horizon is the only
+  elevation a reader needs. Band and ticks are drawn **in pixels after the
+  scaling**, never in cells: a cell-sized tick becomes a `scale`-sized block. Without the band a bright maximum can
+  sit flush on the image edge and vanish on a white dashboard; the ticks live
+  in the band because a line across the data would be indistinguishable from a
+  maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
+  grid stores row 0 at `elevation_min` - every row index in the renderer has to
+  be flipped, one test pins it. The flow prints the size *including* the band.
+- The bounds suggestion is a **union**, never an intersection: the annual sun
+  path (season-proof, from the latitude) for a PV sensor, the measured box for
+  everything else. A short window must never tighten a bound - it would cut the
+  summer arc off - so only `elevation_min` follows the data, and only downwards.
+  `measure()` runs on the event loop, but only at setup, after an import and
+  after a reset (it walks the maxima once), never per sample.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` must produce
   exactly the dict the plain-dict version wrote (keys per import kind, `at` as
   an ISO string, `watt` as `int`), and `from_dict()` must never raise - an
@@ -211,11 +254,11 @@ but not the pixel matrix.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 73 logic tests, no HA
+.venv/bin/python -m pytest                     # 128 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 161 tests with HA
+.venv-ha/bin/python -m pytest tests             # 231 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
