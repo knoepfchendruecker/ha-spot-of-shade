@@ -15,6 +15,7 @@ be repeated safely.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 import math
 import time
@@ -334,12 +335,14 @@ async def async_import_history(
     include_lts: bool = True,
     spread_hours: bool = True,
     progress: Callable[[dict[str, Any]], None] | None = None,
+    unit: float | None = None,
 ) -> dict[str, Any]:
     """Import recorder history and, where missing, long term statistics."""
     hass = runtime.hass
     start, end = validate_import_window(hass, start, end)
     sensor = runtime.config.power_sensor
-    unit = await async_unit_factor(hass, sensor)
+    if unit is None:
+        unit = await async_unit_factor(hass, sensor)
     chunks = list(_chunks(start, end))
     tracker = _Progress(progress, len(chunks), "history")
     tracker.update(force=True)
@@ -444,14 +447,28 @@ async def async_import_csv(
     path: Path,
     *,
     progress: Callable[[dict[str, Any]], None] | None = None,
+    reset_first: bool = False,
 ) -> dict[str, Any]:
-    """Merge a CSV file with azimuth, elevation and watt per line."""
+    """Merge a CSV file with azimuth, elevation and watt per line.
+
+    ``reset_first`` empties the heatmap only once the file has been read and at
+    least one row parsed: a wrong or empty file must not cost the data.
+    """
     if not path.exists():
         raise BackfillError("file_missing", path=str(path))
 
-    text = await runtime.hass.async_add_executor_job(
-        _read_text, path
-    )
+    try:
+        text = await runtime.hass.async_add_executor_job(_read_text, path)
+    except (OSError, UnicodeDecodeError) as err:
+        raise BackfillError("file_unreadable", path=str(path)) from err
+
+    parsed = parse_rows(text)
+    first = next(parsed, None)
+    if first is None:
+        raise BackfillError("empty_file", path=str(path))
+    if reset_first:
+        runtime.reset()
+
     tracker = _Progress(progress, 0, "csv")
     tracker.update(force=True)
 
@@ -460,7 +477,7 @@ async def async_import_csv(
     outside = 0
     over_limit = 0
     began = time.monotonic()
-    for azimuth, elevation, watt in parse_rows(text):
+    for azimuth, elevation, watt in itertools.chain([first], parsed):
         rows += 1
         verdict = classify(runtime, azimuth, elevation, watt)
         if verdict == "outside":

@@ -150,7 +150,9 @@
       "file_missing": "The file does not exist.",
       "csv_failed": "The file could not be read.",
       "unit_unknown": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW.",
-      "invalid_start": "The start value could not be read as a date."
+      "invalid_start": "The start value could not be read as a date.",
+      "empty_file": "The file contains no usable line with azimuth, elevation and watt.",
+      "file_unreadable": "The file could not be read as text."
     },
     "abort": {
       "import_started": "The import runs in the background.",
@@ -212,6 +214,15 @@
     },
     "unit_unknown": {
       "message": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW."
+    },
+    "empty_file": {
+      "message": "The file contains no usable line with azimuth, elevation and watt."
+    },
+    "file_unreadable": {
+      "message": "The file could not be read as text."
+    },
+    "path_outside_config": {
+      "message": "The file {path} is outside the Home Assistant configuration directory."
     }
   },
   "issues": {

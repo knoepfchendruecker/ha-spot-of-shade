@@ -142,7 +142,7 @@ async def _async_start_pending_import(
     if start is None:
         return
     try:
-        runtime.start_import_history(
+        await runtime.start_import_history(
             start,
             include_lts=bool(pending.get(CONF_INCLUDE_LTS, True)),
             spread_hours=bool(pending.get(CONF_SPREAD_HOURS, True)),
@@ -252,7 +252,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN, translation_key="invalid_start"
             ) from err
         try:
-            runtime.start_import_history(
+            await runtime.start_import_history(
                 start,
                 include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
                 spread_hours=bool(call.data.get(CONF_SPREAD_HOURS, True)),
@@ -263,7 +263,15 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
     async def _import_csv(call: ServiceCall) -> None:
         runtime = _runtime_from_call(hass, call)
-        path = hass.config.path(call.data[CONF_PATH])
+        path = Path(hass.config.path(call.data[CONF_PATH])).resolve()
+        config_dir = Path(hass.config.config_dir).resolve()
+        if not path.is_relative_to(config_dir):
+            # the path comes from a service call; keep it inside the config folder
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="path_outside_config",
+                translation_placeholders={"path": str(path)},
+            )
         try:
             runtime.start_import_csv(
                 path, reset_first=bool(call.data.get(CONF_RESET_FIRST, False))

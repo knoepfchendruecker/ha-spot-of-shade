@@ -62,8 +62,10 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
   Both import services are admin-only because `reset_first` can erase data.
   `spread_hours` and `reset_first` are import options on purpose: they belong to
   one import, not to the configuration and therefore not to the reconfigure flow.
-  Both imports validate first (recorder/range, file exists) and only then reset;
-  a refused start must never leave an empty heatmap.
+  Both imports validate first (recorder/range/unit, file exists and parses to at
+  least one row) and only then reset; a refused start must never leave an empty
+  heatmap. A failure *after* the reset does, and that is accepted: the import is
+  the only data source the user asked for.
 - Rebuild the image only when the pixels really changed: `async_update_token()`
   rotates the URL, otherwise the frontend keeps showing the old picture. The image
   listener compares **`data.pixel_version`** (not `data.version`, which also moves
@@ -169,7 +171,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 151 tests with HA
+.venv-ha/bin/python -m pytest tests             # 154 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

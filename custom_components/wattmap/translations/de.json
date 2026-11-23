@@ -150,7 +150,9 @@
       "file_missing": "Die Datei existiert nicht.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
       "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
-      "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
+      "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden.",
+      "empty_file": "Die Datei enthält keine brauchbare Zeile mit Azimut, Elevation und Watt.",
+      "file_unreadable": "Die Datei konnte nicht als Text gelesen werden."
     },
     "abort": {
       "import_started": "Der Import läuft im Hintergrund.",
@@ -212,6 +214,15 @@
     },
     "unit_unknown": {
       "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW."
+    },
+    "empty_file": {
+      "message": "Die Datei enthält keine brauchbare Zeile mit Azimut, Elevation und Watt."
+    },
+    "file_unreadable": {
+      "message": "Die Datei konnte nicht als Text gelesen werden."
+    },
+    "path_outside_config": {
+      "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
     }
   },
   "issues": {

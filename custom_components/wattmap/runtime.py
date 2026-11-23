@@ -32,7 +32,7 @@ from .data import WattMapData
 from .heatmap import Heatmap
 from .model import WattMapConfig
 from .sunpos import SunPositioner
-from .values import power_to_watts, unit_is_supported
+from .values import power_to_watts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -267,7 +267,7 @@ class WattMapRuntime:
     def import_running(self) -> bool:
         return self.import_task is not None and not self.import_task.done()
 
-    def start_import_history(
+    async def start_import_history(
         self,
         start: datetime,
         end: datetime | None = None,
@@ -278,15 +278,12 @@ class WattMapRuntime:
         if self.import_running:
             raise backfill.BackfillError("already_running")
         # Validate before touching anything: a refused import must not leave an
-        # empty heatmap behind.
-        backfill.validate_import_window(self.hass, start, end)
-        state = self.hass.states.get(self.config.power_sensor)
-        if state is not None:
-            unit = state.attributes.get("unit_of_measurement")
-            if not unit_is_supported(unit):
-                raise backfill.BackfillError(
-                    "unit_unknown", entity=self.config.power_sensor
-                )
+        # empty heatmap behind. The unit check is the authoritative one, so a
+        # unitless sensor without statistics still fails before the reset.
+        start, end = backfill.validate_import_window(self.hass, start, end)
+        unit = await backfill.async_unit_factor(
+            self.hass, self.config.power_sensor
+        )
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.
@@ -303,6 +300,7 @@ class WattMapRuntime:
                     include_lts=include_lts,
                     spread_hours=spread_hours,
                     progress=self._async_progress,
+                    unit=unit,
                 )
             ),
             name=f"{DOMAIN} import history",
@@ -323,14 +321,17 @@ class WattMapRuntime:
         if not path.exists():
             # validate before the reset: a typo must not wipe the data
             raise backfill.BackfillError("file_missing", path=str(path))
-        if reset_first:
-            self.reset()
         self.progress = {"phase": "queued", "source": "csv"}
         self.async_notify()
         self.import_task = self.entry.async_create_background_task(
             self.hass,
             self._async_run_import(
-                backfill.async_import_csv(self, path, progress=self._async_progress),
+                backfill.async_import_csv(
+                    self,
+                    path,
+                    progress=self._async_progress,
+                    reset_first=reset_first,
+                ),
                 cleanup_path=path if cleanup else None,
             ),
             name=f"{DOMAIN} import csv",

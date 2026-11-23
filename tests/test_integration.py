@@ -983,7 +983,7 @@ async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
 
     # the harness has no recorder, so validation refuses before any reset
     with pytest.raises(BackfillError) as caught:
-        runtime.start_import_history(
+        await runtime.start_import_history(
             dt_util.utcnow() - timedelta(days=1), reset_first=True
         )
     assert caught.value.translation_key == "recorder_unavailable"
@@ -1010,7 +1010,7 @@ async def test_reset_first_clears_when_the_import_really_starts(
     monkeypatch.setattr(backfill, "_async_statistics", stats)
     monkeypatch.setattr(backfill, "async_unit_factor", _fake_unit)
 
-    runtime.start_import_history(
+    await runtime.start_import_history(
         dt_util.utcnow() - timedelta(days=1), include_lts=False, reset_first=True
     )
     for _ in range(50):
@@ -1586,3 +1586,87 @@ async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
             blocking=True,
             context=Context(user_id=user.id),
         )
+
+
+async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
+    """An existing but useless file must not cost the heatmap (reset_first)."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    broken = directory / "header_only.csv"
+    broken.write_text("azimuth,elevation,watt\n", encoding="utf-8")
+
+    runtime.start_import_csv(broken, reset_first=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert runtime.data.heatmap.reference == 900  # nothing was wiped
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_import_via_the_options_flow_can_reset_first(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.wattmap import config_flow
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    copy = directory / "bkw-20261123-010000-abcdef12.csv"
+    copy.write_text("180,30,300\n", encoding="utf-8")
+    config_flow.store_uploaded_file = lambda *args: copy  # type: ignore[assignment]
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {"file": "00000000-0000-0000-0000-000000000003", "reset_first": True},
+    )
+    assert result["type"] == "abort"
+
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.reference == 300
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "service.csv").write_text("180,30,200\n", encoding="utf-8")
+
+    await hass.services.async_call(
+        DOMAIN,
+        "import_csv",
+        {
+            "entry_id": entry.entry_id,
+            "path": "wattmap/imports/service.csv",
+            "reset_first": True,
+        },
+        blocking=True,
+    )
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.data.heatmap.reference == 200

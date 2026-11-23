@@ -626,7 +626,7 @@ class WattMapOptionsFlow(OptionsFlow):
             try:
                 if errors:
                     raise BackfillError("invalid_start")
-                self._runtime.start_import_history(
+                await self._runtime.start_import_history(
                     dt_util.start_of_local_day(start_day),
                     include_lts=bool(
                         user_input.get(CONF_INCLUDE_LTS, DEFAULT_INCLUDE_LTS)
