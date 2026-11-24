@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.16 (2026-11-24)
+
+- the bounds dialog prints a suggestion and leaves the stored values in the fields.
+  Both are correct, and it read as though the fields were supposed to hold the
+  suggestion; a parenthetical now says they keep what the service uses, and that the
+  suggestion only says what the measurements would allow
+
+
 ## 0.1.15 (2026-11-24)
 
 - the reconfigure dialog said the recommendation was preselected while the grid in

@@ -28,7 +28,7 @@
       },
       "bounds": {
         "title": "Bounds",
-        "description": "Measurements outside these bounds are ignored and the image is cropped accordingly. Azimuth runs eastward from the minimum; a maximum below the minimum wraps over north (e.g. 300° to 60°). Equal values mean the full circle. Elevation always ends at 90°.\n\nSuggestion from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}.",
+        "description": "Measurements outside these bounds are ignored and the image is cropped accordingly. Azimuth runs eastward from the minimum; a maximum below the minimum wraps over north (e.g. 300° to 60°). Equal values mean the full circle. Elevation always ends at 90°.\n\nSuggestion from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (The fields keep what the service uses; the suggestion only says what the measurements support.)",
         "data": {
           "azimuth_min": "Azimuth from",
           "azimuth_max": "Azimuth to",
