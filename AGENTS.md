@@ -159,37 +159,40 @@ but not the pixel matrix.
   maximum. `heatmap.brightness()` puts the highest elevation in row 0 while the
   grid stores row 0 at `elevation_min` - every row index in the renderer has to
   be flipped, one test pins it. The flow prints the size *including* the band.
-- The horizon export is a **production onset**, not a horizon, and it compares each
-  cell with the brightest cell **in its own elevation band** (`THRESHOLD_SHARE`,
-  0.25), not with the whole map. That part is load-bearing: clear sky at 10 degrees
-  is a third of noon, so one global share either lets the diffuse floor through low
-  or lifts unshaded low cells out of reach - the first real run flipped four
-  eastern buckets to "never" at 25 % global. Diffuse alone is 10-20 % of the local
-  clear sky, which is why 25 % of the band means "direct sun" at every height and
-  3 % is the onset. Keep both guards when touching this: a band's reference skips
-  its brightest 5 % (maxima are monotone, so one stuck spike would lift the whole
-  band), and `NOISE_SHARE` (2 % of the **median band reference**) keeps a band that
-  carries only noise from being its own reference. That median matters: the floor
-  used to be 2 % of `heatmap.reference`, a raw maximum, so one spike raised the bar
-  for every other band. Remaining limits: the orientation is inside the curve (a
-  south balcony produces little in the east at the same elevation), a cell keeps its
-  best moment (leaves leave a producing cell behind), a narrow band's percentile
-  collapses to its maximum (a spike there cannot be told from the signal), a clear
-  opening below 5 % of a band falls under the percentile, and a band is one storage
-  row, so at 5 bins the reference may sit 5 degrees above the cell. A cell's
-  representative azimuth decides its 5 degree bucket, so on a grid not aligned to
-  5 degrees an edge can move by one bucket (the median filter over +-2 buckets blurs
-  it). `thin` marks the buckets whose value rests on no measurement below it - or on
-  none at all, which is how a grid that never covered north is reported; the output
-  file still writes `90.0` there because the format has no "unknown".
-  `deviations()` reports that as `reason`, skipping pairs where both horizons sit
-  above the sun's maximum (`ignore_above`) - there "90" and "85" mean the same
-  thing. A `compare` file is parsed and validated *before* the target is replaced
+- The horizon export is a **production onset**, not a horizon. A cell must clear
+  **two** references: `THRESHOLD_SHARE` (0.25) of the brightest cell in its own
+  elevation band, and `PEAK_SHARE` (0.10) of the array's own best cell. The band
+  removes the elevation confound - clear sky at 10 degrees is a third of noon, so
+  one global share either let the diffuse floor through low or lifted unshaded low
+  cells out of reach, which flipped four eastern buckets to "never" at 25 %
+  global. The peak floor keeps **back light** out: a bifacial panel with the sun
+  just above the horizon delivers a few percent from the back, and in a band an
+  obstacle shades completely that back light *is* the band's reference, so the
+  relative test cannot see it. That is the east here: production at 0-7 degrees
+  against a wall of 63-85, and the wall is right. Above roughly 15 % the peak
+  floor starts to reject unshaded low sun - the failure the band was introduced to
+  avoid - so it is a ceiling, not a free parameter.
+  Guards worth keeping: the band reference skips its brightest 5 % (maxima are
+  monotone, one spike would hide the band), and `NOISE_SHARE` (2 % of the median
+  band reference) stops a band that carries only noise from being its own
+  reference.
+  A `compare` run says **which way** the curves differ: `thin` (no evidence),
+  `below` (production under the given obstacle - back light or a gap), `above`
+  (we claim an obstacle where the given horizon is open). `below` is information,
+  not a bug. `notched_buckets` counts azimuths where production rises, drops into
+  shadow and comes back - at about 280 degrees the low sun here shines *under* the
+  trees onto a panel near the ground. One elevation per azimuth cannot express
+  that; the file writes the lowest and a forecast reads "everything above is
+  free", which is why the format is a cross-check and the heatmap is the model.
+  Remaining limits: orientation is inside the curve, a cell keeps its best moment
+  (leaves leave a producing cell behind), a narrow band's percentile collapses to
+  its maximum, a clear opening below 5 % of a band falls under the percentile, and
+  a band is one storage row, so at 5 bins the reference may sit 5 degrees above the
+  cell. A cell's representative azimuth decides its 5 degree bucket, so on a grid
+  not aligned to 5 degrees an edge can move by one bucket.
+  A `compare` file is parsed and validated *before* the target is replaced
   (`compare_empty`, `compare_no_overlap`): a comparison that cannot be answered
-  must not cost a forecast the file it is reading. Last open number: 25 % is theory (diffuse is 10-20 %
-  of the local clear sky) and one live `compare` run decides it; the east at
-  10-15 degrees sits at the threshold by construction (orientation), so a "never"
-  there is expected to be ambiguity, not a bug.
+  must not cost a forecast the file it is reading.
 - The horizon file is written **atomically** to a path the caller names (default
   `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,
@@ -317,11 +320,11 @@ but not the pixel matrix.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 157 logic tests, no HA
+.venv/bin/python -m pytest                     # 162 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 273 tests with HA
+.venv-ha/bin/python -m pytest tests             # 278 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

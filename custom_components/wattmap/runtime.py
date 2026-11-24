@@ -330,8 +330,9 @@ class WattMapRuntime:
         compare: Path | None = None,
         *,
         destination: Path | None = None,
-        # a fraction (0.25), not percent: the service layer converts
+        # fractions (0.25), not percent: the service layer converts
         share: float = horizon.THRESHOLD_SHARE,
+        peak: float = horizon.PEAK_SHARE,
     ) -> dict[str, Any]:
         """Estimate a horizon from the measurements and write it.
 
@@ -346,6 +347,10 @@ class WattMapRuntime:
         if not 0 < share <= 1:
             raise ValueError(
                 f"share is a fraction, not percent: {share!r} is outside (0, 1]"
+            )
+        if not 0 <= peak <= 1:
+            raise ValueError(
+                f"peak is a fraction, not percent: {peak!r} is outside [0, 1]"
             )
         snapshot = export.copy_heatmap(self.data.heatmap)
         compare_text = None
@@ -369,6 +374,7 @@ class WattMapRuntime:
                 snapshot,
                 target,
                 share=share,
+                peak=peak,
                 compare_text=compare_text,
                 ignore_above=float(bounds.sun_top(latitude)),
             )

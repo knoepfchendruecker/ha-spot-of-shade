@@ -357,6 +357,9 @@
         },
         "share": {
           "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset, diffuse light included. The effective threshold is the larger of this share and 2 % of the median band, so below that a lower value changes nothing. A narrow band has few cells, and its percentile collapses to its maximum."
+        },
+        "peak": {
+          "name": "A cell must also reach this share of the array's brightest cell. It is what keeps back light out: a bifacial panel with the sun just above the horizon produces a few percent from the back, and in a band an obstacle shades completely that back light is the band's own reference. 10 % is the start; above roughly 15 % the floor starts to reject unshaded low sun."
         }
       }
     }

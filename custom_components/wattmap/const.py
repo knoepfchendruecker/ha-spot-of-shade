@@ -59,6 +59,7 @@ DEFAULT_CROP: Final = CROP_AUTO
 DEFAULT_CROP_AZIMUTH_MIN: Final = 0
 DEFAULT_CROP_AZIMUTH_MAX: Final = 360
 CONF_COMPARE: Final = "compare"
+CONF_PEAK: Final = "peak"
 CONF_SHARE: Final = "share"
 CONF_LABELS: Final = "labels"
 LABELS_NONE: Final = "none"

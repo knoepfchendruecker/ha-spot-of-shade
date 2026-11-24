@@ -39,9 +39,16 @@ STEP = 5
 #: share above that measures direct sunlight, and it does so at every height.
 THRESHOLD_SHARE = 0.25
 #: an absolute floor stays anyway: a band that carries nothing but noise would
-#: otherwise be its own reference and declare production. Share of the brightest
-#: cell of the whole map.
+#: otherwise be its own reference and declare production. Share of the median band
+#: reference.
 NOISE_SHARE = 0.02
+#: and a second, much higher absolute floor: a share of the array's own best cell.
+#: A bifacial panel with the sun just above the horizon produces a few percent of
+#: its rating from the back, and in a band that an obstacle shades completely the
+#: band's own reference *is* that back light - so the relative test alone cannot
+#: reject it. A share above roughly 15 % starts to reject unshaded low sun, which
+#: is the elevational failure the band was introduced to avoid.
+PEAK_SHARE = 0.10
 #: a horizon this high means "never unshaded" - above the sun's own maximum
 NEVER = 90.0
 #: how many buckets on each side the median filter looks at
@@ -76,9 +83,15 @@ class Horizon:
     #: buckets whose value rests on no measurement below it, or on none at all -
     #: an obstacle or the weather, the data cannot say
     thin: frozenset[int] = frozenset()
+    #: buckets where production dips into shadow above its own horizon: one value
+    #: per azimuth cannot carry that, and the file writes the lowest one
+    notched: frozenset[int] = frozenset()
 
     def is_thin(self, azimuth: int) -> bool:
         return azimuth % 360 in self.thin
+
+    def is_notched(self, azimuth: int) -> bool:
+        return azimuth % 360 in self.notched
 
     def elevation_at(self, azimuth: int) -> float | None:
         for point in self.points:
@@ -93,7 +106,7 @@ class Horizon:
         ) + "\n"
 
 
-def _band_thresholds(heatmap: Heatmap, share: float) -> list[float]:
+def _band_thresholds(heatmap: Heatmap, share: float, peak: float) -> list[float]:
     """Per elevation band: the value a cell must reach to count as producing.
 
     The reference is the band's best cell, without its top five percent: a spike
@@ -101,7 +114,8 @@ def _band_thresholds(heatmap: Heatmap, share: float) -> list[float]:
     lift a whole band out of reach. In a narrow band the percentile collapses to
     the maximum, where a spike cannot be told apart from the signal. Nothing
     below ``NOISE_SHARE`` of the median band reference counts as production,
-    whichever band it sits in.
+    whichever band it sits in - and nothing below ``peak`` of the array's own best
+    cell does either, which is what keeps back light out.
     """
     grid = heatmap.grid
     rows: list[list[int]] = [[] for _ in range(grid.rows)]
@@ -126,16 +140,30 @@ def _band_thresholds(heatmap: Heatmap, share: float) -> list[float]:
     # that one is a raw maximum, so a single spike would raise the bar for bands
     # it never touched
     floor = max(1.0, median(measured) * NOISE_SHARE)
-    return [max(floor, value * share) if value else floor for value in best]
+    # the array's best cell, taken from a band reference so a single spike cannot
+    # set it: this is the "how bright is bright for this array" anchor
+    ceiling = max(measured) * peak
+    return [
+        max(floor, ceiling, value * share) if value else max(floor, ceiling)
+        for value in best
+    ]
 
 
 def _scan(
     heatmap: Heatmap, thresholds: list[float], step: int
-) -> tuple[dict[int, float], dict[int, float]]:
-    """Per bucket: lowest producing elevation, and lowest elevation measured at all."""
+) -> tuple[dict[int, float], dict[int, float], set[int]]:
+    """Per bucket: lowest producing elevation, lowest measured, and notches.
+
+    A notch is a measured cell that stayed under the threshold *between* two
+    producing cells of the same bucket: production rises, drops into shadow and
+    comes back. The sun shining under a tree from one particular angle looks like
+    that, and a horizon file - one elevation per azimuth - cannot express it.
+    """
     grid = heatmap.grid
     producing: dict[int, float] = {}
     seen: dict[int, float] = {}
+    dark_above: set[int] = set()
+    notched: set[int] = set()
     for index, value in enumerate(heatmap.maxima):
         if heatmap.counts[index] <= 0:
             continue  # the sun was never here in the recorded period
@@ -154,10 +182,15 @@ def _scan(
             value == NO_VALUE
             or value + POWER_EPSILON < thresholds[index // grid.columns]
         ):
+            # rows ascend, so a dark cell above a producing one is shadow there
+            if bucket in producing and elevation > producing[bucket]:
+                dark_above.add(bucket)
             continue
+        if bucket in dark_above:
+            notched.add(bucket)
         if elevation < producing.get(bucket, 999.0):
             producing[bucket] = elevation
-    return producing, seen
+    return producing, seen, notched
 
 
 def _smooth(lowest: Mapping[int, float], step: int, window: int) -> dict[int, float]:
@@ -183,6 +216,7 @@ def estimate(
     *,
     step: int = STEP,
     share: float = THRESHOLD_SHARE,
+    peak: float = PEAK_SHARE,
     window: int = SMOOTHING,
 ) -> Horizon:
     """Estimate the apparent horizon from the stored maxima."""
@@ -190,7 +224,9 @@ def estimate(
     if reference <= 0:
         # nothing measured at all: no horizon can be claimed
         return Horizon()
-    producing, seen = _scan(heatmap, _band_thresholds(heatmap, share), step)
+    producing, seen, notched = _scan(
+        heatmap, _band_thresholds(heatmap, share, peak), step
+    )
     lowest = _smooth(producing, step, window)
     thin: set[int] = set()
     for azimuth in range(0, 360, step):
@@ -225,7 +261,11 @@ def estimate(
         Point(azimuth=360, elevation=points[0].elevation, measured=points[0].measured)
     )
     return Horizon(
-        points=points, measured=measured, never=never, thin=frozenset(thin)
+        points=points,
+        measured=measured,
+        never=never,
+        thin=frozenset(thin),
+        notched=frozenset(notched),
     )
 
 
@@ -277,14 +317,22 @@ def deviations(
         ):
             continue
         if abs(other - point.elevation) > tolerance:
+            if ours.is_thin(point.azimuth):
+                # nothing was measured below our value, so it may be weather
+                reason = "thin"
+            elif point.elevation < other:
+                # we saw production where the given horizon says an obstacle stands:
+                # back light, or a gap under something
+                reason = "below"
+            else:
+                # we claim an obstacle where the given horizon says the sky is open
+                reason = "above"
             found.append(
                 {
                     "azimuth": point.azimuth,
                     "measured": point.elevation,
                     "given": round(other, 1),
-                    # "thin": nothing was measured below our value, so it may be
-                    # weather rather than an obstacle
-                    "reason": "thin" if ours.is_thin(point.azimuth) else "obstacle",
+                    "reason": reason,
                 }
             )
     return found
