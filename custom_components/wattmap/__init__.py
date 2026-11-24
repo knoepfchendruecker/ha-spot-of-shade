@@ -20,11 +20,13 @@ from homeassistant.loader import async_get_integration
 from .analysis import build_sun_positioner
 from .backfill import parse_start
 from .const import (
+    CONF_FILL_ONLY,
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
     CONF_RESET_FIRST,
     CONF_SPREAD_HOURS,
     CONF_START,
+    DEFAULT_FILL_ONLY,
     DOMAIN,
 )
 from .errors import BackfillError
@@ -128,6 +130,7 @@ async def _async_start_pending_import(
             start,
             include_lts=bool(pending.get(CONF_INCLUDE_LTS, True)),
             spread_hours=bool(pending.get(CONF_SPREAD_HOURS, True)),
+            fill_only=bool(pending.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)),
             reset_first=bool(pending.get(CONF_RESET_FIRST, False)),
         )
     except BackfillError as err:

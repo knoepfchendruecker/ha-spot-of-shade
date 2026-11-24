@@ -98,6 +98,14 @@ class Ingest:
     sun: Callable[[datetime], tuple[float, float]]
     add: Callable[..., bool]
     max_power: int = 0
+    #: says whether a cell already holds data.  While set, an estimate only
+    #: writes empty cells: an hourly value spread into a band must not raise the
+    #: maximum of a finer measurement, which would make the picture look coarser.
+    filled: Callable[[int], bool] | None = None
+
+    def _empty(self, cell: int | None) -> bool:
+        """Whether an estimated value may write this cell."""
+        return cell is not None and (self.filled is None or not self.filled(cell))
 
     def classify(self, azimuth: float, elevation: float, watt: float) -> str:
         """Why a measurement is taken or dropped: ok, outside or limit."""
@@ -122,7 +130,11 @@ class Ingest:
         written = 0
         arc = 0
         verdict = self.classify(azimuth, elevation, watt)
-        if verdict == "ok" and self.add(azimuth, elevation, watt, at=start):
+        # an ok arc cell makes the row "reached" even when nothing is written,
+        # so a row that only touches occupied cells is neither outside nor over
+        # the limit
+        reached = verdict == "ok"
+        if reached and self.add(azimuth, elevation, watt, at=start):
             written = 1
         if end is None or end <= start:
             return written, arc, verdict
@@ -144,10 +156,13 @@ class Ingest:
             seen.add(cell)
             if self.classify(azimuth, elevation, watt) != "ok":
                 continue
+            reached = True
+            if not self._empty(cell):
+                continue
             if self.add(azimuth, elevation, watt, at=moment):
                 written += 1
                 arc += 1
-        return written, arc, ("ok" if written else verdict)
+        return written, arc, ("ok" if reached else verdict)
 
     def merge_hour(
         self, hour_start: datetime, watt: float, *, spread: bool
@@ -172,12 +187,15 @@ class Ingest:
             verdict = self.classify(azimuth, elevation, watt)
             if verdict != "ok":
                 return 0, verdict
+            if not self._empty(self.grid.cell(azimuth, elevation)):
+                return 0, "ok"
             self.add(azimuth, elevation, watt, at=midpoint)
             return 1, "ok"
 
         seen: set[int] = set()
         written = 0
         verdict = "outside"
+        reached = False
         moment = hour_start
         while moment < hour_start + timedelta(hours=1):
             azimuth, elevation = self.sun(moment)
@@ -186,13 +204,15 @@ class Ingest:
                 seen.add(cell)
                 cell_verdict = self.classify(azimuth, elevation, watt)
                 if cell_verdict == "ok":
-                    verdict = "ok"
-                    if self.add(azimuth, elevation, watt, at=midpoint):
+                    reached = True
+                    if self._empty(cell) and self.add(
+                        azimuth, elevation, watt, at=midpoint
+                    ):
                         written += 1
                 else:
                     verdict = cell_verdict
             moment += LTS_SPREAD_STEP
-        if written:
+        if reached:
             verdict = "ok"
         return written, verdict
 
@@ -248,6 +268,15 @@ class _Progress:
             self._report(dict(self.payload))
 
 
+def _filled(runtime: WattMapRuntime) -> Callable[[int], bool]:
+    """Whether a cell already holds data.
+
+    Reads the live arrays: a reset replaces them, and the import that resets
+    builds its ingest before it does so.
+    """
+    return lambda cell: bool(runtime.data.heatmap.counts[cell])
+
+
 async def async_import_history(
     runtime: WattMapRuntime,
     *,
@@ -255,6 +284,7 @@ async def async_import_history(
     end: datetime | None = None,
     include_lts: bool = True,
     spread_hours: bool = True,
+    fill_only: bool = True,
     progress: Callable[[dict[str, Any]], None] | None = None,
     unit: float | None = None,
 ) -> dict[str, Any]:
@@ -267,6 +297,7 @@ async def async_import_history(
         sun=runtime.sun.at,
         add=runtime.add_measurement,
         max_power=runtime.config.max_power,
+        filled=_filled(runtime) if fill_only else None,
     )
     if unit is None:
         unit = await async_unit_factor(hass, sensor)
@@ -330,7 +361,7 @@ async def async_import_history(
                         spread_cells += written
                 elif verdict == "limit":
                     over_limit += 1
-                else:
+                elif verdict == "outside":
                     outside += 1
 
         tracker.payload.update(
@@ -359,6 +390,7 @@ async def async_import_history(
         chunks=len(chunks),
         include_lts=include_lts,
         spread_hours=spread_hours,
+        fill_only=fill_only,
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )
@@ -375,6 +407,7 @@ async def async_import_csv(
     progress: Callable[[dict[str, Any]], None] | None = None,
     reset_first: bool = False,
     spread_gaps: bool = False,
+    fill_only: bool = True,
 ) -> dict[str, Any]:
     """Merge a CSV file with azimuth, elevation and watt per line.
 
@@ -382,6 +415,8 @@ async def async_import_csv(
     that is what a one-column export from a time series database looks like.
     ``spread_gaps`` lets such a value fill the arc up to the next sample (at most an
     hour), which turns hourly exports into a band instead of dots.
+    ``fill_only`` keeps both estimates out of cells that already hold data, so a
+    finer measurement is never raised by a coarser estimate.
     ``reset_first`` empties the heatmap only once the file has been read and at
     least one row parsed: a wrong or empty file must not cost the data.
     """
@@ -398,6 +433,7 @@ async def async_import_csv(
         sun=runtime.sun.at,
         add=runtime.add_measurement,
         max_power=runtime.config.max_power,
+        filled=_filled(runtime) if fill_only else None,
     )
     parsed = parse_rows(text)
     first = next(parsed, None)
@@ -444,7 +480,7 @@ async def async_import_csv(
             return
         if verdict == "outside":
             outside += 1
-        else:
+        elif verdict == "limit":
             over_limit += 1
 
     # one row of lookahead: a value fills the arc up to the *next* sample, and the
@@ -484,6 +520,7 @@ async def async_import_csv(
         limit=over_limit,
         derived_samples=derived,
         spread_cells=spread_cells,
+        fill_only=fill_only,
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )

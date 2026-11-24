@@ -63,6 +63,7 @@ class WattMapRuntime:
         self.version = "unknown"
         self.imports = Importer(self)
         self._listeners: list[Callable[[], None]] = []
+        self._publishers: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
         self._issues: set[str] = set()
         self._health = SensorHealth.OK
@@ -143,6 +144,27 @@ class WattMapRuntime:
     def async_notify(self) -> None:
         for listener in list(self._listeners):
             listener()
+
+    def add_publisher(self, publisher: Callable[[], None]) -> Callable[[], None]:
+        """Register a callback that renders the image without the throttle.
+
+        The image ignores changes for up to 30 seconds while an import is
+        running; ``async_publish_image`` is the exception an import uses when it
+        has nothing left to merge.
+        """
+        self._publishers.append(publisher)
+
+        def _remove() -> None:
+            if publisher in self._publishers:
+                self._publishers.remove(publisher)
+
+        return _remove
+
+    @callback
+    def async_publish_image(self) -> None:
+        """Let the image show what it has right now."""
+        for publisher in list(self._publishers):
+            publisher()
 
     # -- sampling -------------------------------------------------------------
     @callback
@@ -303,6 +325,7 @@ class WattMapRuntime:
         end: datetime | None = None,
         include_lts: bool = True,
         spread_hours: bool = True,
+        fill_only: bool = True,
         reset_first: bool = False,
     ) -> None:
         await self.imports.async_start_history(
@@ -310,6 +333,7 @@ class WattMapRuntime:
             end,
             include_lts=include_lts,
             spread_hours=spread_hours,
+            fill_only=fill_only,
             reset_first=reset_first,
         )
 
@@ -320,12 +344,14 @@ class WattMapRuntime:
         cleanup: bool = False,
         reset_first: bool = False,
         spread_gaps: bool = False,
+        fill_only: bool = True,
     ) -> None:
         self.imports.start_csv(
             path,
             cleanup=cleanup,
             reset_first=reset_first,
             spread_gaps=spread_gaps,
+            fill_only=fill_only,
         )
 
     async def async_discard_file(self, path: Path) -> None:

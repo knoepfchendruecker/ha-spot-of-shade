@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.17 (2026-11-24)
+
+- the CSV export message links the file by its **name** and through an absolute
+  URL. The relative `/api/...` link was caught by the frontend router, so a click
+  landed on the dashboard and only "Save as" on the context menu got the file
+- a finished import publishes its picture at once. The 30 second throttle exists
+  so a running import does not make the browser refetch the PNG for every merged
+  value; it now stops applying when the import ends, instead of holding the result
+  back for up to half a minute (a partly merged picture was easy to mistake for
+  the result)
+- **fill empty cells only** (`fill_only`, on by default) keeps both estimates - the
+  hourly arc and the `spread_gaps` arc - out of cells that already hold data.
+  Maxima only grow, so a coarse estimate could not lower a measurement but could
+  raise one: a fine CSV gradient turned stepped after importing the hourly
+  statistics. Measurements are still written as before; the switch restores the old
+  behaviour for both import services and both dialogs
+- the grid step now says what the *direction* does: a finer grid loses nothing but
+  spreads the stored cells over more of them (5° → 1°: 1 of 25), so the picture gets
+  dotted; a coarser grid merges cells and takes the maximum, which is the way out
+  of a grid that is too fine
+- a brand test reads the four PNG headers and pins the sizes Home Assistant expects
+  (256 icon, 512 logo, each doubled variant), and `AGENTS.md` records the language
+  rule: German inside Home Assistant, English in the product and on GitHub
+
 ## 0.1.16 (2026-11-24)
 
 - the bounds dialog prints a suggestion and leaves the stored values in the fields.

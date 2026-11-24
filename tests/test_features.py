@@ -66,7 +66,8 @@ PLACEHOLDER_PATTERNS = (
     re.compile(r"^\d{4}-\d{2}-\d{2}$"),  # ISO date
     re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:+.]+$"),  # ISO datetime
     re.compile(r"^-$"),  # unknown
-    re.compile(r"^\[[^\]]+\]\(/api/[^)]+\)$"),  # download link
+    # download link: absolute in the dialog, relative without a known url
+    re.compile(r"^\[[^\]]+\]\((https?://[^)\s]+)?/api/[^)]+\)$"),
     re.compile(r"^-?\d+\.\d+$"),  # coordinate
 )
 
@@ -240,6 +241,100 @@ def test_the_filled_arc_stops_at_the_horizon() -> None:
     arc = added[1:]  # the sample itself is where the sun was
     assert all(elevation >= 0 for _, elevation, _ in arc)
     assert max(at for _, _, at in arc) < start + timedelta(hours=1)
+
+
+def test_an_estimate_fills_only_empty_cells() -> None:
+    """The owner's measurement: a coarse hourly value must not raise a fine one.
+
+    A CSV import at a 1 degree grid produced a smooth gradient, and a later import
+    of hourly statistics made it look stepped.  The statistics were not lowering
+    anything - maxima win - they were raising cells a finer measurement had set.
+    """
+    from custom_components.wattmap.heatmap import Heatmap
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    measured = sun.at(hour + timedelta(minutes=20))
+    cell = grid.cell(*measured)
+    heatmap.add(*measured, 100)
+
+    filled = backfill.Ingest(
+        grid=grid,
+        sun=sun.at,
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    written, verdict = filled.merge_hour(hour, 500.0, spread=True)
+    assert verdict == "ok"
+    assert written > 1  # the rest of the arc is still filled
+    assert heatmap.maxima[cell] == 100  # the measured cell kept its value
+    assert heatmap.counts[cell] == 1  # and was not counted as another sample
+
+    blind = backfill.Ingest(grid=grid, sun=sun.at, add=add)
+    blind.merge_hour(hour, 500.0, spread=True)
+    assert heatmap.maxima[cell] == 500  # without the guard the estimate raises it
+
+
+def test_a_spread_arc_leaves_occupied_cells_alone() -> None:
+    """The same for the CSV arc: a timestamp value fills gaps, not measurements."""
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    grid = Grid()
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    end = start + timedelta(hours=1)
+    taken = grid.cell(*sun.at(start + timedelta(minutes=30)))
+    added: list[int | None] = []
+
+    def add(azimuth, elevation, watt, *, at=None):
+        added.append(grid.cell(azimuth, elevation))
+        return True
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun.at,
+        add=add,
+        filled=lambda index: index == taken,
+    )
+    written, arc, verdict = ingest.merge_span(start, end, 500.0)
+    assert verdict == "ok"
+    assert taken not in added  # the occupied cell was skipped
+    assert arc == written - 1  # the sample itself is still written
+    assert arc > 5
+
+
+def test_a_row_that_only_reaches_occupied_cells_is_not_outside() -> None:
+    """The anchor's own verdict must not label the whole row outside.
+
+    A timestamped row whose sample sits above the grid can still have an arc that
+    reaches it; with every arc cell occupied nothing is written, and that is not
+    the same as "the sun was outside".
+    """
+    grid = Grid()
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+
+    def sun(moment):
+        # the sample itself is above the grid (a bad clock), the arc is not
+        return (180.0, 30.0) if moment > start else (180.0, 95.0)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun,
+        add=lambda *args, **kwargs: True,
+        filled=lambda _cell: True,
+    )
+    written, arc, verdict = ingest.merge_span(
+        start, start + timedelta(hours=1), 500.0
+    )
+    assert (written, arc) == (0, 0)  # every arc cell is occupied
+    assert verdict == "ok"  # but the row does reach the grid
 
 
 def test_an_out_of_order_moment_gets_no_arc() -> None:

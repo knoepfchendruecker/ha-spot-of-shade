@@ -18,6 +18,11 @@ import_history:
       default: true
       selector:
         boolean:
+    fill_only:
+      required: false
+      default: true
+      selector:
+        boolean:
     reset_first:
       required: false
       default: false
@@ -36,6 +41,11 @@ import_csv:
     spread_gaps:
       required: false
       default: false
+      selector:
+        boolean:
+    fill_only:
+      required: false
+      default: true
       selector:
         boolean:
     reset_first:

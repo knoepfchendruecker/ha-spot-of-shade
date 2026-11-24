@@ -28,6 +28,7 @@ from .const import (
     ATTR_ENTRY_ID,
     CONF_COMPARE,
     CONF_CONFIRM,
+    CONF_FILL_ONLY,
     CONF_INCLUDE_LTS,
     CONF_PATH,
     CONF_PEAK,
@@ -36,6 +37,7 @@ from .const import (
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_START,
+    DEFAULT_FILL_ONLY,
     DOMAIN,
     SERVICE_EXPORT_CSV,
     SERVICE_EXPORT_HORIZON,
@@ -52,6 +54,7 @@ SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
         vol.Required(CONF_START): vol.Any(cv.date, cv.datetime, cv.string),
         vol.Optional(CONF_INCLUDE_LTS, default=True): cv.boolean,
         vol.Optional(CONF_SPREAD_HOURS, default=True): cv.boolean,
+        vol.Optional(CONF_FILL_ONLY, default=DEFAULT_FILL_ONLY): cv.boolean,
         vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
     }
 )
@@ -60,6 +63,7 @@ SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Required(CONF_PATH): cv.string,
         vol.Optional(CONF_SPREAD_GAPS, default=False): cv.boolean,
+        vol.Optional(CONF_FILL_ONLY, default=DEFAULT_FILL_ONLY): cv.boolean,
         vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
     }
 )
@@ -158,6 +162,7 @@ async def _import_history(hass: HomeAssistant, call: ServiceCall) -> None:
             start,
             include_lts=bool(call.data.get(CONF_INCLUDE_LTS, True)),
             spread_hours=bool(call.data.get(CONF_SPREAD_HOURS, True)),
+            fill_only=bool(call.data.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)),
             reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
         )
     except BackfillError as err:
@@ -180,6 +185,7 @@ async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
             path,
             reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
             spread_gaps=bool(call.data.get(CONF_SPREAD_GAPS, False)),
+            fill_only=bool(call.data.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)),
         )
     except BackfillError as err:
         raise _service_error(err) from err

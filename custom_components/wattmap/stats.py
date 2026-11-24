@@ -114,6 +114,8 @@ class ImportRecord:
     chunks: int | None = None
     include_lts: bool | None = None
     spread_hours: bool | None = None
+    #: estimates only filled empty cells instead of raising occupied ones
+    fill_only: bool | None = None
     # csv imports
     file: str | None = None
     csv_rows: int | None = None
@@ -136,6 +138,8 @@ class ImportRecord:
             out["chunks"] = self.chunks
             out["include_lts"] = self.include_lts
             out["spread_hours"] = self.spread_hours
+            if self.fill_only is not None:
+                out["fill_only"] = self.fill_only
         else:
             if self.file is not None:
                 out["file"] = self.file
@@ -147,6 +151,8 @@ class ImportRecord:
                 out["derived_samples"] = self.derived_samples
             if self.spread_cells:
                 out["spread_cells"] = self.spread_cells
+            if self.fill_only is not None:
+                out["fill_only"] = self.fill_only
             out["limit"] = self.limit
         out["duration"] = self.duration
         out["finished"] = self.finished
@@ -174,6 +180,7 @@ class ImportRecord:
             chunks=_optional_int(data.get("chunks")),
             include_lts=_optional_bool(data.get("include_lts")),
             spread_hours=_optional_bool(data.get("spread_hours")),
+            fill_only=_optional_bool(data.get("fill_only")),
             file=_text(data.get("file")),
             csv_rows=_optional_int(data.get("csv_rows")),
             derived_samples=_optional_int(data.get("derived_samples")),

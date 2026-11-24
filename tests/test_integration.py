@@ -635,6 +635,28 @@ async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
     assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
 
 
+async def test_the_export_message_links_the_file_by_name(
+    hass: HomeAssistant, freezer, monkeypatch
+) -> None:
+    """A relative /api link is caught by the frontend router: the click has to go
+    to an absolute url, and the link text says which file it is."""
+    from custom_components.wattmap import config_flow
+
+    monkeypatch.setattr(config_flow, "get_url", lambda hass_: "https://haus.example")
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+
+    export = await hass.config_entries.options.async_init(entry.entry_id)
+    exported = await hass.config_entries.options.async_configure(
+        export["flow_id"], {"next_step_id": "export_csv"}
+    )
+    assert exported["reason"] == "csv_exported"
+    download = exported["description_placeholders"]["download"]
+    name = Path(exported["description_placeholders"]["path"]).name
+    assert download.startswith(f"[{name}](https://haus.example/api/wattmap/export/")
+    assert "?token=" in download
+
+
 async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
@@ -1019,6 +1041,67 @@ async def test_image_throttle_publishes_the_final_state(
     assert hass.states.get(image_id).attributes["entity_picture"] != first
 
 
+async def test_an_import_shows_its_result_without_waiting_for_the_throttle(
+    hass: HomeAssistant,
+) -> None:
+    """The 30 second throttle is for a running import, not for its result."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    image_id = _entity_id(hass, "image", "testentry_heatmap")
+    assert image_id is not None
+
+    runtime.add_measurement(120, 40, 100, at=dt_util.utcnow())
+    runtime.async_notify()
+    await hass.async_block_till_done()
+    first = hass.states.get(image_id).attributes["entity_picture"]
+
+    # the import runs inside the throttle window the first sample opened
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "bkw-20261124-220000.csv"
+    path.write_text("130,45,150\n", encoding="utf-8")
+    runtime.start_import_csv(path, cleanup=True)
+    for _ in range(50):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is None
+    assert hass.states.get(image_id).attributes["entity_picture"] != first
+
+
+async def test_a_spread_import_leaves_measured_cells_alone(
+    hass: HomeAssistant,
+) -> None:
+    """fill_only is on by default: a coarse arc may not raise a fine measurement."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    end = start + timedelta(hours=1)
+    measured = runtime.sun.at(start + timedelta(minutes=20))
+    index = runtime.grid.cell(*measured)
+    assert index is not None
+    runtime.add_measurement(*measured, 100, at=start + timedelta(minutes=20))
+
+    source = Path(hass.config.path("wattmap", "imports", "arc.csv"))
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(
+        f"{start.isoformat()},500\n{end.isoformat()},500\n", encoding="utf-8"
+    )
+    runtime.start_import_csv(source, spread_gaps=True)
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    heatmap = runtime.data.heatmap
+    assert heatmap.maxima[index] == 100
+    assert heatmap.counts[index] == 1
+    record = runtime.data.stats.last_import
+    assert record is not None and record.fill_only is True
+
+
 async def test_download_token_expiry_and_rotation(
     hass: HomeAssistant, hass_client, freezer
 ) -> None:
@@ -1094,8 +1177,22 @@ async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatc
         include_lts=True,
         spread_hours=True,
     )
-    assert again["lts_hours"] == 2
+    # the second run finds every cell filled: an estimate does not write again
+    assert again["lts_hours"] == 0
+    assert again["spread_cells"] == 0
     assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+
+    # with the guard off it writes the arc again (maxima win, the counters grow)
+    blind = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=True,
+        fill_only=False,
+    )
+    assert blind["lts_hours"] == 2
+    assert blind["spread_cells"] > 0
 
 
 async def test_options_flow_aborts_when_the_entry_is_unloaded(

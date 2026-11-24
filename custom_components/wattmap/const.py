@@ -27,6 +27,7 @@ CONF_PATH: Final = "path"
 CONF_FILE: Final = "file"
 CONF_SPREAD_GAPS: Final = "spread_gaps"
 CONF_SPREAD_HOURS: Final = "spread_hours"
+CONF_FILL_ONLY: Final = "fill_only"
 CONF_RESET_FIRST: Final = "reset_first"
 
 # --- defaults ---------------------------------------------------------------
@@ -38,6 +39,7 @@ DEFAULT_SCALE: Final = 1
 DEFAULT_MAX_POWER: Final = 0
 DEFAULT_INCLUDE_LTS: Final = True
 DEFAULT_SPREAD_HOURS: Final = True
+DEFAULT_FILL_ONLY: Final = True
 DEFAULT_RESET_FIRST: Final = False
 
 # One sample per minute is the finest cadence the sun geometry can use:

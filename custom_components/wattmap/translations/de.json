@@ -52,7 +52,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`: über die letzten {days} Tage gemessen, **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das bisher benutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du genau das willst.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor wird so abgeleitet, dass das Bild etwa 500 Pixel breit wird, und jede Option zeigt die Bildgröße und den Arbeitsspeicher, den das Raster im Betrieb belegt - die beiden Zellen-Arrays, nicht die Datei auf der Platte.\n\nEin Rasterwechsel schichtet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, und das Bild wird entsprechend beschnitten. Ein neuer Dienst startet mit dem vollen Bereich - beschränke ihn nur, um Speicher zu sparen.",
+        "description": "Dein Sensor `{sensor}`: über die letzten {days} Tage gemessen, **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das bisher benutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du genau das willst.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor wird so abgeleitet, dass das Bild etwa 500 Pixel breit wird, und jede Option zeigt die Bildgröße und den Arbeitsspeicher, den das Raster im Betrieb belegt - die beiden Zellen-Arrays, nicht die Datei auf der Platte.\n\nEin Rasterwechsel schichtet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, und das Bild wird entsprechend beschnitten. Ein **feineres** Raster verteilt die vorhandenen Werte auf mehr Zellen: jede belegte Zelle deckt danach nur noch eine von N neuen (5° → 1°: 1 von 25), das Bild wird punktig, bis neue Messungen die Lücken füllen - verloren geht dabei nichts. Ein **gröberes** Raster verschmilzt Zellen und nimmt jeweils das Maximum; es ist der Weg aus einem zu feinen Raster. Ein neuer Dienst startet mit dem vollen Bereich - beschränke ihn nur, um Speicher zu sparen.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -68,6 +68,7 @@
           "start": "Startzeitpunkt",
           "include_lts": "Langzeitstatistiken nutzen",
           "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen",
+          "fill_only": "Nur leere Zellen füllen",
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
@@ -75,6 +76,7 @@
           "start": "Standard ist ein Jahr zurück.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
+          "fill_only": "Schätzwerte aus den Stundenstatistiken heben keine Zelle an, die schon Daten enthält - sonst macht ein grober Stundenwert ein feineres Messraster stufig. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -120,12 +122,14 @@
           "start": "Startzeitpunkt",
           "include_lts": "Langzeitstatistiken nutzen",
           "spread_hours": "Stundenwerte entlang der Sonnenbahn verteilen",
+          "fill_only": "Nur leere Zellen füllen",
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
           "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
+          "fill_only": "Schätzwerte aus den Stundenstatistiken heben keine Zelle an, die schon Daten enthält - sonst macht ein grober Stundenwert ein feineres Messraster stufig. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -135,11 +139,13 @@
         "data": {
           "file": "CSV-Datei",
           "spread_gaps": "Lücken zwischen Werten füllen",
+          "fill_only": "Nur leere Zellen füllen",
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
           "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt - oder Zeitstempel und Watt.",
           "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
+          "fill_only": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält - so bleibt ein feineres Messraster erhalten. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -299,6 +305,10 @@
           "name": "Stundenwerte verteilen",
           "description": "Verteilt jeden Stundenwert über den Bogen der Sonne in dieser Stunde. Gilt nur für Werte aus den Langzeitstatistiken."
         },
+        "fill_only": {
+          "name": "Nur leere Zellen füllen",
+          "description": "Schätzwerte aus den Stundenstatistiken heben keine Zelle an, die schon Daten enthält."
+        },
         "reset_first": {
           "name": "Vorhandene Daten löschen",
           "description": "Leert die Heatmap vor dem Import."
@@ -323,6 +333,10 @@
         "spread_gaps": {
           "name": "Lücken zwischen Werten füllen",
           "description": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel."
+        },
+        "fill_only": {
+          "name": "Nur leere Zellen füllen",
+          "description": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält."
         }
       }
     },
