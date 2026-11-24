@@ -6,6 +6,7 @@ import logging
 import math
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -18,6 +19,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import callback
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     BooleanSelector,
     DateSelector,
@@ -55,6 +57,7 @@ from .const import (
     CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
     CONF_FILE,
+    CONF_FILL_ONLY,
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
     CONF_LABELS,
@@ -76,6 +79,7 @@ from .const import (
     DEFAULT_BIN_SIZE,
     DEFAULT_CROP,
     DEFAULT_ELEVATION_MIN,
+    DEFAULT_FILL_ONLY,
     DEFAULT_INCLUDE_LTS,
     DEFAULT_LABELS,
     DEFAULT_MAX_POWER,
@@ -685,6 +689,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_SPREAD_HOURS: bool(
                         user_input.get(CONF_SPREAD_HOURS, DEFAULT_SPREAD_HOURS)
                     ),
+                    CONF_FILL_ONLY: bool(
+                        user_input.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)
+                    ),
                     CONF_RESET_FIRST: bool(
                         user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
                     ),
@@ -701,6 +708,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                    ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_FILL_ONLY, default=DEFAULT_FILL_ONLY
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
@@ -892,6 +902,9 @@ class WattMapOptionsFlow(OptionsFlow):
                     spread_hours=bool(
                         user_input.get(CONF_SPREAD_HOURS, DEFAULT_SPREAD_HOURS)
                     ),
+                    fill_only=bool(
+                        user_input.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)
+                    ),
                     reset_first=bool(
                         user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
                     ),
@@ -913,6 +926,9 @@ class WattMapOptionsFlow(OptionsFlow):
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                    ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_FILL_ONLY, default=DEFAULT_FILL_ONLY
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
@@ -945,6 +961,9 @@ class WattMapOptionsFlow(OptionsFlow):
                         user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
                     ),
                     spread_gaps=bool(user_input.get(CONF_SPREAD_GAPS, False)),
+                    fill_only=bool(
+                        user_input.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)
+                    ),
                 )
             except BackfillError as err:
                 await self._runtime.async_discard_file(stored)
@@ -963,6 +982,9 @@ class WattMapOptionsFlow(OptionsFlow):
                     ),
                     vol.Optional(
                         CONF_SPREAD_GAPS, default=False
+                    ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_FILL_ONLY, default=DEFAULT_FILL_ONLY
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
@@ -986,9 +1008,22 @@ class WattMapOptionsFlow(OptionsFlow):
             reason="csv_exported",
             description_placeholders={
                 "path": path,
-                "download": f"[CSV]({url})",
+                "download": f"[{Path(path).name}]({self._absolute(url)})",
             },
         )
+
+    def _absolute(self, url: str) -> str:
+        """The ticket url as an absolute one.
+
+        A relative ``/api/...`` link inside the dialog is caught by the frontend's
+        router, so the click lands on the dashboard instead of the file. Without a
+        known URL (a bare test harness) the relative one is still better than
+        nothing.
+        """
+        try:
+            return f"{get_url(self.hass).rstrip('/')}{url}"
+        except NoURLAvailableError:
+            return url
 
     async def async_step_reset(
         self, user_input: dict[str, Any] | None = None

@@ -113,9 +113,11 @@ That is the same calculation the `sun` integration uses, but without its
 
 Imports run in the background; progress and result appear on the status sensor and
 in a notification. There is one notification per entry, so the next import
-replaces the previous result. Every completed import re-renders the image, even
-when it improves no maximum — only the per-cell counters can grow without a pixel
-changing. While an import runs, the picture is refreshed at most every 30 seconds.
+replaces the previous result. Every completed import re-renders the image
+immediately - even when it improves no maximum, because only the per-cell counters
+can grow without a pixel changing. While an import runs, the picture is refreshed
+at most every 30 seconds, so the browser does not refetch it for every merged
+value.
 
 | Source | Range | Accuracy |
 | --- | --- | --- |
@@ -137,6 +139,15 @@ history again afterwards (there is a "delete existing data first" switch for
 exactly that) or accept the dots until new measurements fill the gaps. Resetting
 drops the counters and the last-import record with the pixels, and it refuses to
 run while an import is in progress.
+
+A grid below the recommendation gives a finer picture where the sensor measured,
+and more black pixels where it did not. If those still bother after a year, import
+the history again with **spread hourly values** on: the import lays each hour's
+value over the arc of that hour, and with *fill empty cells only* (the default) no
+cell that already holds data is touched. A CSV export of this integration and a
+re-import does **not** help there - the export carries positions, not timestamps,
+and without timestamps nothing is spread. What that leaves is an estimate, reported
+as `spread_cells` in the import result.
 
 Per one-day window the import prefers the raw states and falls back to the
 hourly statistics for exactly the hours the recorder no longer holds. Both are
@@ -193,14 +204,22 @@ That is an estimate, and it only affects values from the hourly statistics —
 recorder states are placed exactly where they were recorded, and a CSV row either
 carries its position or gets it from its timestamp.
 
-The switch is a per-import choice, not a stored setting: it sits in the history
+**Fill empty cells only** (`fill_only`, on by default) applies to both estimates:
+the hourly arc and the `spread_gaps` arc write only into cells that hold no data
+yet, so a coarse value can never raise a finer measurement and make a detailed
+picture look stepped. Maxima only ever grow, so an estimate cannot lower a
+measurement - it can only raise one, which is exactly what turned a fine gradient
+stepped. Turn it off only if you want the old behaviour, in which a coarser value
+may brighten measured cells.
+
+The switches are a per-import choice, not a stored setting: they sit in the history
 step of the wizard, in *Configure → Import recorder history*, and as
-`spread_hours` on the `wattmap.import_history` service. *Delete existing data
-first* next to it is per import as well, and the CSV step has the same switch (and
-`reset_first` on both import services): it empties the heatmap before merging, so
-a single file becomes the whole picture instead of mixing with old values.
-Validation runs before the reset, so a missing file or a refused start leaves the
-data alone.
+`spread_hours` and `fill_only` on the `wattmap.import_history` service. *Delete
+existing data first* next to them is per import as well, and the CSV step has the
+same switches (plus `spread_gaps` and `reset_first` on both import services): it
+empties the heatmap before merging, so a single file becomes the whole picture
+instead of mixing with old values. Validation runs before the reset, so a missing
+file or a refused start leaves the data alone.
 
 ### CSV format
 

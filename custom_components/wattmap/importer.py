@@ -44,6 +44,7 @@ class Importer:
         end: datetime | None = None,
         include_lts: bool = True,
         spread_hours: bool = True,
+        fill_only: bool = True,
         reset_first: bool = False,
     ) -> None:
         runtime = self._runtime
@@ -71,6 +72,7 @@ class Importer:
                     end=end,
                     include_lts=include_lts,
                     spread_hours=spread_hours,
+                    fill_only=fill_only,
                     progress=self._async_progress,
                     unit=unit,
                 )
@@ -85,6 +87,7 @@ class Importer:
         cleanup: bool = False,
         reset_first: bool = False,
         spread_gaps: bool = False,
+        fill_only: bool = True,
     ) -> None:
         """Start a CSV import.
 
@@ -92,7 +95,8 @@ class Importer:
         uses it for the copy it made, so no leftovers stay behind. A file the
         user placed itself is never touched. ``reset_first`` empties the heatmap
         before merging, which is the way to get a clean picture from one file.
-        ``spread_gaps`` fills the arc between two timestamped rows.
+        ``spread_gaps`` fills the arc between two timestamped rows;
+        ``fill_only`` keeps that estimate out of cells that already hold data.
         """
         runtime = self._runtime
         if self.running:
@@ -112,6 +116,7 @@ class Importer:
                     progress=self._async_progress,
                     reset_first=reset_first,
                     spread_gaps=spread_gaps,
+                    fill_only=fill_only,
                 ),
                 cleanup_path=path if cleanup else None,
             ),
@@ -145,6 +150,7 @@ class Importer:
             self.progress = {"phase": "cancelled"}
             runtime.async_notify()
             await self._async_flush_partial()
+            runtime.async_publish_image()
             raise
         except Exception as err:  # noqa: BLE001 - reported to the user
             _LOGGER.exception("WattMap import failed")
@@ -154,6 +160,7 @@ class Importer:
             await self._async_flush_partial()
             # a failed import may still have merged pixels before it broke
             runtime.async_refresh_suggestion()
+            runtime.async_publish_image()
             await self.async_notify_user(
                 "import_failed",
                 name=runtime.config.name,
@@ -170,6 +177,7 @@ class Importer:
             # sees the new window (reset() and the analysis do it in this order).
             runtime.async_refresh_suggestion()
             runtime.async_notify()
+            runtime.async_publish_image()
             if cleanup_path is not None:
                 try:
                     await self._async_remove_file(cleanup_path)

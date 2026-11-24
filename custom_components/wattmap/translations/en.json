@@ -52,7 +52,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is derived so the picture reaches about 500 pixels wide, and every option shows the picture size and the memory the grid occupies while the integration runs - the two per-cell arrays, not the file on disk.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A new service starts with the full range - restrict it only to save space.",
+        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is derived so the picture reaches about 500 pixels wide, and every option shows the picture size and the memory the grid occupies while the integration runs - the two per-cell arrays, not the file on disk.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A **finer** grid spreads the existing values over more cells: every occupied cell then covers only one of N new ones (5° → 1°: 1 of 25), so the picture becomes dotted until new measurements fill the gaps - nothing is lost. A **coarser** grid merges cells and takes the maximum of each; that is the way out of a grid that is too fine. A new service starts with the full range - restrict it only to save space.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -68,6 +68,7 @@
           "start": "Start date",
           "include_lts": "Use long term statistics",
           "spread_hours": "Spread hourly values along the sun path",
+          "fill_only": "Fill empty cells only",
           "reset_first": "Delete existing data first"
         },
         "data_description": {
@@ -75,6 +76,7 @@
           "start": "Defaults to one year ago.",
           "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
+          "fill_only": "Estimates from the hourly statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -120,12 +122,14 @@
           "start": "Start date",
           "include_lts": "Use long term statistics",
           "spread_hours": "Spread hourly values along the sun path",
+          "fill_only": "Fill empty cells only",
           "reset_first": "Delete existing data first"
         },
         "data_description": {
           "start": "Day the import starts; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the hourly statistics (coarser: one hour per value).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
+          "fill_only": "Estimates from the hourly statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -135,11 +139,13 @@
         "data": {
           "file": "CSV file",
           "spread_gaps": "Fill gaps between samples",
+          "fill_only": "Fill empty cells only",
           "reset_first": "Delete existing data first"
         },
         "data_description": {
           "file": "CSV file, one azimuth, elevation and watt value per line - or a timestamp and a watt value.",
           "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
+          "fill_only": "The filled arc does not raise a cell that already holds data, so a finer grid survives the import. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole picture instead of mixing with old values."
         }
       },
@@ -299,6 +305,10 @@
           "name": "Spread hourly values",
           "description": "Spreads each hourly value over the arc the sun covered in that hour. Only applies to values from long term statistics."
         },
+        "fill_only": {
+          "name": "Fill empty cells only",
+          "description": "Estimates from the hourly statistics do not raise a cell that already holds data."
+        },
         "reset_first": {
           "name": "Delete existing data",
           "description": "Empties the heatmap before importing."
@@ -323,6 +333,10 @@
         "spread_gaps": {
           "name": "Fill gaps between samples",
           "description": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps."
+        },
+        "fill_only": {
+          "name": "Fill empty cells only",
+          "description": "The filled arc does not raise a cell that already holds data."
         }
       }
     },

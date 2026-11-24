@@ -73,16 +73,29 @@ serve the same file once per device.
 - Regridding on a configuration change maps cells by their centre, keeps the
   maximum, adds the counts, and drops everything outside the new bounds.
 - Scaling: `recommended_scale` picks the smallest factor that reaches 500 px width
-  or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP.
+  or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP. It is
+  derived from the **grid**, never from the crop or the window a picture happens to
+  show, so the same entry renders at the same size with `crop: off`; cropped images
+  are smaller on purpose. Do not make it window-dependent (a file would change size
+  on every import) and do not offer it as a choice - comparisons run on
+  `crop: off` or `manual`.
 - The resolution step carries the cadence measurement: an information step of its
   own had nothing to fill in and only added a Submit button between the analysis
   and the choice it informs.
 - Hourly statistics values are spread along the arc of their hour by default
   (2-minute steps) and documented as an estimate; switchable per import. Each
-  cell is written once per hour, so `lts_samples` equals the cells touched.
+  cell is written at most once per hour, so `lts_samples` is the number of cells
+  written - with `fill_only` off that equals the cells touched, with it on it is
+  the smaller number of cells that were still empty.
+  Estimates — the hourly arc and the `spread_gaps` arc — fill **empty cells only**
+  by default (`fill_only`): `Heatmap.add` only raises maxima, so a coarse estimate
+  would otherwise lift a finer measurement and make the picture look stepped (the
+  owner measured exactly that: a 15-minute CSV gradient turned coarse after an
+  hourly import). A real measurement is always written, whichever switch is on.
   Both import services are admin-only because `reset_first` can erase data.
-  `spread_hours` and `reset_first` are import options on purpose: they belong to
-  one import, not to the configuration and therefore not to the reconfigure flow.
+  `spread_hours`, `spread_gaps`, `fill_only` and `reset_first` are import options
+  on purpose: they belong to one import, not to the configuration and therefore
+  not to the reconfigure flow.
   Both imports validate first (recorder/range/unit, file exists and parses to at
   least one row) and only then reset; a refused start must never leave an empty
   heatmap. A failure *after* the reset does, and that is accepted: the import is
@@ -387,6 +400,15 @@ German user-facing text keeps established English terms (Glue-Code, Boilerplate,
 Default, Payload, Schema) and describes a metaphor instead of translating it - the
 bright band was once a "ridge"/"Grat" in the UI, which named something nobody sees.
 
+## Language
+
+Everything a user reads inside Home Assistant is German: entity names,
+notifications, repair issues, translations. The product's own prose is English:
+code, comments, docstrings, tests, this file, README and CHANGELOG. GitHub prose is
+English too - pull request titles, bodies and review comments. German stays in the
+workspace notes around this repo (`WattMap/MEMORY.md`, `WattMap/marke/`, the root
+`AGENTS.md`), because those are the owner's working notes, not the product.
+
 ## Git
 
 - Changes land on a feature branch and are merged through a pull request;
@@ -419,3 +441,14 @@ bright band was once a "ridge"/"Grat" in the UI, which named something nobody se
 - `reset()` refuses while an import runs (the import would refill the grid) and
   clears the counters together with the pixels.
   (`sampling.static_recommendation`).
+- Coverage is evidence density, not quality. A grid below the recommendation gives
+  a finer picture where the sensor measured and more black pixels where it did not;
+  both are correct for what is known. After a year, gaps that still bother are
+  closed with an estimate, not with invented detail: import the history again with
+  the hourly spread on (`fill_only` keeps every measured cell untouched). A CSV
+  export of **this** integration does not help that way - it carries positions, not
+  timestamps, and without timestamps nothing is spread.
+- A finer regrid loses no value (`remap` keeps every cell, mapped by its centre) but
+  thins the picture: one occupied cell then covers 1 of N new ones. That is why the
+  reconfigure text warns about it and a coarser grid is the way out - never the
+  other direction.

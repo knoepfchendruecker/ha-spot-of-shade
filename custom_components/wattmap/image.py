@@ -116,16 +116,21 @@ class WattMapHeatmapImage(ImageEntity):
         self._last_rotate = None
         self._flush_handle: CALLBACK_TYPE | None = None
         self._unsub: CALLBACK_TYPE | None = None
+        self._unsub_publisher: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
         self._last_version = self._runtime.data.pixel_version
         self._attr_image_last_updated = dt_util.utcnow()
         self._unsub = self._runtime.add_listener(self._async_refresh)
+        self._unsub_publisher = self._runtime.add_publisher(self._publish_now)
 
     async def async_will_remove_from_hass(self) -> None:
         if self._unsub is not None:
             self._unsub()
             self._unsub = None
+        if self._unsub_publisher is not None:
+            self._unsub_publisher()
+            self._unsub_publisher = None
         if self._flush_handle is not None:
             self._flush_handle()
             self._flush_handle = None
@@ -158,6 +163,24 @@ class WattMapHeatmapImage(ImageEntity):
     def _async_flush(self, _now) -> None:
         self._flush_handle = None
         self._async_refresh()
+
+    @callback
+    def _publish_now(self) -> None:
+        """Publish the pixels now, ignoring the throttle.
+
+        An import ends here: while it ran, the throttle kept the browser from
+        refetching the PNG for every merged value, but its result should not
+        wait out the last seconds.  A pending flush is dropped, this call does
+        its work.
+        """
+        if self._flush_handle is not None:
+            self._flush_handle()
+            self._flush_handle = None
+        version = self._runtime.data.pixel_version
+        if version == self._last_version:
+            self.async_write_ha_state()
+            return
+        self._publish(version, dt_util.utcnow())
 
     @callback
     def _schedule_flush(self, now) -> None:
