@@ -2292,6 +2292,18 @@ async def test_a_comparison_without_shared_azimuths_is_an_error(
         )
 
 
+async def test_a_percent_peak_is_rejected_before_it_blanks_the_file(
+    hass: HomeAssistant,
+) -> None:
+    """peak=100 is a fraction of 100, not 100 %: the same trap as `share`."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    with pytest.raises(ValueError):
+        await runtime.async_export_horizon(peak=100)
+
+
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

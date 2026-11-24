@@ -245,7 +245,8 @@ components, and both are needed:
   eastern bands to "never" at 20–25 % of the map's best cell while the south
   followed the panorama. Against the band, the share means the same thing at every
   height: diffuse sky light alone gives 10–20 % of the local clear sky, so the
-  default **25 %** measures direct sunlight and 3 % gives the onset.
+  default **25 %** measures direct sunlight and 3 % gives the onset — but only
+  *above* the peak floor, which is the next point.
 - **relative to the array's own best cell** (default **10 %**, `peak`). This is the
   one that keeps *back light* out. A bifacial panel with the sun just above the
   horizon delivers a few percent from the back, and in a band an obstacle shades
@@ -267,7 +268,7 @@ A `compare` run reports where the two curves differ and **which way**:
 | `below` | we saw production under the given obstacle: back light, or a gap under something |
 | `above` | we claim an obstacle where the given horizon has open sky |
 
-`below` is not a defect in either curve. The balcony has a spot at about 280°
+A `below` is not a defect in either curve. The balcony has a spot at about 280°
 where the low sun shines *under* the trees and hits a panel near the ground: the
 heatmap shows individual bright cells there, the panorama shows the trees. A
 horizon file carries **one** elevation per azimuth, so it can only write the
@@ -275,6 +276,12 @@ lowest — and for a forecast that means "everything above is free", which is
 wrong. The summary therefore counts `notched_buckets`: azimuths where production
 rises, drops into shadow and comes back. That information cannot be expressed in
 the file format; the heatmap is the right model for it.
+
+The mirror case is not counted, and cannot be: production that starts under an
+obstacle's edge and simply stops when the sun climbs behind it — no return — is
+not a notch, but it misleads a forecast the same way. The counter only reports
+dips that come back; a bucket that ends in shadow is left to the `below` reason and
+to the heatmap.
 
 Two limits stay, and both would need a model rather than data: the panel's own
 orientation is inside the curve (a south balcony produces little in the east at

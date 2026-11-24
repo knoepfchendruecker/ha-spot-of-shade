@@ -318,3 +318,21 @@ def test_a_plain_horizon_is_not_a_notch() -> None:
     """Shadow below, sun above: the ordinary case must not be flagged."""
     estimated = horizon.estimate(_map(_sun(horizon_elevation=25)))
     assert not estimated.is_notched(180)
+
+
+def test_a_spike_in_a_narrow_top_band_does_not_raise_the_peak_floor() -> None:
+    """A band at the top of the arc holds few cells, so its percentile is the max.
+
+    Without the second percentile the anchor would be that spike, and the floor
+    would blank bands it never touched - the same hazard one level up.
+    """
+    points = [
+        (azimuth, elevation, 400)
+        for elevation in range(20, 41)
+        for azimuth in range(100, 142, 2)
+    ]
+    points += [(azimuth, 45, 500) for azimuth in range(100, 119, 2)]
+    points += [(110, 45, 5000)]  # a spike in a ten-cell band
+    estimated = horizon.estimate(_map(points), share=0.25)
+    # 400 W against a 40 W anchor (not 500 W from the spike)
+    assert estimated.elevation_at(120) == 20

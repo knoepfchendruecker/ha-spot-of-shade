@@ -344,7 +344,7 @@
     },
     "export_horizon": {
       "name": "Export horizon",
-      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question: at 25 % the curve follows direct sunlight, at 3 % it is the onset, diffuse light included. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
+      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question, and must also clear a share of the array's own peak, which keeps back light out: at 25 % and 10 % the curve follows direct sunlight. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
           "name": "Service"
@@ -356,7 +356,7 @@
           "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
         },
         "share": {
-          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset, diffuse light included. The effective threshold is the larger of this share and 2 % of the median band, so below that a lower value changes nothing. A narrow band has few cells, and its percentile collapses to its maximum."
+          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset above the peak floor (see the next field), diffuse light included. The effective threshold is the largest of this share, 2 % of the median band and that floor."
         },
         "peak": {
           "name": "A cell must also reach this share of the array's brightest cell. It is what keeps back light out: a bifacial panel with the sun just above the horizon produces a few percent from the back, and in a band an obstacle shades completely that back light is the band's own reference. 10 % is the start; above roughly 15 % the floor starts to reject unshaded low sun."

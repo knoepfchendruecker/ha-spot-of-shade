@@ -173,9 +173,12 @@ but not the pixel matrix.
   floor starts to reject unshaded low sun - the failure the band was introduced to
   avoid - so it is a ceiling, not a free parameter.
   Guards worth keeping: the band reference skips its brightest 5 % (maxima are
-  monotone, one spike would hide the band), and `NOISE_SHARE` (2 % of the median
-  band reference) stops a band that carries only noise from being its own
-  reference.
+  monotone, one spike would hide the band); the **anchor** of the peak floor is the
+  95th percentile *of the band references* for the same reason one level up - the
+  bands near the top of the sun's arc hold only a few cells, where the per-band
+  rule collapses to the maximum, so a spike up there would raise the floor for the
+  whole map; and `NOISE_SHARE` (2 % of the median band reference) stops a band that
+  carries only noise from being its own reference.
   A `compare` run says **which way** the curves differ: `thin` (no evidence),
   `below` (production under the given obstacle - back light or a gap), `above`
   (we claim an obstacle where the given horizon is open). `below` is information,
@@ -183,7 +186,10 @@ but not the pixel matrix.
   shadow and comes back - at about 280 degrees the low sun here shines *under* the
   trees onto a panel near the ground. One elevation per azimuth cannot express
   that; the file writes the lowest and a forecast reads "everything above is
-  free", which is why the format is a cross-check and the heatmap is the model.
+  free", which is why the format is a cross-check and the heatmap is the model. A
+  bucket whose production simply *stops* in shadow and never returns is not counted
+  - it is not a dip - but it misleads a forecast the same way; only `below` and the
+  heatmap carry it.
   Remaining limits: orientation is inside the curve, a cell keeps its best moment
   (leaves leave a producing cell behind), a narrow band's percentile collapses to
   its maximum, a clear opening below 5 % of a band falls under the percentile, and
@@ -320,11 +326,11 @@ but not the pixel matrix.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 162 logic tests, no HA
+.venv/bin/python -m pytest                     # 163 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 278 tests with HA
+.venv-ha/bin/python -m pytest tests             # 280 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

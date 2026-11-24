@@ -12,6 +12,12 @@
 - `deviations()` says which way the curves differ instead of calling everything
   `obstacle`: `thin` (no evidence), `below` (production under the given obstacle)
   and `above` (an obstacle where the given horizon is open)
+- the anchor of the peak floor is the 95th percentile *of the band references*: the
+  bands near the top of the sun's arc hold only a few cells, and there the per-band
+  percentile collapses to the maximum - a spike up there would have raised the
+  floor for the whole map, the same hazard one level down
+- `peak` tops out at 30 %: past roughly 15 % the floor rejects unshaded low sun, and
+  the file comes out as "never" everywhere
 - the summary counts `notched_buckets`: azimuths where production rises, drops
   into shadow and comes back. At about 280 degrees the sun shines under the trees
   onto a panel near the ground, which a horizon file cannot express - one elevation

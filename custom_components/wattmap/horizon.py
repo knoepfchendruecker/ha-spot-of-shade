@@ -140,9 +140,13 @@ def _band_thresholds(heatmap: Heatmap, share: float, peak: float) -> list[float]
     # that one is a raw maximum, so a single spike would raise the bar for bands
     # it never touched
     floor = max(1.0, median(measured) * NOISE_SHARE)
-    # the array's best cell, taken from a band reference so a single spike cannot
-    # set it: this is the "how bright is bright for this array" anchor
-    ceiling = max(measured) * peak
+    # the anchor for the absolute floor gets the same percentile treatment: the
+    # bands near the top of the sun's arc hold only a few cells each, where the
+    # rule above collapses to the maximum - a spike sitting there would otherwise
+    # raise the floor for the whole map, which is what the percentile prevents
+    # one level down
+    ordered = sorted(measured, reverse=True)
+    ceiling = ordered[min(len(ordered) - 1, len(ordered) // 20)] * peak
     return [
         max(floor, ceiling, value * share) if value else max(floor, ceiling)
         for value in best
