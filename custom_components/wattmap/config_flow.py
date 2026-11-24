@@ -108,6 +108,7 @@ STEP_USER = "user"
 STEP_LOCATION = "location"
 STEP_BOUNDS = "bounds"
 STEP_RESOLUTION = "resolution"
+STEP_RECONFIGURE_RESOLUTION = "reconfigure_resolution"
 STEP_IMAGE = "image"
 STEP_HISTORY = "history"
 
@@ -267,9 +268,20 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
     def _preselected_bin_size(
         self, defaults: dict[str, Any], measured: int
     ) -> int:
-        """The value the selector starts with: the stored one when reconfiguring."""
+        """The value the selector starts with: the stored one when reconfiguring.
+
+        The reconfigure text names that value as preselected ("the currently used
+        grid ({stored_bin}°)"), while the recommendation it prints is only a
+        measurement. A reconfigure visit is often about a different setting - the
+        sensor, the location, the picture, the crop - and this dialog comes along;
+        a new grid would then be applied by a Submit nobody meant as a grid change,
+        and a regrid reshapes the stored data.
+        """
         if defaults.get(CONF_BIN_SIZE) is not None:
             return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
+        if self._reconfiguring:
+            # the same source the sentence quotes, so the two cannot drift
+            return self._stored_bin_size()
         return measured
 
     def _grid_for(self, defaults: dict[str, Any], bin_size: int) -> Grid:
@@ -529,7 +541,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The same step, plus a note about the data already stored."""
-        return await self._async_resolution("reconfigure_resolution", user_input)
+        return await self._async_resolution(
+            STEP_RECONFIGURE_RESOLUTION, user_input
+        )
 
     async def _async_resolution(
         self, step_id: str, user_input: dict[str, Any] | None
@@ -568,7 +582,10 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 *_image_size(grid.columns, grid.rows, scale, self._labels())
             ),
         }
-        if step_id != STEP_RESOLUTION:
+        if step_id == STEP_RECONFIGURE_RESOLUTION:
+            # only this step's text writes {stored_bin}; a future step routed
+            # through here must not reach for a reconfigure entry that may not
+            # exist
             placeholders["stored_bin"] = str(self._stored_bin_size())
         return self.async_show_form(
             step_id=step_id,

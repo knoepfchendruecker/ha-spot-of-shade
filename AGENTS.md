@@ -410,7 +410,12 @@ bright band was once a "ridge"/"Grat" in the UI, which named something nobody se
   window that was really analysed.
 - The recommendation shown in the flow is the *measured* one
   (`_measured_bin_size`); the stored bin size only preselects the selector
-  (`_preselected_bin_size`). Never let stored config masquerade as a measurement.
+  (`_preselected_bin_size`). Never let stored config masquerade as a measurement -
+  and never the reverse: a reconfigure visit is often about a different setting
+  (sensor, location, picture, crop), the grid dialog comes along, and a preselected
+  recommendation would regrid the stored data on a Submit nobody meant as a change.
+  The reconfigure text therefore names the grid in use as preselected; the wizard,
+  where nothing is stored yet, keeps the recommendation.
 - `reset()` refuses while an import runs (the import would refill the grid) and
   clears the counters together with the pixels.
   (`sampling.static_recommendation`).
