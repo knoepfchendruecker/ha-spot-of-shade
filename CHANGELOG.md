@@ -14,14 +14,12 @@
   ignored, so `last_sample` and the import record carry the real moment
 - the import record says how many rows had their position derived
   (`last_import.derived_samples`)
-
 - the "spread hourly values" help no longer calls the bright band a *ridge* (in
   German *Grat*) and no longer claims "one dot every fifth cell", which was only
   true at 3-degree bins. One sentence, same in the wizard, the options and the
   service field, and it now says that the switch only affects values from long
   term statistics - without them it does nothing, which sat right under a toggle
   that made it look as if it applied to the raw values too
-
 
 ## 0.1.12 (2026-11-24)
 

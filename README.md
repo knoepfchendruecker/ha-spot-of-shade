@@ -174,7 +174,8 @@ to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default
 the value is written into every cell the sun crossed during that hour, which keeps
 the bright band continuous instead of leaving one dot per hour.
 That is an estimate, and it only affects values from the hourly statistics —
-recorder states and CSV rows are placed exactly where they belong.
+recorder states are placed exactly where they were recorded, and a CSV row either
+carries its position or gets it from its timestamp.
 
 The switch is a per-import choice, not a stored setting: it sits in the history
 step of the wizard, in *Configure → Import recorder history*, and as
@@ -187,10 +188,8 @@ data alone.
 
 ### CSV format
 
-Three numbers per line: azimuth, elevation, watt. A leading timestamp column is
-allowed and ignored, a header line is skipped, `,`, `;` and tab work as
-delimiter, a decimal comma is understood, and UTF-8 with or without BOM and CRLF
-line endings are fine.
+A header line is skipped, `,`, `;` and tab work as delimiter, a decimal comma is
+understood, and UTF-8 with or without BOM and CRLF line endings are fine.
 
 ```csv
 azimuth,elevation,watt
@@ -198,8 +197,15 @@ azimuth,elevation,watt
 95.0,13.0,101
 ```
 
+```csv
+2026-11-24T01:09:35Z,86
+```
+
 Exports are written to `/config/wattmap/exports/` as
-`azimuth,elevation,watt,count`; imports keep the first three columns.
+`azimuth,elevation,watt,count`; imports keep the first three columns. A row
+without a position is written where the sun was at its timestamp — for an export
+of one column that is exactly what you want, and it is also why an exported file
+can be imported again unchanged.
 
 ## Services
 
