@@ -16,6 +16,11 @@ Nothing changes at runtime; this is about not repeating the mistakes.
   refactor
 - `requirements_test.txt` carries `pytest-cov`: coverage is a view on which branches
   a change left unrun, not a target
+- `pyproject.toml` no longer carries a `[project]` table. Its `version` sat at 0.1.0
+  for fourteen releases because nothing reads it - Home Assistant and HACS read
+  `manifest.json`, which is now the only place a version is written. The package was
+  never installable either (no build backend; the tests import through
+  `pythonpath`)
 
 
 ## 0.1.13 (2026-11-24)
