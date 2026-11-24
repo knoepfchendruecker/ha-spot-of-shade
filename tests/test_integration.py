@@ -294,6 +294,41 @@ async def test_options_menu(hass: HomeAssistant) -> None:
     }
 
 
+async def test_csv_import_derives_the_position_from_a_timestamp(
+    hass: HomeAssistant,
+) -> None:
+    """A one-column export from a time series database: timestamp and watt."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "moments.csv"
+    source.write_text(
+        f"{start.isoformat()},420\n"
+        f"{(start + timedelta(minutes=5)).isoformat()},380\n",
+        encoding="utf-8",
+    )
+
+    runtime.start_import_csv(source)
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    heatmap = runtime.data.heatmap
+    assert heatmap.sample_count == 2
+    index = runtime.grid.cell(*runtime.sun.at(start))
+    assert index is not None
+    assert heatmap.maxima[index] == 420
+    record = runtime.data.stats.last_import
+    assert record is not None
+    assert record.derived_samples == 2
+
+
 async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data

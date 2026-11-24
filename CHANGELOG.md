@@ -2,6 +2,19 @@
 
 ## 0.1.13 (2026-11-24)
 
+- **CSV import accepts `timestamp, watt`**: the sun position is computed from the
+  moment, so a one-column export from a time series database is enough. Exporting a
+  second column from InfluxDB is where it gets awkward - a `mean()` across azimuth,
+  elevation and watt is a meaningless number, and grouping over two columns is not
+  something a query gives for free
+- timestamps are read as ISO 8601 (with `Z`, an offset, or nine fractional digits)
+  or as an epoch in seconds, milliseconds, microseconds or nanoseconds; a timestamp
+  without a zone is UTC, which is what such an export writes
+- a timestamp in front of the triple is kept as the sample's time instead of being
+  ignored, so `last_sample` and the import record carry the real moment
+- the import record says how many rows had their position derived
+  (`last_import.derived_samples`)
+
 - the "spread hourly values" help no longer calls the bright band a *ridge* (in
   German *Grat*) and no longer claims "one dot every fifth cell", which was only
   true at 3-degree bins. One sentence, same in the wizard, the options and the

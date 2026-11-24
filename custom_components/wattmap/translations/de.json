@@ -131,13 +131,13 @@
       },
       "import_csv": {
         "title": "CSV importieren",
-        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
+        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt - oder nur Zeitstempel und Watt, dann wird die Sonnenposition aus dem Zeitstempel gerechnet. Optional steht ein Zeitstempel vor dem Tripel, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei",
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
-          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt.",
+          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt - oder Zeitstempel und Watt.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -305,7 +305,7 @@
     },
     "import_csv": {
       "name": "CSV importieren",
-      "description": "CSV-Datei mit Azimut, Elevation und Watt je Zeile einlesen und per Maximum zusammenführen.",
+      "description": "CSV-Datei per Maximum zusammenführen: Azimut, Elevation und Watt je Zeile, oder Zeitstempel und Watt - dann wird die Position aus dem Zeitpunkt gerechnet.",
       "fields": {
         "entry_id": {
           "name": "Dienst"

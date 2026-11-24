@@ -109,6 +109,8 @@ class ImportRecord:
     lts_samples: int | None = None
     lts_hours: int | None = None
     spread_cells: int | None = None
+    #: CSV rows whose position was computed from their timestamp
+    derived_samples: int | None = None
     chunks: int | None = None
     include_lts: bool | None = None
     spread_hours: bool | None = None
@@ -141,6 +143,8 @@ class ImportRecord:
                 out["csv_rows"] = self.csv_rows
             out["raw_samples"] = self.raw_samples
             out["outside"] = self.outside
+            if self.derived_samples is not None:
+                out["derived_samples"] = self.derived_samples
             out["limit"] = self.limit
         out["duration"] = self.duration
         out["finished"] = self.finished

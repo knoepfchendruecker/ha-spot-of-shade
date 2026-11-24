@@ -327,6 +327,8 @@ async def async_import_csv(
 ) -> dict[str, Any]:
     """Merge a CSV file with azimuth, elevation and watt per line.
 
+    A row of ``timestamp, watt`` is placed at the sun position of that moment -
+    that is what a one-column export from a time series database looks like.
     ``reset_first`` empties the heatmap only once the file has been read and at
     least one row parsed: a wrong or empty file must not cost the data.
     """
@@ -361,15 +363,24 @@ async def async_import_csv(
     accepted = 0
     outside = 0
     over_limit = 0
+    derived = 0
     began = time.monotonic()
-    for azimuth, elevation, watt in itertools.chain([first], parsed):
+    for row in itertools.chain([first], parsed):
         rows += 1
-        verdict = ingest.classify(azimuth, elevation, watt)
+        if row.is_positional:
+            azimuth, elevation = row.azimuth, row.elevation
+        elif row.at is not None:
+            # a moment without a place: the sun says where it was
+            azimuth, elevation = ingest.sun(row.at)
+            derived += 1
+        else:
+            continue
+        verdict = ingest.classify(azimuth, elevation, row.watt)
         if verdict == "outside":
             outside += 1
         elif verdict == "limit":
             over_limit += 1
-        elif runtime.add_measurement(azimuth, elevation, watt):
+        elif runtime.add_measurement(azimuth, elevation, row.watt, at=row.at):
             accepted += 1
         if rows % 2_000 == 0:
             tracker.payload.update(
@@ -390,6 +401,7 @@ async def async_import_csv(
         raw_samples=accepted,
         outside=outside,
         limit=over_limit,
+        derived_samples=derived,
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )

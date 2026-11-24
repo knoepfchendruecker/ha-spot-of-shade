@@ -154,6 +154,21 @@ you place in that folder yourself are never touched, so they can be imported wit
 the service (below) and stay where they are. Exports accumulate in
 `/config/wattmap/exports/` — one file per export, kept deliberately.
 
+### Import a CSV
+
+The file needs three values per line — azimuth, elevation and watt — or only
+**a timestamp and a watt value**, in which case the sun position is computed from
+the timestamp. That is the form a one-column export from InfluxDB or another time
+series database gives: a single complete timestamp column is easy to produce, while
+a second column immediately raises the question of how it interacts with a grouping
+(a `mean()` across azimuth, elevation and watt would be meaningless). A header line
+is allowed, as is an optional timestamp in front of the triple; delimiters may be
+`,` `;` or a tab, and a decimal comma is understood.
+
+Timestamps may be ISO 8601 (with `Z`, an offset, or up to nine fractional digits)
+or an epoch in seconds, milliseconds, microseconds or nanoseconds. A timestamp
+without a zone is read as **UTC**. Rows are merged by maximum, like everything else.
+
 An hourly value belongs to one unknown moment of its hour, while the sun moves up
 to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
 the value is written into every cell the sun crossed during that hour, which keeps
