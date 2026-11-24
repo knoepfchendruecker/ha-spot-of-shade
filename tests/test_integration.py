@@ -355,9 +355,15 @@ async def test_options_menu(hass: HomeAssistant) -> None:
 
 
 async def test_csv_import_derives_the_position_from_a_timestamp(
-    hass: HomeAssistant,
+    hass: HomeAssistant, freezer
 ) -> None:
-    """A one-column export from a time series database: timestamp and watt."""
+    """A one-column export from a time series database: timestamp and watt.
+
+    The row times are built from "now", so the clock has to be frozen: run after
+    sunset, the sun of that moment is below the grid and both rows are skipped -
+    which is what this test did every evening.
+    """
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
