@@ -1,5 +1,23 @@
 # Changelog
 
+
+## 0.1.14 (2026-11-24)
+
+Nothing changes at runtime; this is about not repeating the mistakes.
+
+- `tests/test_contracts.py` reads the source: every field a flow step reads has to be
+  declared in that step's schema, every key a service handler reads in its schema. The
+  two blockers this project had - a dead `spread_hours` toggle and a service default
+  nobody received - were both of that shape, and both passed every behavioural test
+  because the code ran and quietly read nothing
+- `scripts/check.sh` runs both suites, ruff and the whitespace check in one command
+- the horizon answer's key set is pinned, with and without a comparison, and its
+  `reason` vocabulary is asserted - a renamed field is an interface change, not a
+  refactor
+- `requirements_test.txt` carries `pytest-cov`: coverage is a view on which branches
+  a change left unrun, not a target
+
+
 ## 0.1.13 (2026-11-24)
 
 - **CSV import accepts `timestamp, watt`**: the sun position is computed from the

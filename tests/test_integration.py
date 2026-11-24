@@ -501,7 +501,9 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     assert heatmap.reference == 300
     assert heatmap.sample_count == 3
 
-    target, url = await runtime.async_export_csv()
+    response = await runtime.async_export_csv()
+    assert isinstance(response, tuple) and len(response) == 2
+    target, url = response
     exported = Path(target)
     assert url.startswith("/api/wattmap/export/")
     assert "token=" in url
@@ -2325,6 +2327,15 @@ async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
         blocking=True,
         return_response=True,
     )
+    assert set(result) == {
+        "path",
+        "replaced",
+        "measured_buckets",
+        "empty_buckets",
+        "thin_buckets",
+        "notched_buckets",
+        "notched_azimuths",
+    }
     assert result["measured_buckets"] == 1
     assert result["empty_buckets"] == 71
 
@@ -2355,10 +2366,14 @@ async def test_export_horizon_compares_with_a_given_file(hass: HomeAssistant) ->
         blocking=True,
         return_response=True,
     )
+    assert set(result) >= {"deviations", "compared_buckets"}
+    assert result["compared_buckets"] == 1
     assert result["deviations"] == [
         # nothing was measured below 15 degrees, so "thin" rather than "obstacle"
         {"azimuth": 180, "measured": 15.0, "given": 40.0, "reason": "thin"}
     ]
+    # the vocabulary the comparison speaks: a new word has to be a decision
+    assert {row["reason"] for row in result["deviations"]} <= {"thin", "below", "above"}
 
 
 async def test_export_horizon_default_share_is_the_band_share(

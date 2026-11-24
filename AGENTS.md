@@ -335,16 +335,46 @@ serve the same file once per device.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 176 logic tests, no HA
+.venv/bin/python -m pytest                     # logic tests, no HA
 
-uv venv --python 3.14 .venv-ha
-uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 303 tests with HA
+uv venv --python 3.14 .venv-ha && uv pip install -r requirements_test.txt
+.venv-ha/bin/python -m pytest tests             # the whole suite with HA
+
+scripts/check.sh                # both suites, ruff and whitespace in one command
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
 
 Both virtualenvs are in `.gitignore`.
+
+## Glue code is tested by reading it
+
+`tests/test_contracts.py` parses the modules instead of importing them: every
+`CONF_*` a flow step reads from `user_input` must be declared in the schema that step
+shows, and every key a service handler reads from `call.data` must be in the schema
+the service was registered with. Both are AST scans, no Home Assistant needed.
+
+That is not ceremony. Two of the two blockers this project ever had were exactly this
+shape - a schema whose key did not match what the handler asked for, and a default
+written down in two files - and neither was visible to a behavioural test, because
+the code ran and quietly read `None`. A scan catches the whole class; a test per case
+catches one instance.
+
+Change-checklist, learned the hard way:
+
+- edit code with the `edit` tool (it enforces a unique match) or with a script that
+  asserts `text.count(old) == 1`; then read `git diff` before committing
+- `scripts/check.sh` before every commit - the steps typed by hand are the ones that
+  get skipped
+- a behaviour change that does not move the test count is suspicious
+- when a text states a number that also exists as a constant, derive it with a
+  placeholder or drop it; do not write it twice
+
+## Vocabulary
+
+German user-facing text keeps established English terms (Glue-Code, Boilerplate,
+Default, Payload, Schema) and describes a metaphor instead of translating it - the
+bright band was once a "ridge"/"Grat" in the UI, which named something nobody sees.
 
 ## Git
 
