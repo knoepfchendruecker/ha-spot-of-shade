@@ -160,10 +160,11 @@ class Ingest:
         the price of being an estimate.  Each cell is written once per
         hour, so the counter stays comparable to a real measurement per cell.
 
-        Unlike ``merge_span`` this has no horizon guard: a statistics hour exists
-        because there was production in it, and its arc is the whole hour's arc.
-        A CSV value is an instantaneous sample, so smearing it past sunset would
-        invent cells that stay forever (maxima never decay).
+        Unlike ``merge_span`` this has no horizon guard: the hour's arc *is* the
+        value's whole uncertainty range, night part included, and the statistics
+        only carry hours the recorder kept. A CSV value is an instantaneous sample,
+        so smearing it past sunset would invent cells that stay forever (maxima
+        never decay).
         """
         midpoint = hour_start + timedelta(minutes=30)
         if not spread:

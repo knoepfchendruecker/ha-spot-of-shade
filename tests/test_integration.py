@@ -306,6 +306,27 @@ async def test_the_import_steps_keep_their_own_switch(hass: HomeAssistant) -> No
     assert CONF_SPREAD_GAPS in keys
     assert CONF_SPREAD_HOURS not in keys
 
+    # the wizard's own history step carried the same corruption
+    hass.states.async_set("sensor.pv2", "0", _power(0))
+    wizard = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    wizard = await hass.config_entries.flow.async_configure(
+        wizard["flow_id"],
+        {CONF_NAME: "Neu", CONF_POWER_SENSOR: "sensor.pv2", CONF_MAX_POWER: 0},
+    )
+    wizard = await hass.config_entries.flow.async_configure(wizard["flow_id"], {})
+    wizard = await hass.config_entries.flow.async_configure(
+        wizard["flow_id"], {CONF_LABELS: "degrees", CONF_CROP: "auto"}
+    )
+    wizard = await hass.config_entries.flow.async_configure(
+        wizard["flow_id"], {CONF_BIN_SIZE: "2"}
+    )
+    assert wizard["step_id"] == "history"
+    keys = set(wizard["data_schema"].schema)
+    assert CONF_SPREAD_HOURS in keys
+    assert CONF_SPREAD_GAPS not in keys
+
 
 async def test_options_menu(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
@@ -388,9 +409,47 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
     assert runtime.data.stats.last_import.spread_cells == 0
 
     runtime.data.reset()
-    assert await run(spread_gaps=True) > 5
+    filled = await run(spread_gaps=True)
+    assert filled > 5
     record = runtime.data.stats.last_import
-    assert record is not None and record.spread_cells
+    assert record is not None
+    # the counters must agree with what is in the heatmap: the last row is merged
+    # before the record is built, and the arc is counted as itself
+    assert record.raw_samples == filled
+    assert record.derived_samples == 2
+    assert record.spread_cells == filled - 2
+
+
+async def test_the_import_never_paints_below_the_horizon(
+    hass: HomeAssistant,
+) -> None:
+    """A value spread into the twilight would stay there forever."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    # sunset at this latitude and date is around 19:25 UTC
+    start = datetime(2026, 6, 21, 19, 0, tzinfo=dt_util.UTC)
+    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "sunset.csv"
+    source.write_text(
+        f"{start.isoformat()},300\n"
+        f"{(start + timedelta(minutes=90)).isoformat()},120\n",
+        encoding="utf-8",
+    )
+
+    runtime.start_import_csv(source, spread_gaps=True)
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    heatmap = runtime.data.heatmap
+    filled = [i for i, count in enumerate(heatmap.counts) if count]
+    assert filled  # the 19:00 value plus its arc
+    assert all(runtime.grid.coordinates(i)[1] >= 0 for i in filled)
 
 
 async def test_spread_gaps_does_nothing_without_timestamps(

@@ -339,7 +339,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 302 tests with HA
+.venv-ha/bin/python -m pytest tests             # 303 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

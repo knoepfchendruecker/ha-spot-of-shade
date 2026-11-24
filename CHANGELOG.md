@@ -21,7 +21,8 @@
 - a row of `timestamp, azimuth, elevation` (the watt missing) or one ordered
   `timestamp, watt, azimuth, elevation` is dropped instead of being read as a watt
   value or as a position - a truncated export line would otherwise merge three
-  wrong numbers
+  wrong numbers. An impossible azimuth or elevation (420 / 95) is dropped at the
+  same place now, so it no longer appears in the report's `outside` count
 - `last_import.derived_samples` and `spread_cells` survive a restart, and the CSV
   record publishes the latter; the last row's counters are no longer taken before
   that row was merged

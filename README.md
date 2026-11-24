@@ -165,6 +165,10 @@ a second column immediately raises the question of how it interacts with a group
 is allowed, as is an optional timestamp in front of the triple; delimiters may be
 `,` `;` or a tab, and a decimal comma is understood.
 
+A timestamp row with three more numbers is always read as *azimuth, elevation,
+watt* — column order matters, so a `watt, azimuth, elevation` export needs a header
+line or the two-column form instead.
+
 Timestamps may be ISO 8601 (with `Z`, an offset, or up to nine fractional digits)
 or an epoch in seconds, milliseconds, microseconds or nanoseconds; a timestamp
 without a zone is read as **UTC**. An epoch is only accepted when it lands between
@@ -174,8 +178,9 @@ empty file rather than filling the heatmap. A fraction written with a comma
 the delimiter. Rows are merged by maximum, like everything else.
 
 **Fill gaps between samples** (`spread_gaps`, off by default) spreads each
-timestamped value over the arc up to the next *timestamped* row — at most an hour,
-and only above the horizon, because a solar value smeared into the twilight would stay there
+timestamped value over the arc up to the very next row — provided that row carries
+a timestamp too, so a positional row in between ends the arc. At most an hour, and
+only above the horizon, because a solar value smeared into the twilight would stay there
 forever: maxima never decay. With it off, every value is a single dot, which is what
 dense five-minute data gives anyway; with hourly values it is the difference between
 dots and a band.

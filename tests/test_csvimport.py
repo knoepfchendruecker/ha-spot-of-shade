@@ -189,3 +189,7 @@ def test_edge_values_are_not_moments() -> None:
         assert moment(value) is None, value
     # a plain date is a moment, at midnight UTC
     assert moment("2026-11-24") == datetime(2026, 11, 24, tzinfo=timezone.utc)
+    # and so is the basic ISO format - which is why an 8-digit first cell with two
+    # more numbers is a dropped row, not a position
+    assert moment("20261124") == datetime(2026, 11, 24, tzinfo=timezone.utc)
+    assert list(parse_rows("20261124,30,420\n")) == []
