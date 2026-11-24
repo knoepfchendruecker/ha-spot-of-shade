@@ -345,11 +345,12 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
 def test_services_yaml_matches_the_service_schemas() -> None:
     import pathlib
 
+    import voluptuous as vol
     import yaml
 
     from custom_components.wattmap import services
     from custom_components.wattmap.const import (
-    SERVICE_EXPORT_CSV,
+        SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
         SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,
@@ -384,6 +385,22 @@ def test_services_yaml_matches_the_service_schemas() -> None:
         }
         missing = expected - fields
         assert not missing, f"{name}: services.yaml misses {sorted(missing)}"
+        # a default declared twice drifts: the schema decides what a direct call
+        # gets (it injects the value before the handler sees the call), the yaml
+        # is what the UI prefills. The share default was wrong in the schema for
+        # exactly that reason.
+        for marker in service_schema.schema:
+            key = str(getattr(marker, "schema", marker))
+            default = getattr(marker, "default", vol.UNDEFINED)
+            if key == "entry_id" or default is vol.UNDEFINED:
+                continue
+            if callable(default):
+                # probatio (HA's voluptuous) hands defaults out as factories
+                default = default()
+            given = (schema[name]["fields"][key] or {}).get("default")
+            assert given == default, (
+                f"{name}.{key}: services.yaml says {given}, schema {default}"
+            )
 
 
 def test_config_step_placeholders_match_the_code() -> None:

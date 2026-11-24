@@ -223,7 +223,7 @@ data:
   entry_id: 01JABCDEF...
   path: wattmap/exports/horizon-balkon.txt
   compare: custom_components/open_meteo_solar_forecast/horizon.txt
-  share: 3
+  # share: 25 (the default) follows direct sunlight; 3 is the onset curve
   response_variable: result
 
 # delete every measurement (needs confirm)
@@ -235,29 +235,56 @@ data:
 
 ### Horizon export
 
-`export_horizon` writes the **production onset** of the array: for every 5° of
-azimuth, the lowest elevation at which it produced enough to count (3 % of the
-brightest cell by default). That is *not* the same as a horizon, and the
-difference matters:
+`export_horizon` writes a curve of **production onset** per 5° of azimuth: the
+lowest elevation at which the array produced enough to count. "Enough" is a share
+of the brightest cell **in the same elevation band**, not of the whole map, and
+that is the part worth understanding:
 
-- diffuse sky light alone gives 10–20 % of the local clear sky, and a lot of that
-  is well above a 3 % threshold. Under partial shading the cell therefore still
-  produces, and the curve sits at the horizon instead of at the obstacle.
-- `share` is the lever. At about **15 %** of the brightest cell the diffuse floor
-  falls out and the curve follows direct sunlight, which is what a horizon means.
-  Higher values start to fail at low elevations, where even an unshaded panel
-  rarely reaches a large share of the brightest cell.
+- clear sky at 10° elevation is about a third of clear sky at noon. One global
+  share therefore either lets the diffuse floor through at low elevations or
+  lifts unshaded cells out of reach there — the first real run flipped whole
+  eastern bands to "never" at 20–25 % of the map's best cell while the south
+  followed the panorama.
+- against the band, the share means the same thing at every height. Diffuse sky
+  light alone gives 10–20 % of the local clear sky, so the default **25 %**
+  measures direct sunlight, and 3 % gives the onset with the diffuse floor
+  included.
+- a small absolute floor still applies (2 % of the **median** band reference, not
+  of the map's brightest cell — that one is a raw maximum, and one spike would
+  raise the bar for bands it never touched). A band that carries nothing but noise
+  must not be its own reference and declare production. Below that floor, lowering
+  `share` changes nothing.
+- the band's reference ignores its brightest 5 %: maxima are monotone, so one
+  stuck spike would otherwise raise the bar for that whole band. The price is the
+  mirror case — a genuine clear opening covering less than 5 % of a band falls
+  below the percentile. A band is also one storage row, so at 5° bins the
+  reference may sit up to 5° above the cell it judges.
+
+Two limits stay, and both would need a model rather than data:
+
 - the panel's own orientation is inside the curve: a south-facing balcony produces
-  little in the east at the same elevation without any obstacle being there. A
-  measurement cannot separate orientation from shading.
+  little in the east at the same elevation without any obstacle being there.
+- a cell keeps its best moment, so shading that happens only sometimes — leaves,
+  a railing over part of the array — leaves a producing cell behind.
+- at the default 25 % an unshaded but off-facing low band can sit right at the
+  threshold: a "never" in the east at 10–15° is then more likely the panel's
+  orientation than a wall. The first `compare` run after setup settles it, and
+  `share` is the correction — raise it only if the north-west moves too.
 
 So this is a **cross-check**, not a replacement for a horizon derived from a site
 survey or panorama: it answers "does the array produce where the horizon says it
 should", using no model and no weather data.
 
+A direction the grid never covered is written as `90.0` (the format has no
+"unknown"), but it is reported as `thin`, never as an obstacle: the estimate says
+nothing about it. The same holds for a `compare` file that shares no azimuth with
+the estimate — that is an error rather than agreement, and a comparison is read
+and checked **before** the target is replaced, so a typo in the panorama path
+cannot cost the file a forecast is reading.
+
 The file is written **atomically** to the path you name: it appears complete or
 not at all. Azimuths where nothing ever produced get `90.0` ("never unshaded"),
-and elevations are clamped at `0.0` - a panel produces a little below the
+and elevations are clamped at `0.0` — a panel produces a little below the
 geometric horizon, but a negative horizon is nothing a forecast can use.
 
 ## Entities

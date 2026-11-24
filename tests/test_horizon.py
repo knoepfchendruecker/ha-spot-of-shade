@@ -59,7 +59,7 @@ def test_estimate_ignores_the_noise_floor() -> None:
     points = [(180, 5, 3)]  # 3 W against a 900 W reference
     points += [(180, 30, 900)]
     estimated = horizon.estimate(_map(points))
-    # 3 W is under 3 % of 900 W, so the bucket measures at 30 degrees
+    # 3 W is under the noise floor of 2 % of 900 W, so the bucket measures at 30
     assert estimated.elevation_at(180) == 30
 
 
@@ -141,11 +141,36 @@ def test_thin_buckets_are_those_without_evidence_below() -> None:
 
 def test_a_higher_share_moves_the_horizon_up() -> None:
     """The threshold is the lever for the leafy season: it drops the dim low sun."""
-    points = [(180, elevation, 30) for elevation in range(5, 25, 5)]
-    points += [(180, elevation, 900) for elevation in range(25, 60, 5)]
+    # the same elevation band, once in full sun and once in the shade
+    points = [(120, elevation, 900) for elevation in range(5, 60, 5)]
+    points += [(180, elevation, 30) for elevation in range(5, 60, 5)]
     lenient = horizon.estimate(_map(points), share=0.03)
-    strict = horizon.estimate(_map(points), share=0.10)
-    assert lenient.elevation_at(180) < strict.elevation_at(180)
+    strict = horizon.estimate(_map(points), share=0.25)
+    # 30 W against 900 W in the same band: production at 3 %, diffuse at 25 %
+    assert lenient.elevation_at(180) == 5
+    assert strict.elevation_at(180) == horizon.NEVER
+
+
+def test_every_band_is_measured_against_itself() -> None:
+    """Clear sky at 10 degrees is a third of clear sky at noon.
+
+    A share of the whole map's best cell would lift the low rows out of reach -
+    the reason the east of the first real run flipped to "never" at 25 %.
+    """
+    points = [(180, elevation, 150) for elevation in range(5, 25, 5)]
+    points += [(180, elevation, 900) for elevation in range(25, 60, 5)]
+    estimated = horizon.estimate(_map(points), share=0.25)
+    # 150 is 25 % of its own band (and only 17 % of the map), so it counts
+    assert estimated.elevation_at(180) == 5
+
+
+def test_one_stuck_spike_does_not_lift_its_band() -> None:
+    """A maxima never decays, so one outlier would raise the bar forever."""
+    points = [(azimuth, 30, 900) for azimuth in range(100, 220, 5)]
+    points += [(140, 30, 5000)]  # a single stuck spike in the same band
+    estimated = horizon.estimate(_map(points), share=0.25)
+    # the band's reference stays near 900, so the ordinary cells still count
+    assert estimated.elevation_at(120) == 30
 
 
 def test_a_horizon_never_goes_below_the_horizon() -> None:
@@ -186,3 +211,52 @@ def test_two_directions_out_of_the_suns_reach_do_not_disagree() -> None:
     assert horizon.deviations(estimated, theirs, ignore_above=64.0) == []
     # without the sun's top the two spellings of "never" would be compared
     assert horizon.deviations(estimated, theirs) != []
+
+
+def test_a_spike_in_a_narrow_band_becomes_the_reference() -> None:
+    """The documented limit: the percentile needs cells to sort.
+
+    Five cells are below the 95th percentile's reach, so the spike is the band
+    and the ordinary cells fall out - a real notch that only a reset can undo.
+    """
+    points = [(azimuth, 30, 900) for azimuth in range(100, 125, 5)]
+    points += [(110, 30, 5000)]
+    estimated = horizon.estimate(_map(points), share=0.25)
+    assert estimated.elevation_at(100) == horizon.NEVER
+
+
+def test_a_spike_does_not_raise_the_floor_for_other_bands() -> None:
+    """The floor came from the map's raw maximum, which is the spike's home."""
+    points = [(azimuth, 10, 80) for azimuth in range(100, 142, 2)]
+    points += [(azimuth, 60, 900) for azimuth in range(100, 142, 2)]
+    points += [(120, 60, 5000)]  # a stuck spike, in the bright band
+    estimated = horizon.estimate(_map(points), share=0.25)
+    # 80 W is 25 % of its own band; a floor of 2 % of 5000 W would reject it
+    assert estimated.elevation_at(120) == 10
+
+
+def test_a_direction_without_data_is_thin_not_an_obstacle() -> None:
+    """A grid that does not cover north says nothing about it."""
+    # 90 degrees was measured and stayed under the noise floor: that is evidence
+    estimated = horizon.estimate(_map([(180, 30, 500), (90, 10, 5)]))
+    assert estimated.elevation_at(90) == horizon.NEVER
+    assert not estimated.is_thin(90)
+    # 250 degrees was never measured at all: "never" there is not a survey
+    assert estimated.elevation_at(250) == horizon.NEVER
+    assert estimated.is_thin(250)
+    deviation = horizon.deviations(estimated, {250: 0.0})[0]
+    assert deviation["reason"] == "thin"
+
+
+def test_a_cell_exactly_on_the_threshold_counts() -> None:
+    """7 % of 100 W is 7.000000000000001, and 7 W must still count."""
+    points = [(azimuth, 30, 100) for azimuth in range(100, 160, 5)]
+    points += [(250, 30, 7)]
+    estimated = horizon.estimate(_map(points), share=0.07)
+    assert estimated.elevation_at(250) == 30
+
+
+def test_parse_ignores_a_non_finite_elevation() -> None:
+    """1e309 is infinity; round() would overflow and abort the whole file."""
+    text = "0\t1e309\n5\tnan\n10\t12.5\n"
+    assert horizon.parse(text) == {10: 12.5}

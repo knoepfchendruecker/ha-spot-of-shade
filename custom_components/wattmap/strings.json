@@ -258,6 +258,12 @@
     },
     "path_is_directory": {
       "message": "The path is a directory, not a file"
+    },
+    "compare_empty": {
+      "message": "The comparison file has no usable azimuth/elevation line."
+    },
+    "compare_no_overlap": {
+      "message": "The comparison file shares no azimuth with the estimate, so there is nothing to compare."
     }
   },
   "issues": {
@@ -338,19 +344,19 @@
     },
     "export_horizon": {
       "name": "Export horizon",
-      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. With the default 3 % that is the onset (diffuse light included); raise share towards 15 % for a curve that follows direct sunlight. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
+      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question: at 25 % the curve follows direct sunlight, at 3 % it is the onset, diffuse light included. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
           "name": "Service"
         },
         "compare": {
-          "name": "Horizon file to compare against, relative to the config folder"
+          "name": "Horizon file to compare against, relative to the config folder; checked before the file is replaced"
         },
         "path": {
           "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
         },
         "share": {
-          "name": "A cell counts as producing from this share of the brightest cell. 3 % is the onset, diffuse light included; about 15 % follows direct sunlight, which is what a horizon means - at low elevations even an unshaded panel rarely reaches much more."
+          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset, diffuse light included. The effective threshold is the larger of this share and 2 % of the median band, so below that a lower value changes nothing. A narrow band has few cells, and its percentile collapses to its maximum."
         }
       }
     }

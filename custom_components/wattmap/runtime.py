@@ -330,15 +330,23 @@ class WattMapRuntime:
         compare: Path | None = None,
         *,
         destination: Path | None = None,
-        # a fraction (0.03), not percent: the service layer converts, a direct
-        # caller passing 3 would set 300 % and get an empty horizon
+        # a fraction (0.25), not percent: the service layer converts
         share: float = horizon.THRESHOLD_SHARE,
     ) -> dict[str, Any]:
         """Estimate a horizon from the measurements and write it.
 
         The default name carries no entry id: the file is meant to sit at a fixed
         path that a forecast reads, so overwriting it in place is the point.
+
+        A percent where a fraction belongs does **not** surface as an error: the
+        estimate would report "never" everywhere and the all-90 file would be
+        written over the one a forecast reads. So the range is checked here, for
+        the direct caller the service schema cannot see.
         """
+        if not 0 < share <= 1:
+            raise ValueError(
+                f"share is a fraction, not percent: {share!r} is outside (0, 1]"
+            )
         snapshot = export.copy_heatmap(self.data.heatmap)
         compare_text = None
         if compare is not None:

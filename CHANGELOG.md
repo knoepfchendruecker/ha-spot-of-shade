@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.1.10 (2026-11-24)
+
+- the threshold is a share of the brightest cell in the **same elevation band**, not
+  of the whole map. Clear sky at 10 degrees is about a third of clear sky at noon,
+  so one global share either let the diffuse floor through at low elevations or
+  lifted unshaded cells out of reach there: the first real run flipped four eastern
+  buckets to "never" at 20-25 % while the south followed the panorama. Against the
+  band the share means the same thing at every height, so the default is 25 %
+  (direct sunlight) and 3 % stays the onset
+- a small absolute floor (2 % of the map's best cell) remains: a band that carries
+  nothing but noise must not be its own reference and declare production
+- a band's reference ignores its brightest 5 %, so one stuck spike - maxima are
+  monotone - cannot lift the whole band out of reach
+- the service *schema* default carries the new number: it injects the value before
+  the handler runs, so the old 3 there meant every call without `share` - a
+  forecast script, an automation - still got the onset curve. A test now pins both
+  service defaults against `services.yaml`, which is what the UI prefills
+- 25 % is derived, not yet calibrated against a panorama: at the threshold an
+  unshaded but off-facing low band can sit at the edge, so a "never" in the east
+  at 10-15 degrees is more likely orientation than an obstacle. The first compare
+  run on the instance is what settles the number
+- the noise floor is 2 % of the **median band reference** instead of 2 % of the
+  map's brightest cell: that one is a raw maximum, so a single spike raised the
+  threshold for bands it never touched, which is what the percentile was there to
+  prevent
+- a direction the grid never covered is reported as `thin`, not as an obstacle -
+  a partial arc said nothing about the north, and `reason: "obstacle"` claimed it
+  had surveyed it
+- a `compare` file is parsed and checked before the target is replaced, and a file
+  without a single shared azimuth is an error instead of perfect agreement. A
+  non-finite elevation in it (1e309, nan) no longer aborts the whole read
+- a cell exactly on the threshold counts: 7 % of 100 W lands a hair above 7 in
+  floating point, and that turned a 7 W cell into "not producing"
+- the test counts in the developer docs were three rounds stale
+
+
 ## 0.1.9 (2026-11-23)
 
 - the horizon export never reports an elevation below 0: a panel produces a little
