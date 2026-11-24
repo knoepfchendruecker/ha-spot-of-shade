@@ -169,6 +169,13 @@ Timestamps may be ISO 8601 (with `Z`, an offset, or up to nine fractional digits
 or an epoch in seconds, milliseconds, microseconds or nanoseconds. A timestamp
 without a zone is read as **UTC**. Rows are merged by maximum, like everything else.
 
+**Fill gaps between samples** (`spread_gaps`, off by default) spreads each
+timestamped value over the arc up to the next one — at most an hour, and only above
+the horizon, because a solar value smeared into the twilight would stay there
+forever: maxima never decay. With it off, every value is a single dot, which is what
+dense five-minute data gives anyway; with hourly values it is the difference between
+dots and a band.
+
 An hourly value belongs to one unknown moment of its hour, while the sun moves up
 to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
 the value is written into every cell the sun crossed during that hour, which keeps

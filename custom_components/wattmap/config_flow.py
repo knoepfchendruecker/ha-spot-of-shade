@@ -64,6 +64,7 @@ from .const import (
     CONF_POWER_SENSOR,
     CONF_RESET_FIRST,
     CONF_SCALE,
+    CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_START,
     CROP_AUTO,
@@ -682,7 +683,8 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_INCLUDE_LTS, default=DEFAULT_INCLUDE_LTS
                     ): BooleanSelector(),
                     vol.Optional(
-                        CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                        CONF_SPREAD_GAPS,
+    CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
@@ -894,7 +896,8 @@ class WattMapOptionsFlow(OptionsFlow):
                         CONF_INCLUDE_LTS, default=DEFAULT_INCLUDE_LTS
                     ): BooleanSelector(),
                     vol.Optional(
-                        CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                        CONF_SPREAD_GAPS,
+    CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
@@ -926,6 +929,7 @@ class WattMapOptionsFlow(OptionsFlow):
                     reset_first=bool(
                         user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
                     ),
+                    spread_gaps=bool(user_input.get(CONF_SPREAD_GAPS, False)),
                 )
             except BackfillError as err:
                 await self._runtime.async_discard_file(stored)
@@ -942,6 +946,9 @@ class WattMapOptionsFlow(OptionsFlow):
                     vol.Required(CONF_FILE): FileSelector(
                         FileSelectorConfig(accept=".csv,text/csv")
                     ),
+                    vol.Optional(
+                        CONF_SPREAD_GAPS, default=False
+                    ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
                     ): BooleanSelector(),

@@ -17,7 +17,7 @@ pytest.importorskip(
     reason="install pytest-homeassistant-custom-component (see README)",
 )
 
-from datetime import timedelta  # noqa: E402
+from datetime import datetime, timedelta  # noqa: E402
 
 from homeassistant.config_entries import ConfigEntryState  # noqa: E402
 from homeassistant.core import Context, HomeAssistant  # noqa: E402
@@ -327,6 +327,44 @@ async def test_csv_import_derives_the_position_from_a_timestamp(
     record = runtime.data.stats.last_import
     assert record is not None
     assert record.derived_samples == 2
+
+
+async def test_csv_import_can_fill_the_gaps_between_samples(
+    hass: HomeAssistant,
+) -> None:
+    """Two hourly values: two dots, or the arc the sun covered between them."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    # daylight, so the arc has cells to fill
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "hourly.csv"
+    source.write_text(
+        f"{start.isoformat()},420\n"
+        f"{(start + timedelta(hours=1)).isoformat()},420\n",
+        encoding="utf-8",
+    )
+
+    async def run(**kwargs) -> int:
+        runtime.start_import_csv(source, **kwargs)
+        await hass.async_block_till_done()
+        for _ in range(100):
+            if not runtime.import_running:
+                break
+            await hass.async_block_till_done()
+        await hass.async_block_till_done()
+        return runtime.data.heatmap.sample_count
+
+    assert await run() == 2
+    assert runtime.data.stats.last_import is not None
+    assert runtime.data.stats.last_import.spread_cells == 0
+
+    runtime.data.reset()
+    assert await run(spread_gaps=True) > 5
+    record = runtime.data.stats.last_import
+    assert record is not None and record.spread_cells
 
 
 async def test_csv_import_and_export(hass: HomeAssistant) -> None:

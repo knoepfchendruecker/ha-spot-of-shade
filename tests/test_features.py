@@ -190,6 +190,53 @@ def test_hours_are_spread_along_the_arc() -> None:
     assert all(watt == 500.0 for _, _, watt in added)
 
 
+def test_a_moment_can_fill_the_arc_up_to_the_next_sample() -> None:
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    added: list[tuple[float, float, object]] = []
+
+    def add(azimuth, elevation, watt, *, at=None):
+        added.append((azimuth, elevation, at))
+        return True
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
+
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    dot, _ = ingest.merge_span(start, None, 500.0)
+    arc, verdict = ingest.merge_span(start, start + timedelta(hours=1), 500.0)
+    assert dot == 1
+    assert verdict == "ok"
+    assert arc > 5  # an hour is about 15 degrees of azimuth
+    assert len(added) == dot + arc
+
+    # the cap: a day-long gap must not paint a day
+    capped, _ = ingest.merge_span(start, start + timedelta(days=1), 500.0)
+    assert capped == arc
+
+
+def test_the_filled_arc_stops_at_the_horizon() -> None:
+    """A value spread into the twilight would stay there forever."""
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    added: list[tuple[float, float, object]] = []
+
+    def add(azimuth, elevation, watt, *, at=None):
+        added.append((azimuth, elevation, at))
+        return True
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
+
+    # sunset at this latitude and date is around 19:25 UTC
+    start = datetime(2026, 6, 21, 19, 0, tzinfo=dt_util.UTC)
+    written, _ = ingest.merge_span(start, start + timedelta(hours=1), 500.0)
+    assert written > 1
+    arc = added[1:]  # the sample itself is where the sun was
+    assert all(elevation >= 0 for _, elevation, _ in arc)
+    assert max(at for _, _, at in arc) < start + timedelta(hours=1)
+
+
 async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
 

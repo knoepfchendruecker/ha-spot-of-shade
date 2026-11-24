@@ -134,10 +134,12 @@
         "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt - oder nur Zeitstempel und Watt, dann wird die Sonnenposition aus dem Zeitstempel gerechnet. Optional steht ein Zeitstempel vor dem Tripel, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei",
+          "spread_gaps": "Lücken zwischen Werten füllen",
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
           "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt - oder Zeitstempel und Watt.",
+          "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -317,6 +319,10 @@
         "reset_first": {
           "name": "Vorhandene Daten löschen",
           "description": "Leert die Heatmap vor dem Import."
+        },
+        "spread_gaps": {
+          "name": "Lücken zwischen Werten füllen",
+          "description": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel."
         }
       }
     },

@@ -33,6 +33,11 @@ import_csv:
       required: true
       selector:
         text:
+    spread_gaps:
+      required: false
+      default: false
+      selector:
+        boolean:
     reset_first:
       required: false
       default: false

@@ -79,7 +79,12 @@ class Importer:
         )
 
     def start_csv(
-        self, path: Path, *, cleanup: bool = False, reset_first: bool = False
+        self,
+        path: Path,
+        *,
+        cleanup: bool = False,
+        reset_first: bool = False,
+        spread_gaps: bool = False,
     ) -> None:
         """Start a CSV import.
 
@@ -87,6 +92,7 @@ class Importer:
         uses it for the copy it made, so no leftovers stay behind. A file the
         user placed itself is never touched. ``reset_first`` empties the heatmap
         before merging, which is the way to get a clean picture from one file.
+        ``spread_gaps`` fills the arc between two timestamped rows.
         """
         runtime = self._runtime
         if self.running:
@@ -105,6 +111,7 @@ class Importer:
                     path,
                     progress=self._async_progress,
                     reset_first=reset_first,
+                    spread_gaps=spread_gaps,
                 ),
                 cleanup_path=path if cleanup else None,
             ),

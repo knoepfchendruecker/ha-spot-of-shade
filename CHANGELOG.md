@@ -14,6 +14,10 @@
   ignored, so `last_sample` and the import record carry the real moment
 - the import record says how many rows had their position derived
   (`last_import.derived_samples`)
+- **an option fills the gaps between samples** (`spread_gaps`, off by default): a
+  timestamped value covers the arc up to the next one, at most an hour and only
+  above the horizon. Without it, hourly exports stay dots; dense five-minute data
+  is unaffected either way
 - the "spread hourly values" help no longer calls the bright band a *ridge* (in
   German *Grat*) and no longer claims "one dot every fifth cell", which was only
   true at 3-degree bins. One sentence, same in the wizard, the options and the

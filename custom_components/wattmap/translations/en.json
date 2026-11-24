@@ -134,10 +134,12 @@
         "description": "File content: one azimuth, elevation and watt value per line — or only a timestamp and a watt value, then the sun position is computed from the timestamp. An optional timestamp column in front of the triple is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
         "data": {
           "file": "CSV file",
+          "spread_gaps": "Fill gaps between samples",
           "reset_first": "Delete existing data first"
         },
         "data_description": {
           "file": "CSV file, one azimuth, elevation and watt value per line - or a timestamp and a watt value.",
+          "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole picture instead of mixing with old values."
         }
       },
@@ -317,6 +319,10 @@
         "reset_first": {
           "name": "Delete existing data",
           "description": "Empties the heatmap before importing."
+        },
+        "spread_gaps": {
+          "name": "Fill gaps between samples",
+          "description": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps."
         }
       }
     },

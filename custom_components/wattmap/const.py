@@ -25,6 +25,7 @@ CONF_START: Final = "start"
 CONF_CONFIRM: Final = "confirm"
 CONF_PATH: Final = "path"
 CONF_FILE: Final = "file"
+CONF_SPREAD_GAPS: Final = "spread_gaps"
 CONF_SPREAD_HOURS: Final = "spread_hours"
 CONF_RESET_FIRST: Final = "reset_first"
 
