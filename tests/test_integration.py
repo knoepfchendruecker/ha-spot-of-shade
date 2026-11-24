@@ -222,6 +222,15 @@ async def test_image_renders_png(hass: HomeAssistant) -> None:
     assert scaled != payload
 
 
+def _preselected_bin(result: dict) -> str:
+    """The value the grid selector starts with."""
+    for marker in result["data_schema"].schema:
+        if getattr(marker, "schema", None) == CONF_BIN_SIZE:
+            default = getattr(marker, "default", None)
+            return default() if callable(default) else default
+    raise AssertionError("the form has no grid selector")
+
+
 async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.pv", "0", _power(0))
 
@@ -251,6 +260,10 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["step_id"] == "resolution"
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
+    # and a new service starts with it: there is no stored grid to keep
+    assert _preselected_bin(result) == "1"
+    # no data is stored yet, so the text must not talk about a stored grid
+    assert "stored_bin" not in result["description_placeholders"]
     # the size promise knows the labels (bearings keeps the line, like degrees)
     assert result["description_placeholders"]["size"] == "726×380"
 
@@ -1295,6 +1308,9 @@ async def test_reconfigure_reports_the_measured_recommendation(
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
     # grid, frame band and label line, at the factor derived for this grid
     assert placeholders["size"] == "606×185"
+    # the selector starts with the grid in use, not with the recommendation: a
+    # submit that changes nothing must not regrid a running installation
+    assert _preselected_bin(result) == "3"
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:

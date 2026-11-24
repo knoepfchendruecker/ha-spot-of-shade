@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.15 (2026-11-24)
+
+- the reconfigure dialog said the recommendation was preselected while the grid in
+  use was: two sentences that contradict each other whenever they differ. The text
+  now names the grid in use, which is what the selector shows - a submit that
+  changes nothing must not regrid a running installation
+- both flows pin their preselection: a new service starts with the measured
+  recommendation (there is no stored grid to keep), a reconfigure with the stored
+  one - a reconfigure visit is often about a different setting, and a new grid would
+  be applied by a Submit nobody meant as a grid change
+- two smaller things the review found: `{stored_bin}` is only filled for the step
+  whose text uses it (a future step routed through the same helper would have
+  reached for a reconfigure entry that may not exist), and the preselection falls
+  back to the stored grid instead of the recommendation when the entry's data
+  somehow lacks the key, so prose and selector cannot drift apart
+
+
 
 ## 0.1.14 (2026-11-24)
 

@@ -42,7 +42,7 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Measured over the last {days} days: **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}** - preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is not a question: it is chosen so the picture reaches about 500 pixels wide, and every option shows the size and the memory it costs.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\nThe sizes are before cropping; the picture option crops the idle part away.",
+        "description": "Measured over the last {days} days: **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}** - preselected below.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is not a question: it is chosen so the picture reaches about 500 pixels wide, and every option shows the picture size and the memory the grid occupies while the integration runs - the two per-cell arrays, not the file on disk.\n\n*Without usable recorder data:*\n\n- every minute → 1°\n- every five minutes → 2–3°\n- slower sensors → 4–5°\n\nThe sizes are before cropping; the picture option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -52,7 +52,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}** - preselected below. The data is still stored at {stored_bin}°.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is derived so the picture reaches about 500 pixels wide; the size above is for the selected grid at that factor.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A new service starts with the full range - restrict it only to save space.",
+        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the picture. The scaling factor is derived so the picture reaches about 500 pixels wide, and every option shows the picture size and the memory the grid occupies while the integration runs - the two per-cell arrays, not the file on disk.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A new service starts with the full range - restrict it only to save space.",
         "data": {
           "bin_size": "Grid resolution"
         },
