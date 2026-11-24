@@ -2305,7 +2305,7 @@ async def test_a_percent_peak_is_rejected_before_it_blanks_the_file(
 
 
 async def test_diagnostics_carry_the_crop_and_no_pixels(
-    hass: HomeAssistant,
+    hass: HomeAssistant, hass_client
 ) -> None:
     """One file has to answer "why does the picture look like that".
 
@@ -2318,8 +2318,8 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
         async_get_config_entry_diagnostics,
     )
 
-    # diagnostics has to be up first: it collects the platforms of the
-    # integrations that load after it
+    # diagnostics first, the way a real instance loads it (default_config at
+    # boot); either order registers, but this mirrors production
     assert await async_setup_component(hass, "diagnostics", {})
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -2338,17 +2338,30 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
         "domain",
     }
     assert payload["suggestion"] is not None
-    assert payload["window"] is not None
+    # a dict is not enough: with one PV measurement the window has to *crop*
+    assert payload["window"]["cropped"] is True
+    assert payload["crop"]["mode"] == "auto"
+    assert payload["location"]["source"] == "entry"
     assert payload["grid"]["samples"] == 1
 
     text = json.dumps(payload)
     assert '"maxima"' not in text and '"counts"' not in text
+    # and the structural guard: a leaked matrix is hundreds of kilobytes, the
+    # real file one or two
+    assert len(text) < 50_000
 
-    # and the platform is really registered: without it the download button does
-    # not exist, however good the function is
+    # the real path: the download the button triggers, through the view that
+    # serialises the payload (an unencodable value becomes a 500 here)
+    client = await hass_client()
+    response = await client.get(f"/api/diagnostics/config_entry/{entry.entry_id}")
+    assert response.status == 200
+    body = await response.json()
+    assert body["data"]["domain"] == "wattmap"  # the entry payload, wrapped by HA
+    assert body["data"]["window"]["cropped"] is True
+
+    # and no device handler: per device it would serve the same file again
     platform = hass.data["diagnostics"].platforms["wattmap"]
-    assert platform.config_entry_diagnostics is async_get_config_entry_diagnostics
-    assert platform.device_diagnostics is None  # per device it would be duplication
+    assert platform.device_diagnostics is None
 
 
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:

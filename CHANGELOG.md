@@ -6,6 +6,12 @@
   suggestion (`suggestion`). "The picture is not cut" and "why does it propose -90"
   were the first questions this integration had to answer, and both are already in
   memory - a support file that cannot answer them costs a round trip
+- the **crop mode** and its manual bounds are in the file as well. The window alone
+  answers "where is the picture cut", not "why": auto, sun and manual are entry
+  options, and nothing else in the payload revealed them
+- the **location the sun path was computed for** is named, with `source: entry|home`:
+  an entry without its own coordinates still gets a suggestion, from Home
+  Assistant's, and the file has to say which one
 - the docstring says what the file is for and that it names the location, so it is
   not pasted into a public issue unchanged
 

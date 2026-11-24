@@ -45,12 +45,14 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `values.py` | state → watts (W/kW), timestamps out of state objects |
 
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
-registers the services once; `diagnostics.py` returns configuration, counters, the
-last import, the cadence analysis, the bounds suggestion and the crop window - but
-**not** the pixel matrix. The crop and the suggestion are there because they were
-the first questions this integration had to answer; a test pins both and the
-platform registration (`hass.data["diagnostics"].platforms`), so a renamed module
-cannot silently remove the button. No `async_get_device_diagnostics`: it would
+registers the services once; `diagnostics.py` returns configuration, crop mode and
+bounds, counters, the last import, the cadence analysis, the bounds suggestion, the
+resulting window and the **effective location** with its source - but **not** the
+pixel matrix. The crop, the suggestion and the location are there because they were the first
+questions this integration had to answer. The test walks the real download path
+(`/api/diagnostics/config_entry/<id>`, which also proves the payload survives HA's
+encoder) and pins the window as *cropped*, not merely present; a size cap guards
+against a leaked matrix under any key name. No `async_get_device_diagnostics`: it would
 serve the same file once per device.
 
 ## Invariants (do not change by accident)

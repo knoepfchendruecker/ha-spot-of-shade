@@ -24,9 +24,31 @@ async def async_get_config_entry_diagnostics(
     """
     runtime = entry.runtime_data
     data = runtime.data
+    # "the picture is cut to 100-250" needs the lever as well as the result, and
+    # the crop mode lives in the options - nowhere else in this file reveals it
+    config = runtime.config
+    crop = {
+        "mode": config.crop,
+        "azimuth_min": config.crop_azimuth_min,
+        "azimuth_max": config.crop_azimuth_max,
+        "elevation_min": config.crop_elevation_min,
+        "elevation_max": config.crop_elevation_max,
+    }
+    # an entry without its own location still proposes bounds - from Home
+    # Assistant's - so the file has to say which one was used
+    latitude, longitude = config.latitude, config.longitude
+    source = "entry"
+    if latitude is None or longitude is None:
+        latitude, longitude, source = hass.config.latitude, hass.config.longitude, "home"
     return {
         "integration_version": runtime.version,
-        "config": runtime.config.as_dict(),
+        "config": config.as_dict(),
+        "crop": crop,
+        "location": {
+            "latitude": latitude,
+            "longitude": longitude,
+            "source": source,
+        },
         "grid": data.heatmap.summary(),
         "stats": data.stats.to_dict(),
         "window": runtime.window_info,
