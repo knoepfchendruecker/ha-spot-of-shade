@@ -400,13 +400,18 @@ entry.
 ```bash
 uv venv --python 3.13 .venv
 uv pip install pytest                 # pure logic tests, no Home Assistant
-.venv/bin/python -m pytest
 
 # integration tests: Home Assistant 2026.x runs on Python 3.14
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests/test_integration.py
+
+scripts/check.sh                      # both suites, ruff, whitespace
 ```
+
+`tests/test_contracts.py` reads the source instead of running it: every form field a
+step reads has to be declared in that step's schema, and every key a service handler
+reads in its schema. Two dead toggles in this project's history would have failed
+there before anyone clicked them.
 
 Brand images are generated from the integration's own PNG writer:
 `python scripts/make_brand.py`.
