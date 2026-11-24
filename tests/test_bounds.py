@@ -571,3 +571,28 @@ def test_window_details_of_a_window_that_ends_at_the_circle() -> None:
     )
     details = bounds.window_details(grid, window)
     assert details["azimuth_max"] == 360  # not 0, which the modulo would give
+
+
+def test_the_classification_is_reproducible_from_the_published_counts() -> None:
+    """A rounded share can land on the threshold and contradict the verdict.
+
+    51 of 1021 cells below the night level is 0.049951, which rounds to 0.05 -
+    a reader recomputing "share < NIGHT_SHARE" from that would claim the opposite
+    of `is_pv`. The counts are published so that cannot happen.
+    """
+    grid = Grid(
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+    )
+    cells = [(azimuth, -30, 200) for azimuth in range(51)]
+    cells += [(azimuth, 30, 500) for azimuth in range(360)]
+    cells += [(azimuth, 31, 500) for azimuth in range(360)]
+    cells += [(azimuth, 32, 500) for azimuth in range(250)]
+    extent = bounds.measure(_heatmap(*cells, grid=grid))
+    assert extent is not None
+
+    published = extent.as_dict()
+    assert published["used_cells"] == 1021
+    assert published["night_cells"] == 51
+    assert published["night_share"] == 0.05  # the rounding, not the truth
+    assert published["is_pv"] is True
+    assert (published["night_cells"] / published["used_cells"]) < bounds.NIGHT_SHARE

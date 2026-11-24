@@ -135,6 +135,9 @@ class Extent:
     elevation_max: int
     used_cells: int
     night_share: float
+    #: the numerator behind ``night_share``: published so a reader can recompute
+    #: the classification exactly instead of from a rounded ratio
+    night_cells: int = 0
     #: used cells above the horizon; a real panel always has some
     sunlit_cells: int = 0
     #: the data covers the circle, so ``(0, 360)`` is not a real arc
@@ -146,7 +149,13 @@ class Extent:
     rows: tuple[int, int] = (0, 0)
 
     def as_dict(self) -> dict[str, object]:
-        """The measured box with the numbers the classification rests on."""
+        """The measured box with the numbers the classification rests on.
+
+        The elevation bounds carry the ``ARC_PADDING`` a cell gets on top of the
+        highest and lowest measurement; the azimuth bounds are the raw covering
+        arc, end-exclusive. ``night_cells`` is published because the rounded share
+        at the threshold could otherwise contradict ``is_pv``.
+        """
         return {
             "azimuth_min": self.azimuth_min,
             "azimuth_max": self.azimuth_max,
@@ -154,6 +163,7 @@ class Extent:
             "elevation_max": self.elevation_max,
             "used_cells": self.used_cells,
             "night_share": round(self.night_share, 4),
+            "night_cells": self.night_cells,
             "sunlit_cells": self.sunlit_cells,
             "full_circle": self.full_circle,
             "columns": list(self.columns),
@@ -229,6 +239,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
         elevation_max=round_degrees(max(elevations) + ARC_PADDING),
         used_cells=used,
         night_share=night / used,
+        night_cells=night,
         sunlit_cells=sunlit,
         full_circle=full_circle,
         columns=(

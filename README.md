@@ -354,7 +354,9 @@ still works while the status sensor says `sensor_missing`.
 
 The file names the location, which is diagnostic for a sun-path tool but is still
 the home address — and `location.source` says whether it came from the entry or
-from Home Assistant: don't paste it into a public issue unchanged.
+from Home Assistant: don't paste it into a public issue unchanged. The elevation
+above sea level always comes from Home Assistant's configuration, not from the
+entry.
 
 ## Development
 

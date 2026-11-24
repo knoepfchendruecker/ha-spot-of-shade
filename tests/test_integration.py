@@ -2381,6 +2381,15 @@ async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> N
     assert payload["location"]["source"] == "home"
     assert payload["location"]["latitude"] == hass.config.latitude
     assert payload["suggestion"] is not None  # it still proposes something
+    # the label has to match the maths: with an empty map the proposal is the pure
+    # sun arc of the *effective* latitude, so a suggestion computed from the entry
+    # location would show here
+    from custom_components.wattmap import bounds
+
+    arc = bounds.sun_arc(hass.config.latitude)
+    assert arc is not None
+    assert payload["suggestion"]["azimuth_min"] == arc.azimuth_min
+    assert payload["suggestion"]["azimuth_max"] == arc.azimuth_max
 
 
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:

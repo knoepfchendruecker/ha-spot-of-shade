@@ -335,11 +335,11 @@ serve the same file once per device.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 163 logic tests, no HA
+.venv/bin/python -m pytest                     # 164 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 282 tests with HA
+.venv-ha/bin/python -m pytest tests             # 283 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
