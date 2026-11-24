@@ -2304,6 +2304,94 @@ async def test_a_percent_peak_is_rejected_before_it_blanks_the_file(
         await runtime.async_export_horizon(peak=100)
 
 
+async def test_diagnostics_carry_the_crop_and_no_pixels(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """One file has to answer "why does the picture look like that".
+
+    It must also stay serialisable - HA turns a value it cannot encode into a 500
+    instead of a download - and it must not ship the pixel matrix.
+    """
+    import json
+
+    from custom_components.wattmap.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    # diagnostics first, the way a real instance loads it (default_config at
+    # boot); either order registers, but this mirrors production
+    assert await async_setup_component(hass, "diagnostics", {})
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    assert set(payload) >= {
+        "integration_version",
+        "config",
+        "grid",
+        "stats",
+        "suggestion",
+        "window",
+        "data_version",
+        "domain",
+    }
+    assert payload["suggestion"] is not None
+    # the suggestion's inputs: "why mixed", "why this floor", "why cropped"
+    assert payload["extent"]["is_pv"] is True
+    assert payload["extent"]["used_cells"] == 1
+    # a dict is not enough: with one PV measurement the window has to *crop*
+    assert payload["window"]["cropped"] is True
+    assert payload["crop"]["mode"] == "auto"
+    assert payload["location"]["source"] == "entry"
+    assert payload["grid"]["samples"] == 1
+
+    text = json.dumps(payload)
+    assert '"maxima"' not in text and '"counts"' not in text
+    # and the structural guard: a leaked matrix is hundreds of kilobytes, the
+    # real file one or two
+    assert len(text) < 50_000
+
+    # the real path: the download the button triggers, through the view that
+    # serialises the payload (an unencodable value becomes a 500 here)
+    client = await hass_client()
+    response = await client.get(f"/api/diagnostics/config_entry/{entry.entry_id}")
+    assert response.status == 200
+    body = await response.json()
+    assert body["data"]["domain"] == "wattmap"  # the entry payload, wrapped by HA
+    assert body["data"]["window"]["cropped"] is True
+
+    # and no device handler: per device it would serve the same file again
+    platform = hass.data["diagnostics"].platforms["wattmap"]
+    assert platform.device_diagnostics is None
+
+
+async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> None:
+    """An entry without its own coordinates still gets a suggestion - from HA's."""
+    from custom_components.wattmap.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    assert await async_setup_component(hass, "diagnostics", {})
+    data = {key: value for key, value in ENTRY_DATA.items() if key != CONF_LOCATION}
+    entry = await _setup_entry(hass, data)
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert payload["location"]["source"] == "home"
+    assert payload["location"]["latitude"] == hass.config.latitude
+    assert payload["suggestion"] is not None  # it still proposes something
+    # the label has to match the maths: with an empty map the proposal is the pure
+    # sun arc of the *effective* latitude, so a suggestion computed from the entry
+    # location would show here
+    from custom_components.wattmap import bounds
+
+    arc = bounds.sun_arc(hass.config.latitude)
+    assert arc is not None
+    assert payload["suggestion"]["azimuth_min"] == arc.azimuth_min
+    assert payload["suggestion"]["azimuth_max"] == arc.azimuth_max
+
+
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

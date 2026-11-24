@@ -8,7 +8,7 @@ import logging
 from homeassistant.core import HomeAssistant
 
 from .const import ANALYSIS_DAYS, ANALYSIS_MAX_CHUNK
-from .model import WattMapConfig
+from .model import WattMapConfig, effective_location
 from .recorder import async_collect_timestamps
 from .sampling import SamplingAnalysis, analyze
 from .sunpos import SunPositioner
@@ -34,11 +34,7 @@ def build_sun_positioner(
     hass: HomeAssistant, config: WattMapConfig
 ) -> SunPositioner:
     """Observer for the configured GPS position, else Home Assistant's."""
-    latitude = config.latitude
-    longitude = config.longitude
-    if latitude is None or longitude is None:
-        latitude = hass.config.latitude
-        longitude = hass.config.longitude
+    latitude, longitude, _source = effective_location(hass, config)
     return SunPositioner(latitude, longitude, hass.config.elevation)
 
 

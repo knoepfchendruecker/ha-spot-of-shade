@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.12 (2026-11-24)
+
+- the diagnostics download carries the crop window (`window`) and the bounds
+  suggestion (`suggestion`). "The picture is not cut" and "why does it propose -90"
+  were the first questions this integration had to answer, and both are already in
+  memory - a support file that cannot answer them costs a round trip
+- the **crop mode** and its manual bounds are in the file as well. The window alone
+  answers "where is the picture cut", not "why": auto, sun and manual are entry
+  options, and nothing else in the payload revealed them
+- the **measured box** behind the suggestion is in the file (`extent`): without it
+  "why mixed", "why this floor" and "why cropped" cannot be checked, only guessed
+- the **location the sun path was computed for** is named, with `source: entry|home`:
+  an entry without its own coordinates still gets a suggestion, from Home
+  Assistant's, and the file has to say which one
+- the docstring says what the file is for and that it names the location, so it is
+  not pasted into a public issue unchanged
+
+
 ## 0.1.11 (2026-11-24)
 
 - a cell must now also clear a share of the array's own best cell (`peak`, default

@@ -34,7 +34,7 @@ from .data import WattMapData
 from .errors import BackfillError
 from .export import Exporter
 from .importer import Importer
-from .model import WattMapConfig
+from .model import WattMapConfig, effective_location
 from .sampler import Sampler
 from .sunpos import SunPositioner
 
@@ -82,6 +82,8 @@ class WattMapRuntime:
         self.window: bounds.Window = bounds.Window()
         #: the same window in degrees and cells, for the status sensor
         self.window_info: dict[str, object] | None = None
+        #: the measured box the suggestion and the crop were derived from
+        self.extent_info: dict[str, object] | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -263,11 +265,10 @@ class WattMapRuntime:
         executor already.
         """
         extent = bounds.measure(self.data.heatmap)
-        # the same fallback the observer uses: a freshly created entry carries no
+        self.extent_info = None if extent is None else extent.as_dict()
+        # the same rule as the observer: a freshly created entry carries no
         # location, and without one the sun path is unknown
-        latitude = self.config.latitude
-        if latitude is None:
-            latitude = self.hass.config.latitude
+        latitude, _longitude, _source = effective_location(self.hass, self.config)
         self.suggestion = bounds.suggest(
             latitude=latitude, extent=extent, grid=self.data.grid
         ).as_dict()
@@ -365,9 +366,7 @@ class WattMapRuntime:
             Path(self.hass.config.path(*EXPORT_SUBDIR))
             / f"{slugify(self.config.name)}-horizon.txt"
         )
-        latitude = self.config.latitude
-        if latitude is None:
-            latitude = self.hass.config.latitude
+        latitude, _longitude, _source = effective_location(self.hass, self.config)
         summary = await self.hass.async_add_executor_job(
             functools.partial(
                 export.write_horizon,
