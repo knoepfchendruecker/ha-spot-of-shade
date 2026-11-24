@@ -10,11 +10,13 @@ source instead, so a mismatch fails without anyone having to think of the case.
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent.parent / "custom_components" / "wattmap"
 CONFIG_FLOW = PACKAGE / "config_flow.py"
 SERVICES = PACKAGE / "services.py"
+TRANSLATIONS = ("strings.json", "translations/en.json", "translations/de.json")
 
 
 def _name(node: ast.AST | None) -> str | None:
@@ -227,4 +229,110 @@ def test_every_key_a_service_reads_is_in_its_schema() -> None:
                 f"{service} ({implementation}) reads {sorted(undeclared)} "
                 f"but declares {sorted(keys)}"
             )
+    assert not problems, "\n".join(problems)
+
+
+def _constant_strings() -> dict[str, str]:
+    """Map every module-level string constant to its value (``CONF_X`` -> ``x``)."""
+    found: dict[str, str] = {}
+    for path in (PACKAGE / "const.py", CONFIG_FLOW, SERVICES):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                target, value = node.target, node.value
+            elif (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+            ):
+                target, value = node.targets[0], node.value
+            else:
+                continue
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                found.setdefault(target.id, value.value)
+    return found
+
+
+def _languages() -> dict[str, dict]:
+    return {
+        name: json.loads((PACKAGE / name).read_text(encoding="utf-8"))
+        for name in TRANSLATIONS
+    }
+
+
+def _step_id(step: ast.AST) -> str:
+    """The step id an ``async_show_form`` call names, else the function's."""
+    for node in ast.walk(step):
+        if not isinstance(node, ast.Call):
+            continue
+        if not isinstance(node.func, ast.Attribute) or node.func.attr != "async_show_form":
+            continue
+        for keyword in node.keywords:
+            if keyword.arg == "step_id" and isinstance(keyword.value, ast.Constant):
+                return str(keyword.value.value)
+    return step.name[len("async_step_"):]  # type: ignore[attr-defined]
+
+
+def test_every_form_field_has_a_label_in_every_language() -> None:
+    """A schema key without text is rendered as the raw key.
+
+    Home Assistant renders a field as `spread_gaps` when it finds no label for it -
+    either because the translation is missing from the file, or because the browser
+    still holds an older translation bundle (a hard reload fixes the second case).
+    The two look identical on screen, so the file side is what a test can pin.
+    """
+    values = _constant_strings()
+    tree = ast.parse(CONFIG_FLOW.read_text(encoding="utf-8"))
+    languages = _languages()
+    problems: list[str] = []
+    checked = 0
+    for owner, step in _steps(tree):
+        keys = _form_schema(step)
+        if keys is None:
+            continue
+        step_id = _step_id(step)
+        scope = "options" if "Options" in owner else "config"
+        fields = [values.get(key, key) for key in keys]
+        checked += len(fields)
+        for name, data in languages.items():
+            entry = data.get(scope, {}).get("step", {}).get(step_id)
+            if entry is None:
+                problems.append(f"{name}: {scope}.step.{step_id} is missing")
+                continue
+            labels = entry.get("data", {})
+            descriptions = entry.get("data_description", {})
+            for field in fields:
+                if not labels.get(field):
+                    problems.append(
+                        f"{name}: {scope}.step.{step_id}.data.{field} has no label"
+                    )
+                if not descriptions.get(field):
+                    problems.append(
+                        f"{name}: {scope}.step.{step_id}.data_description.{field} "
+                        "has no text"
+                    )
+    assert checked >= 20, f"the scan found {checked} fields - did the flow move?"
+    assert not problems, "\n".join(problems)
+
+
+def test_every_service_field_has_a_name_in_every_language() -> None:
+    """The same for the service fields a user picks in the automation editor."""
+    values = _constant_strings()
+    registered = _registered_services(ast.parse(SERVICES.read_text(encoding="utf-8")))
+    languages = _languages()
+    problems: list[str] = []
+    checked = 0
+    for service, (_implementation, keys) in registered.items():
+        assert keys, f"{service}: no literal schema found"
+        service_id = values.get(service, service)
+        fields = [values.get(key, key) for key in keys]
+        checked += len(fields)
+        for name, data in languages.items():
+            entry = data.get("services", {}).get(service_id, {}).get("fields", {})
+            for field in fields:
+                if not entry.get(field, {}).get("name"):
+                    problems.append(
+                        f"{name}: services.{service_id}.fields.{field} has no name"
+                    )
+    assert checked >= 8, f"the scan found {checked} service fields"
     assert not problems, "\n".join(problems)

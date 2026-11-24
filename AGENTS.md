@@ -354,6 +354,17 @@ Both virtualenvs are in `.gitignore`.
 shows, and every key a service handler reads from `call.data` must be in the schema
 the service was registered with. Both are AST scans, no Home Assistant needed.
 
+The same file checks the **translations**: every field of a form needs `data.<key>`
+and `data_description.<key>` in `strings.json`, `translations/en.json` and
+`translations/de.json`, and every service field needs `fields.<key>.name`.
+
+Why it is worth a test: a field without text renders as its raw key (`spread_gaps`),
+and no behavioural test can see that. Two things produce the same screen, and only one
+of them is in the file - the browser caches the integration's translation bundle, so a
+newly added field can still show its key until the frontend is hard-reloaded
+(Cmd/Ctrl+Shift+R). Check the reload before hunting for a missing string, and check
+`strings.json` before blaming the browser.
+
 That is not ceremony. Two of the two blockers this project ever had were exactly this
 shape - a schema whose key did not match what the handler asked for, and a default
 written down in two files - and neither was visible to a behavioural test, because

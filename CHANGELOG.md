@@ -6,8 +6,13 @@
 Nothing changes at runtime; this is about not repeating the mistakes.
 
 - `tests/test_contracts.py` reads the source: every field a flow step reads has to be
-  declared in that step's schema, every key a service handler reads in its schema. The
-  two blockers this project had - a dead `spread_hours` toggle and a service default
+  declared in that step's schema, every key a service handler reads in its schema,
+  and every field of both has to carry a label and a description in all three
+  language files. A field renders as its raw key when the text is missing - and a
+  browser that still holds an old translation bundle looks exactly the same, which is
+  how a toggle appeared as `spread_gaps` for a while; the test pins the file side,
+  and a note in AGENTS.md says a hard reload is the other half. The two blockers this
+  project had - a dead `spread_hours` toggle and a service default
   nobody received - were both of that shape, and both passed every behavioural test
   because the code ran and quietly read nothing
 - `scripts/check.sh` runs both suites, ruff and the whitespace check in one command
