@@ -2304,6 +2304,53 @@ async def test_a_percent_peak_is_rejected_before_it_blanks_the_file(
         await runtime.async_export_horizon(peak=100)
 
 
+async def test_diagnostics_carry_the_crop_and_no_pixels(
+    hass: HomeAssistant,
+) -> None:
+    """One file has to answer "why does the picture look like that".
+
+    It must also stay serialisable - HA turns a value it cannot encode into a 500
+    instead of a download - and it must not ship the pixel matrix.
+    """
+    import json
+
+    from custom_components.wattmap.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    # diagnostics has to be up first: it collects the platforms of the
+    # integrations that load after it
+    assert await async_setup_component(hass, "diagnostics", {})
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    assert set(payload) >= {
+        "integration_version",
+        "config",
+        "grid",
+        "stats",
+        "suggestion",
+        "window",
+        "data_version",
+        "domain",
+    }
+    assert payload["suggestion"] is not None
+    assert payload["window"] is not None
+    assert payload["grid"]["samples"] == 1
+
+    text = json.dumps(payload)
+    assert '"maxima"' not in text and '"counts"' not in text
+
+    # and the platform is really registered: without it the download button does
+    # not exist, however good the function is
+    platform = hass.data["diagnostics"].platforms["wattmap"]
+    assert platform.config_entry_diagnostics is async_get_config_entry_diagnostics
+    assert platform.device_diagnostics is None  # per device it would be duplication
+
+
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

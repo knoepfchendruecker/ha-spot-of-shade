@@ -45,8 +45,13 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `values.py` | state → watts (W/kW), timestamps out of state objects |
 
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
-registers the services once; `diagnostics.py` returns configuration plus counters,
-but not the pixel matrix.
+registers the services once; `diagnostics.py` returns configuration, counters, the
+last import, the cadence analysis, the bounds suggestion and the crop window - but
+**not** the pixel matrix. The crop and the suggestion are there because they were
+the first questions this integration had to answer; a test pins both and the
+platform registration (`hass.data["diagnostics"].platforms`), so a renamed module
+cannot silently remove the button. No `async_get_device_diagnostics`: it would
+serve the same file once per device.
 
 ## Invariants (do not change by accident)
 
@@ -330,7 +335,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 280 tests with HA
+.venv-ha/bin/python -m pytest tests             # 281 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

@@ -14,7 +14,14 @@ from .runtime import WattMapRuntime
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry[WattMapRuntime]
 ) -> dict[str, Any]:
-    """Config, counters and the import history - but not the pixel matrix."""
+    """Config, counters, the import history and the crop - not the pixel matrix.
+
+    The crop and the suggestion are here because "the picture is not cut" and
+    "why does it propose -90" were the first questions this integration ever had
+    to answer, and both live in memory anyway. The location is diagnostic for a
+    sun-path tool, but it is the owner's home: don't paste this file into a public
+    issue unchanged.
+    """
     runtime = entry.runtime_data
     data = runtime.data
     return {
@@ -22,6 +29,8 @@ async def async_get_config_entry_diagnostics(
         "config": runtime.config.as_dict(),
         "grid": data.heatmap.summary(),
         "stats": data.stats.to_dict(),
+        "window": runtime.window_info,
+        "suggestion": runtime.suggestion,
         "progress": runtime.progress,
         "import_running": runtime.import_running,
         "data_version": data.version,

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.12 (2026-11-24)
+
+- the diagnostics download carries the crop window (`window`) and the bounds
+  suggestion (`suggestion`). "The picture is not cut" and "why does it propose -90"
+  were the first questions this integration had to answer, and both are already in
+  memory - a support file that cannot answer them costs a round trip
+- the docstring says what the file is for and that it names the location, so it is
+  not pasted into a public issue unchanged
+
+
 ## 0.1.11 (2026-11-24)
 
 - a cell must now also clear a share of the array's own best cell (`peak`, default

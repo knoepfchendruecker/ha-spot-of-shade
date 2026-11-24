@@ -341,6 +341,18 @@ An export file is named `<entry>-<timestamp>-<id>.csv`: the entry id keeps two
 entries with the same name apart, and the download link serves exactly that
 file, not a fresh snapshot.
 
+### Download diagnostics
+
+The entry's three-dot menu in *Settings → Devices & services* offers **Download
+diagnostics**: one JSON with the configuration, the grid and its counters, the
+last import, the cadence analysis, the bounds suggestion and the crop window. It
+does **not** contain the pixel matrix. It is the first thing to look at when the
+picture is not cut as expected or an import seems to have done nothing — and it
+still works while the status sensor says `sensor_missing`.
+
+The file names the configured location, which is diagnostic for a sun-path tool
+but is still the home address: don't paste it into a public issue unchanged.
+
 ## Development
 
 ```bash
