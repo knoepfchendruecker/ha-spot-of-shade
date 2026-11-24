@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .const import (
     CONF_AZIMUTH_MAX,
@@ -44,6 +44,23 @@ from .const import (
     MIN_SCALE,
 )
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+
+def effective_location(
+    hass: HomeAssistant, config: WattMapConfig
+) -> tuple[float, float, str]:
+    """The coordinates the sun path is computed for, and where they came from.
+
+    One rule for the observer, the bounds suggestion, the horizon export and the
+    diagnostics: an entry without its own pair falls back to Home Assistant's, and
+    a file that names the location has to name the same one the maths used.
+    """
+    if config.latitude is not None and config.longitude is not None:
+        return config.latitude, config.longitude, "entry"
+    return hass.config.latitude, hass.config.longitude, "home"
 
 
 @dataclass(frozen=True)

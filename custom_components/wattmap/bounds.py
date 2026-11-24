@@ -145,6 +145,23 @@ class Extent:
     columns: tuple[int, int] = (0, 0)
     rows: tuple[int, int] = (0, 0)
 
+    def as_dict(self) -> dict[str, object]:
+        """The measured box with the numbers the classification rests on."""
+        return {
+            "azimuth_min": self.azimuth_min,
+            "azimuth_max": self.azimuth_max,
+            "elevation_min": self.elevation_min,
+            "elevation_max": self.elevation_max,
+            "used_cells": self.used_cells,
+            "night_share": round(self.night_share, 4),
+            "sunlit_cells": self.sunlit_cells,
+            "full_circle": self.full_circle,
+            "columns": list(self.columns),
+            "rows": list(self.rows),
+            "clipped": list(self.clipped),
+            "is_pv": self.is_pv,
+        }
+
     @property
     def is_pv(self) -> bool:
         # without a single cell above the horizon nothing ever saw the sun: a

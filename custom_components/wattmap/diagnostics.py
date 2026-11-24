@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .model import effective_location
 from .runtime import WattMapRuntime
 
 
@@ -35,11 +36,9 @@ async def async_get_config_entry_diagnostics(
         "elevation_max": config.crop_elevation_max,
     }
     # an entry without its own location still proposes bounds - from Home
-    # Assistant's - so the file has to say which one was used
-    latitude, longitude = config.latitude, config.longitude
-    source = "entry"
-    if latitude is None or longitude is None:
-        latitude, longitude, source = hass.config.latitude, hass.config.longitude, "home"
+    # Assistant's - so the file has to say which one was used, and it has to be
+    # the same rule the suggestion used
+    latitude, longitude, source = effective_location(hass, config)
     return {
         "integration_version": runtime.version,
         "config": config.as_dict(),
@@ -52,6 +51,7 @@ async def async_get_config_entry_diagnostics(
         "grid": data.heatmap.summary(),
         "stats": data.stats.to_dict(),
         "window": runtime.window_info,
+        "extent": runtime.extent_info,
         "suggestion": runtime.suggestion,
         "progress": runtime.progress,
         "import_running": runtime.import_running,

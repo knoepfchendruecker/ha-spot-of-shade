@@ -46,9 +46,11 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
 registers the services once; `diagnostics.py` returns configuration, crop mode and
-bounds, counters, the last import, the cadence analysis, the bounds suggestion, the
-resulting window and the **effective location** with its source - but **not** the
-pixel matrix. The crop, the suggestion and the location are there because they were the first
+bounds, counters, the last import, the cadence analysis, the measured box (`extent`), the
+bounds suggestion, the resulting window and the **effective location** with its
+source - but **not** the pixel matrix. The location comes from
+`model.effective_location`, the one rule the observer, the suggestion and the
+horizon export use as well. The crop, the suggestion and the location are there because they were the first
 questions this integration had to answer. The test walks the real download path
 (`/api/diagnostics/config_entry/<id>`, which also proves the payload survives HA's
 encoder) and pins the window as *cropped*, not merely present; a size cap guards
@@ -337,7 +339,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 281 tests with HA
+.venv-ha/bin/python -m pytest tests             # 282 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```

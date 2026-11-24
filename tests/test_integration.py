@@ -2338,6 +2338,9 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
         "domain",
     }
     assert payload["suggestion"] is not None
+    # the suggestion's inputs: "why mixed", "why this floor", "why cropped"
+    assert payload["extent"]["is_pv"] is True
+    assert payload["extent"]["used_cells"] == 1
     # a dict is not enough: with one PV measurement the window has to *crop*
     assert payload["window"]["cropped"] is True
     assert payload["crop"]["mode"] == "auto"
@@ -2362,6 +2365,22 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
     # and no device handler: per device it would serve the same file again
     platform = hass.data["diagnostics"].platforms["wattmap"]
     assert platform.device_diagnostics is None
+
+
+async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> None:
+    """An entry without its own coordinates still gets a suggestion - from HA's."""
+    from custom_components.wattmap.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    assert await async_setup_component(hass, "diagnostics", {})
+    data = {key: value for key, value in ENTRY_DATA.items() if key != CONF_LOCATION}
+    entry = await _setup_entry(hass, data)
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert payload["location"]["source"] == "home"
+    assert payload["location"]["latitude"] == hass.config.latitude
+    assert payload["suggestion"] is not None  # it still proposes something
 
 
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
