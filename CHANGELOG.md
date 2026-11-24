@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.13 (2026-11-24)
+
+- the "spread hourly values" help no longer calls the bright band a *ridge* (in
+  German *Grat*) and no longer claims "one dot every fifth cell", which was only
+  true at 3-degree bins. One sentence, same in the wizard, the options and the
+  service field, and it now says that the switch only affects values from long
+  term statistics - without them it does nothing, which sat right under a toggle
+  that made it look as if it applied to the raw values too
+
+
 ## 0.1.12 (2026-11-24)
 
 - the diagnostics download carries the crop window (`window`) and the bounds

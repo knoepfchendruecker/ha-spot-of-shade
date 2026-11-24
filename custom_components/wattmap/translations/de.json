@@ -74,7 +74,7 @@
           "import_now": "Ausschalten, um den Import zu überspringen.",
           "start": "Standard ist ein Jahr zurück.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde).",
-          "spread_hours": "Schreibt einen Stundenwert in jede Zelle, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend statt ein Punkt je fünfter Zelle. Das ist eine Schätzung.",
+          "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -125,7 +125,7 @@
         "data_description": {
           "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber: ein Wert je Stunde).",
-          "spread_hours": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend.",
+          "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -295,7 +295,7 @@
         },
         "spread_hours": {
           "name": "Stundenwerte verteilen",
-          "description": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht."
+          "description": "Verteilt jeden Stundenwert über den Bogen der Sonne in dieser Stunde. Gilt nur für Werte aus den Langzeitstatistiken."
         },
         "reset_first": {
           "name": "Vorhandene Daten löschen",

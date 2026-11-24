@@ -358,7 +358,8 @@ Both virtualenvs are in `.gitignore`.
 
 - Maxima are monotone; one outlier stays bright forever (reset and CSV export are
   the way out). No time window, no decay.
-- Cloud sensors report with minutes of delay → the ridge drifts slightly west.
+- Cloud sensors report with minutes of delay → the bright band (the code and older
+  notes say "ridge") drifts slightly west.
   That is deliberately not compensated: there is no offset setting, because a
   user has no reference to determine their own delay.
 - At 52° N the image stays black above ~62° (the top is fixed at 90°).

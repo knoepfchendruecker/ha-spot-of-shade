@@ -112,8 +112,8 @@ class Ingest:
 
         An hourly value belongs to one unknown moment of that hour; the sun moves
         up to 15 degrees in azimuth meanwhile.  Writing it into every cell the sun
-        crosses keeps the ridge continuous instead of leaving a dot every fifth
-        cell, at the price of being an estimate.  Each cell is written once per
+        crosses keeps the band continuous instead of leaving one dot per hour, at
+        the price of being an estimate.  Each cell is written once per
         hour, so the counter stays comparable to a real measurement per cell.
         """
         midpoint = hour_start + timedelta(minutes=30)

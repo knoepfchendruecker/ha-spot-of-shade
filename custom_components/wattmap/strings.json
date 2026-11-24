@@ -74,7 +74,7 @@
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago.",
           "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value).",
-          "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -125,7 +125,7 @@
         "data_description": {
           "start": "Day the import starts; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the hourly statistics (coarser: one hour per value).",
-          "spread_hours": "Write an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -295,7 +295,7 @@
         },
         "spread_hours": {
           "name": "Spread hourly values",
-          "description": "Write each hourly value into every cell the sun crossed during that hour."
+          "description": "Spreads each hourly value over the arc the sun covered in that hour. Only applies to values from long term statistics."
         },
         "reset_first": {
           "name": "Delete existing data",

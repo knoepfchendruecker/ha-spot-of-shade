@@ -157,7 +157,7 @@ the service (below) and stay where they are. Exports accumulate in
 An hourly value belongs to one unknown moment of its hour, while the sun moves up
 to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
 the value is written into every cell the sun crossed during that hour, which keeps
-the ridge continuous instead of leaving one dot every fifth cell at a 3° grid.
+the bright band continuous instead of leaving one dot per hour.
 That is an estimate, and it only affects values from the hourly statistics —
 recorder states and CSV rows are placed exactly where they belong.
 
@@ -315,7 +315,7 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
   two entries rather than expecting a time series.
 * Cloud integrations report with a delay of minutes; those values are placed at
-  the sun position of the arrival time, which shifts the ridge slightly
+  the sun position of the arrival time, which shifts the bright band slightly
   westward. Nothing compensates for it.
 * A sensor that publishes only every five minutes cannot fill one-degree bins
   near the horizon, where the azimuth changes fast. The cadence analysis in the
