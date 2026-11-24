@@ -49,6 +49,8 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_PATH,
     CONF_POWER_SENSOR,
     CONF_SCALE,
+    CONF_SPREAD_GAPS,
+    CONF_SPREAD_HOURS,
     DOMAIN,
 )
 from custom_components.wattmap.stats import ImportRecord  # noqa: E402
@@ -281,6 +283,30 @@ async def test_config_flow_rejects_wrong_unit(hass: HomeAssistant) -> None:
     assert result["errors"] == {"base": "invalid_unit"}
 
 
+async def test_the_import_steps_keep_their_own_switch(hass: HomeAssistant) -> None:
+    """The history step spreads hours, the CSV step fills gaps - never each other.
+
+    A stray `spread_gaps` key in the history schema made the toggle dead: its value
+    landed under the wrong key and the handler never saw it.
+    """
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    history = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_history"}
+    )
+    keys = set(history["data_schema"].schema)
+    assert CONF_SPREAD_HOURS in keys
+    assert CONF_SPREAD_GAPS not in keys
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    csv_form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    keys = set(csv_form["data_schema"].schema)
+    assert CONF_SPREAD_GAPS in keys
+    assert CONF_SPREAD_HOURS not in keys
+
+
 async def test_options_menu(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -365,6 +391,30 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
     assert await run(spread_gaps=True) > 5
     record = runtime.data.stats.last_import
     assert record is not None and record.spread_cells
+
+
+async def test_spread_gaps_does_nothing_without_timestamps(
+    hass: HomeAssistant,
+) -> None:
+    """The help says it is pointless there; prove it instead of assuming."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "places.csv"
+    source.write_text("180,30,420\n181,31,410\n", encoding="utf-8")
+
+    runtime.start_import_csv(source, spread_gaps=True)
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.sample_count == 2
+    record = runtime.data.stats.last_import
+    assert record is not None and record.spread_cells == 0
 
 
 async def test_csv_import_and_export(hass: HomeAssistant) -> None:

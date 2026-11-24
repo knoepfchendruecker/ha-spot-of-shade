@@ -683,8 +683,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_INCLUDE_LTS, default=DEFAULT_INCLUDE_LTS
                     ): BooleanSelector(),
                     vol.Optional(
-                        CONF_SPREAD_GAPS,
-    CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                        CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST
@@ -896,8 +895,7 @@ class WattMapOptionsFlow(OptionsFlow):
                         CONF_INCLUDE_LTS, default=DEFAULT_INCLUDE_LTS
                     ): BooleanSelector(),
                     vol.Optional(
-                        CONF_SPREAD_GAPS,
-    CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
+                        CONF_SPREAD_HOURS, default=DEFAULT_SPREAD_HOURS
                     ): BooleanSelector(),
                     vol.Optional(
                         CONF_RESET_FIRST, default=DEFAULT_RESET_FIRST

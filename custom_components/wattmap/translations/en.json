@@ -131,7 +131,7 @@
       },
       "import_csv": {
         "title": "Import CSV",
-        "description": "File content: one azimuth, elevation and watt value per line — or only a timestamp and a watt value, then the sun position is computed from the timestamp. An optional timestamp column in front of the triple is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
+        "description": "File content: one azimuth, elevation and watt value per line - or only a timestamp and a watt value, then the sun position is computed from the timestamp. An optional timestamp column in front of the triple is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
         "data": {
           "file": "CSV file",
           "spread_gaps": "Fill gaps between samples",

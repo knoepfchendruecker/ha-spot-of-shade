@@ -166,12 +166,16 @@ is allowed, as is an optional timestamp in front of the triple; delimiters may b
 `,` `;` or a tab, and a decimal comma is understood.
 
 Timestamps may be ISO 8601 (with `Z`, an offset, or up to nine fractional digits)
-or an epoch in seconds, milliseconds, microseconds or nanoseconds. A timestamp
-without a zone is read as **UTC**. Rows are merged by maximum, like everything else.
+or an epoch in seconds, milliseconds, microseconds or nanoseconds; a timestamp
+without a zone is read as **UTC**. An epoch is only accepted when it lands between
+1990 and 2100 — anything else is dropped, so a wildly wrong epoch behaves like an
+empty file rather than filling the heatmap. A fraction written with a comma
+(`…T01:09:35,123Z`) needs quotes on a comma-delimited file, because the comma is
+the delimiter. Rows are merged by maximum, like everything else.
 
 **Fill gaps between samples** (`spread_gaps`, off by default) spreads each
-timestamped value over the arc up to the next one — at most an hour, and only above
-the horizon, because a solar value smeared into the twilight would stay there
+timestamped value over the arc up to the next *timestamped* row — at most an hour,
+and only above the horizon, because a solar value smeared into the twilight would stay there
 forever: maxima never decay. With it off, every value is a single dot, which is what
 dense five-minute data gives anyway; with hourly values it is the difference between
 dots and a band.

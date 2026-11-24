@@ -162,3 +162,30 @@ def test_a_timestamp_in_front_of_a_triple_keeps_the_moment() -> None:
     assert len(rows) == 1
     assert (rows[0].azimuth, rows[0].elevation, rows[0].watt) == (180.0, 30.0, 420.0)
     assert rows[0].at == datetime(2026, 11, 24, 1, 9, 35, tzinfo=timezone.utc)
+
+
+def test_a_truncated_triple_is_not_a_watt() -> None:
+    """The watt is missing, so nothing may be merged - the azimuth is not a watt."""
+    assert list(parse_rows("1700000000,180,30\n")) == []
+    assert list(parse_rows("2026-11-24T01:09:35Z,180,30\n")) == []
+
+
+def test_two_numbers_after_a_moment_are_not_a_watt() -> None:
+    assert list(parse_rows("2026-11-24T01:09:35Z,420,1\n")) == []
+
+
+def test_a_watt_column_first_is_not_mistaken_for_a_position() -> None:
+    """`timestamp, watt, azimuth, elevation` must not become azimuth=watt."""
+    assert list(parse_rows("2026-11-24T01:09:35Z,420,400,30\n")) == []
+
+
+def test_an_impossible_position_is_dropped() -> None:
+    assert _places("420,30,100\n") == []
+    assert _places("180,95,100\n") == []
+
+
+def test_edge_values_are_not_moments() -> None:
+    for value in ("0", "2026", "-1700000000", "1e309", "nan", "180.5"):
+        assert moment(value) is None, value
+    # a plain date is a moment, at midnight UTC
+    assert moment("2026-11-24") == datetime(2026, 11, 24, tzinfo=timezone.utc)

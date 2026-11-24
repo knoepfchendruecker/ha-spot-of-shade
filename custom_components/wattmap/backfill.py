@@ -109,7 +109,7 @@ class Ingest:
 
     def merge_span(
         self, start: datetime, end: datetime | None, watt: float
-    ) -> tuple[int, str]:
+    ) -> tuple[int, int, str]:
         """Merge one value at a moment, optionally along the arc up to ``end``.
 
         The arc stops at the next sample and after ``SPREAD_LIMIT``: a value says
@@ -120,11 +120,12 @@ class Ingest:
         """
         azimuth, elevation = self.sun(start)
         written = 0
+        arc = 0
         verdict = self.classify(azimuth, elevation, watt)
         if verdict == "ok" and self.add(azimuth, elevation, watt, at=start):
             written = 1
         if end is None or end <= start:
-            return written, verdict
+            return written, arc, verdict
 
         seen: set[int] = set()
         cell = self.grid.cell(azimuth, elevation)
@@ -145,7 +146,8 @@ class Ingest:
                 continue
             if self.add(azimuth, elevation, watt, at=moment):
                 written += 1
-        return written, ("ok" if written else verdict)
+                arc += 1
+        return written, arc, ("ok" if written else verdict)
 
     def merge_hour(
         self, hour_start: datetime, watt: float, *, spread: bool
@@ -157,6 +159,11 @@ class Ingest:
         crosses keeps the band continuous instead of leaving one dot per hour, at
         the price of being an estimate.  Each cell is written once per
         hour, so the counter stays comparable to a real measurement per cell.
+
+        Unlike ``merge_span`` this has no horizon guard: a statistics hour exists
+        because there was production in it, and its arc is the whole hour's arc.
+        A CSV value is an instantaneous sample, so smearing it past sunset would
+        invent cells that stay forever (maxima never decay).
         """
         midpoint = hour_start + timedelta(minutes=30)
         if not spread:
@@ -429,10 +436,9 @@ async def async_import_csv(
             return
         # a moment without a place: the sun says where it was
         derived += 1
-        written, verdict = ingest.merge_span(row.at, until, row.watt)
+        written, arc, verdict = ingest.merge_span(row.at, until, row.watt)
         accepted += written
-        if written > 1:
-            spread_cells += written - 1
+        spread_cells += arc
         if written:
             return
         if verdict == "outside":
@@ -464,6 +470,10 @@ async def async_import_csv(
             tracker.update(processed=rows)
             await asyncio.sleep(0)
 
+    if pending is not None:
+        # after the loop the last moment has no next sample: it stays a dot, and
+        # it has to be merged before the record is built or the counters lie
+        merge(pending, None)
     record = ImportRecord(
         kind="csv",
         file=path.name,
@@ -476,8 +486,6 @@ async def async_import_csv(
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )
-    if pending is not None:
-        merge(pending, None)
     runtime.data.record_import(record)
     tracker.payload.update(
         {"phase": "done", "csv_rows": rows, "raw_samples": accepted}

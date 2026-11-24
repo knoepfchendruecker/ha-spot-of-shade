@@ -18,6 +18,13 @@
   timestamped value covers the arc up to the next one, at most an hour and only
   above the horizon. Without it, hourly exports stay dots; dense five-minute data
   is unaffected either way
+- a row of `timestamp, azimuth, elevation` (the watt missing) or one ordered
+  `timestamp, watt, azimuth, elevation` is dropped instead of being read as a watt
+  value or as a position - a truncated export line would otherwise merge three
+  wrong numbers
+- `last_import.derived_samples` and `spread_cells` survive a restart, and the CSV
+  record publishes the latter; the last row's counters are no longer taken before
+  that row was merged
 - the "spread hourly values" help no longer calls the bright band a *ridge* (in
   German *Grat*) and no longer claims "one dot every fifth cell", which was only
   true at 3-degree bins. One sentence, same in the wizard, the options and the

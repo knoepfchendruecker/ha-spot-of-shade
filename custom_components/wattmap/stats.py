@@ -145,6 +145,8 @@ class ImportRecord:
             out["outside"] = self.outside
             if self.derived_samples is not None:
                 out["derived_samples"] = self.derived_samples
+            if self.spread_cells:
+                out["spread_cells"] = self.spread_cells
             out["limit"] = self.limit
         out["duration"] = self.duration
         out["finished"] = self.finished
@@ -174,6 +176,7 @@ class ImportRecord:
             spread_hours=_optional_bool(data.get("spread_hours")),
             file=_text(data.get("file")),
             csv_rows=_optional_int(data.get("csv_rows")),
+            derived_samples=_optional_int(data.get("derived_samples")),
         )
 
 

@@ -116,6 +116,16 @@ def _triple(values: list[float | None]) -> tuple[float, float, float] | None:
     return float(first), float(second), float(third)
 
 
+def _is_position(azimuth: float, elevation: float) -> bool:
+    """Whether the pair can be a sun position at all.
+
+    ``timestamp, watt, x, y`` is a plausible column order for some exports, and
+    without this check it would be read as ``azimuth=watt`` - three wrong numbers
+    merged into the heatmap.
+    """
+    return 0 <= azimuth <= 360 and -90 <= elevation <= 90
+
+
 def moment(value: str) -> datetime | None:
     """A timestamp in ISO 8601, or an epoch in seconds to nanoseconds.
 
@@ -157,16 +167,20 @@ def parse_rows(text: str) -> Iterator[Row]:
         if at is not None:
             following = [_number(cell) for cell in cells[1:]]
             triple = _triple(following)
-            if triple is not None:
+            if triple is not None and _is_position(triple[0], triple[1]):
                 yield Row(
                     watt=triple[2], azimuth=triple[0], elevation=triple[1], at=at
                 )
-            elif following and following[0] is not None:
-                # the one-column export: the moment carries the position
-                yield Row(watt=following[0], at=at)
+                continue
+            numbers = [value for value in following if value is not None]
+            if triple is None and len(numbers) == 1:
+                # the one-column export: the moment carries the position. Exactly
+                # one number, so a truncated triple ("epoch,azimuth,elevation")
+                # cannot pass its azimuth off as a watt value
+                yield Row(watt=numbers[0], at=at)
             continue
         triple = _triple([_number(cell) for cell in cells])
-        if triple is None:
+        if triple is None or not _is_position(triple[0], triple[1]):
             continue
         yield Row(watt=triple[2], azimuth=triple[0], elevation=triple[1])
 

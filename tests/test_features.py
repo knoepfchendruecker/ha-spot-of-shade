@@ -203,16 +203,21 @@ def test_a_moment_can_fill_the_arc_up_to_the_next_sample() -> None:
     ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
 
     start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
-    dot, _ = ingest.merge_span(start, None, 500.0)
-    arc, verdict = ingest.merge_span(start, start + timedelta(hours=1), 500.0)
-    assert dot == 1
+    dot, dot_arc, _ = ingest.merge_span(start, None, 500.0)
+    written, arc, verdict = ingest.merge_span(
+        start, start + timedelta(hours=1), 500.0
+    )
+    assert dot == 1 and dot_arc == 0  # no next sample, no arc
     assert verdict == "ok"
     assert arc > 5  # an hour is about 15 degrees of azimuth
-    assert len(added) == dot + arc
+    assert written == arc + 1  # the sample itself plus the arc
+    assert len(added) == dot + written
 
     # the cap: a day-long gap must not paint a day
-    capped, _ = ingest.merge_span(start, start + timedelta(days=1), 500.0)
-    assert capped == arc
+    capped, capped_arc, _ = ingest.merge_span(
+        start, start + timedelta(days=1), 500.0
+    )
+    assert (capped, capped_arc) == (written, arc)
 
 
 def test_the_filled_arc_stops_at_the_horizon() -> None:
@@ -230,11 +235,30 @@ def test_the_filled_arc_stops_at_the_horizon() -> None:
 
     # sunset at this latitude and date is around 19:25 UTC
     start = datetime(2026, 6, 21, 19, 0, tzinfo=dt_util.UTC)
-    written, _ = ingest.merge_span(start, start + timedelta(hours=1), 500.0)
+    written, _arc, _ = ingest.merge_span(start, start + timedelta(hours=1), 500.0)
     assert written > 1
     arc = added[1:]  # the sample itself is where the sun was
     assert all(elevation >= 0 for _, elevation, _ in arc)
     assert max(at for _, _, at in arc) < start + timedelta(hours=1)
+
+
+def test_an_out_of_order_moment_gets_no_arc() -> None:
+    """Timestamps that do not ascend cannot bound an arc."""
+    from custom_components.wattmap.sunpos import SunPositioner
+
+    added: list[float] = []
+
+    def add(azimuth, elevation, watt, *, at=None):
+        added.append(watt)
+        return True
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
+
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    assert ingest.merge_span(start, start, 500.0)[:2] == (1, 0)
+    assert ingest.merge_span(start, start - timedelta(hours=1), 500.0)[:2] == (1, 0)
+    assert len(added) == 2
 
 
 async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
@@ -786,6 +810,20 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
         analysis={"recommendation": 3},
     )
     assert Stats.from_dict(original.to_dict()) == original
+
+    derived = Stats(
+        last_import=ImportRecord(
+            kind="csv",
+            file="moments.csv",
+            csv_rows=20,
+            raw_samples=10,
+            derived_samples=20,
+            spread_cells=87,
+            duration=0.2,
+            finished="",
+        )
+    )
+    assert Stats.from_dict(derived.to_dict()) == derived
 
     assert Stats.from_dict(None) == Stats()
     assert Stats.from_dict({}) == Stats()
