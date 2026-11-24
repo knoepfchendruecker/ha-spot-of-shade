@@ -41,7 +41,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `config_flow.py` | wizard (five steps: sensor, location, picture, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
-| `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma, timestamp column) |
+| `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (W/kW), timestamps out of state objects |
 
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
@@ -335,11 +335,11 @@ serve the same file once per device.
 
 ```bash
 uv venv --python 3.13 .venv && uv pip install pytest
-.venv/bin/python -m pytest                     # 164 logic tests, no HA
+.venv/bin/python -m pytest                     # 176 logic tests, no HA
 
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # 283 tests with HA
+.venv-ha/bin/python -m pytest tests             # 303 tests with HA
 
 python scripts/make_brand.py                    # regenerate brand/icon.png + logo.png
 ```
@@ -358,7 +358,8 @@ Both virtualenvs are in `.gitignore`.
 
 - Maxima are monotone; one outlier stays bright forever (reset and CSV export are
   the way out). No time window, no decay.
-- Cloud sensors report with minutes of delay → the ridge drifts slightly west.
+- Cloud sensors report with minutes of delay → the bright band (the code and older
+  notes say "ridge") drifts slightly west.
   That is deliberately not compensated: there is no offset setting, because a
   user has no reference to determine their own delay.
 - At 52° N the image stays black above ~62° (the top is fixed at 90°).

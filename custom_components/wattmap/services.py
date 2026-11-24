@@ -33,6 +33,7 @@ from .const import (
     CONF_PEAK,
     CONF_RESET_FIRST,
     CONF_SHARE,
+    CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_START,
     DOMAIN,
@@ -58,6 +59,7 @@ SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
         vol.Required(CONF_PATH): cv.string,
+        vol.Optional(CONF_SPREAD_GAPS, default=False): cv.boolean,
         vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
     }
 )
@@ -175,7 +177,9 @@ async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
         )
     try:
         runtime.start_import_csv(
-            path, reset_first=bool(call.data.get(CONF_RESET_FIRST, False))
+            path,
+            reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
+            spread_gaps=bool(call.data.get(CONF_SPREAD_GAPS, False)),
         )
     except BackfillError as err:
         raise _service_error(err) from err

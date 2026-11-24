@@ -154,12 +154,44 @@ you place in that folder yourself are never touched, so they can be imported wit
 the service (below) and stay where they are. Exports accumulate in
 `/config/wattmap/exports/` — one file per export, kept deliberately.
 
+### Import a CSV
+
+The file needs three values per line — azimuth, elevation and watt — or only
+**a timestamp and a watt value**, in which case the sun position is computed from
+the timestamp. That is the form a one-column export from InfluxDB or another time
+series database gives: a single complete timestamp column is easy to produce, while
+a second column immediately raises the question of how it interacts with a grouping
+(a `mean()` across azimuth, elevation and watt would be meaningless). A header line
+is allowed, as is an optional timestamp in front of the triple; delimiters may be
+`,` `;` or a tab, and a decimal comma is understood.
+
+A timestamp row with three more numbers is always read as *azimuth, elevation,
+watt* — column order matters, so a `watt, azimuth, elevation` export needs a header
+line or the two-column form instead.
+
+Timestamps may be ISO 8601 (with `Z`, an offset, or up to nine fractional digits)
+or an epoch in seconds, milliseconds, microseconds or nanoseconds; a timestamp
+without a zone is read as **UTC**. An epoch is only accepted when it lands between
+1990 and 2100 — anything else is dropped, so a wildly wrong epoch behaves like an
+empty file rather than filling the heatmap. A fraction written with a comma
+(`…T01:09:35,123Z`) needs quotes on a comma-delimited file, because the comma is
+the delimiter. Rows are merged by maximum, like everything else.
+
+**Fill gaps between samples** (`spread_gaps`, off by default) spreads each
+timestamped value over the arc up to the very next row — provided that row carries
+a timestamp too, so a positional row in between ends the arc. At most an hour, and
+only above the horizon, because a solar value smeared into the twilight would stay there
+forever: maxima never decay. With it off, every value is a single dot, which is what
+dense five-minute data gives anyway; with hourly values it is the difference between
+dots and a band.
+
 An hourly value belongs to one unknown moment of its hour, while the sun moves up
 to 15° in azimuth meanwhile. With **spread hourly values** enabled (the default)
 the value is written into every cell the sun crossed during that hour, which keeps
-the ridge continuous instead of leaving one dot every fifth cell at a 3° grid.
+the bright band continuous instead of leaving one dot per hour.
 That is an estimate, and it only affects values from the hourly statistics —
-recorder states and CSV rows are placed exactly where they belong.
+recorder states are placed exactly where they were recorded, and a CSV row either
+carries its position or gets it from its timestamp.
 
 The switch is a per-import choice, not a stored setting: it sits in the history
 step of the wizard, in *Configure → Import recorder history*, and as
@@ -172,10 +204,8 @@ data alone.
 
 ### CSV format
 
-Three numbers per line: azimuth, elevation, watt. A leading timestamp column is
-allowed and ignored, a header line is skipped, `,`, `;` and tab work as
-delimiter, a decimal comma is understood, and UTF-8 with or without BOM and CRLF
-line endings are fine.
+A header line is skipped, `,`, `;` and tab work as delimiter, a decimal comma is
+understood, and UTF-8 with or without BOM and CRLF line endings are fine.
 
 ```csv
 azimuth,elevation,watt
@@ -183,8 +213,15 @@ azimuth,elevation,watt
 95.0,13.0,101
 ```
 
+```csv
+2026-11-24T01:09:35Z,86
+```
+
 Exports are written to `/config/wattmap/exports/` as
-`azimuth,elevation,watt,count`; imports keep the first three columns.
+`azimuth,elevation,watt,count`; imports keep the first three columns. A row
+without a position is written where the sun was at its timestamp — for an export
+of one column that is exactly what you want, and it is also why an exported file
+can be imported again unchanged.
 
 ## Services
 
@@ -315,7 +352,7 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
   two entries rather than expecting a time series.
 * Cloud integrations report with a delay of minutes; those values are placed at
-  the sun position of the arrival time, which shifts the ridge slightly
+  the sun position of the arrival time, which shifts the bright band slightly
   westward. Nothing compensates for it.
 * A sensor that publishes only every five minutes cannot fill one-degree bins
   near the horizon, where the azimuth changes fast. The cadence analysis in the

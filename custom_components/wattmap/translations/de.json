@@ -74,7 +74,7 @@
           "import_now": "Ausschalten, um den Import zu überspringen.",
           "start": "Standard ist ein Jahr zurück.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde).",
-          "spread_hours": "Schreibt einen Stundenwert in jede Zelle, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend statt ein Punkt je fünfter Zelle. Das ist eine Schätzung.",
+          "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -125,19 +125,21 @@
         "data_description": {
           "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber: ein Wert je Stunde).",
-          "spread_hours": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht – der Grat bleibt durchgehend.",
+          "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
       "import_csv": {
         "title": "CSV importieren",
-        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt – optional mit Zeitstempel davor, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
+        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt - oder nur Zeitstempel und Watt, dann wird die Sonnenposition aus dem Zeitstempel gerechnet. Optional steht ein Zeitstempel vor dem Tripel, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei",
+          "spread_gaps": "Lücken zwischen Werten füllen",
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
-          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt.",
+          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt - oder Zeitstempel und Watt.",
+          "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -295,7 +297,7 @@
         },
         "spread_hours": {
           "name": "Stundenwerte verteilen",
-          "description": "Jeden Stundenwert in alle Zellen schreiben, die die Sonne in dieser Stunde überstreicht."
+          "description": "Verteilt jeden Stundenwert über den Bogen der Sonne in dieser Stunde. Gilt nur für Werte aus den Langzeitstatistiken."
         },
         "reset_first": {
           "name": "Vorhandene Daten löschen",
@@ -305,7 +307,7 @@
     },
     "import_csv": {
       "name": "CSV importieren",
-      "description": "CSV-Datei mit Azimut, Elevation und Watt je Zeile einlesen und per Maximum zusammenführen.",
+      "description": "CSV-Datei per Maximum zusammenführen: Azimut, Elevation und Watt je Zeile, oder Zeitstempel und Watt - dann wird die Position aus dem Zeitpunkt gerechnet.",
       "fields": {
         "entry_id": {
           "name": "Dienst"
@@ -317,6 +319,10 @@
         "reset_first": {
           "name": "Vorhandene Daten löschen",
           "description": "Leert die Heatmap vor dem Import."
+        },
+        "spread_gaps": {
+          "name": "Lücken zwischen Werten füllen",
+          "description": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel."
         }
       }
     },

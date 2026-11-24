@@ -74,7 +74,7 @@
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago.",
           "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value).",
-          "spread_hours": "Writes an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell. This is an estimate.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -125,19 +125,21 @@
         "data_description": {
           "start": "Day the import starts; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the hourly statistics (coarser: one hour per value).",
-          "spread_hours": "Write an hourly value into every cell the sun crossed during that hour, so the ridge stays continuous instead of one dot every fifth cell.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
       "import_csv": {
         "title": "Import CSV",
-        "description": "File content: one azimuth, elevation and watt value per line — an optional timestamp column in front is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
+        "description": "File content: one azimuth, elevation and watt value per line - or only a timestamp and a watt value, then the sun position is computed from the timestamp. An optional timestamp column in front of the triple is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the picture, but the per-cell counters count every merge.",
         "data": {
           "file": "CSV file",
+          "spread_gaps": "Fill gaps between samples",
           "reset_first": "Delete existing data first"
         },
         "data_description": {
-          "file": "CSV file, one azimuth, elevation and watt value per line.",
+          "file": "CSV file, one azimuth, elevation and watt value per line - or a timestamp and a watt value.",
+          "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole picture instead of mixing with old values."
         }
       },
@@ -295,7 +297,7 @@
         },
         "spread_hours": {
           "name": "Spread hourly values",
-          "description": "Write each hourly value into every cell the sun crossed during that hour."
+          "description": "Spreads each hourly value over the arc the sun covered in that hour. Only applies to values from long term statistics."
         },
         "reset_first": {
           "name": "Delete existing data",
@@ -305,7 +307,7 @@
     },
     "import_csv": {
       "name": "Import CSV",
-      "description": "Merges a CSV file with azimuth, elevation and watt per line by maximum.",
+      "description": "Merges a CSV file by maximum: azimuth, elevation and watt per line, or timestamp and watt, where the position is computed from the moment.",
       "fields": {
         "entry_id": {
           "name": "Service"
@@ -317,6 +319,10 @@
         "reset_first": {
           "name": "Delete existing data",
           "description": "Empties the heatmap before importing."
+        },
+        "spread_gaps": {
+          "name": "Fill gaps between samples",
+          "description": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps."
         }
       }
     },

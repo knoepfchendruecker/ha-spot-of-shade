@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.1.13 (2026-11-24)
+
+- **CSV import accepts `timestamp, watt`**: the sun position is computed from the
+  moment, so a one-column export from a time series database is enough. Exporting a
+  second column from InfluxDB is where it gets awkward - a `mean()` across azimuth,
+  elevation and watt is a meaningless number, and grouping over two columns is not
+  something a query gives for free
+- timestamps are read as ISO 8601 (with `Z`, an offset, or nine fractional digits)
+  or as an epoch in seconds, milliseconds, microseconds or nanoseconds; a timestamp
+  without a zone is UTC, which is what such an export writes
+- a timestamp in front of the triple is kept as the sample's time instead of being
+  ignored, so `last_sample` and the import record carry the real moment
+- the import record says how many rows had their position derived
+  (`last_import.derived_samples`)
+- **an option fills the gaps between samples** (`spread_gaps`, off by default): a
+  timestamped value covers the arc up to the next one, at most an hour and only
+  above the horizon. Without it, hourly exports stay dots; dense five-minute data
+  is unaffected either way
+- a row of `timestamp, azimuth, elevation` (the watt missing) or one ordered
+  `timestamp, watt, azimuth, elevation` is dropped instead of being read as a watt
+  value or as a position - a truncated export line would otherwise merge three
+  wrong numbers. An impossible azimuth or elevation (420 / 95) is dropped at the
+  same place now, so it no longer appears in the report's `outside` count
+- `last_import.derived_samples` and `spread_cells` survive a restart, and the CSV
+  record publishes the latter; the last row's counters are no longer taken before
+  that row was merged
+- the "spread hourly values" help no longer calls the bright band a *ridge* (in
+  German *Grat*) and no longer claims "one dot every fifth cell", which was only
+  true at 3-degree bins. One sentence, same in the wizard, the options and the
+  service field, and it now says that the switch only affects values from long
+  term statistics - without them it does nothing, which sat right under a toggle
+  that made it look as if it applied to the raw values too
+
 ## 0.1.12 (2026-11-24)
 
 - the diagnostics download carries the crop window (`window`) and the bounds

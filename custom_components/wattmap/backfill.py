@@ -29,7 +29,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import IMPORT_SUBDIR
-from .csvimport import parse_rows
+from .csvimport import Row, parse_rows
 from .errors import BackfillError
 from .heatmap import Grid
 from .recorder import (
@@ -52,6 +52,8 @@ _LOGGER = logging.getLogger(__name__)
 
 PROGRESS_MIN_INTERVAL = 0.4
 LTS_SPREAD_STEP = timedelta(minutes=2)
+#: a value says nothing about a longer gap than this, so the arc stops here
+SPREAD_LIMIT = timedelta(hours=1)
 
 
 def parse_start(value: Any) -> datetime:
@@ -105,6 +107,48 @@ class Ingest:
             return "limit"
         return "ok"
 
+    def merge_span(
+        self, start: datetime, end: datetime | None, watt: float
+    ) -> tuple[int, int, str]:
+        """Merge one value at a moment, optionally along the arc up to ``end``.
+
+        The arc stops at the next sample and after ``SPREAD_LIMIT``: a value says
+        nothing about a longer gap. Only cells above the horizon take part - a
+        solar value spread into the twilight would stay there forever, because
+        maxima never decay - while the sample itself is always written where the
+        sun was.
+        """
+        azimuth, elevation = self.sun(start)
+        written = 0
+        arc = 0
+        verdict = self.classify(azimuth, elevation, watt)
+        if verdict == "ok" and self.add(azimuth, elevation, watt, at=start):
+            written = 1
+        if end is None or end <= start:
+            return written, arc, verdict
+
+        seen: set[int] = set()
+        cell = self.grid.cell(azimuth, elevation)
+        if cell is not None:
+            seen.add(cell)
+        stop = min(end, start + SPREAD_LIMIT)
+        moment = start
+        while moment + LTS_SPREAD_STEP < stop:
+            moment += LTS_SPREAD_STEP
+            azimuth, elevation = self.sun(moment)
+            if elevation < 0:
+                continue
+            cell = self.grid.cell(azimuth, elevation)
+            if cell is None or cell in seen:
+                continue
+            seen.add(cell)
+            if self.classify(azimuth, elevation, watt) != "ok":
+                continue
+            if self.add(azimuth, elevation, watt, at=moment):
+                written += 1
+                arc += 1
+        return written, arc, ("ok" if written else verdict)
+
     def merge_hour(
         self, hour_start: datetime, watt: float, *, spread: bool
     ) -> tuple[int, str]:
@@ -112,9 +156,15 @@ class Ingest:
 
         An hourly value belongs to one unknown moment of that hour; the sun moves
         up to 15 degrees in azimuth meanwhile.  Writing it into every cell the sun
-        crosses keeps the ridge continuous instead of leaving a dot every fifth
-        cell, at the price of being an estimate.  Each cell is written once per
+        crosses keeps the band continuous instead of leaving one dot per hour, at
+        the price of being an estimate.  Each cell is written once per
         hour, so the counter stays comparable to a real measurement per cell.
+
+        Unlike ``merge_span`` this has no horizon guard: the hour's arc *is* the
+        value's whole uncertainty range, night part included, and the statistics
+        only carry hours the recorder kept. A CSV value is an instantaneous sample,
+        so smearing it past sunset would invent cells that stay forever (maxima
+        never decay).
         """
         midpoint = hour_start + timedelta(minutes=30)
         if not spread:
@@ -324,9 +374,14 @@ async def async_import_csv(
     *,
     progress: Callable[[dict[str, Any]], None] | None = None,
     reset_first: bool = False,
+    spread_gaps: bool = False,
 ) -> dict[str, Any]:
     """Merge a CSV file with azimuth, elevation and watt per line.
 
+    A row of ``timestamp, watt`` is placed at the sun position of that moment -
+    that is what a one-column export from a time series database looks like.
+    ``spread_gaps`` lets such a value fill the arc up to the next sample (at most an
+    hour), which turns hourly exports into a band instead of dots.
     ``reset_first`` empties the heatmap only once the file has been read and at
     least one row parsed: a wrong or empty file must not cost the data.
     """
@@ -361,16 +416,49 @@ async def async_import_csv(
     accepted = 0
     outside = 0
     over_limit = 0
+    derived = 0
+    spread_cells = 0
     began = time.monotonic()
-    for azimuth, elevation, watt in itertools.chain([first], parsed):
-        rows += 1
-        verdict = ingest.classify(azimuth, elevation, watt)
+
+    def merge(row: Row, until: datetime | None) -> None:
+        nonlocal accepted, outside, over_limit, derived, spread_cells
+        if row.azimuth is not None and row.elevation is not None:
+            verdict = ingest.classify(row.azimuth, row.elevation, row.watt)
+            if verdict == "outside":
+                outside += 1
+            elif verdict == "limit":
+                over_limit += 1
+            elif runtime.add_measurement(
+                row.azimuth, row.elevation, row.watt, at=row.at
+            ):
+                accepted += 1
+            return
+        if row.at is None:
+            return
+        # a moment without a place: the sun says where it was
+        derived += 1
+        written, arc, verdict = ingest.merge_span(row.at, until, row.watt)
+        accepted += written
+        spread_cells += arc
+        if written:
+            return
         if verdict == "outside":
             outside += 1
-        elif verdict == "limit":
+        else:
             over_limit += 1
-        elif runtime.add_measurement(azimuth, elevation, watt):
-            accepted += 1
+
+    # one row of lookahead: a value fills the arc up to the *next* sample, and the
+    # last one stays a dot - there is no next sample to bound it
+    pending: Row | None = None
+    for row in itertools.chain([first], parsed):
+        rows += 1
+        if pending is not None:
+            merge(pending, row.at)
+            pending = None
+        if spread_gaps and row.at is not None and not row.is_positional:
+            pending = row
+        else:
+            merge(row, None)
         if rows % 2_000 == 0:
             tracker.payload.update(
                 {
@@ -383,6 +471,10 @@ async def async_import_csv(
             tracker.update(processed=rows)
             await asyncio.sleep(0)
 
+    if pending is not None:
+        # after the loop the last moment has no next sample: it stays a dot, and
+        # it has to be merged before the record is built or the counters lie
+        merge(pending, None)
     record = ImportRecord(
         kind="csv",
         file=path.name,
@@ -390,6 +482,8 @@ async def async_import_csv(
         raw_samples=accepted,
         outside=outside,
         limit=over_limit,
+        derived_samples=derived,
+        spread_cells=spread_cells,
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )

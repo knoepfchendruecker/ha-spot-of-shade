@@ -314,9 +314,19 @@ class WattMapRuntime:
         )
 
     def start_import_csv(
-        self, path: Path, *, cleanup: bool = False, reset_first: bool = False
+        self,
+        path: Path,
+        *,
+        cleanup: bool = False,
+        reset_first: bool = False,
+        spread_gaps: bool = False,
     ) -> None:
-        self.imports.start_csv(path, cleanup=cleanup, reset_first=reset_first)
+        self.imports.start_csv(
+            path,
+            cleanup=cleanup,
+            reset_first=reset_first,
+            spread_gaps=spread_gaps,
+        )
 
     async def async_discard_file(self, path: Path) -> None:
         """Public cleanup for a copy that never became an import."""
