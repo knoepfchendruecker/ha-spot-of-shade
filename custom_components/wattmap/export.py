@@ -85,6 +85,7 @@ def write_horizon(
     target: Path,
     *,
     share: float = horizon.THRESHOLD_SHARE,
+    peak: float = horizon.PEAK_SHARE,
     compare_text: str | None = None,
     ignore_above: float | None = None,
 ) -> dict[str, object]:
@@ -94,7 +95,7 @@ def write_horizon(
     half a horizon: the text goes to a temporary file in the same directory
     first, is flushed to disk, and then replaces the target in one step.
     """
-    estimated = horizon.estimate(heatmap, share=share)
+    estimated = horizon.estimate(heatmap, share=share, peak=peak)
     if not estimated.points:
         return {}
     # the comparison is read and checked first: a comparison the file cannot
@@ -131,6 +132,8 @@ def write_horizon(
         "measured_buckets": estimated.measured,
         "empty_buckets": estimated.never,
         "thin_buckets": len(estimated.thin),
+        "notched_buckets": len(estimated.notched),
+        "notched_azimuths": sorted(estimated.notched),
     }
     if deviations is not None:
         summary["deviations"] = deviations

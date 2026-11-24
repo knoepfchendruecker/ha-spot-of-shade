@@ -67,6 +67,15 @@ export_horizon:
           max: 50
           step: 0.5
           unit_of_measurement: "%"
+    peak:
+      required: false
+      default: 10.0
+      selector:
+        number:
+          min: 0
+          max: 30
+          step: 0.5
+          unit_of_measurement: "%"
 reset:
   fields:
     entry_id:

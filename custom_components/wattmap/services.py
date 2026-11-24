@@ -30,6 +30,7 @@ from .const import (
     CONF_CONFIRM,
     CONF_INCLUDE_LTS,
     CONF_PATH,
+    CONF_PEAK,
     CONF_RESET_FIRST,
     CONF_SHARE,
     CONF_SPREAD_HOURS,
@@ -71,6 +72,11 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
         # never runs
         vol.Optional(CONF_SHARE, default=horizon.THRESHOLD_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0.5, max=50)
+        ),
+        # 30 % is already far past the point where the floor rejects unshaded low
+        # sun and the file comes out as "never" everywhere
+        vol.Optional(CONF_PEAK, default=horizon.PEAK_SHARE * 100): vol.All(
+            vol.Coerce(float), vol.Range(min=0, max=30)
         ),
     }
 )
@@ -188,9 +194,10 @@ async def _export_horizon(
     compare = _config_path(hass, call.data.get(CONF_COMPARE))
     destination = _config_path(hass, call.data.get(CONF_PATH))
     share = float(call.data.get(CONF_SHARE, horizon.THRESHOLD_SHARE * 100)) / 100
+    peak = float(call.data.get(CONF_PEAK, horizon.PEAK_SHARE * 100)) / 100
     try:
         return await runtime.async_export_horizon(
-            compare, destination=destination, share=share
+            compare, destination=destination, share=share, peak=peak
         )
     except BackfillError as err:
         raise _service_error(err) from err

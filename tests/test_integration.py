@@ -2195,7 +2195,7 @@ async def test_export_horizon_default_share_is_the_band_share(
     runtime = entry.runtime_data
     now = dt_util.utcnow()
     runtime.add_measurement(120, 30, 900, at=now)
-    runtime.add_measurement(180, 30, 30, at=now)
+    runtime.add_measurement(180, 30, 200, at=now)
 
     def elevation_at(path: str, azimuth: int) -> float:
         lines = Path(path).read_text(encoding="utf-8").splitlines()
@@ -2208,7 +2208,7 @@ async def test_export_horizon_default_share_is_the_band_share(
         blocking=True,
         return_response=True,
     )
-    assert elevation_at(default["path"], 180) == 90.0  # never: diffuse at 25 %
+    assert elevation_at(default["path"], 180) == 90.0  # never: shade at 25 %
 
     loose = await hass.services.async_call(
         DOMAIN,
@@ -2290,6 +2290,18 @@ async def test_a_comparison_without_shared_azimuths_is_an_error(
             blocking=True,
             return_response=True,
         )
+
+
+async def test_a_percent_peak_is_rejected_before_it_blanks_the_file(
+    hass: HomeAssistant,
+) -> None:
+    """peak=100 is a fraction of 100, not 100 %: the same trap as `share`."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    with pytest.raises(ValueError):
+        await runtime.async_export_horizon(peak=100)
 
 
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:

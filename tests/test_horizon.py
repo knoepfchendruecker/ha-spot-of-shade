@@ -24,9 +24,10 @@ def _sun(*, horizon_elevation: float, step: int = 1) -> list[tuple[float, float,
     """Production everywhere the sun is above the given horizon."""
     points = []
     for azimuth in range(0, 360, step):
-        # a fake clear-sky profile: higher sun, more power, 20 W right at the edge
+        # a fake clear-sky profile: higher sun, more power, 100 W right at the
+        # edge - an unshaded panel still delivers a fifth of its peak there
         for elevation in range(int(horizon_elevation), 60, step):
-            watt = 20 + int((elevation - horizon_elevation) * 10)
+            watt = 100 + int((elevation - horizon_elevation) * 10)
             points.append((azimuth, elevation, watt))
     return points
 
@@ -141,12 +142,12 @@ def test_thin_buckets_are_those_without_evidence_below() -> None:
 
 def test_a_higher_share_moves_the_horizon_up() -> None:
     """The threshold is the lever for the leafy season: it drops the dim low sun."""
-    # the same elevation band, once in full sun and once in the shade
+    # the same elevation band, once in full sun and once in half shade
     points = [(120, elevation, 900) for elevation in range(5, 60, 5)]
-    points += [(180, elevation, 30) for elevation in range(5, 60, 5)]
+    points += [(180, elevation, 200) for elevation in range(5, 60, 5)]
     lenient = horizon.estimate(_map(points), share=0.03)
     strict = horizon.estimate(_map(points), share=0.25)
-    # 30 W against 900 W in the same band: production at 3 %, diffuse at 25 %
+    # 200 W against 900 W in the same band: production at 3 %, shade at 25 %
     assert lenient.elevation_at(180) == 5
     assert strict.elevation_at(180) == horizon.NEVER
 
@@ -227,11 +228,12 @@ def test_a_spike_in_a_narrow_band_becomes_the_reference() -> None:
 
 def test_a_spike_does_not_raise_the_floor_for_other_bands() -> None:
     """The floor came from the map's raw maximum, which is the spike's home."""
-    points = [(azimuth, 10, 80) for azimuth in range(100, 142, 2)]
+    points = [(azimuth, 10, 150) for azimuth in range(100, 142, 2)]
     points += [(azimuth, 60, 900) for azimuth in range(100, 142, 2)]
     points += [(120, 60, 5000)]  # a stuck spike, in the bright band
     estimated = horizon.estimate(_map(points), share=0.25)
-    # 80 W is 25 % of its own band; a floor of 2 % of 5000 W would reject it
+    # 150 W is far above 25 % of its own band; a ceiling of 10 % of 5000 W
+    # would reject it, and that is the spike leaking into another band
     assert estimated.elevation_at(120) == 10
 
 
@@ -252,7 +254,9 @@ def test_a_cell_exactly_on_the_threshold_counts() -> None:
     """7 % of 100 W is 7.000000000000001, and 7 W must still count."""
     points = [(azimuth, 30, 100) for azimuth in range(100, 160, 5)]
     points += [(250, 30, 7)]
-    estimated = horizon.estimate(_map(points), share=0.07)
+    # peak=0: the absolute floor would reject 7 % of the peak by design, and this
+    # test is about the floating point, not about the floor
+    estimated = horizon.estimate(_map(points), share=0.07, peak=0.0)
     assert estimated.elevation_at(250) == 30
 
 
@@ -260,3 +264,75 @@ def test_parse_ignores_a_non_finite_elevation() -> None:
     """1e309 is infinity; round() would overflow and abort the whole file."""
     text = "0\t1e309\n5\tnan\n10\t12.5\n"
     assert horizon.parse(text) == {10: 12.5}
+
+
+def test_back_light_is_not_direct_sun() -> None:
+    """A bifacial panel produces a few percent from the back at low sun.
+
+    In a band an obstacle shades completely, the band's own best cell *is* that
+    back light, so the relative test alone cannot reject it - which is how the
+    east came out at 0-7 degrees against a wall of 63-85.
+    """
+    points = [(180, elevation, 400) for elevation in range(30, 60, 5)]
+    points += [(azimuth, 3, 30) for azimuth in range(100, 140, 5)]
+    relative_only = horizon.estimate(_map(points), share=0.25, peak=0.0)
+    assert relative_only.elevation_at(120) == 3
+    with_floor = horizon.estimate(_map(points), share=0.25, peak=0.10)
+    assert with_floor.elevation_at(120) == horizon.NEVER
+
+
+def test_unshaded_low_sun_clears_the_peak_floor() -> None:
+    """The floor must not reject what the elevation band was introduced to save."""
+    points = [(180, elevation, 1000) for elevation in range(30, 60, 5)]
+    points += [(azimuth, 8, 250) for azimuth in range(100, 140, 5)]  # 25 % of peak
+    estimated = horizon.estimate(_map(points), share=0.25, peak=0.10)
+    assert estimated.elevation_at(120) == 8
+
+
+def test_the_reason_says_which_way_the_curves_differ() -> None:
+    """`obstacle` said nothing: production under a wall and a phantom wall differ."""
+    points = [(180, 10, 2), (180, 30, 500)]  # seen low, produced from 30
+    estimated = horizon.estimate(_map(points))
+    under = horizon.deviations(estimated, {180: 45.0})[0]
+    over = horizon.deviations(estimated, {180: 10.0})[0]
+    assert under["reason"] == "below"  # we see production under their obstacle
+    assert over["reason"] == "above"  # we claim a wall they do not have
+
+
+def test_a_gap_under_an_obstacle_is_reported_as_a_notch() -> None:
+    """The sun under the trees: bright at 5, shadow at 10-25, bright again above.
+
+    A horizon file carries one elevation per azimuth, so it has to write the
+    lowest - and the summary has to say that production is not monotone.
+    """
+    points = [(280, 5, 600)]
+    points += [(280, elevation, 20) for elevation in range(10, 30, 5)]
+    points += [(280, elevation, 600) for elevation in range(30, 60, 5)]
+    estimated = horizon.estimate(_map(points))
+    assert estimated.elevation_at(280) == 5
+    assert estimated.is_notched(280)
+    assert not estimated.is_notched(180)
+
+
+def test_a_plain_horizon_is_not_a_notch() -> None:
+    """Shadow below, sun above: the ordinary case must not be flagged."""
+    estimated = horizon.estimate(_map(_sun(horizon_elevation=25)))
+    assert not estimated.is_notched(180)
+
+
+def test_a_spike_in_a_narrow_top_band_does_not_raise_the_peak_floor() -> None:
+    """A band at the top of the arc holds few cells, so its percentile is the max.
+
+    Without the second percentile the anchor would be that spike, and the floor
+    would blank bands it never touched - the same hazard one level up.
+    """
+    points = [
+        (azimuth, elevation, 400)
+        for elevation in range(20, 41)
+        for azimuth in range(100, 142, 2)
+    ]
+    points += [(azimuth, 45, 500) for azimuth in range(100, 119, 2)]
+    points += [(110, 45, 5000)]  # a spike in a ten-cell band
+    estimated = horizon.estimate(_map(points), share=0.25)
+    # 400 W against a 40 W anchor (not 500 W from the spike)
+    assert estimated.elevation_at(120) == 20
