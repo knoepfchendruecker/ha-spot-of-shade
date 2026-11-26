@@ -46,6 +46,7 @@ from .const import (
     SERVICE_RESET,
 )
 from .errors import BackfillError
+from .http import absolute_url
 from .runtime import WattMapRuntime
 
 SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
@@ -79,8 +80,9 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
         vol.Optional(CONF_SHARE, default=horizon.THRESHOLD_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0.5, max=50)
         ),
-        # 30 % is already far past the point where the floor rejects unshaded low
-        # sun and the file comes out as "never" everywhere
+        # 30 % was measured to empty a real bucket here (the western gap under
+        # the trees), so the schema stops where the global floor starts eating
+        # light that is not back light
         vol.Optional(CONF_PEAK, default=horizon.PEAK_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0, max=30)
         ),
@@ -201,7 +203,7 @@ async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
 async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
     path, url = await runtime.async_export_csv()
-    return {"path": path, "url": url}
+    return {"path": path, "url": absolute_url(hass, url)}
 
 
 async def _export_horizon(

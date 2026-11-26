@@ -59,7 +59,7 @@ restart Home Assistant.
    only if the panels stand somewhere else; azimuth and elevation are then
    computed for that point, and the service keeps its own copy, so moving the
    home location later does not shift an existing heatmap.
-3. **Picture** — how the image looks: the azimuth ticks (no labels, degrees, or
+3. **Image** — how the picture looks: the azimuth ticks (no labels, degrees, or
    compass letters in the system language) and whether the picture is cropped to
    the measured area. Both are presentation only and can be changed in the
    entry's options later.
@@ -266,6 +266,7 @@ data:
   path: wattmap/imports/pv-2026.csv
 
 # write the current heatmap as CSV, returns {"path": ..., "url": ...}
+# (the url is absolute and carries a token valid for ten minutes)
 action: wattmap.export_csv
 data:
   entry_id: 01JABCDEF...
@@ -307,9 +308,20 @@ components, and both are needed:
   one that keeps *back light* out. A bifacial panel with the sun just above the
   horizon delivers a few percent from the back, and in a band an obstacle shades
   completely, that back light *is* the band's reference — so the relative test
-  alone cannot reject it. On the balcony this is the east: production at 0–7°
-  against a wall of 63–85°, and the wall is right. Above roughly 15 % the floor
-  starts to reject unshaded low sun, so don't go much higher.
+  alone cannot reject it.
+
+  The floor is global, and here that is its limit. The back light comes from behind
+  the panel: on this balcony the east at sunrise, where the cells at 1–7° are only
+  reached from October to March (the panel faces south-west). The west at
+  270–290° and 1–5° is reached from March to September, and the light there is
+  real — the gap under the trees. Measured against the panorama: 10 % keeps the
+  west at 4–7° and lets the eastern back light through; 20 % lifts the same western
+  cells to 22–31° and turns some eastern buckets into "never". A raise to 20 % once
+  looked better only because it matched the panorama more closely — and a geometric
+  silhouette cannot show a gap, so that measure rewarded the wrong direction. 10 %
+  keeps the real light. A floor limited to the side behind the array would be the
+  real fix, and it needs the panel's orientation, which the integration does not
+  know.
 
 Smaller guards: a noise floor (2 % of the **median** band reference — the map's
 brightest cell is a raw maximum, and one spike would raise the bar for bands it

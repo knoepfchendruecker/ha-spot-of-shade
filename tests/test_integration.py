@@ -659,9 +659,9 @@ async def test_the_export_message_links_the_file_by_name(
 ) -> None:
     """A relative /api link is caught by the frontend router: the click has to go
     to an absolute url, and the link text says which file it is."""
-    from custom_components.wattmap import config_flow
+    from custom_components.wattmap import http as http_module
 
-    monkeypatch.setattr(config_flow, "get_url", lambda hass_: "https://haus.example")
+    monkeypatch.setattr(http_module, "get_url", lambda hass_: "https://haus.example")
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
 
@@ -3363,3 +3363,37 @@ async def test_the_horizon_paths_are_checked_too(hass: HomeAssistant) -> None:
             return_response=True,
         )
     assert caught.value.translation_key == "path_outside_config"
+
+
+async def test_the_export_service_returns_an_absolute_url(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A script that uses the response should not have to know the base url."""
+    from custom_components.wattmap import http as http_module
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    monkeypatch.setattr(http_module, "get_url", lambda hass_: "https://haus.example/")
+    entry = await _setup_entry(hass)
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["url"].startswith("https://haus.example/api/wattmap/export/")
+    assert "?token=" in result["url"]
+    assert result["path"].endswith(".csv")
+
+
+async def test_the_entry_is_registered_as_a_service(hass: HomeAssistant) -> None:
+    """The dialog calls it a service; the registry should not say "device"."""
+    from homeassistant.helpers import device_registry as dr
+
+    entry = await _setup_entry(hass)
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, entry.entry_id), entry.entry_id
+    )
+    assert device is not None
+    assert device.entry_type is dr.DeviceEntryType.SERVICE

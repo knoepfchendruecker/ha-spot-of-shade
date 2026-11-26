@@ -97,7 +97,6 @@ EXPORT_SUBDIR: Final = ("wattmap", "exports")
 IMPORT_SUBDIR: Final = ("wattmap", "imports")
 
 # --- entities ---------------------------------------------------------------
-SIGNAL_DEVICE_NAME: Final = "PV heatmap"
 
 # --- units ------------------------------------------------------------------
 UNIT_WATT: Final = "W"
