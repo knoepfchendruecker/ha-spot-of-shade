@@ -55,6 +55,10 @@ class Importer:
         reset_first: bool = False,
     ) -> None:
         runtime = self._runtime
+        if self._closed or runtime.removing:
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
         if self.running:
             raise BackfillError("already_running")
         # Validate before touching anything: a refused import must not leave an
@@ -76,7 +80,9 @@ class Importer:
         if self._closed or runtime.removing:
             # the entry was unloaded or removed while the unit was resolved: a
             # reset or a task now would resurrect data and the store file
-            raise BackfillError("entry_not_loaded")
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.
@@ -120,7 +126,9 @@ class Importer:
         """
         runtime = self._runtime
         if self._closed:
-            raise BackfillError("entry_not_loaded")
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
         if self.running:
             raise BackfillError("already_running")
         if not path.exists():

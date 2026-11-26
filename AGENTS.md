@@ -115,7 +115,9 @@ serve the same file once per device.
   the flag is down.
 - A download token is resolved to its ticket **once**: the view validates and
   reads the same `DownloadTicket`, so a second export cannot serve its newer file
-  to the old url.
+  to the old url. A closed importer refuses at the start and after its await, and
+  the dialogs turn that into an abort, never into a form error on a runtime that
+  is gone.
 - `crop: auto` follows the data: a live measurement outside the current window
   refreshes it (setup/import/reset still refresh; measurements inside do not, so
   the image is not re-rendered for nothing). Rows are latitude-based, so this is

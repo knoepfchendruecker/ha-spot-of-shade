@@ -3154,3 +3154,142 @@ async def test_an_unsupported_unit_is_reported_as_a_repair_issue(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
     assert registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_a_closed_importer_reports_the_entry_id(hass: HomeAssistant) -> None:
+    """The service error's translation needs the entry, not a bare key."""
+    from custom_components.wattmap.const import (
+        SERVICE_IMPORT_HISTORY,
+    )
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.imports._closed = True
+
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_IMPORT_HISTORY,
+            {
+                ATTR_ENTRY_ID: entry.entry_id,
+                "start": (dt_util.utcnow() - timedelta(days=1)).date().isoformat(),
+            },
+            blocking=True,
+        )
+    assert caught.value.translation_key == "entry_not_loaded"
+    assert caught.value.translation_placeholders["entry_id"] == entry.entry_id
+
+
+async def test_an_import_step_aborts_when_the_entry_disappears(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A form error cannot be shown for an entry that is no longer loaded."""
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    async def gone(*args, **kwargs):
+        raise BackfillError("entry_not_loaded", entry_id=entry.entry_id)
+
+    monkeypatch.setattr(runtime, "start_import_history", gone)
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    started = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"next_step_id": "import_history"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        started["flow_id"], {"start": "2026-01-01"}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "entry_not_loaded"
+
+
+async def test_an_unsupported_unit_issue_follows_the_unit(
+    hass: HomeAssistant, freezer
+) -> None:
+    """A second unusable unit must replace the first on the repair card."""
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    registry = ir.async_get(hass)
+    issue_id = f"unsupported_unit_{entry.entry_id}"
+
+    hass.states.async_set("sensor.pv", "1", _power(1, "MW"))
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, issue_id).translation_placeholders["unit"] == "MW"
+
+    hass.states.async_set("sensor.pv", "1", _power(1, "BTU"))
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, issue_id).translation_placeholders["unit"] == "BTU"
+
+    # a missing sensor is reported by the missing issue, not by this one
+    hass.states.async_set("sensor.pv", "unavailable", _power(0))
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_a_rounded_sample_at_the_threshold_is_shown(
+    hass: HomeAssistant, freezer
+) -> None:
+    """The crop gate has to use the rounded maximum measure() sees."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import CROP_AUTO
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = CROP_AUTO
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    runtime.window = bounds.Window(columns=(0, 5), rows=None)
+    runtime.add_measurement(180, 60, 5000, at=dt_util.utcnow())  # threshold 100
+
+    calls: list[int] = []
+    runtime.async_refresh_suggestion = lambda: calls.append(1)
+
+    # 99.6 is stored as 100, which reaches the 2 % threshold of 5000
+    hass.states.async_set("sensor.pv", "99.6", _power(99.6))
+    await hass.async_block_till_done()
+    assert calls
+
+
+async def test_only_the_import_query_asks_for_attributes(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The attribute join is needed per row for the unit, not for the cadence."""
+    from homeassistant.components import recorder as recorder_module
+    from homeassistant.components.recorder import history as history_module
+
+    from custom_components.wattmap import recorder
+
+    seen: list[bool] = []
+
+    def fake_states(hass_, start, end, entity_id, *, no_attributes, include_start_time_state):
+        seen.append(no_attributes)
+        return {}
+
+    class FakeInstance:
+        async def async_add_executor_job(self, func, *args):
+            return func(*args)
+
+    monkeypatch.setattr(recorder_module, "get_instance", lambda hass_: FakeInstance())
+    monkeypatch.setattr(history_module, "state_changes_during_period", fake_states)
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+
+    now = dt_util.utcnow()
+    await recorder.async_collect_timestamps(
+        hass, "sensor.pv", days=1, max_rows=100
+    )
+    assert seen == [True]  # cadence analysis: timestamps only
+
+    await recorder.async_raw_states(hass, "sensor.pv", now - timedelta(days=1), now)
+    assert seen[-1] is False  # import: attributes for the per-row unit

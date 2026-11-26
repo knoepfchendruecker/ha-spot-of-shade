@@ -880,7 +880,8 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_import_history(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if self._loaded_runtime is None:
+        runtime = self._loaded_runtime
+        if runtime is None:
             return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -894,7 +895,7 @@ class WattMapOptionsFlow(OptionsFlow):
             try:
                 if errors:
                     raise BackfillError("invalid_start")
-                await self._runtime.start_import_history(
+                await runtime.start_import_history(
                     dt_util.start_of_local_day(start_day),
                     include_lts=bool(
                         user_input.get(CONF_INCLUDE_LTS, DEFAULT_INCLUDE_LTS)
@@ -910,10 +911,14 @@ class WattMapOptionsFlow(OptionsFlow):
                     ),
                 )
             except BackfillError as err:
+                if err.translation_key == "entry_not_loaded":
+                    # the entry went away while the unit was resolved; a form
+                    # error cannot help and re-reading the runtime would raise
+                    return self.async_abort(reason="entry_not_loaded")
                 errors["base"] = err.translation_key
             else:
                 return self.async_abort(reason="import_started")
-        last = self._runtime.data.stats.last_import
+        last = runtime.data.stats.last_import
         placeholders = _retention_placeholders(self.hass)
         placeholders["last"] = (last.finished if last and last.finished else "-")
         return self.async_show_form(
@@ -942,9 +947,11 @@ class WattMapOptionsFlow(OptionsFlow):
     async def async_step_import_csv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if self._loaded_runtime is None:
+        runtime = self._loaded_runtime
+        if runtime is None:
             return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
+        stored: Path | None = None
         if user_input is not None:
             upload_id = user_input.get(CONF_FILE)
             try:
@@ -954,7 +961,7 @@ class WattMapOptionsFlow(OptionsFlow):
                     upload_id,
                     self.config_entry.title,
                 )
-                self._runtime.start_import_csv(
+                runtime.start_import_csv(
                     stored,
                     cleanup=True,
                     reset_first=bool(
@@ -966,7 +973,10 @@ class WattMapOptionsFlow(OptionsFlow):
                     ),
                 )
             except BackfillError as err:
-                await self._runtime.async_discard_file(stored)
+                if stored is not None:
+                    await runtime.async_discard_file(stored)
+                if err.translation_key == "entry_not_loaded":
+                    return self.async_abort(reason="entry_not_loaded")
                 errors["base"] = err.translation_key
             except (OSError, ValueError):
                 _LOGGER.exception("Reading the uploaded CSV failed")

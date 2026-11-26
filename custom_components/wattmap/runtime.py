@@ -68,6 +68,9 @@ class WattMapRuntime:
         self._publishers: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
         self._issues: set[str] = set()
+        #: the unit the unsupported_unit issue was raised for, so a change updates
+        #: the issue instead of leaving the first unit on display
+        self._unsupported_unit: str | None = None
         self._health = SensorHealth.OK
         self.notify_failure_logged = False
         self.removing = False
@@ -187,38 +190,33 @@ class WattMapRuntime:
         # Only here, not in the imports: those refresh at their end, and a check
         # per imported row would re-measure the grid thousands of times.
         position = self.sampler.last_position
-        watt = self.sampler.last_watt
-        if (
-            position is not None
-            and watt is not None
-            and self._window_should_follow(*position, watt)
-        ):
+        if position is not None and self._window_should_follow(*position):
             # before the notify: the status sensor reads the window on notify
             self.async_refresh_suggestion()
         self.async_notify()
 
     @callback
-    def _window_should_follow(
-        self, azimuth: float, elevation: float, watt: float
-    ) -> bool:
+    def _window_should_follow(self, azimuth: float, elevation: float) -> bool:
         """Whether a live measurement should move the auto window."""
         if self.config.crop != CROP_AUTO:
             return False
-        if not self._window_misses(azimuth, elevation):
-            return False
-        # measure() ignores cells below USED_SHARE of the brightest, so a dim
-        # sample outside the window cannot move it and would only repeat the same
-        # full-grid measurement on every sample
-        reference = self.data.heatmap.reference
-        return reference <= 0 or watt >= max(1, int(reference * bounds.USED_SHARE))
-
-    @callback
-    def _window_misses(self, azimuth: float, elevation: float) -> bool:
-        """Whether a new measurement falls outside the window the image shows."""
         grid = self.data.grid
         index = grid.cell(azimuth, elevation)
-        if index is None:
+        if index is None or not self._window_misses(index):
             return False
+        # measure() looks at the stored (rounded) maximum and ignores cells below
+        # USED_SHARE of the brightest: a dim sample outside the window cannot move
+        # it and would only repeat the same full-grid measurement on every sample
+        heatmap = self.data.heatmap
+        reference = heatmap.reference
+        return reference <= 0 or heatmap.maxima[index] >= max(
+            1, int(reference * bounds.USED_SHARE)
+        )
+
+    @callback
+    def _window_misses(self, index: int) -> bool:
+        """Whether a cell falls outside the window the image shows."""
+        grid = self.data.grid
         row, column = divmod(index, grid.columns)
         if self.window.columns is not None:
             first, last = self.window.columns
@@ -279,6 +277,10 @@ class WattMapRuntime:
             ISSUE_SENSOR_MISSING, health is SensorHealth.MISSING
         )
         unit = self.sampler.unsupported_unit
+        if unit != self._unsupported_unit:
+            # the issue id stays, the placeholder changes: delete and re-raise
+            self._async_set_issue(ISSUE_UNSUPPORTED_UNIT, False)
+            self._unsupported_unit = unit
         self._async_set_issue(
             ISSUE_UNSUPPORTED_UNIT, unit is not None, unit=unit or "-"
         )

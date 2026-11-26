@@ -27,6 +27,13 @@ corrupt data or make the integration look broken:
   rejects a stream without its end marker, and the heatmap clamps maxima at
   ingestion to what the storage format can hold. The cadence analysis reads
   timestamps only, not attributes
+- the import dialogs abort cleanly when the entry disappears while the unit is
+  resolved, and clean up the upload through the runtime they captured; the service
+  error carries the entry id its translation needs
+- the `unsupported_unit` issue follows a second unusable unit instead of keeping
+  the first, and a missing sensor clears it (the missing issue covers that case)
+- the crop gate compares the rounded maximum the measurement actually stored, so a
+  sample that rounds up to the noise threshold is not skipped
 - `export_csv` declares its response as optional, like the horizon service
 - crop: auto follows the data: a live measurement outside the window refreshes it,
   before the listeners are notified so the status sensor publishes the new window;

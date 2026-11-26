@@ -61,8 +61,6 @@ class Sampler:
         self.last_stamp: datetime | None = None
         self.last_sample_at: datetime | None = None
         self.last_position: tuple[float, float] | None = None
-        #: watts of the last accepted sample, for the window check
-        self.last_watt: float | None = None
         #: the unit that made the sensor unusable, None while conversion works
         self.unsupported_unit: str | None = None
         self.last_seen: datetime | None = None
@@ -76,6 +74,9 @@ class Sampler:
     def sample(self, state: State | None) -> bool:
         """Record one measurement from the state, True if the heatmap changed."""
         if state is None or state.state in UNUSABLE_STATES:
+            # missing/unavailable is reported by the missing/stale issues; the
+            # unit flag must not keep its old repair issue alive next to them
+            self.unsupported_unit = None
             return False
         watt = power_to_watts(state)
         if watt is None:
@@ -111,6 +112,5 @@ class Sampler:
             self.last_sample_at = now
             # the window check in the runtime needs the place the sample went
             self.last_position = (azimuth, elevation)
-            self.last_watt = watt
             return True
         return False
