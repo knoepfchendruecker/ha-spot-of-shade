@@ -29,6 +29,14 @@ corrupt data or make the integration look broken:
   measurement inside the window still does not touch it - the picture is not
   re-rendered for a cell that would look the same
 
+## 0.1.18 (2026-11-26)
+
+- two CSV exports of the same entry within one second no longer overwrite each
+  other. The file name carried only a second-resolution stamp, so the second export
+  wrote to the same path and the first snapshot was gone for a caller that kept its
+  path. The name now ends with a short random suffix, and a test freezes the clock
+  to pin it
+
 ## 0.1.17 (2026-11-24)
 
 - the CSV export message links the file by its **name** and through an absolute

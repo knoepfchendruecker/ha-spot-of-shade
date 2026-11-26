@@ -532,6 +532,25 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     assert len(lines) == 3
 
 
+async def test_two_exports_in_the_same_second_are_two_files(
+    hass: HomeAssistant, freezer
+) -> None:
+    """The file name has second resolution; a second export must not overwrite it.
+
+    The README promises one file per export, and a service caller that keeps the
+    first path must still find its snapshot there.
+    """
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    first_path, _ = await runtime.async_export_csv()
+    second_path, _ = await runtime.async_export_csv()
+    assert first_path != second_path
+    assert Path(first_path).is_file()
+    assert Path(second_path).is_file()
+
+
 async def test_reset_clears_data(hass: HomeAssistant, freezer) -> None:
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
