@@ -60,6 +60,7 @@ class Sampler:
         self._interval = interval
         self.last_stamp: datetime | None = None
         self.last_sample_at: datetime | None = None
+        self.last_position: tuple[float, float] | None = None
         self.last_seen: datetime | None = None
         self._last_reported: datetime | None = None
 
@@ -99,5 +100,7 @@ class Sampler:
         azimuth, elevation = self._sun(moment)
         if self._add(azimuth, elevation, watt, at=moment):
             self.last_sample_at = now
+            # the window check in the runtime needs the place the sample went
+            self.last_position = (azimuth, elevation)
             return True
         return False

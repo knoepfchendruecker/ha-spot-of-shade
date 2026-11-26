@@ -269,7 +269,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         SERVICE_EXPORT_CSV,
         export_csv,
         schema=SERVICE_SCHEMA_ENTRY,
-        supports_response=True,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     # admin-only: the caller names the file it writes, and inside the config
     # folder that is everything from secrets.yaml to another integration's code

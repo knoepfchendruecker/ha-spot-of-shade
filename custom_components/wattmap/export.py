@@ -215,9 +215,15 @@ class Exporter:
         )
         return snapshot, name
 
-    def download_file(self) -> tuple[bytes, str] | None:
-        """Read the exported file the outstanding token points at."""
-        return None if self._ticket is None else self._ticket.read()
+    def ticket_for(self, token: str | None) -> DownloadTicket | None:
+        """The ticket a token still unlocks, or None.
 
-    def download_allowed(self, token: str | None) -> bool:
-        return self._ticket is not None and self._ticket.is_valid(token)
+        Returning the ticket instead of a boolean lets the caller read exactly the
+        file it validated: between a check and a read in two steps, a second
+        export would have replaced the ticket, and the old url would serve the new
+        file.
+        """
+        ticket = self._ticket
+        if ticket is None or not ticket.is_valid(token):
+            return None
+        return ticket

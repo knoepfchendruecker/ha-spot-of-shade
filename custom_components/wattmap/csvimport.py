@@ -51,7 +51,14 @@ def _detect_delimiter(text: str) -> str:
     semicolons, so the candidate is scored by how many of its fields parse as
     numbers instead.
     """
-    lines = [line for line in text.splitlines() if line.strip()][:10]
+    lines: list[str] = []
+    # line by line: a year of one-minute values is half a million lines, and
+    # only the first ten say which delimiter the file uses
+    for line in io.StringIO(text):
+        if line.strip():
+            lines.append(line.rstrip("\r\n"))
+            if len(lines) == 10:
+                break
     if not lines:
         return ","
 

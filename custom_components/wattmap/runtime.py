@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 from . import bounds, export, horizon
 from .backfill import slugify
 from .const import (
+    CROP_AUTO,
     DOMAIN,
     EXPORT_SUBDIR,
     ISSUE_SENSOR_MISSING,
@@ -178,8 +179,36 @@ class WattMapRuntime:
 
     @callback
     def _async_sample(self) -> None:
-        if self.sampler.sample(self.hass.states.get(self.config.power_sensor)):
-            self.async_notify()
+        if not self.sampler.sample(self.hass.states.get(self.config.power_sensor)):
+            return
+        self.async_notify()
+        # crop: auto derives its window from the data, so a measurement outside
+        # it would be stored but invisible until the next import or restart.
+        # Only here, not in the imports: those refresh at their end, and a check
+        # per imported row would re-measure the grid thousands of times.
+        position = self.sampler.last_position
+        if position is not None and self._window_misses(*position):
+            self.async_refresh_suggestion()
+
+    @callback
+    def _window_misses(self, azimuth: float, elevation: float) -> bool:
+        """Whether a new measurement falls outside the window the image shows."""
+        if self.config.crop != CROP_AUTO:
+            return False
+        grid = self.data.grid
+        index = grid.cell(azimuth, elevation)
+        if index is None:
+            return False
+        row, column = divmod(index, grid.columns)
+        if self.window.columns is not None:
+            first, last = self.window.columns
+            if not first <= column <= last:
+                return True
+        if self.window.rows is not None:
+            first, last = self.window.rows
+            if not first <= row <= last:
+                return True
+        return False
 
     @property
     def grid(self):
@@ -418,13 +447,13 @@ class WattMapRuntime:
             raise BackfillError("horizon_empty")
         return summary
 
-    def download_file(self) -> tuple[bytes, str] | None:
-        """Read the exported file the outstanding token points at."""
-        return self.exporter.download_file()
+    def export_ticket(self, token: str | None) -> export.DownloadTicket | None:
+        """The ticket a token still unlocks, or None.
 
-    def download_allowed(self, token: str | None) -> bool:
-        """Whether the token still unlocks the file of this entry."""
-        return self.exporter.download_allowed(token)
+        The caller reads that ticket in an executor, so the file cannot change
+        between the check and the read.
+        """
+        return self.exporter.ticket_for(token)
 
     def reset(self) -> bool:
         if self.import_running:

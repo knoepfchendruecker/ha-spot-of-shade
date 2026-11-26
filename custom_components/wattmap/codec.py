@@ -15,9 +15,11 @@ import binascii
 import struct
 import zlib
 
+from .heatmap import MAX_VALUE
+
 CODEC_NAME = "u32u16-zlib-b64"
 NO_VALUE_U32 = 0xFFFFFFFF
-MAX_CATALOGUED_VALUE = NO_VALUE_U32 - 1
+MAX_CATALOGUED_VALUE = MAX_VALUE
 MAX_COUNT = 65535
 _MAX_CELLS = 2_000_000
 
@@ -53,13 +55,16 @@ def decode(payload: str, size: int) -> tuple[list[int], list[int]]:
     Any damage (bad base64, broken zlib stream, wrong length) is reported as
     ``ValueError`` so callers can decide to start over instead of failing.
     """
+    expected = size * 4 + size * 2
     try:
         compressed = base64.b64decode(payload.encode("ascii"), validate=True)
-        raw = zlib.decompress(compressed)
+        # bounded on purpose: a damaged or crafted store could otherwise expand a
+        # tiny payload to megabytes before the length check gets to see it
+        decompressor = zlib.decompressobj()
+        raw = decompressor.decompress(compressed, expected + 1)
     except (binascii.Error, zlib.error, ValueError, UnicodeEncodeError) as err:
         raise ValueError(f"cannot decode payload: {err}") from err
-    expected = size * 4 + size * 2
-    if len(raw) != expected:
+    if len(raw) != expected or decompressor.unconsumed_tail:
         raise ValueError(f"expected {expected} bytes, got {len(raw)}")
     maxima = list(struct.unpack_from(f"<{size}I", raw, 0))
     counts = list(struct.unpack_from(f"<{size}H", raw, size * 4))

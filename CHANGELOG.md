@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.19 (2026-11-26)
+
+A full-code review found a set of hardening gaps. This closes the ones that can
+corrupt data or make the integration look broken:
+
+- an unsupported unit is refused instead of being read as watts: a sensor that
+  switched to MW would have stored 1.2 MW as 1.2 W, and maxima never decay. The
+  statistics-metadata fallback is validated the same way, and raw history converts
+  every row with the unit it was recorded with instead of today's factor
+- the import slot is taken before the first `await`. Two history imports (or a CSV
+  next to one) could pass the guard while the sensor unit was being resolved and
+  then run at the same time, resetting each other's data
+- a malformed store payload (a list, a number, a non-object grid, an infinite
+  counter) starts with an empty heatmap instead of aborting the setup
+- the download view validates the token and reads the file through the same
+  ticket, so a second export cannot serve its file to the old url
+- `window_details` reports a restricted grid (300..60) instead of 0..360, and an
+  hour with raw data no longer falls back to the hourly statistics when that raw
+  value is out of bounds or over the limit
+- the raw import yields to the event loop every 2000 rows, CSV delimiter detection
+  reads only the first lines instead of every line, an ancient start date is
+  clamped to ten years, the codec bounds decompression before allocating and the
+  heatmap clamps maxima at ingestion to what the storage format can hold
+- `export_csv` declares its response as optional, like the horizon service
+- crop: auto follows the data: a live measurement outside the window refreshes it.
+  The coarse refresh at setup, after an import and after a reset stays; a
+  measurement inside the window still does not touch it - the picture is not
+  re-rendered for a cell that would look the same
+
 ## 0.1.17 (2026-11-24)
 
 - the CSV export message links the file by its **name** and through an absolute

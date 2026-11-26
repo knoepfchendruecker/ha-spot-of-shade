@@ -7,6 +7,7 @@ import zlib
 
 import pytest
 from wattmap.codec import decode, encode
+from wattmap.heatmap import Grid
 from wattmap.png import encode_gray
 
 
@@ -100,6 +101,17 @@ def test_codec_rejects_wrong_size() -> None:
     payload = encode([1, 2, 3], [1, 1, 1])
     with pytest.raises(ValueError):
         decode(payload, 4)
+
+
+def test_decode_stops_a_payload_that_expands_past_the_expected_size() -> None:
+    """A damaged store must not be able to blow up memory before the length check."""
+    import base64
+
+    grid = Grid(azimuth_min=0, azimuth_span=2, elevation_min=0, elevation_max=1, bin_size=1)
+    expected = grid.size * 6
+    oversized = base64.b64encode(zlib.compress(b"\x00" * (expected * 1000))).decode()
+    with pytest.raises(ValueError):
+        decode(oversized, grid.size)
 
 
 @pytest.mark.parametrize(

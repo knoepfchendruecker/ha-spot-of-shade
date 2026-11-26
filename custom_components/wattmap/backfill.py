@@ -52,6 +52,10 @@ _LOGGER = logging.getLogger(__name__)
 
 PROGRESS_MIN_INTERVAL = 0.4
 LTS_SPREAD_STEP = timedelta(minutes=2)
+#: rows between two event-loop yields while walking the raw history. A day of
+#: one-second values is 86 400 rows and every row computes the sun position, so
+#: a chunk without a yield can hold the loop for seconds.
+RAW_YIELD_EVERY = 2_000
 #: a value says nothing about a longer gap than this, so the arc stops here
 SPREAD_LIMIT = timedelta(hours=1)
 
@@ -312,11 +316,15 @@ async def async_import_history(
     over_limit = 0
     lts_hours: set[datetime] = set()
     began = time.monotonic()
+    processed = 0
 
     for index, (chunk_start, chunk_end) in enumerate(chunks, start=1):
         rows = await async_raw_states(hass, sensor, chunk_start, chunk_end)
         hours_with_raw: set[datetime] = set()
         for row in rows:
+            processed += 1
+            if processed % RAW_YIELD_EVERY == 0:
+                await asyncio.sleep(0)
             if state_value(row) in UNUSABLE_STATES:
                 continue
             stamp = state_timestamp(row)
@@ -326,6 +334,10 @@ async def async_import_history(
             watt = state_watts(row, unit)
             if watt is None:
                 continue
+            # the hour has raw history, usable or not: an over-limit or
+            # out-of-bounds value must not let the hourly statistics in, or the
+            # same hour would be counted twice and painted from two sources
+            hours_with_raw.add(_hour_bucket(stamp))
             azimuth, elevation = ingest.sun(stamp)
             verdict = ingest.classify(azimuth, elevation, watt)
             if verdict == "outside":
@@ -334,7 +346,6 @@ async def async_import_history(
             if verdict == "limit":
                 over_limit += 1
                 continue
-            hours_with_raw.add(_hour_bucket(stamp))
             if runtime.add_measurement(azimuth, elevation, watt, at=stamp):
                 raw_samples += 1
 

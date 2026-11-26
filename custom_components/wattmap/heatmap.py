@@ -25,6 +25,9 @@ MIN_BIN_SIZE: Final = 1
 MAX_BIN_SIZE: Final = 5
 MAX_BRIGHTNESS: Final = 255
 MAX_COUNT: Final = 65535
+#: highest maximum the storage format can hold; a value above it would be
+#: clamped on save and the picture would change after a restart
+MAX_VALUE: Final = 0xFFFFFFFE
 
 
 def round_degrees(value: float) -> int:
@@ -238,6 +241,8 @@ class Heatmap:
         value = int(round(watt))
         if value < 0:
             value = 0
+        elif value > MAX_VALUE:
+            value = MAX_VALUE
         changed = False
         if self.counts[index] < MAX_COUNT:
             self.counts[index] += 1

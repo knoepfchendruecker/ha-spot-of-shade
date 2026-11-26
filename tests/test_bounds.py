@@ -564,6 +564,22 @@ def test_window_details_describes_degrees_and_cells() -> None:
     assert details["elevation_max"] >= 40
 
 
+def test_window_details_reports_a_restricted_grid_without_crop() -> None:
+    """crop off shows the grid, and a grid may be an arc rather than 0..360."""
+    grid = Grid(
+        azimuth_min=300,
+        azimuth_span=120,
+        elevation_min=-5,
+        elevation_max=90,
+        bin_size=5,
+    )
+    details = bounds.window_details(grid, bounds.Window())
+    assert details["azimuth_min"] == 300
+    assert details["azimuth_max"] == 60
+    assert details["columns"] == grid.columns
+    assert details["rows"] == grid.rows
+
+
 def test_window_details_of_a_window_that_ends_at_the_circle() -> None:
     grid = _pv_grid()
     window = bounds.manual_window(

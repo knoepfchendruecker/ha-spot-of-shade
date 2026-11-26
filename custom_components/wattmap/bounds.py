@@ -402,7 +402,11 @@ def window_details(grid: Grid, window: Window) -> dict[str, object]:
         azimuth_max = (grid.azimuth_min + (last + 1) * grid.bin_size) % 360 or 360
         columns = last - first + 1
     else:
-        azimuth_min, azimuth_max, columns = 0, 360, grid.columns
+        # no crop: the grid's own range. Only the default grid spans the full
+        # circle; a restricted arc (e.g. 300..60) must not be reported as 0..360.
+        azimuth_min = grid.azimuth_min
+        azimuth_max = (grid.azimuth_min + grid.azimuth_span) % 360 or 360
+        columns = grid.columns
     if window.rows:
         first, last = window.rows
         elevation_min = grid.elevation_min + first * grid.bin_size

@@ -2817,3 +2817,233 @@ async def test_horizon_comparison_skips_directions_out_of_the_suns_reach(
     azimuths = [row["azimuth"] for row in result["deviations"]]
     assert 0 not in azimuths  # both above the sun's reach -> not reported
     assert 180 in azimuths
+
+
+async def test_a_second_import_is_refused_while_the_unit_is_checked(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The slot has to be taken before the first await, not after it.
+
+    A history import validates the sensor unit first, which awaits the statistics
+    metadata. Without the flag, a second call finds no task during that await and
+    starts a second import next to the first.
+    """
+    import asyncio
+
+    from custom_components.wattmap import backfill, recorder
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    gate = asyncio.Event()
+
+    async def slow_unit(hass_, entity_id):
+        await gate.wait()
+        return 1.0
+
+    async def no_import(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(recorder, "async_unit_factor", slow_unit)
+    monkeypatch.setattr(backfill, "async_import_history", no_import)
+
+    first = asyncio.create_task(
+        runtime.start_import_history(dt_util.utcnow() - timedelta(days=1))
+    )
+    await asyncio.sleep(0)
+    assert runtime.import_running is True
+
+    with pytest.raises(BackfillError) as caught:
+        await runtime.start_import_history(dt_util.utcnow() - timedelta(days=1))
+    assert caught.value.translation_key == "already_running"
+
+    source = Path(hass.config.path("wattmap", "imports", "while-starting.csv"))
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("180,30,100\n", encoding="utf-8")
+    with pytest.raises(BackfillError) as caught:
+        runtime.start_import_csv(source)
+    assert caught.value.translation_key == "already_running"
+
+    gate.set()
+    await first
+    task = runtime.imports.task
+    assert task is not None
+    await task
+    assert runtime.import_running is False
+
+
+async def test_the_statistics_metadata_unit_is_validated(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The fallback unit comes from the statistics and is checked like any other."""
+    from homeassistant.components import recorder as recorder_module
+
+    from custom_components.wattmap import recorder
+    from custom_components.wattmap.errors import BackfillError
+
+    await _setup_entry(hass)
+    hass.states.async_remove("sensor.pv")
+
+    class FakeInstance:
+        async def async_add_executor_job(self, func, *args):
+            return "MW"
+
+    monkeypatch.setattr(recorder_module, "get_instance", lambda hass_: FakeInstance())
+
+    with pytest.raises(BackfillError) as caught:
+        await recorder.async_unit_factor(hass, "sensor.pv")
+    assert caught.value.translation_key == "unit_unknown"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        5,
+        {"codec": "u32u16-zlib-b64", "grid": [], "payload": "AAAA"},
+        {"codec": "u32u16-zlib-b64", "grid": None, "payload": "AAAA"},
+    ],
+)
+async def test_a_malformed_store_payload_starts_empty(
+    hass: HomeAssistant, payload
+) -> None:
+    """A shape the codec does not expect must not abort the whole setup."""
+    import json
+
+    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file.parent.mkdir(parents=True, exist_ok=True)
+    store_file.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "minor_version": 1,
+                "key": "wattmap.testentry",
+                "data": {"data": payload, "stats": {"samples": 1e309}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    entry = await _setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.data.heatmap.filled_cells == 0
+    assert entry.runtime_data.data.stats.samples == 0
+
+
+async def test_a_token_reads_the_file_it_was_issued_for(
+    hass: HomeAssistant,
+) -> None:
+    """Validating and reading must use the same ticket.
+
+    A second export between the two steps would otherwise make the old url serve
+    the newer file.
+    """
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    first_path, first_url = await runtime.async_export_csv()
+    token = first_url.split("token=")[1]
+    ticket = runtime.export_ticket(token)
+    assert ticket is not None
+
+    await runtime.async_export_csv()  # replaces the outstanding ticket
+    assert runtime.export_ticket(token) is None  # the url is retired
+
+    download = await hass.async_add_executor_job(ticket.read)
+    assert download is not None
+    payload, name = download
+    # the ticket still points at the file it was issued for, not at the newer one
+    assert name == Path(ticket.path).name
+    assert Path(first_path).name == name
+    assert payload.decode("utf-8").startswith("azimuth,elevation,watt,count")
+
+
+async def test_raw_data_keeps_the_statistics_out_of_its_hour(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """An hour with raw data stays raw even when that value is out of bounds.
+
+    Otherwise the hourly statistics fill the same hour a second time, and a 0 W
+    value can be painted into the twilight the raw data never reached.
+    """
+    from custom_components.wattmap import backfill, recorder
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def night_raw(hass_, entity_id, start, end):
+        # 00:30 UTC in June: the sun is far below the lower bound of the grid
+        return [{"state": "0", "last_changed": day.replace(hour=0, minute=30)}]
+
+    async def night_statistic(hass_, statistic_id, start, end):
+        return [
+            {
+                "start": day.replace(hour=0),
+                "end": day.replace(hour=1),
+                "max": 60,
+            }
+        ]
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", night_raw)
+    monkeypatch.setattr(backfill, "async_statistics", night_statistic)
+
+    result = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=False,
+    )
+
+    assert result["outside"] == 1  # the raw value was seen and rejected
+    assert result["lts_hours"] == 0  # but the hour stays raw
+    assert result["lts_samples"] == 0
+
+
+async def test_an_ancient_start_is_clamped(hass: HomeAssistant, monkeypatch) -> None:
+    """A typo like 1900 would queue tens of thousands of recorder queries."""
+    from custom_components.wattmap import recorder
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    start, _end = recorder.validate_import_window(
+        hass, datetime(1900, 1, 1, tzinfo=dt_util.UTC)
+    )
+    assert start > dt_util.utcnow() - timedelta(days=recorder.MAX_HISTORY_DAYS + 1)
+
+
+async def test_a_measurement_outside_the_window_widens_the_crop(
+    hass: HomeAssistant, freezer
+) -> None:
+    """crop: auto derives its window from the data, so it must follow the data."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import CROP_AUTO
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = CROP_AUTO
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+
+    # a picture cropped to the cells around north, where no sun ever stands
+    runtime.window = bounds.Window(columns=(0, 5), rows=None)
+    assert runtime.window.columns == (0, 5)
+
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+
+    assert runtime.window.columns != (0, 5)
+    position = runtime.sampler.last_position
+    assert position is not None
+    index = runtime.grid.cell(*position)
+    assert index is not None
+    _row, column = divmod(index, runtime.grid.columns)
+    assert runtime.window.columns is None or (
+        runtime.window.columns[0] <= column <= runtime.window.columns[1]
+    )
