@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.21 (2026-11-26)
+
+- the `peak` floor (what keeps back light out of the horizon estimate) is calibrated
+  against the panorama: 5 % steps gave median deviations of 38.7 / 36.5 / **26.4** /
+  28.5 / 27.7 degrees for 10/15/20/25/30 %. The default moves from 10 % to **20 %**,
+  where the false notches fall from 24 to 16 and the south keeps its astronomical
+  16-22 degrees; at 30 % the western gap under the trees lost its only light and its
+  bucket flipped to "never", so the cliff sits between 25 and 30 %, not at 15 %
+- the README, AGENTS and the service field replace the theoretical "above ~15 % the
+  floor rejects unshaded low sun" with that measurement, and say that an array which
+  is unshaded at low sun should go lower than the default
+
 ## 0.1.20 (2026-11-26)
 
 - a new icon, made from an illustration generated with Google Gemini and cut out in

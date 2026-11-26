@@ -46,9 +46,13 @@ NOISE_SHARE = 0.02
 #: A bifacial panel with the sun just above the horizon produces a few percent of
 #: its rating from the back, and in a band that an obstacle shades completely the
 #: band's own reference *is* that back light - so the relative test alone cannot
-#: reject it. A share above roughly 15 % starts to reject unshaded low sun, which
-#: is the elevational failure the band was introduced to avoid.
-PEAK_SHARE = 0.10
+#: reject it.
+#: Calibrated against the panorama in 5 % steps on the reference balcony: median
+#: deviation over the comparable buckets was 38.7 / 36.5 / 26.4 / 28.5 / 27.7
+#: degrees for 10/15/20/25/30 %. At 30 % the western gap under the trees lost its
+#: only light and the bucket flipped to "never", so 20 % is the default and the
+#: cliff sits between 25 and 30, not at 15.
+PEAK_SHARE = 0.20
 #: a horizon this high means "never unshaded" - above the sun's own maximum
 NEVER = 90.0
 #: how many buckets on each side the median filter looks at

@@ -79,8 +79,8 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
         vol.Optional(CONF_SHARE, default=horizon.THRESHOLD_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0.5, max=50)
         ),
-        # 30 % is already far past the point where the floor rejects unshaded low
-        # sun and the file comes out as "never" everywhere
+        # the cap sits at the measured cliff: 30 % already ate a real bucket
+        # (the western gap under the trees), so the schema stops there
         vol.Optional(CONF_PEAK, default=horizon.PEAK_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0, max=30)
         ),

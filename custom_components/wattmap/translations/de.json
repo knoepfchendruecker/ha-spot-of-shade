@@ -368,7 +368,7 @@
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil der hellsten Zelle in ihrem eigenen Höhenband - damit fällt die Höhe aus der Frage heraus - und muss zusätzlich einen Anteil der Spitzenleistung der Anlage erreichen, was Rücklicht heraushält: bei 25 % und 10 % folgt die Kurve der Direktsonne. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
+      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil der hellsten Zelle in ihrem eigenen Höhenband - damit fällt die Höhe aus der Frage heraus - und muss zusätzlich einen Anteil der Spitzenleistung der Anlage erreichen, was Rücklicht heraushält: bei 25 % und 20 % folgt die Kurve der Direktsonne. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
           "name": "Dienst"
@@ -383,7 +383,7 @@
           "name": "Ab welchem Anteil der hellsten Zelle im selben Höhenband eine Zelle als produzierend gilt. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn oberhalb der Spitzengrenze (siehe nächstes Feld), Streulicht inklusive. Wirksam ist der größte aus diesem Anteil, 2 % des mittleren Bands und jener Grenze."
         },
         "peak": {
-          "name": "Zusätzlich muss eine Zelle diesen Anteil der hellsten Zelle der Anlage erreichen. Das hält Rücklicht heraus: ein bifaziales Paneel mit der Sonne knapp über dem Horizont produziert einige Prozent von hinten, und in einem Band, das ein Hindernis komplett verschattet, ist genau dieses Rücklicht die Referenz des Bands. 10 % ist der Startwert; oberhalb von etwa 15 % beginnt die Grenze, unverschattete flache Sonne zu verwerfen."
+          "name": "Zusätzlich muss eine Zelle diesen Anteil der hellsten Zelle der Anlage erreichen. Das hält Rücklicht heraus: ein bifaziales Paneel mit der Sonne knapp über dem Horizont produziert einige Prozent von hinten, und in einem Band, das ein Hindernis komplett verschattet, ist genau dieses Rücklicht die Referenz des Bands. 20 % ist an einer Anlage gegen das Panorama kalibriert (Median-Abweichung 26,4° gegenüber 38,7° bei 10 %); ab etwa 25–30 % leert die Grenze Buckets, die nur echte flache Sonne enthalten."
         }
       }
     }

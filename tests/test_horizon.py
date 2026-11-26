@@ -160,8 +160,10 @@ def test_every_band_is_measured_against_itself() -> None:
     """
     points = [(180, elevation, 150) for elevation in range(5, 25, 5)]
     points += [(180, elevation, 900) for elevation in range(25, 60, 5)]
-    estimated = horizon.estimate(_map(points), share=0.25)
-    # 150 is 25 % of its own band (and only 17 % of the map), so it counts
+    # the peak floor is pinned here, not taken from the default: this test is
+    # about the band rule, and 150 W is 17 % of the map's best cell
+    estimated = horizon.estimate(_map(points), share=0.25, peak=0.10)
+    # 150 is 25 % of its own band, so it counts
     assert estimated.elevation_at(180) == 5
 
 
@@ -231,8 +233,8 @@ def test_a_spike_does_not_raise_the_floor_for_other_bands() -> None:
     points = [(azimuth, 10, 150) for azimuth in range(100, 142, 2)]
     points += [(azimuth, 60, 900) for azimuth in range(100, 142, 2)]
     points += [(120, 60, 5000)]  # a stuck spike, in the bright band
-    estimated = horizon.estimate(_map(points), share=0.25)
-    # 150 W is far above 25 % of its own band; a ceiling of 10 % of 5000 W
+    estimated = horizon.estimate(_map(points), share=0.25, peak=0.10)
+    # 150 W is far above 25 % of its own band; a ceiling tied to the raw 5000 W
     # would reject it, and that is the spike leaking into another band
     assert estimated.elevation_at(120) == 10
 
@@ -287,6 +289,23 @@ def test_unshaded_low_sun_clears_the_peak_floor() -> None:
     points += [(azimuth, 8, 250) for azimuth in range(100, 140, 5)]  # 25 % of peak
     estimated = horizon.estimate(_map(points), share=0.25, peak=0.10)
     assert estimated.elevation_at(120) == 8
+
+
+def test_the_default_peak_floor_rejects_a_cell_at_fifteen_percent() -> None:
+    """The default is the calibrated 20 %, not the old theoretical 10 %.
+
+    A cell at 15 % of the anchor clears its band share but not the default floor;
+    at 10 % it was still counted. This is the only test that exercises the
+    default's *behaviour* - the yaml/schema drift test only pins the number.
+    """
+    points = [(azimuth, 60, 1000) for azimuth in range(200, 260, 5)]
+    points += [(azimuth, 8, 150) for azimuth in range(100, 140, 5)]
+
+    default = horizon.estimate(_map(points))
+    assert default.elevation_at(120) == horizon.NEVER
+
+    previous = horizon.estimate(_map(points), peak=0.10)
+    assert previous.elevation_at(120) == 8
 
 
 def test_the_reason_says_which_way_the_curves_differ() -> None:

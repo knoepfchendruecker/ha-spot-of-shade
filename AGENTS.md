@@ -213,7 +213,7 @@ serve the same file once per device.
   be flipped, one test pins it. The flow prints the size *including* the band.
 - The horizon export is a **production onset**, not a horizon. A cell must clear
   **two** references: `THRESHOLD_SHARE` (0.25) of the brightest cell in its own
-  elevation band, and `PEAK_SHARE` (0.10) of the array's own best cell. The band
+  elevation band, and `PEAK_SHARE` (0.20) of the array's own best cell. The band
   removes the elevation confound - clear sky at 10 degrees is a third of noon, so
   one global share either let the diffuse floor through low or lifted unshaded low
   cells out of reach, which flipped four eastern buckets to "never" at 25 %
@@ -221,9 +221,12 @@ serve the same file once per device.
   just above the horizon delivers a few percent from the back, and in a band an
   obstacle shades completely that back light *is* the band's reference, so the
   relative test cannot see it. That is the east here: production at 0-7 degrees
-  against a wall of 63-85, and the wall is right. Above roughly 15 % the peak
-  floor starts to reject unshaded low sun - the failure the band was introduced to
-  avoid - so it is a ceiling, not a free parameter.
+  against a wall of 63-85, and the wall is right. Calibrated against the panorama
+  on 2026-11-26 in 5 % steps (median deviation over the comparable buckets):
+  38.7 / 36.5 / 26.4 / 28.5 / 27.7 for 10/15/20/25/30 %; at 30 % the western gap
+  under the trees lost its only light and its bucket flipped to "never". **20 % is
+  the default**, the cliff is between 25 and 30, and an array that is unshaded at
+  low sun should lower it - so it stays a parameter, but no longer an untested one.
   Guards worth keeping: the band reference skips its brightest 5 % (maxima are
   monotone, one spike would hide the band); the **anchor** of the peak floor is the
   95th percentile *of the band references* for the same reason one level up - the

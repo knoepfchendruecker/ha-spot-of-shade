@@ -303,13 +303,18 @@ components, and both are needed:
   height: diffuse sky light alone gives 10–20 % of the local clear sky, so the
   default **25 %** measures direct sunlight and 3 % gives the onset — but only
   *above* the peak floor, which is the next point.
-- **relative to the array's own best cell** (default **10 %**, `peak`). This is the
+- **relative to the array's own best cell** (default **20 %**, `peak`). This is the
   one that keeps *back light* out. A bifacial panel with the sun just above the
   horizon delivers a few percent from the back, and in a band an obstacle shades
   completely, that back light *is* the band's reference — so the relative test
   alone cannot reject it. On the balcony this is the east: production at 0–7°
-  against a wall of 63–85°, and the wall is right. Above roughly 15 % the floor
-  starts to reject unshaded low sun, so don't go much higher.
+  against a wall of 63–85°, and the wall is right. The default is calibrated
+  against the panorama in 5 % steps, median deviation over the comparable buckets:
+  10 % → 38.7°, 15 % → 36.5°, **20 % → 26.4°**, 25 % → 28.5°, 30 % → 27.7° where the
+  western gap under the trees flipped to "never" — the floor had eaten the only
+  light that bucket held. The south keeps its astronomical 16–22° at every step,
+  and the false notches fall from 24 to 16. So the cliff is between 25 and 30 %, and
+  an array that is unshaded at low sun should go lower than the default.
 
 Smaller guards: a noise floor (2 % of the **median** band reference — the map's
 brightest cell is a raw maximum, and one spike would raise the bar for bands it

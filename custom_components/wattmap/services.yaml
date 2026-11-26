@@ -84,7 +84,7 @@ export_horizon:
           unit_of_measurement: "%"
     peak:
       required: false
-      default: 10.0
+      default: 20.0
       selector:
         number:
           min: 0
