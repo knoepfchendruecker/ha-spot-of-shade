@@ -17,21 +17,21 @@ pytest.importorskip(
     reason="install pytest-homeassistant-custom-component (see README)",
 )
 
-from homeassistant.core import HomeAssistant  # noqa: E402
-from homeassistant.helpers.selector import EntitySelector  # noqa: E402
-from homeassistant.setup import async_setup_component  # noqa: E402
-from homeassistant.util import dt as dt_util  # noqa: E402
-from pytest_homeassistant_custom_component.common import (  # noqa: E402
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.selector import EntitySelector
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.wattmap import backfill, messages  # noqa: E402
-from custom_components.wattmap.config_flow import (  # noqa: E402
+from custom_components.wattmap import backfill, messages
+from custom_components.wattmap.config_flow import (
     _bin_options,
     _retention_placeholders,
     recommended_scale,
 )
-from custom_components.wattmap.const import (  # noqa: E402
+from custom_components.wattmap.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
@@ -44,7 +44,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     DEFAULT_ELEVATION_MIN,
     DOMAIN,
 )
-from custom_components.wattmap.heatmap import Grid  # noqa: E402
+from custom_components.wattmap.heatmap import Grid
 
 ENTRY_DATA = {
     CONF_NAME: "Ost",
@@ -77,7 +77,9 @@ def _enable_custom_integrations(enable_custom_integrations):
     yield
 
 
-async def _setup_entry(hass: HomeAssistant, data: dict | None = None) -> MockConfigEntry:
+async def _setup_entry(
+    hass: HomeAssistant, data: dict | None = None
+) -> MockConfigEntry:
     assert await async_setup_component(hass, "persistent_notification", {})
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
     entry = MockConfigEntry(
@@ -505,7 +507,9 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
                     continue
                 reference = fields(next(iter(texts.values())))
                 for name, text in texts.items():
-                    assert fields(text) == reference, f"{section}.{key}.{part} in {name}"
+                    assert fields(text) == reference, (
+                        f"{section}.{key}.{part} in {name}"
+                    )
 
 
 def test_services_yaml_matches_the_service_schemas() -> None:

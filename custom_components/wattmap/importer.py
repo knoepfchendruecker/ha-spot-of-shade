@@ -168,7 +168,7 @@ class Importer:
             await self.task
         except asyncio.CancelledError:
             pass
-        except Exception:  # noqa: BLE001 - unload must always finish
+        except Exception:
             _LOGGER.debug("Import task failed during unload", exc_info=True)
 
     @callback
@@ -188,7 +188,7 @@ class Importer:
             await self._async_flush_partial()
             runtime.async_publish_image()
             raise
-        except Exception as err:  # noqa: BLE001 - reported to the user
+        except Exception as err:
             _LOGGER.exception("WattMap import failed")
             key = getattr(err, "translation_key", None) or "unknown_error"
             self.progress = {"phase": "failed", "error": key}
@@ -217,7 +217,7 @@ class Importer:
             if cleanup_path is not None:
                 try:
                     await self._async_remove_file(cleanup_path)
-                except Exception:  # noqa: BLE001 - never lose the report
+                except Exception:
                     _LOGGER.debug("Cleanup failed", exc_info=True)
             await self.async_notify_user(
                 "import_finished_history"
@@ -253,12 +253,12 @@ class Importer:
         """Persist whatever the import already merged, also when it failed."""
         try:
             await self._runtime.data.async_save()
-        except Exception:  # noqa: BLE001 - a failed save must not mask the import
+        except Exception:
             _LOGGER.exception("Could not save the WattMap data")
 
     async def async_notify_user(self, key: str, **placeholders: Any) -> None:
         """Show a notification in the language of the instance."""
-        from homeassistant.components import persistent_notification  # noqa: PLC0415
+        from homeassistant.components import persistent_notification
 
         runtime = self._runtime
         try:
@@ -268,7 +268,7 @@ class Importer:
                 title=await messages.title(runtime.hass, key, **placeholders),
                 notification_id=f"{DOMAIN}_{runtime.entry.entry_id}",
             )
-        except Exception:  # noqa: BLE001 - a notification must never fail the import
+        except Exception:
             if not runtime.notify_failure_logged:
                 runtime.notify_failure_logged = True
                 _LOGGER.warning(

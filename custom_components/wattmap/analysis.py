@@ -22,7 +22,7 @@ def analysis_days(hass: HomeAssistant) -> int:
     Never more than the recorder keeps: the text tells the user which window was
     measured, so the number has to be the truth.
     """
-    from .recorder import purge_keep_days  # noqa: PLC0415
+    from .recorder import purge_keep_days
 
     keep = purge_keep_days(hass)
     if keep is None or keep <= 0:
@@ -53,7 +53,7 @@ async def async_analyze(
             days=window,
             max_rows=ANALYSIS_MAX_CHUNK,
         )
-    except Exception:  # noqa: BLE001 - recorder problems must not break a flow
+    except Exception:
         _LOGGER.debug("Reading history for the cadence analysis failed", exc_info=True)
         return None
     if not stamps:

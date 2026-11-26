@@ -256,7 +256,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             self._analysis = await async_analyze(
                 self.hass, self._partial_config(), self._analysis_days
             )
-        except Exception:  # noqa: BLE001 - the step must always render
+        except Exception:
             _LOGGER.debug("Cadence analysis unavailable", exc_info=True)
             self._analysis = None
         return self._analysis

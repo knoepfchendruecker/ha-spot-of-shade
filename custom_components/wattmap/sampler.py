@@ -100,7 +100,10 @@ class Sampler:
         stamp = state.last_updated
         if stamp == self.last_stamp:
             return False
-        if self.last_sample_at is not None and now - self.last_sample_at < self._interval:
+        if (
+            self.last_sample_at is not None
+            and now - self.last_sample_at < self._interval
+        ):
             return False
         self.last_stamp = stamp
         if self.max_power and watt > self.max_power:

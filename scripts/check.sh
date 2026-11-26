@@ -12,7 +12,8 @@ echo "== integration tests (Home Assistant harness)"
 .venv-ha/bin/python -m pytest tests
 
 echo "== ruff"
-uvx ruff check custom_components/wattmap tests scripts --select F,E9,I
+# the rule set lives in pyproject.toml ([tool.ruff.lint]), not here
+uvx ruff check custom_components/wattmap tests scripts
 
 echo "== whitespace"
 git diff --check

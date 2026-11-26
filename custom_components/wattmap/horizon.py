@@ -284,7 +284,7 @@ def parse(text: str) -> dict[int, float]:
         if len(parts) < 2:
             continue
         try:
-            azimuth = int(round(float(parts[0]))) % 360
+            azimuth = round(float(parts[0])) % 360
             elevation = float(parts[1])
         except (ValueError, OverflowError):
             continue

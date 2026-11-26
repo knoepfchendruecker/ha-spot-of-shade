@@ -34,6 +34,10 @@ corrupt data or make the integration look broken:
   the first, and a missing sensor clears it (the missing issue covers that case)
 - the crop gate compares the rounded maximum the measurement actually stored, so a
   sample that rounds up to the noise threshold is not skipped
+- the lint gate asks for more than pyflakes now: line length, bugbear, simplifications,
+  pyupgrade, stale `noqa`s, unnecessary `int(round())`, blocking path calls in async
+  code (with a per-file ignore for fixture reads in tests). The rule set lives in
+  `pyproject.toml`, and the cleanup it found is part of this release
 - `export_csv` declares its response as optional, like the horizon service
 - crop: auto follows the data: a live measurement outside the window refreshes it,
   before the listeners are notified so the status sensor publishes the new window;

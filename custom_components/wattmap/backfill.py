@@ -431,11 +431,10 @@ async def async_import_csv(
     ``reset_first`` empties the heatmap only once the file has been read and at
     least one row parsed: a wrong or empty file must not cost the data.
     """
-    if not path.exists():
-        raise BackfillError("file_missing", path=str(path))
-
     try:
         text = await runtime.hass.async_add_executor_job(_read_text, path)
+    except FileNotFoundError as err:
+        raise BackfillError("file_missing", path=str(path)) from err
     except (OSError, UnicodeDecodeError) as err:
         raise BackfillError("file_unreadable", path=str(path)) from err
 
@@ -450,11 +449,10 @@ async def async_import_csv(
     first = next(parsed, None)
     if first is None:
         raise BackfillError("empty_file", path=str(path))
-    if reset_first:
-        # the guarded runtime.reset() would refuse: the import that does the reset
-        # is the task calling it. Use the data layer and notify the entities.
-        if runtime.data.reset():
-            runtime.async_notify()
+    # the guarded runtime.reset() would refuse: the import that does the reset is
+    # the task calling it. Use the data layer and notify the entities.
+    if reset_first and runtime.data.reset():
+        runtime.async_notify()
 
     tracker = _Progress(progress, 0, "csv")
     tracker.update(force=True)
@@ -554,7 +552,7 @@ def store_uploaded_file(hass: HomeAssistant, upload_id: str, name: str) -> Path:
     teardown must not run in the event loop, so the whole context lives inside
     this synchronous function.
     """
-    from homeassistant.components.file_upload import (  # noqa: PLC0415
+    from homeassistant.components.file_upload import (
         process_uploaded_file,
     )
 
@@ -571,7 +569,7 @@ def _copy_upload(
     must not resolve to the same file, otherwise the first import would delete the
     second one's data when it cleans up.
     """
-    import shutil  # noqa: PLC0415
+    import shutil
 
     directory = Path(hass.config.path(*IMPORT_SUBDIR))
     suffix = upload_id.replace("-", "")[:8] or "import"

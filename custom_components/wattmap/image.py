@@ -65,8 +65,8 @@ def view_for(grid: Grid, window: object | None) -> View:
         columns = None
     if rows and rows[1] < rows[0]:
         rows = None
-    c0, c1 = columns if columns else (0, grid.columns - 1)
-    r0, r1 = rows if rows else (0, grid.rows - 1)
+    c0, c1 = columns or (0, grid.columns - 1)
+    r0, r1 = rows or (0, grid.rows - 1)
     return View(
         columns=c1 - c0 + 1,
         rows=r1 - r0 + 1,
@@ -110,7 +110,9 @@ class WattMapHeatmapImage(ImageEntity):
         super().__init__(runtime.hass)
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.entry.entry_id, "heatmap")
-        self._attr_device_info = device_info(runtime.entry.entry_id, runtime.config.name)
+        self._attr_device_info = device_info(
+            runtime.entry.entry_id, runtime.config.name
+        )
         self._cached: tuple[object, ...] | None = None
         self._last_version = -1
         self._last_rotate = None
@@ -283,7 +285,8 @@ def _window_reference(heatmap: Heatmap, view: View) -> int:
     best = NO_VALUE
     for offset in range(view.rows):
         base = (view.row0 + offset) * grid.columns + view.column0
-        best = max(best, max(heatmap.maxima[base : base + view.columns], default=NO_VALUE))
+        row_max = max(heatmap.maxima[base : base + view.columns], default=NO_VALUE)
+        best = max(best, row_max)
     return best
 
 
@@ -365,7 +368,14 @@ def _draw_azimuth_ticks(
             # no room between the neighbours: a label is better than a smear
             continue
         font.draw_text(
-            buffer, width, len(buffer) // width, left, text_y, text, TICK_GREY, text_scale
+            buffer,
+            width,
+            len(buffer) // width,
+            left,
+            text_y,
+            text,
+            TICK_GREY,
+            text_scale,
         )
         right_edge = left + text_width
 

@@ -56,7 +56,7 @@ def purge_keep_days(hass: HomeAssistant) -> int | None:
     """How long the recorder keeps raw states, None when it is not loaded."""
     if not recorder_available(hass):
         return None
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     keep_days = getattr(get_instance(hass), "keep_days", None)
     try:
@@ -92,7 +92,7 @@ async def async_raw_states(
     Attributes carry the unit of each row and cost a join; the cadence analysis
     only needs timestamps and switches them off.
     """
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     return await get_instance(hass).async_add_executor_job(
         _query_raw_states, hass, entity_id, start, end, include_attributes
@@ -103,7 +103,7 @@ async def async_statistics(
     hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
 ) -> list[dict[str, Any]]:
     """Query statistics on the recorder's executor."""
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     return await get_instance(hass).async_add_executor_job(
         _query_statistics, hass, statistic_id, start, end
@@ -117,7 +117,7 @@ def _query_raw_states(
     end: datetime,
     include_attributes: bool = True,
 ) -> list[Any]:
-    from homeassistant.components.recorder.history import (  # noqa: PLC0415
+    from homeassistant.components.recorder.history import (
         state_changes_during_period,
     )
 
@@ -145,7 +145,7 @@ def _query_raw_states(
 def _query_statistics(
     hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
 ) -> list[dict[str, Any]]:
-    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import (
         statistics_during_period,
     )
 
@@ -255,7 +255,7 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
             raise BackfillError("unit_unknown", entity=entity_id)
         return factor
 
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     metadata = await get_instance(hass).async_add_executor_job(
         _query_statistic_unit, hass, entity_id
@@ -271,7 +271,7 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
 def _query_statistic_unit(
     hass: HomeAssistant, entity_id: str
 ) -> str | None:
-    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import (
         get_metadata,
     )
 

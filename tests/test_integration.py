@@ -17,20 +17,20 @@ pytest.importorskip(
     reason="install pytest-homeassistant-custom-component (see README)",
 )
 
-from datetime import datetime, timedelta  # noqa: E402
+from datetime import datetime, timedelta
 
-from homeassistant.config_entries import ConfigEntryState  # noqa: E402
-from homeassistant.core import Context, HomeAssistant  # noqa: E402
-from homeassistant.exceptions import ServiceValidationError  # noqa: E402
-from homeassistant.helpers import entity_registry as er  # noqa: E402
-from homeassistant.loader import async_get_integration  # noqa: E402
-from homeassistant.setup import async_setup_component  # noqa: E402
-from homeassistant.util import dt as dt_util  # noqa: E402
-from pytest_homeassistant_custom_component.common import (  # noqa: E402
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.loader import async_get_integration
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.wattmap.const import (  # noqa: E402
+from custom_components.wattmap.const import (
     ATTR_ENTRY_ID,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
@@ -53,7 +53,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     CONF_SPREAD_HOURS,
     DOMAIN,
 )
-from custom_components.wattmap.stats import ImportRecord  # noqa: E402
+from custom_components.wattmap.stats import ImportRecord
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
 
@@ -981,8 +981,10 @@ def test_backfill_hour_helpers() -> None:
     assert _hour_bucket(moment).minute == 0
     assert _hour_bucket(moment).second == 0
     assert len(_intersecting_hours(moment, moment + timedelta(days=1))) == 25
-    assert len(_intersecting_hours(_hour_bucket(moment), moment + timedelta(hours=3))) == 4
-    assert len(_intersecting_hours(_hour_bucket(moment), moment + timedelta(minutes=5))) == 1
+    three_hours = moment + timedelta(hours=3)
+    five_minutes = moment + timedelta(minutes=5)
+    assert len(_intersecting_hours(_hour_bucket(moment), three_hours)) == 4
+    assert len(_intersecting_hours(_hour_bucket(moment), five_minutes)) == 1
 
 
 async def test_options_csv_import_with_bad_upload_reports_an_error(
@@ -1145,7 +1147,9 @@ async def test_download_token_expiry_and_rotation(
     assert (await client.get(fresh)).status == 404
 
 
-async def test_lts_spread_uses_the_hour_midpoint(hass: HomeAssistant, monkeypatch) -> None:
+async def test_lts_spread_uses_the_hour_midpoint(
+    hass: HomeAssistant, monkeypatch
+) -> None:
     from custom_components.wattmap import backfill, recorder
 
     data = dict(ENTRY_DATA)
@@ -1486,7 +1490,9 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-    runtime.data.record_import(ImportRecord(kind="csv", duration=1.0, finished="", csv_rows=10))
+    runtime.data.record_import(
+        ImportRecord(kind="csv", duration=1.0, finished="", csv_rows=10)
+    )
 
     assert runtime.reset() is True
     assert runtime.data.heatmap.filled_cells == 0
@@ -1495,7 +1501,9 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
     assert runtime.data.stats.last_import is None
 
 
-async def test_analysis_window_follows_the_recorder(hass: HomeAssistant, monkeypatch) -> None:
+async def test_analysis_window_follows_the_recorder(
+    hass: HomeAssistant, monkeypatch
+) -> None:
     from custom_components.wattmap import analysis, config_flow, recorder
 
     monkeypatch.setattr(config_flow, "analysis_days", lambda _hass: 3)
@@ -1737,7 +1745,9 @@ async def test_wrongly_typed_storage_is_ignored(hass: HomeAssistant) -> None:
                 "version": 1,
                 "minor_version": 1,
                 "key": "wattmap.testentry",
-                "data": {"data": {"codec": "u32u16-zlib-b64", "grid": [], "payload": 5}},
+                "data": {
+                    "data": {"codec": "u32u16-zlib-b64", "grid": [], "payload": 5}
+                },
             }
         ),
         encoding="utf-8",
@@ -1827,7 +1837,9 @@ async def test_history_import_service_is_admin_only(hass: HomeAssistant) -> None
         )
 
 
-async def test_status_keeps_the_sensor_state_during_an_import(hass: HomeAssistant) -> None:
+async def test_status_keeps_the_sensor_state_during_an_import(
+    hass: HomeAssistant,
+) -> None:
     """Health outranks 'importing': a dead sensor must not look busy."""
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -2068,7 +2080,9 @@ async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) ->
     with patch.object(
         hass, "async_add_executor_job", wraps=hass.async_add_executor_job
     ) as executor:
-        text = await messages.message(runtime.hass, "import_failed", name="X", error="Y")
+        text = await messages.message(
+            runtime.hass, "import_failed", name="X", error="Y"
+        )
 
     assert executor.called  # the file was read off the loop
     assert text == "Y"  # the name is in the title now
@@ -2180,7 +2194,8 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     row = (30 - grid.elevation_min) // grid.bin_size
     column = (180 - grid.azimuth_min) % 360 // grid.bin_size
     flipped = grid.rows - 1 - row
-    assert pixels[(IMAGE_MARGIN + flipped * scale) * width + IMAGE_MARGIN + column * scale] == 255
+    index = (IMAGE_MARGIN + flipped * scale) * width + IMAGE_MARGIN + column * scale
+    assert pixels[index] == 255
 
     # the horizon is the only elevation mark: a dashed line at 0 degrees, plus a
     # mark in both margins so the row can be followed out of the picture
@@ -2215,7 +2230,9 @@ async def test_image_labels_change_with_the_mode(hass: HomeAssistant) -> None:
     from custom_components.wattmap import font
     from custom_components.wattmap.image import _render
 
-    entry = await _setup_entry(hass, data=dict(ENTRY_DATA, **{CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}))
+    berlin = dict(ENTRY_DATA)
+    berlin[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data=berlin)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
     heatmap = runtime.data.heatmap
@@ -2355,7 +2372,9 @@ async def test_cropped_view_uses_its_own_white_point(hass: HomeAssistant) -> Non
     assert max(pixels) == 255
 
 
-async def test_window_without_any_tick_still_shows_the_axis(hass: HomeAssistant) -> None:
+async def test_window_without_any_tick_still_shows_the_axis(
+    hass: HomeAssistant,
+) -> None:
     """A crop that avoids every 30 degree mark would otherwise lose its scale."""
     from custom_components.wattmap import bounds
     from custom_components.wattmap.const import IMAGE_MARGIN
@@ -2443,7 +2462,8 @@ async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None
     runtime.async_notify()  # the attributes are written on notify, not on refresh
     await hass.async_block_till_done()
 
-    window = hass.states.get(_entity_id(hass, "sensor", "testentry_status")).attributes["window"]
+    status_id = _entity_id(hass, "sensor", "testentry_status")
+    window = hass.states.get(status_id).attributes["window"]
     assert window["cropped"] is True
     assert window["columns"] < runtime.data.grid.columns
     assert window["azimuth_min"] > 0
@@ -3139,7 +3159,6 @@ async def test_an_unsupported_unit_is_reported_as_a_repair_issue(
 
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
     registry = ir.async_get(hass)
     issue_id = f"unsupported_unit_{entry.entry_id}"
 
@@ -3161,7 +3180,6 @@ async def test_a_closed_importer_reports_the_entry_id(hass: HomeAssistant) -> No
     from custom_components.wattmap.const import (
         SERVICE_IMPORT_HISTORY,
     )
-    from custom_components.wattmap.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3214,7 +3232,6 @@ async def test_an_unsupported_unit_issue_follows_the_unit(
 
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
     registry = ir.async_get(hass)
     issue_id = f"unsupported_unit_{entry.entry_id}"
 
@@ -3222,13 +3239,15 @@ async def test_an_unsupported_unit_issue_follows_the_unit(
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
-    assert registry.async_get_issue(DOMAIN, issue_id).translation_placeholders["unit"] == "MW"
+    issue = registry.async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_placeholders["unit"] == "MW"
 
     hass.states.async_set("sensor.pv", "1", _power(1, "BTU"))
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
-    assert registry.async_get_issue(DOMAIN, issue_id).translation_placeholders["unit"] == "BTU"
+    issue = registry.async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_placeholders["unit"] == "BTU"
 
     # a missing sensor is reported by the missing issue, not by this one
     hass.states.async_set("sensor.pv", "unavailable", _power(0))
@@ -3273,7 +3292,9 @@ async def test_only_the_import_query_asks_for_attributes(
 
     seen: list[bool] = []
 
-    def fake_states(hass_, start, end, entity_id, *, no_attributes, include_start_time_state):
+    def fake_states(
+        hass_, start, end, entity_id, *, no_attributes, include_start_time_state
+    ):
         seen.append(no_attributes)
         return {}
 

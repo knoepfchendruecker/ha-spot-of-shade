@@ -21,7 +21,8 @@ def read_png(payload: bytes) -> tuple[int, int, bytes]:
         (length,) = struct.unpack(">I", payload[offset : offset + 4])
         tag = payload[offset + 4 : offset + 8]
         chunk = payload[offset + 8 : offset + 8 + length]
-        crc = struct.unpack(">I", payload[offset + 8 + length : offset + 12 + length])[0]
+        crc_end = offset + 12 + length
+        crc = struct.unpack(">I", payload[offset + 8 + length : crc_end])[0]
         assert crc == zlib.crc32(tag + chunk) & 0xFFFFFFFF
         offset += 12 + length
         if tag == b"IHDR":
@@ -107,7 +108,13 @@ def test_decode_rejects_a_truncated_stream() -> None:
     """All bytes present but the zlib trailer missing must not pass as valid."""
     import base64
 
-    grid = Grid(azimuth_min=0, azimuth_span=2, elevation_min=0, elevation_max=1, bin_size=1)
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=2,
+        elevation_min=0,
+        elevation_max=1,
+        bin_size=1,
+    )
     payload = encode([1, 2, -1, 3], [1, 2, 0, 4])
     raw = base64.b64decode(payload)
     broken = base64.b64encode(raw[:-4]).decode()  # adler32 cut off
@@ -134,7 +141,13 @@ def test_decode_tells_zlib_how_much_output_it_may_produce(monkeypatch) -> None:
             return getattr(self._inner, name)
 
     monkeypatch.setattr(codec.zlib, "decompressobj", Spy)
-    grid = Grid(azimuth_min=0, azimuth_span=2, elevation_min=0, elevation_max=1, bin_size=1)
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=2,
+        elevation_min=0,
+        elevation_max=1,
+        bin_size=1,
+    )
     decode(encode([1, 2, -1, 3], [1, 2, 0, 4]), grid.size)
     assert seen["max_length"] == grid.size * 6 + 1
 
@@ -143,7 +156,13 @@ def test_decode_stops_a_payload_that_expands_past_the_expected_size() -> None:
     """A damaged store must not be able to blow up memory before the length check."""
     import base64
 
-    grid = Grid(azimuth_min=0, azimuth_span=2, elevation_min=0, elevation_max=1, bin_size=1)
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=2,
+        elevation_min=0,
+        elevation_max=1,
+        bin_size=1,
+    )
     expected = grid.size * 6
     oversized = base64.b64encode(zlib.compress(b"\x00" * (expected * 1000))).decode()
     with pytest.raises(ValueError):

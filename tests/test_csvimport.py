@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from wattmap.csvimport import encode_rows, moment, parse_rows
 
@@ -49,7 +49,10 @@ def test_comma_with_timestamp_column() -> None:
 
 
 def test_bom_and_crlf() -> None:
-    text = '\ufeff"time","azimuth","elevation","watt"\r\n"2026-06-21T12:00:00","180","30","420"\r\n'
+    text = (
+        '\ufeff"time","azimuth","elevation","watt"\r\n'
+        '"2026-06-21T12:00:00","180","30","420"\r\n'
+    )
     assert _places(text) == [(180.0, 30.0, 420.0)]
 
 
@@ -109,13 +112,13 @@ def test_non_finite_numbers_are_skipped() -> None:
 def test_a_moment_and_a_watt_become_a_row_without_a_place() -> None:
     """What a one-column export from a time series database looks like."""
     rows = _moments("2026-11-24T01:09:35Z,420\n")
-    assert rows == [(datetime(2026, 11, 24, 1, 9, 35, tzinfo=timezone.utc), 420.0)]
+    assert rows == [(datetime(2026, 11, 24, 1, 9, 35, tzinfo=UTC), 420.0)]
     assert _places("2026-11-24T01:09:35Z,420\n") == []
 
 
 def test_a_timestamp_without_a_zone_is_utc() -> None:
     assert moment("2026-11-24T01:09:35") == datetime(
-        2026, 11, 24, 1, 9, 35, tzinfo=timezone.utc
+        2026, 11, 24, 1, 9, 35, tzinfo=UTC
     )
 
 
@@ -123,12 +126,12 @@ def test_nanoseconds_are_accepted() -> None:
     """Influx writes RFC3339 with nine digits; fromisoformat truncates them."""
     parsed = moment("2026-11-24T01:09:35.123456789Z")
     assert parsed == datetime(
-        2026, 11, 24, 1, 9, 35, 123456, tzinfo=timezone.utc
+        2026, 11, 24, 1, 9, 35, 123456, tzinfo=UTC
     )
 
 
 def test_epochs_in_every_unit() -> None:
-    expected = datetime(2026, 11, 24, 1, 9, 35, tzinfo=timezone.utc)
+    expected = datetime(2026, 11, 24, 1, 9, 35, tzinfo=UTC)
     seconds = expected.timestamp()
     for unit in (1, 1e3, 1e6, 1e9):
         value = f"{int(seconds * unit)}"
@@ -153,7 +156,7 @@ def test_annotations_and_header_lines_are_skipped() -> None:
         "2026-11-24T01:09:35Z,420\n"
     )
     assert _moments(text) == [
-        (datetime(2026, 11, 24, 1, 9, 35, tzinfo=timezone.utc), 420.0)
+        (datetime(2026, 11, 24, 1, 9, 35, tzinfo=UTC), 420.0)
     ]
 
 
@@ -161,7 +164,7 @@ def test_a_timestamp_in_front_of_a_triple_keeps_the_moment() -> None:
     rows = list(parse_rows("2026-11-24T01:09:35Z,180,30,420\n"))
     assert len(rows) == 1
     assert (rows[0].azimuth, rows[0].elevation, rows[0].watt) == (180.0, 30.0, 420.0)
-    assert rows[0].at == datetime(2026, 11, 24, 1, 9, 35, tzinfo=timezone.utc)
+    assert rows[0].at == datetime(2026, 11, 24, 1, 9, 35, tzinfo=UTC)
 
 
 def test_a_truncated_triple_is_not_a_watt() -> None:
@@ -188,8 +191,8 @@ def test_edge_values_are_not_moments() -> None:
     for value in ("0", "2026", "-1700000000", "1e309", "nan", "180.5"):
         assert moment(value) is None, value
     # a plain date is a moment, at midnight UTC
-    assert moment("2026-11-24") == datetime(2026, 11, 24, tzinfo=timezone.utc)
+    assert moment("2026-11-24") == datetime(2026, 11, 24, tzinfo=UTC)
     # and so is the basic ISO format - which is why an 8-digit first cell with two
     # more numbers is a dropped row, not a position
-    assert moment("20261124") == datetime(2026, 11, 24, tzinfo=timezone.utc)
+    assert moment("20261124") == datetime(2026, 11, 24, tzinfo=UTC)
     assert list(parse_rows("20261124,30,420\n")) == []

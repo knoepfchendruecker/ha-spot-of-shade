@@ -446,6 +446,12 @@ workspace notes around this repo (`WattMap/MEMORY.md`, `WattMap/marke/`, the roo
 - Commits written with a model carry a `Co-Authored-By: <model-id>` trailer.
 - Commit order: data/core → logic → presentation → docs, so the history reads like
   the build-up of the change.
+- The lint rule set lives in `pyproject.toml` (`[tool.ruff.lint]`), not in
+  `scripts/check.sh`: pyflakes and syntax as the floor, plus line length, bugbear,
+  simplifications, pyupgrade, stale `noqa`s, `int(round())`, and blocking path
+  calls in async code. Tests may read fixture files inside an async test (per-file
+  ignore for `ASYNC240`). A new rule family is enabled by cleaning its findings
+  first, never with a blanket ignore.
 
 ## Known limits
 

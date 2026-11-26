@@ -118,7 +118,7 @@ def test_parse_reads_the_file_format() -> None:
 
 def test_deviations_only_report_real_differences() -> None:
     estimated = horizon.estimate(_map(_sun(horizon_elevation=20)))
-    given = {azimuth: 20.0 for azimuth in range(0, 360, 5)}
+    given = dict.fromkeys(range(0, 360, 5), 20.0)
     given[180] = 40.0
     found = horizon.deviations(estimated, given)
     assert len(found) == 1

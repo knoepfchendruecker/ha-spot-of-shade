@@ -95,9 +95,14 @@ SERVICE_SCHEMA_RESET = vol.Schema(
 
 
 def _config_path(hass: HomeAssistant, value: str | None) -> Path | None:
-    """Resolve a user supplied path, kept inside the config folder."""
+    """Resolve an optional user supplied path, kept inside the config folder."""
     if not value:
         return None
+    return _checked_path(hass, value)
+
+
+def _checked_path(hass: HomeAssistant, value: str) -> Path:
+    """Resolve a user supplied path, kept inside the config folder."""
     candidate = Path(hass.config.path(value)).resolve()
     config_dir = Path(hass.config.config_dir).resolve()
     if not candidate.is_relative_to(config_dir):
@@ -171,15 +176,10 @@ async def _import_history(hass: HomeAssistant, call: ServiceCall) -> None:
 
 async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
     runtime = _runtime_from_call(hass, call)
-    path = Path(hass.config.path(call.data[CONF_PATH])).resolve()
-    config_dir = Path(hass.config.config_dir).resolve()
-    if not path.is_relative_to(config_dir):
-        # the path comes from a service call; keep it inside the config folder
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="path_outside_config",
-            translation_placeholders={"path": str(path)},
-        )
+    # resolve() looks at the filesystem; the checks stay the same, just off the loop
+    path = await hass.async_add_executor_job(
+        _checked_path, hass, call.data[CONF_PATH]
+    )
     try:
         runtime.start_import_csv(
             path,

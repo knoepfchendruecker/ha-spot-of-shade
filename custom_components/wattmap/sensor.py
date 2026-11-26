@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
@@ -38,7 +38,7 @@ class WattMapStatusSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:chart-scatter-plot"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = [
+    _attr_options: ClassVar[list[str]] = [
         "empty",
         "recording",
         "importing",
@@ -49,7 +49,9 @@ class WattMapStatusSensor(SensorEntity):
     def __init__(self, runtime: WattMapRuntime) -> None:
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.entry.entry_id, "status")
-        self._attr_device_info = device_info(runtime.entry.entry_id, runtime.config.name)
+        self._attr_device_info = device_info(
+            runtime.entry.entry_id, runtime.config.name
+        )
         self._unsub: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:

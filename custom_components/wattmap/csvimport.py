@@ -17,14 +17,14 @@ import io
 import math
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 BOM = "\ufeff"
 DELIMITERS = (",", ";", "\t")
 #: an epoch is only read as a moment when the result lands in this range; a bare
 #: number in the first column is otherwise an azimuth or noise
-EPOCH_MIN = datetime(1990, 1, 1, tzinfo=timezone.utc)
-EPOCH_MAX = datetime(2100, 1, 1, tzinfo=timezone.utc)
+EPOCH_MIN = datetime(1990, 1, 1, tzinfo=UTC)
+EPOCH_MAX = datetime(2100, 1, 1, tzinfo=UTC)
 #: seconds, milliseconds, microseconds, nanoseconds - tried in this order
 EPOCH_UNITS = (1.0, 1e3, 1e6, 1e9)
 
@@ -147,13 +147,13 @@ def moment(value: str) -> datetime | None:
     except ValueError:
         parsed = None
     if parsed is not None:
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
     number = _number(candidate)
     if number is None:
         return None
     for unit in EPOCH_UNITS:
         try:
-            stamp = datetime.fromtimestamp(number / unit, tz=timezone.utc)
+            stamp = datetime.fromtimestamp(number / unit, tz=UTC)
         except (OverflowError, OSError, ValueError):
             continue
         if EPOCH_MIN <= stamp <= EPOCH_MAX:

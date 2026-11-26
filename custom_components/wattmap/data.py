@@ -93,7 +93,9 @@ class WattMapData:
         )
 
     @staticmethod
-    def _encode(snapshot: tuple[dict[str, int], list[int], list[int], dict[str, Any]]) -> dict[str, Any]:
+    def _encode(
+        snapshot: tuple[dict[str, int], list[int], list[int], dict[str, Any]],
+    ) -> dict[str, Any]:
         grid, maxima, counts, stats = snapshot
         return {
             "data": {
@@ -154,7 +156,7 @@ class WattMapData:
                     at=at,
                     azimuth=round(azimuth, 1),
                     elevation=round(elevation, 1),
-                    watt=int(round(watt)),
+                    watt=round(watt),
                 )
         self.version += 1
         if schedule_save:

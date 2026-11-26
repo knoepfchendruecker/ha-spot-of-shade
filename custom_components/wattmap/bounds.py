@@ -217,7 +217,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
     if not azimuths:
         return None
     arc = covering_arc(azimuths)
-    azimuth_min, azimuth_max = arc if arc else (0, 360)
+    azimuth_min, azimuth_max = arc or (0, 360)
     full_circle = arc is None
     clipped: list[str] = []
     if min_column is not None and min_column == 0:
@@ -246,7 +246,10 @@ def measure(heatmap: Heatmap) -> Extent | None:
             min_column if min_column is not None else 0,
             max_column if max_column is not None else 0,
         ),
-        rows=(min_row if min_row is not None else 0, max_row if max_row is not None else 0),
+        rows=(
+            0 if min_row is None else min_row,
+            0 if max_row is None else max_row,
+        ),
         clipped=tuple(clipped),
     )
 
@@ -325,7 +328,9 @@ def _cells_between(
     return first, last
 
 
-def _rows_between(grid: Grid, elevation_min: float, elevation_max: float) -> tuple[int, int]:
+def _rows_between(
+    grid: Grid, elevation_min: float, elevation_max: float
+) -> tuple[int, int]:
     return (
         max(0, _row_of(grid, elevation_min) - 1),
         min(grid.rows - 1, _row_of(grid, elevation_max) + 1),

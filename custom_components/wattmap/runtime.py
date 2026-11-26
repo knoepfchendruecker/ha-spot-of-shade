@@ -321,11 +321,11 @@ class WattMapRuntime:
 
     # -- analysis -------------------------------------------------------------
     async def async_refresh_analysis(self) -> None:
-        from .analysis import async_analyze  # noqa: PLC0415
+        from .analysis import async_analyze
 
         try:
             analysis = await async_analyze(self.hass, self.config)
-        except Exception:  # noqa: BLE001 - analysis is a convenience
+        except Exception:
             _LOGGER.debug("Sampling analysis failed", exc_info=True)
             return
         if analysis is None:
