@@ -1050,3 +1050,34 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
     assert not ticket.is_valid("0123456789abcdef", now=now)
     assert not ticket.is_valid(None, now=now)
     assert not ticket.is_valid("", now=now)
+
+
+def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
+    """A sensor switching to MW must not store 1.2 MW as 1.2 W forever."""
+    from homeassistant.core import State
+
+    from custom_components.wattmap.values import power_to_watts
+
+    megawatt = State("sensor.pv", "1.2", {"unit_of_measurement": "MW"})
+    assert power_to_watts(megawatt) is None
+
+    kilowatt = State("sensor.pv", "1.2", {"unit_of_measurement": "kW"})
+    assert power_to_watts(kilowatt) == 1200.0
+
+    no_unit = State("sensor.pv", "42")
+    assert power_to_watts(no_unit) == 42.0
+
+
+def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
+    """The past keeps its unit: a sensor that switched to kW must not repay it."""
+    from custom_components.wattmap.recorder import state_watts
+
+    old = {"state": "500", "attributes": {"unit_of_measurement": "W"}}
+    new = {"state": "0.5", "attributes": {"unit_of_measurement": "kW"}}
+    unsupported = {"state": "1", "attributes": {"unit_of_measurement": "MW"}}
+    bare = {"state": "700"}
+
+    assert state_watts(old, 1000.0) == 500.0  # its own W, not today's kW
+    assert state_watts(new, 1.0) == 500.0
+    assert state_watts(unsupported, 1.0) is None
+    assert state_watts(bare, 1000.0) == 700_000.0  # no unit: the fallback applies

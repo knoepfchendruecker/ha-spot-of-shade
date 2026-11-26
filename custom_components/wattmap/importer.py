@@ -33,10 +33,14 @@ class Importer:
         self._runtime = runtime
         self.task: asyncio.Task[Any] | None = None
         self.progress: dict[str, Any] | None = None
+        #: True from the guard to the created task. Without it, the ``await``
+        #: that validates the unit leaves a window in which a second caller
+        #: finds no task and starts a second import next to the first.
+        self._starting = False
 
     @property
     def running(self) -> bool:
-        return self.task is not None and not self.task.done()
+        return self._starting or (self.task is not None and not self.task.done())
 
     async def async_start_history(
         self,
@@ -53,10 +57,19 @@ class Importer:
         # Validate before touching anything: a refused import must not leave an
         # empty heatmap behind. The unit check is the authoritative one, so a
         # unitless sensor without statistics still fails before the reset.
-        start, end = recorder.validate_import_window(runtime.hass, start, end)
-        unit = await recorder.async_unit_factor(
-            runtime.hass, runtime.config.power_sensor
-        )
+        self._starting = True
+        try:
+            start, end = recorder.validate_import_window(runtime.hass, start, end)
+            unit = await recorder.async_unit_factor(
+                runtime.hass, runtime.config.power_sensor
+            )
+        except BaseException:
+            self._starting = False
+            raise
+        # everything from here to the created task is synchronous, so the slot
+        # cannot be taken twice. reset() asks running, which is why the flag has
+        # to be down before it.
+        self._starting = False
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.

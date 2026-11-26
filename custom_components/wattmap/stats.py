@@ -40,9 +40,13 @@ def _int(value: Any, default: int = 0) -> int:
     if isinstance(value, bool):
         return default
     try:
-        return int(value)
+        number = float(value)
     except (TypeError, ValueError):
         return default
+    # "inf"/"nan" parse as floats and would raise OverflowError in int()
+    if not math.isfinite(number):
+        return default
+    return int(number)
 
 
 def _float(value: Any, default: float = 0.0) -> float:
