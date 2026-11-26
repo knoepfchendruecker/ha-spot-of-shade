@@ -3066,3 +3066,91 @@ async def test_a_measurement_outside_the_window_widens_the_crop(
     assert runtime.window.columns is None or (
         runtime.window.columns[0] <= column <= runtime.window.columns[1]
     )
+
+    # the status sensor has to publish the refreshed window, not the old one
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    assert sensor_id is not None
+    assert hass.states.get(sensor_id).attributes["window"] == runtime.window_info
+
+
+async def test_a_dim_sample_outside_the_window_is_not_refreshed(
+    hass: HomeAssistant, freezer
+) -> None:
+    """measure() ignores dim cells, so a refresh would repeat the same no-op."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import CROP_AUTO
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = CROP_AUTO
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    runtime.window = bounds.Window(columns=(0, 5), rows=None)
+    runtime.add_measurement(180, 60, 5000, at=dt_util.utcnow())  # the reference
+
+    calls: list[int] = []
+    runtime.async_refresh_suggestion = lambda: calls.append(1)
+
+    hass.states.async_set("sensor.pv", "1", _power(1))
+    await hass.async_block_till_done()
+    assert calls == []  # 1 W is below 2 % of 5000, so it cannot move the extent
+
+
+async def test_unloading_while_the_unit_is_resolved_starts_nothing(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """No reset, no task and no store write may follow an unload."""
+    import asyncio
+
+    from custom_components.wattmap import recorder
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    gate = asyncio.Event()
+
+    async def slow_unit(hass_, entity_id):
+        await gate.wait()
+        return 1.0
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(recorder, "async_unit_factor", slow_unit)
+
+    started = asyncio.create_task(
+        runtime.start_import_history(dt_util.utcnow() - timedelta(days=1))
+    )
+    await asyncio.sleep(0)
+    assert runtime.import_running is True
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    gate.set()
+    with pytest.raises(BackfillError) as caught:
+        await started
+    assert caught.value.translation_key == "entry_not_loaded"
+    assert runtime.imports.task is None
+
+
+async def test_an_unsupported_unit_is_reported_as_a_repair_issue(
+    hass: HomeAssistant, freezer
+) -> None:
+    """A sensor stuck on MW looks alive but records nothing; say so."""
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    registry = ir.async_get(hass)
+    issue_id = f"unsupported_unit_{entry.entry_id}"
+
+    hass.states.async_set("sensor.pv", "1.2", _power(1.2, "MW"))
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, issue_id) is not None
+
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, issue_id) is None

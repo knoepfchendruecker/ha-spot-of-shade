@@ -33,15 +33,15 @@ def unit_is_supported(unit: str | None) -> bool:
     return unit is None or unit in ACCEPTED_POWER_UNITS or unit in _UNIT_FACTORS
 
 
-def unit_factor(unit: str | None) -> float:
-    """Factor that turns a sensor value into watts."""
+def unit_factor(unit: str | None) -> float | None:
+    """Factor that turns a sensor value into watts, None for an unknown unit.
+
+    Refusing here as well keeps the primitive from reintroducing the old defect
+    at the next call site that forgets `unit_is_supported`.
+    """
     if unit is None:
         return 1.0
-    factor = _UNIT_FACTORS.get(unit)
-    if factor is None:
-        _LOGGER.debug("Unknown power unit %r, assuming watts", unit)
-        return 1.0
-    return factor
+    return _UNIT_FACTORS.get(unit)
 
 
 def power_to_watts(state: State | None) -> float | None:
@@ -69,7 +69,10 @@ def power_to_watts(state: State | None) -> float | None:
         return None
     if not math.isfinite(value):
         return None
-    return value * unit_factor(unit)
+    factor = unit_factor(unit)
+    if factor is None:
+        return None
+    return value * factor
 
 
 def state_timestamp(state: State | Any) -> datetime | None:

@@ -27,6 +27,7 @@ from .const import (
     EXPORT_SUBDIR,
     ISSUE_SENSOR_MISSING,
     ISSUE_SENSOR_STALE,
+    ISSUE_UNSUPPORTED_UNIT,
     SAMPLE_MIN_SPACING,
     STALE_AFTER_HOURS,
     SensorHealth,
@@ -181,20 +182,39 @@ class WattMapRuntime:
     def _async_sample(self) -> None:
         if not self.sampler.sample(self.hass.states.get(self.config.power_sensor)):
             return
-        self.async_notify()
         # crop: auto derives its window from the data, so a measurement outside
         # it would be stored but invisible until the next import or restart.
         # Only here, not in the imports: those refresh at their end, and a check
         # per imported row would re-measure the grid thousands of times.
         position = self.sampler.last_position
-        if position is not None and self._window_misses(*position):
+        watt = self.sampler.last_watt
+        if (
+            position is not None
+            and watt is not None
+            and self._window_should_follow(*position, watt)
+        ):
+            # before the notify: the status sensor reads the window on notify
             self.async_refresh_suggestion()
+        self.async_notify()
+
+    @callback
+    def _window_should_follow(
+        self, azimuth: float, elevation: float, watt: float
+    ) -> bool:
+        """Whether a live measurement should move the auto window."""
+        if self.config.crop != CROP_AUTO:
+            return False
+        if not self._window_misses(azimuth, elevation):
+            return False
+        # measure() ignores cells below USED_SHARE of the brightest, so a dim
+        # sample outside the window cannot move it and would only repeat the same
+        # full-grid measurement on every sample
+        reference = self.data.heatmap.reference
+        return reference <= 0 or watt >= max(1, int(reference * bounds.USED_SHARE))
 
     @callback
     def _window_misses(self, azimuth: float, elevation: float) -> bool:
         """Whether a new measurement falls outside the window the image shows."""
-        if self.config.crop != CROP_AUTO:
-            return False
         grid = self.data.grid
         index = grid.cell(azimuth, elevation)
         if index is None:
@@ -258,6 +278,10 @@ class WattMapRuntime:
         self._async_set_issue(
             ISSUE_SENSOR_MISSING, health is SensorHealth.MISSING
         )
+        unit = self.sampler.unsupported_unit
+        self._async_set_issue(
+            ISSUE_UNSUPPORTED_UNIT, unit is not None, unit=unit or "-"
+        )
         # Health of the *sensor*, not of the heatmap: a reset must not hide a
         # sensor that has been silent for days, and a sensor that never produced
         # an accepted sample must still be reported.
@@ -269,7 +293,9 @@ class WattMapRuntime:
         self._async_set_issue(ISSUE_SENSOR_STALE, stale)
 
     @callback
-    def _async_set_issue(self, key: str, active: bool) -> None:
+    def _async_set_issue(
+        self, key: str, active: bool, **extra: str
+    ) -> None:
         issue_id = f"{key}_{self.entry.entry_id}"
         if active and issue_id not in self._issues:
             ir.async_create_issue(
@@ -283,6 +309,7 @@ class WattMapRuntime:
                     "name": self.config.name,
                     "entity": self.config.power_sensor,
                     "hours": str(STALE_AFTER_HOURS),
+                    **extra,
                 },
             )
             self._issues.add(issue_id)

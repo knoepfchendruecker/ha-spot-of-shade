@@ -80,13 +80,22 @@ def _as_datetime(value: Any) -> datetime | None:
 
 
 async def async_raw_states(
-    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+    hass: HomeAssistant,
+    entity_id: str,
+    start: datetime,
+    end: datetime,
+    *,
+    include_attributes: bool = True,
 ) -> list[Any]:
-    """Query raw states on the recorder's executor (Home Assistant requires it)."""
+    """Query raw states on the recorder's executor (Home Assistant requires it).
+
+    Attributes carry the unit of each row and cost a join; the cadence analysis
+    only needs timestamps and switches them off.
+    """
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
     return await get_instance(hass).async_add_executor_job(
-        _query_raw_states, hass, entity_id, start, end
+        _query_raw_states, hass, entity_id, start, end, include_attributes
     )
 
 
@@ -102,7 +111,11 @@ async def async_statistics(
 
 
 def _query_raw_states(
-    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+    hass: HomeAssistant,
+    entity_id: str,
+    start: datetime,
+    end: datetime,
+    include_attributes: bool = True,
 ) -> list[Any]:
     from homeassistant.components.recorder.history import (  # noqa: PLC0415
         state_changes_during_period,
@@ -116,7 +129,7 @@ def _query_raw_states(
         # attributes carry the unit each row was recorded with: a sensor that
         # switched from W to kW must not have its whole past converted with the
         # current factor
-        no_attributes=False,
+        no_attributes=not include_attributes,
         include_start_time_state=False,
     )
     if not isinstance(result, dict):
@@ -203,7 +216,9 @@ async def async_collect_timestamps(
         return []
     end = dt_util.utcnow()
     start = end - timedelta(days=days)
-    rows = await async_raw_states(hass, entity_id, start, end)
+    rows = await async_raw_states(
+        hass, entity_id, start, end, include_attributes=False
+    )
     stamps = []
     for row in rows:
         if state_value(row) in UNUSABLE_STATES:
@@ -235,7 +250,10 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
     if not unit_is_supported(unit):
         raise BackfillError("unit_unknown", entity=entity_id)
     if unit is not None:
-        return unit_factor(unit)
+        factor = unit_factor(unit)
+        if factor is None:  # pragma: no cover - unit_is_supported already refused
+            raise BackfillError("unit_unknown", entity=entity_id)
+        return factor
 
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
@@ -244,7 +262,10 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
     )
     if metadata is None or not unit_is_supported(metadata):
         raise BackfillError("unit_unknown", entity=entity_id)
-    return unit_factor(metadata)
+    factor = unit_factor(metadata)
+    if factor is None:  # pragma: no cover - unit_is_supported already refused
+        raise BackfillError("unit_unknown", entity=entity_id)
+    return factor
 
 
 def _query_statistic_unit(
@@ -284,4 +305,6 @@ def state_watts(row: Any, fallback: float) -> float | None:
             if not unit_is_supported(unit):
                 return None
             factor = unit_factor(unit)
+            if factor is None:  # pragma: no cover - refused just above
+                return None
     return value * factor

@@ -115,6 +115,7 @@ ATTR_ENTRY_ID: Final = "entry_id"
 # --- repair issues ----------------------------------------------------------
 ISSUE_SENSOR_MISSING: Final = "sensor_missing"
 ISSUE_SENSOR_STALE: Final = "sensor_stale"
+ISSUE_UNSUPPORTED_UNIT: Final = "unsupported_unit"
 STALE_AFTER_HOURS: Final = 24
 
 # --- vocabulary -------------------------------------------------------------

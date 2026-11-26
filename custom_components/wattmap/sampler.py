@@ -11,7 +11,7 @@ from homeassistant.core import State
 from homeassistant.util import dt as dt_util
 
 from .const import SAMPLE_MIN_SPACING
-from .values import power_to_watts
+from .values import power_to_watts, unit_is_supported
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,6 +61,10 @@ class Sampler:
         self.last_stamp: datetime | None = None
         self.last_sample_at: datetime | None = None
         self.last_position: tuple[float, float] | None = None
+        #: watts of the last accepted sample, for the window check
+        self.last_watt: float | None = None
+        #: the unit that made the sensor unusable, None while conversion works
+        self.unsupported_unit: str | None = None
         self.last_seen: datetime | None = None
         self._last_reported: datetime | None = None
 
@@ -75,7 +79,12 @@ class Sampler:
             return False
         watt = power_to_watts(state)
         if watt is None:
+            unit = state.attributes.get("unit_of_measurement")
+            # only a unit problem is worth a repair issue; a non-numeric state is
+            # covered by the stale check
+            self.unsupported_unit = None if unit_is_supported(unit) else str(unit)
             return False
+        self.unsupported_unit = None
 
         now = self._clock()
         # The sensor is alive when Home Assistant *received* something new, even
@@ -102,5 +111,6 @@ class Sampler:
             self.last_sample_at = now
             # the window check in the runtime needs the place the sample went
             self.last_position = (azimuth, elevation)
+            self.last_watt = watt
             return True
         return False

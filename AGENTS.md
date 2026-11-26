@@ -104,7 +104,10 @@ serve the same file once per device.
   the live sample, the statistics-metadata fallback and **every historical row**
   (raw history is fetched with attributes so each row keeps the unit it was
   recorded with). An unsupported unit costs samples, not the grid - assuming
-  watts would store 1.2 MW as 1.2 W, and maxima never decay.
+  watts would store 1.2 MW as 1.2 W, and maxima never decay. A sensor stuck on an
+  unusable unit raises the `unsupported_unit` repair issue and clears it when watts
+  come back; `unit_factor` itself returns None for an unknown unit, so a future
+  call site cannot silently assume watts.
 - Only one import runs at a time, and the slot is taken **before** the first
   `await` (`Importer._starting`). The unit check awaits the recorder; without the
   flag two callers both find no task and start next to each other. `running`
@@ -120,7 +123,9 @@ serve the same file once per device.
   nothing is cropped - a restricted arc is not 0..360.
 - Imports stay friendly to the event loop: raw history yields every 2000 rows,
   CSV delimiter detection reads only the first lines, and a start date older than
-  ten years is clamped. A malformed store payload (list, number, non-object grid,
+  ten years is clamped. Only the import asks for attributes (`include_attributes`);
+  the cadence analysis reads timestamps alone. The codec rejects a zlib stream
+  without its end marker (`eof`), not just a wrong length. A malformed store payload (list, number, non-object grid,
   infinite counter) starts empty instead of aborting the setup.
 
 - Rebuild the image only when the pixels really changed: `async_update_token()`

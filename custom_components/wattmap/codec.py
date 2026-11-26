@@ -64,7 +64,9 @@ def decode(payload: str, size: int) -> tuple[list[int], list[int]]:
         raw = decompressor.decompress(compressed, expected + 1)
     except (binascii.Error, zlib.error, ValueError, UnicodeEncodeError) as err:
         raise ValueError(f"cannot decode payload: {err}") from err
-    if len(raw) != expected or decompressor.unconsumed_tail:
+    # eof is only true once zlib saw the stream's end and checked its checksum;
+    # a stream that stops before the trailer delivers all bytes but is damaged
+    if len(raw) != expected or decompressor.unconsumed_tail or not decompressor.eof:
         raise ValueError(f"expected {expected} bytes, got {len(raw)}")
     maxima = list(struct.unpack_from(f"<{size}I", raw, 0))
     counts = list(struct.unpack_from(f"<{size}H", raw, size * 4))

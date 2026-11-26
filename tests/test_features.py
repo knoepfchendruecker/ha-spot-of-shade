@@ -1052,6 +1052,16 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
     assert not ticket.is_valid("", now=now)
 
 
+def test_a_recorded_state_keeps_the_unit_it_was_recorded_with() -> None:
+    """The rows the recorder hands back are States, not dictionaries."""
+    from homeassistant.core import State
+
+    from custom_components.wattmap.recorder import state_watts
+
+    row = State("sensor.pv", "500", {"unit_of_measurement": "W"})
+    assert state_watts(row, 1000.0) == 500.0
+
+
 def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
     """A sensor switching to MW must not store 1.2 MW as 1.2 W forever."""
     from homeassistant.core import State

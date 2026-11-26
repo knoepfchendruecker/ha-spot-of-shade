@@ -37,6 +37,9 @@ class Importer:
         #: that validates the unit leaves a window in which a second caller
         #: finds no task and starts a second import next to the first.
         self._starting = False
+        #: set by async_cancel: nothing may start or reset after an unload or a
+        #: removal, even when the caller is still waiting for the unit
+        self._closed = False
 
     @property
     def running(self) -> bool:
@@ -70,6 +73,10 @@ class Importer:
         # cannot be taken twice. reset() asks running, which is why the flag has
         # to be down before it.
         self._starting = False
+        if self._closed or runtime.removing:
+            # the entry was unloaded or removed while the unit was resolved: a
+            # reset or a task now would resurrect data and the store file
+            raise BackfillError("entry_not_loaded")
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.
@@ -112,6 +119,8 @@ class Importer:
         ``fill_only`` keeps that estimate out of cells that already hold data.
         """
         runtime = self._runtime
+        if self._closed:
+            raise BackfillError("entry_not_loaded")
         if self.running:
             raise BackfillError("already_running")
         if not path.exists():
@@ -137,7 +146,13 @@ class Importer:
         )
 
     async def async_cancel(self) -> None:
-        """Stop a running import and wait until it has flushed."""
+        """Stop a running import and wait until it has flushed.
+
+        Sets the closed flag first: an import that is still resolving its unit
+        has no task yet, and without the flag it would create one after the entry
+        is gone.
+        """
+        self._closed = True
         if self.task is None or self.task.done():
             return
         self.task.cancel()

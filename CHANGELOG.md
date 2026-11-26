@@ -8,7 +8,9 @@ corrupt data or make the integration look broken:
 - an unsupported unit is refused instead of being read as watts: a sensor that
   switched to MW would have stored 1.2 MW as 1.2 W, and maxima never decay. The
   statistics-metadata fallback is validated the same way, and raw history converts
-  every row with the unit it was recorded with instead of today's factor
+  every row with the unit it was recorded with instead of today's factor. A sensor
+  stuck on an unusable unit raises an `unsupported_unit` repair issue (and clears
+  it when watts come back) instead of looking healthy while recording nothing
 - the import slot is taken before the first `await`. Two history imports (or a CSV
   next to one) could pass the guard while the sensor unit was being resolved and
   then run at the same time, resetting each other's data
@@ -21,13 +23,17 @@ corrupt data or make the integration look broken:
   value is out of bounds or over the limit
 - the raw import yields to the event loop every 2000 rows, CSV delimiter detection
   reads only the first lines instead of every line, an ancient start date is
-  clamped to ten years, the codec bounds decompression before allocating and the
-  heatmap clamps maxima at ingestion to what the storage format can hold
+  clamped to ten years, the codec bounds decompression before allocating and
+  rejects a stream without its end marker, and the heatmap clamps maxima at
+  ingestion to what the storage format can hold. The cadence analysis reads
+  timestamps only, not attributes
 - `export_csv` declares its response as optional, like the horizon service
-- crop: auto follows the data: a live measurement outside the window refreshes it.
-  The coarse refresh at setup, after an import and after a reset stays; a
-  measurement inside the window still does not touch it - the picture is not
-  re-rendered for a cell that would look the same
+- crop: auto follows the data: a live measurement outside the window refreshes it,
+  before the listeners are notified so the status sensor publishes the new window;
+  a measurement inside the window, or one too dim to change the measured extent,
+  does not touch it
+- the branch also carries 0.1.18 (two exports in one second are two files), because
+  the ticket binding is only complete with filenames that cannot collide
 
 ## 0.1.18 (2026-11-26)
 
