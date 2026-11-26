@@ -2542,7 +2542,8 @@ async def test_export_horizon_default_share_is_the_band_share(
     30 W against 900 W in the same elevation band is diffuse at 25 % and
     production at 3 %. If both calls returned the same file, the handler's
     fallback would be decoration and every caller without `share` would silently
-    get the onset curve - the one that reads 10-20 degrees too low.
+    get the onset curve - the one whose onset sits 10-20 degrees below the
+    geometric horizon.
     """
     from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
 

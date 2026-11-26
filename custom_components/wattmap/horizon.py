@@ -43,19 +43,15 @@ THRESHOLD_SHARE = 0.25
 #: reference.
 NOISE_SHARE = 0.02
 #: and a second, much higher absolute floor: a share of the array's own best cell.
-#: A bifacial panel with the sun just above the horizon produces a few percent of
-#: its rating from the back, and in a band that an obstacle shades completely the
-#: band's own reference *is* that back light - so the relative test alone cannot
-#: reject it.
-#: A global floor cannot separate the two cases it faces here. Back light comes
-#: from behind the panel: on this balcony the east at sunrise, where the cells at
-#: 1-7 degrees are reached only from October to March. The west at 270-290 degrees
-#: and 1-5 degrees is reached from March to September, and the light there is real
-#: - the gap under the trees. Measured against the panorama: 10 % keeps the west
-#: at 4-7 degrees and lets the eastern back light through; 20 % lifts the west to
-#: 22-31 and turns eastern buckets into "never". 10 % keeps the real light; a
-#: floor limited to the sector behind the array would be the real fix, but that
-#: needs the panel's orientation, which the integration does not know.
+#: It trims the faintest cells, not wrong ones. On a bifacial array the rear side
+#: produces a few percent at low sun, and in a band that an obstacle shades
+#: completely that rear-side light *is* the band's own reference - so the relative
+#: test cannot see it, and the production it reports is real. The export is a
+#: production onset, not the front-side silhouette, so it sits below the geometric
+#: horizon where the rear side helps. The floor is global; a directional one was
+#: considered and rejected - a panel orientation is ambiguous to ask for (0 degrees
+#: means vertical in some tools and flat in others), and the reading it would hide
+#: is not an error.
 PEAK_SHARE = 0.10
 #: a horizon this high means "never unshaded" - above the sun's own maximum
 NEVER = 90.0
@@ -123,7 +119,8 @@ def _band_thresholds(heatmap: Heatmap, share: float, peak: float) -> list[float]
     the maximum, where a spike cannot be told apart from the signal. Nothing
     below ``NOISE_SHARE`` of the median band reference counts as production,
     whichever band it sits in - and nothing below ``peak`` of the array's own best
-    cell does either, which is what keeps back light out.
+    cell does either; that floor trims the faintest cells, which on a bifacial
+    array can be real rear-side production.
     """
     grid = heatmap.grid
     rows: list[list[int]] = [[] for _ in range(grid.rows)]

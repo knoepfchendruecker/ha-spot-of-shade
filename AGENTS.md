@@ -217,20 +217,17 @@ serve the same file once per device.
   removes the elevation confound - clear sky at 10 degrees is a third of noon, so
   one global share either let the diffuse floor through low or lifted unshaded low
   cells out of reach, which flipped four eastern buckets to "never" at 25 %
-  global. The peak floor keeps **back light** out: a bifacial panel with the sun
-  just above the horizon delivers a few percent from the back, and in a band an
-  obstacle shades completely that back light *is* the band's reference, so the
-  relative test cannot see it. That is the east here: production at 0-7 degrees
-  against a wall of 63-85, and the wall is right. The floor is **global**, and that
-  is its limit: the back light is the east at sunrise (cells at 1-7 degrees there
-  are only reached from October to March), while the west at 270-290 degrees and
-  1-5 is reached from March to September and holds the real gap under the trees.
-  Measured against the panorama on 2026-11-26: raising the floor to 20 % lifts the
-  western gap from 4-7 to 22-31 degrees and empties eastern buckets, because a
-  global floor cannot tell the two apart - and the panorama cannot show a gap, so
-  "closer to the panorama" rewarded exactly that loss. **10 % stays the default**;
-  a floor limited to the side behind the array is the real fix and needs the panel
-  orientation, which the entry does not carry.
+  global. The peak floor trims the **faintest** cells, not false ones: on a bifacial
+  array the rear side delivers a few percent at low sun, and that production is
+  real. Here it is the east at sunrise (cells at 1-7 degrees are reached only from
+  October to March; the panel faces south-west), while the west at 270-290 and 1-5
+  is reached from March to September and holds the gap under the trees. The export
+  is a production **onset**, not the front-side silhouette, so a low east is the
+  honest answer, not a defect. Measured on 2026-11-26: raising the floor to 20 %
+  lifted the western gap from 4-7 to 22-31 degrees without making the east honest.
+  **10 % stays.** A floor limited to the side behind the array was considered and
+  rejected: a panel orientation is ambiguous to ask for (0 degrees means vertical in
+  some tools, flat in others) and the reading it would hide is not wrong.
   Guards worth keeping: the band reference skips its brightest 5 % (maxima are
   monotone, one spike would hide the band); the **anchor** of the peak floor is the
   95th percentile *of the band references* for the same reason one level up - the

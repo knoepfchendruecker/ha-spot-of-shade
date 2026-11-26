@@ -304,29 +304,30 @@ components, and both are needed:
   height: diffuse sky light alone gives 10–20 % of the local clear sky, so the
   default **25 %** measures direct sunlight and 3 % gives the onset — but only
   *above* the peak floor, which is the next point.
-- **relative to the array's own best cell** (default **10 %**, `peak`). This is the
-  one that keeps *back light* out. A bifacial panel with the sun just above the
-  horizon delivers a few percent from the back, and in a band an obstacle shades
-  completely, that back light *is* the band's reference — so the relative test
-  alone cannot reject it.
+- **relative to the array's own best cell** (default **10 %**, `peak`). It trims the
+  faintest cells, not wrong ones. On a bifacial array the rear side delivers a few
+  percent when the sun is just above the horizon, and in a band that an obstacle
+  shades completely that rear-side light *is* the band's reference — so the
+  relative test alone cannot see it. That is the east on this balcony: the panel
+  faces south-west, the morning sun reaches its back, and the cells at 1–7° are
+  only visited from October to March. **The production there is genuine.** A
+  horizon file, however, describes what stands *in front of* the panel, so this
+  export — a production onset, not a horizon — sits deliberately below the
+  geometric silhouette in the east. No parameter should "fix" that.
 
-  The floor is global, and here that is its limit. The back light comes from behind
-  the panel: on this balcony the east at sunrise, where the cells at 1–7° are only
-  reached from October to March (the panel faces south-west). The west at
-  270–290° and 1–5° is reached from March to September, and the light there is
-  real — the gap under the trees. Measured against the panorama: 10 % keeps the
-  west at 4–7° and lets the eastern back light through; 20 % lifts the same western
-  cells to 22–31° and turns some eastern buckets into "never". A raise to 20 % once
-  looked better only because it matched the panorama more closely — and a geometric
-  silhouette cannot show a gap, so that measure rewarded the wrong direction. 10 %
-  keeps the real light. A floor limited to the side behind the array would be the
-  real fix, and it needs the panel's orientation, which the integration does not
-  know.
+  The floor is global: raising it to 20 % lifted the real western gap light from
+  4–7° to 22–31° without making the east honest. A floor limited to the side behind
+  the array was considered and **rejected**: a panel orientation is ambiguous to ask
+  for (0° means vertical in some tools and flat in others), and the reading it
+  would hide is not an error. 10 % stays.
 
 Smaller guards: a noise floor (2 % of the **median** band reference — the map's
 brightest cell is a raw maximum, and one spike would raise the bar for bands it
 never touched), and a band reference that ignores its brightest 5 %, because
-maxima are monotone and one stuck spike would otherwise hide a whole band.
+maxima are monotone and one stuck spike would otherwise hide a whole band. The
+anchor of the peak floor gets the same treatment one level up: it is the 95th
+percentile *of the band references*, so the floor follows a typical bright band
+rather than the single brightest cell.
 
 A `compare` run reports where the two curves differ and **which way**:
 
