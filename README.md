@@ -432,8 +432,13 @@ step reads has to be declared in that step's schema, and every key a service han
 reads in its schema. Two dead toggles in this project's history would have failed
 there before anyone clicked them.
 
-Brand images are generated from the integration's own PNG writer:
-`python scripts/make_brand.py`.
+The icon in `custom_components/wattmap/brand/` is AI-generated artwork: the
+illustration came out of Google Gemini, was cut out and prepared in GIMP, and is
+shipped as `icon.png` (256²) and `icon@2x.png` (512²). `logo.png` (512×256) still
+carries the earlier motif; its wordmark belongs to the pending rename and lands with
+it. Home Assistant serves the brand folder for this integration since 2026.3, and the
+Marketplace reads it from there before an install. Keep the sizes exactly as they are;
+the browser caches them for a week.
 
 ## Licence
 

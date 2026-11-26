@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.20 (2026-11-26)
+
+- a new icon, made from an illustration generated with Google Gemini and cut out in
+  GIMP: `icon.png` (256²) and `icon@2x.png` (512²), PNG with transparency. Home
+  Assistant serves it for the integration since 2026.3 and the Marketplace reads it
+  from the repository before an install
+- `scripts/make_brand.py` is gone: it drew the old motifs with the PNG writer and
+  would have overwritten the new files on its next run. The brand images are crafted
+  assets now, and the sizes stay the contract
+- `logo.png` keeps the earlier motif on purpose: the wordmark belongs to the pending
+  rename and lands with it, so no asset ships a name that is about to change
+
 ## 0.1.19 (2026-11-26)
 
 A full-code review found a set of hardening gaps. This closes the ones that can
