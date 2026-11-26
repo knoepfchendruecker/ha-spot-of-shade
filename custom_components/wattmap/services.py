@@ -120,6 +120,13 @@ def _checked_path(hass: HomeAssistant, value: str) -> Path:
     return candidate
 
 
+def _horizon_paths(
+    hass: HomeAssistant, compare: str | None, destination: str | None
+) -> tuple[Path | None, Path | None]:
+    """Both optional horizon paths, resolved off the event loop."""
+    return _config_path(hass, compare), _config_path(hass, destination)
+
+
 def _service_error(err: BackfillError) -> ServiceValidationError:
     """Turn an import error into a translated service error."""
     return ServiceValidationError(
@@ -201,8 +208,12 @@ async def _export_horizon(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
-    compare = _config_path(hass, call.data.get(CONF_COMPARE))
-    destination = _config_path(hass, call.data.get(CONF_PATH))
+    compare, destination = await hass.async_add_executor_job(
+        _horizon_paths,
+        hass,
+        call.data.get(CONF_COMPARE),
+        call.data.get(CONF_PATH),
+    )
     share = float(call.data.get(CONF_SHARE, horizon.THRESHOLD_SHARE * 100)) / 100
     peak = float(call.data.get(CONF_PEAK, horizon.PEAK_SHARE * 100)) / 100
     try:

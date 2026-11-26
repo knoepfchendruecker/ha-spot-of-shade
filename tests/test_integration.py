@@ -3314,3 +3314,52 @@ async def test_only_the_import_query_asks_for_attributes(
 
     await recorder.async_raw_states(hass, "sensor.pv", now - timedelta(days=1), now)
     assert seen[-1] is False  # import: attributes for the per-row unit
+
+
+async def test_a_service_path_stays_inside_the_config_folder(
+    hass: HomeAssistant,
+) -> None:
+    """Both import paths are checked, and a directory is refused as one."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.wattmap.const import SERVICE_IMPORT_CSV
+
+    entry = await _setup_entry(hass)
+
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_IMPORT_CSV,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "../outside.csv"},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "path_outside_config"
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_IMPORT_CSV,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/imports"},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "path_is_directory"
+
+
+async def test_the_horizon_paths_are_checked_too(hass: HomeAssistant) -> None:
+    """The horizon service resolves its optional paths the same way."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: entry.entry_id, "compare": "../outside.txt"},
+            blocking=True,
+            return_response=True,
+        )
+    assert caught.value.translation_key == "path_outside_config"
