@@ -295,8 +295,9 @@ def test_the_default_peak_floor_keeps_a_cell_at_fifteen_percent() -> None:
     """10 % is the shipped default on purpose: a real gap cell must survive.
 
     A cell at 15 % of the anchor is the western gap light here. A global floor at
-    20 % rejects it - a calibration that briefly shipped did exactly that before
-    the seasons showed the floor cannot tell back light from the gap - so this
+    20 % rejects it - the calibration that was briefly proposed did exactly that
+    before the seasons showed the floor cannot tell rear-side light from the gap -
+    so this
     test pins that the default keeps it, and what the stricter value would cost.
     """
     points = [(azimuth, 60, 1000) for azimuth in range(200, 260, 5)]
