@@ -67,7 +67,7 @@ def draw(width: int, height: int, *, cells_x: int, cells_y: int, margin: int) ->
     def paint(column: int, elevation: float, strength: float) -> None:
         if elevation <= 0.02:
             return
-        row = int(round((1 - elevation) * (cells_y - 1)))
+        row = round((1 - elevation) * (cells_y - 1))
         for offset, factor in ((0, 1.0), (1, 0.45), (-1, 0.28)):
             target = row + offset
             if not 0 <= target < cells_y:
@@ -92,8 +92,12 @@ def draw(width: int, height: int, *, cells_x: int, cells_y: int, margin: int) ->
     centre_x = width / 2
     centre_y = margin + (1 - sun_path(0.5)) * inner_h
     radius = max(3.0, min(width, height) * 0.055)
-    for y in range(max(0, int(centre_y - radius)), min(height, int(centre_y + radius) + 1)):
-        for x in range(max(0, int(centre_x - radius)), min(width, int(centre_x + radius) + 1)):
+    for y in range(
+        max(0, int(centre_y - radius)), min(height, int(centre_y + radius) + 1)
+    ):
+        for x in range(
+            max(0, int(centre_x - radius)), min(width, int(centre_x + radius) + 1)
+        ):
             if (x - centre_x) ** 2 + (y - centre_y) ** 2 <= radius**2:
                 pixels[y * width + x] = 255
 

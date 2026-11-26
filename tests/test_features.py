@@ -17,21 +17,21 @@ pytest.importorskip(
     reason="install pytest-homeassistant-custom-component (see README)",
 )
 
-from homeassistant.core import HomeAssistant  # noqa: E402
-from homeassistant.helpers.selector import EntitySelector  # noqa: E402
-from homeassistant.setup import async_setup_component  # noqa: E402
-from homeassistant.util import dt as dt_util  # noqa: E402
-from pytest_homeassistant_custom_component.common import (  # noqa: E402
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.selector import EntitySelector
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.wattmap import backfill, messages  # noqa: E402
-from custom_components.wattmap.config_flow import (  # noqa: E402
+from custom_components.wattmap import backfill, messages
+from custom_components.wattmap.config_flow import (
     _bin_options,
     _retention_placeholders,
     recommended_scale,
 )
-from custom_components.wattmap.const import (  # noqa: E402
+from custom_components.wattmap.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
@@ -44,7 +44,7 @@ from custom_components.wattmap.const import (  # noqa: E402
     DEFAULT_ELEVATION_MIN,
     DOMAIN,
 )
-from custom_components.wattmap.heatmap import Grid  # noqa: E402
+from custom_components.wattmap.heatmap import Grid
 
 ENTRY_DATA = {
     CONF_NAME: "Ost",
@@ -77,7 +77,9 @@ def _enable_custom_integrations(enable_custom_integrations):
     yield
 
 
-async def _setup_entry(hass: HomeAssistant, data: dict | None = None) -> MockConfigEntry:
+async def _setup_entry(
+    hass: HomeAssistant, data: dict | None = None
+) -> MockConfigEntry:
     assert await async_setup_component(hass, "persistent_notification", {})
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
     entry = MockConfigEntry(
@@ -505,7 +507,9 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
                     continue
                 reference = fields(next(iter(texts.values())))
                 for name, text in texts.items():
-                    assert fields(text) == reference, f"{section}.{key}.{part} in {name}"
+                    assert fields(text) == reference, (
+                        f"{section}.{key}.{part} in {name}"
+                    )
 
 
 def test_services_yaml_matches_the_service_schemas() -> None:
@@ -1050,3 +1054,44 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
     assert not ticket.is_valid("0123456789abcdef", now=now)
     assert not ticket.is_valid(None, now=now)
     assert not ticket.is_valid("", now=now)
+
+
+def test_a_recorded_state_keeps_the_unit_it_was_recorded_with() -> None:
+    """The rows the recorder hands back are States, not dictionaries."""
+    from homeassistant.core import State
+
+    from custom_components.wattmap.recorder import state_watts
+
+    row = State("sensor.pv", "500", {"unit_of_measurement": "W"})
+    assert state_watts(row, 1000.0) == 500.0
+
+
+def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
+    """A sensor switching to MW must not store 1.2 MW as 1.2 W forever."""
+    from homeassistant.core import State
+
+    from custom_components.wattmap.values import power_to_watts
+
+    megawatt = State("sensor.pv", "1.2", {"unit_of_measurement": "MW"})
+    assert power_to_watts(megawatt) is None
+
+    kilowatt = State("sensor.pv", "1.2", {"unit_of_measurement": "kW"})
+    assert power_to_watts(kilowatt) == 1200.0
+
+    no_unit = State("sensor.pv", "42")
+    assert power_to_watts(no_unit) == 42.0
+
+
+def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
+    """The past keeps its unit: a sensor that switched to kW must not repay it."""
+    from custom_components.wattmap.recorder import state_watts
+
+    old = {"state": "500", "attributes": {"unit_of_measurement": "W"}}
+    new = {"state": "0.5", "attributes": {"unit_of_measurement": "kW"}}
+    unsupported = {"state": "1", "attributes": {"unit_of_measurement": "MW"}}
+    bare = {"state": "700"}
+
+    assert state_watts(old, 1000.0) == 500.0  # its own W, not today's kW
+    assert state_watts(new, 1.0) == 500.0
+    assert state_watts(unsupported, 1.0) is None
+    assert state_watts(bare, 1000.0) == 700_000.0  # no unit: the fallback applies

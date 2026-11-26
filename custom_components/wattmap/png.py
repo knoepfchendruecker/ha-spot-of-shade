@@ -50,7 +50,9 @@ def encode_gray(
         raise ValueError(f"scaled image exceeds {MAX_PIXELS} pixels")
 
     if scale == 1:
-        scanlines = [b"\x00" + pixels[y * width : (y + 1) * width] for y in range(height)]
+        scanlines = [
+        b"\x00" + pixels[y * width : (y + 1) * width] for y in range(height)
+    ]
         raw = b"".join(scanlines)
     else:
         rows: list[bytes] = []

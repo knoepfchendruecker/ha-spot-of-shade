@@ -70,7 +70,9 @@ class SamplingAnalysis:
             "elevation_jump_p95": self.elevation_jump_p95,
             "coverage": self.coverage,
             "recommendation": self.recommendation,
-            "window_start": self.window_start.isoformat() if self.window_start else None,
+            "window_start": (
+                self.window_start.isoformat() if self.window_start else None
+            ),
             "window_end": self.window_end.isoformat() if self.window_end else None,
         }
 
@@ -81,7 +83,7 @@ def format_seconds(seconds: float | None) -> str:
         return "-"
     if seconds < 90:
         return f"{seconds:.0f} s"
-    minutes, rest = divmod(int(round(seconds)), 60)
+    minutes, rest = divmod(round(seconds), 60)
     if minutes < 10:
         return f"{minutes}:{rest:02d} min"
     return f"{minutes} min"
@@ -91,7 +93,7 @@ def _percentile(values: Sequence[float], share: float) -> float:
     if not values:
         raise ValueError("percentile of an empty sequence")
     ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, int(round(share * len(ordered))) - 1))
+    index = min(len(ordered) - 1, max(0, round(share * len(ordered)) - 1))
     return ordered[index]
 
 

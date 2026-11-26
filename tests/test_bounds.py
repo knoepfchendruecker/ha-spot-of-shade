@@ -302,7 +302,11 @@ def test_suggest_without_data_uses_the_sun_path() -> None:
 
 def test_suggestion_serializes_for_the_status_sensor() -> None:
     suggestion = bounds.Suggestion(
-        azimuth_min=280, azimuth_max=20, elevation_min=-5, elevation_max=61, kind="mixed"
+        azimuth_min=280,
+        azimuth_max=20,
+        elevation_min=-5,
+        elevation_max=61,
+        kind="mixed",
     )
     assert suggestion.as_dict() == {
         "azimuth_min": 280,
@@ -457,7 +461,11 @@ def test_arc_ending_at_360_is_not_folded_onto_the_start() -> None:
 def test_arc_wider_than_a_wrapping_grid_means_no_crop() -> None:
     """A grid running over north with the sun path across it: leave it whole."""
     grid = Grid(
-        azimuth_min=300, azimuth_span=120, elevation_min=-5, elevation_max=90, bin_size=5
+        azimuth_min=300,
+        azimuth_span=120,
+        elevation_min=-5,
+        elevation_max=90,
+        bin_size=5,
     )
     assert bounds._cells_between(grid, 45, 315) is None
     extent = bounds.measure(_fill(grid, range(305, 360, 5), 20))
@@ -469,7 +477,11 @@ def test_arc_wider_than_a_wrapping_grid_means_no_crop() -> None:
 def test_arc_covering_a_short_grid_means_no_crop() -> None:
     """The sun path covers the whole grid: cropping to it would hide nothing."""
     grid = Grid(
-        azimuth_min=100, azimuth_span=100, elevation_min=-5, elevation_max=90, bin_size=5
+        azimuth_min=100,
+        azimuth_span=100,
+        elevation_min=-5,
+        elevation_max=90,
+        bin_size=5,
     )
     assert bounds._cells_between(grid, 45, 315) is None
 
@@ -562,6 +574,22 @@ def test_window_details_describes_degrees_and_cells() -> None:
     assert details["rows"] < grid.rows
     assert details["azimuth_min"] == 115  # one cell of slack each side
     assert details["elevation_max"] >= 40
+
+
+def test_window_details_reports_a_restricted_grid_without_crop() -> None:
+    """crop off shows the grid, and a grid may be an arc rather than 0..360."""
+    grid = Grid(
+        azimuth_min=300,
+        azimuth_span=120,
+        elevation_min=-5,
+        elevation_max=90,
+        bin_size=5,
+    )
+    details = bounds.window_details(grid, bounds.Window())
+    assert details["azimuth_min"] == 300
+    assert details["azimuth_max"] == 60
+    assert details["columns"] == grid.columns
+    assert details["rows"] == grid.rows
 
 
 def test_window_details_of_a_window_that_ends_at_the_circle() -> None:

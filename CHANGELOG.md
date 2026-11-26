@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.1.19 (2026-11-26)
+
+A full-code review found a set of hardening gaps. This closes the ones that can
+corrupt data or make the integration look broken:
+
+- an unsupported unit is refused instead of being read as watts: a sensor that
+  switched to MW would have stored 1.2 MW as 1.2 W, and maxima never decay. The
+  statistics-metadata fallback is validated the same way, and raw history converts
+  every row with the unit it was recorded with instead of today's factor. A sensor
+  stuck on an unusable unit raises an `unsupported_unit` repair issue (and clears
+  it when watts come back) instead of looking healthy while recording nothing
+- the import slot is taken before the first `await`. Two history imports (or a CSV
+  next to one) could pass the guard while the sensor unit was being resolved and
+  then run at the same time, resetting each other's data
+- a malformed store payload (a list, a number, a non-object grid, an infinite
+  counter) starts with an empty heatmap instead of aborting the setup
+- the download view validates the token and reads the file through the same
+  ticket, so a second export cannot serve its file to the old url
+- `window_details` reports a restricted grid (300..60) instead of 0..360, and an
+  hour with raw data no longer falls back to the hourly statistics when that raw
+  value is out of bounds or over the limit
+- the raw import yields to the event loop every 2000 rows, CSV delimiter detection
+  reads only the first lines instead of every line, an ancient start date is
+  clamped to ten years, the codec bounds decompression before allocating and
+  rejects a stream without its end marker, and the heatmap clamps maxima at
+  ingestion to what the storage format can hold. The cadence analysis reads
+  timestamps only, not attributes
+- the import dialogs abort cleanly when the entry disappears while the unit is
+  resolved, and clean up the upload through the runtime they captured; the service
+  error carries the entry id its translation needs
+- the `unsupported_unit` issue follows a second unusable unit instead of keeping
+  the first, and a missing sensor clears it (the missing issue covers that case)
+- the crop gate compares the rounded maximum the measurement actually stored, so a
+  sample that rounds up to the noise threshold is not skipped
+- the lint gate asks for more than pyflakes now: line length, bugbear, simplifications,
+  pyupgrade, stale `noqa`s, unnecessary `int(round())`, blocking path calls in async
+  code (with a per-file ignore for fixture reads in tests). The rule set lives in
+  `pyproject.toml`, and the cleanup it found is part of this release
+- `export_csv` declares its response as optional, like the horizon service
+- crop: auto follows the data: a live measurement outside the window refreshes it,
+  before the listeners are notified so the status sensor publishes the new window;
+  a measurement inside the window, or one too dim to change the measured extent,
+  does not touch it
+- the branch also carries 0.1.18 (two exports in one second are two files), because
+  the ticket binding is only complete with filenames that cannot collide
+
+## 0.1.18 (2026-11-26)
+
+- two CSV exports of the same entry within one second no longer overwrite each
+  other. The file name carried only a second-resolution stamp, so the second export
+  wrote to the same path and the first snapshot was gone for a caller that kept its
+  path. The name now ends with a short random suffix, and a test freezes the clock
+  to pin it
+
 ## 0.1.17 (2026-11-24)
 
 - the CSV export message links the file by its **name** and through an absolute

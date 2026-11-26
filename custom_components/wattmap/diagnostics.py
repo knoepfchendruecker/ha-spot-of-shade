@@ -55,6 +55,7 @@ async def async_get_config_entry_diagnostics(
         "suggestion": runtime.suggestion,
         "progress": runtime.progress,
         "import_running": runtime.import_running,
+        "unsupported_unit": runtime.sampler.unsupported_unit,
         "data_version": data.version,
         "domain": DOMAIN,
     }

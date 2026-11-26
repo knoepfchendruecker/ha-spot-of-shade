@@ -282,6 +282,10 @@
     "sensor_stale": {
       "title": "No measurements for {name}",
       "description": "The sensor {entity} has not delivered a new value for more than {hours} hours. WattMap {name} keeps the last state; check the sensor."
+    },
+    "unsupported_unit": {
+      "title": "Unit of {entity} cannot be used",
+      "description": "The sensor {entity} reports the unit {unit}, which WattMap cannot convert to watts. No measurements are recorded until it reports watts or kilowatts again. WattMap {name} keeps its last state."
     }
   },
   "services": {

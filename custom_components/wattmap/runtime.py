@@ -22,10 +22,12 @@ from homeassistant.util import dt as dt_util
 from . import bounds, export, horizon
 from .backfill import slugify
 from .const import (
+    CROP_AUTO,
     DOMAIN,
     EXPORT_SUBDIR,
     ISSUE_SENSOR_MISSING,
     ISSUE_SENSOR_STALE,
+    ISSUE_UNSUPPORTED_UNIT,
     SAMPLE_MIN_SPACING,
     STALE_AFTER_HOURS,
     SensorHealth,
@@ -66,6 +68,9 @@ class WattMapRuntime:
         self._publishers: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
         self._issues: set[str] = set()
+        #: the unit the unsupported_unit issue was raised for, so a change updates
+        #: the issue instead of leaving the first unit on display
+        self._unsupported_unit: str | None = None
         self._health = SensorHealth.OK
         self.notify_failure_logged = False
         self.removing = False
@@ -178,8 +183,50 @@ class WattMapRuntime:
 
     @callback
     def _async_sample(self) -> None:
-        if self.sampler.sample(self.hass.states.get(self.config.power_sensor)):
-            self.async_notify()
+        if not self.sampler.sample(self.hass.states.get(self.config.power_sensor)):
+            return
+        # crop: auto derives its window from the data, so a measurement outside
+        # it would be stored but invisible until the next import or restart.
+        # Only here, not in the imports: those refresh at their end, and a check
+        # per imported row would re-measure the grid thousands of times.
+        position = self.sampler.last_position
+        if position is not None and self._window_should_follow(*position):
+            # before the notify: the status sensor reads the window on notify
+            self.async_refresh_suggestion()
+        self.async_notify()
+
+    @callback
+    def _window_should_follow(self, azimuth: float, elevation: float) -> bool:
+        """Whether a live measurement should move the auto window."""
+        if self.config.crop != CROP_AUTO:
+            return False
+        grid = self.data.grid
+        index = grid.cell(azimuth, elevation)
+        if index is None or not self._window_misses(index):
+            return False
+        # measure() looks at the stored (rounded) maximum and ignores cells below
+        # USED_SHARE of the brightest: a dim sample outside the window cannot move
+        # it and would only repeat the same full-grid measurement on every sample
+        heatmap = self.data.heatmap
+        reference = heatmap.reference
+        return reference <= 0 or heatmap.maxima[index] >= max(
+            1, int(reference * bounds.USED_SHARE)
+        )
+
+    @callback
+    def _window_misses(self, index: int) -> bool:
+        """Whether a cell falls outside the window the image shows."""
+        grid = self.data.grid
+        row, column = divmod(index, grid.columns)
+        if self.window.columns is not None:
+            first, last = self.window.columns
+            if not first <= column <= last:
+                return True
+        if self.window.rows is not None:
+            first, last = self.window.rows
+            if not first <= row <= last:
+                return True
+        return False
 
     @property
     def grid(self):
@@ -229,6 +276,14 @@ class WattMapRuntime:
         self._async_set_issue(
             ISSUE_SENSOR_MISSING, health is SensorHealth.MISSING
         )
+        unit = self.sampler.unsupported_unit
+        if unit != self._unsupported_unit:
+            # the issue id stays, the placeholder changes: delete and re-raise
+            self._async_set_issue(ISSUE_UNSUPPORTED_UNIT, False)
+            self._unsupported_unit = unit
+        self._async_set_issue(
+            ISSUE_UNSUPPORTED_UNIT, unit is not None, unit=unit or "-"
+        )
         # Health of the *sensor*, not of the heatmap: a reset must not hide a
         # sensor that has been silent for days, and a sensor that never produced
         # an accepted sample must still be reported.
@@ -240,7 +295,9 @@ class WattMapRuntime:
         self._async_set_issue(ISSUE_SENSOR_STALE, stale)
 
     @callback
-    def _async_set_issue(self, key: str, active: bool) -> None:
+    def _async_set_issue(
+        self, key: str, active: bool, **extra: str
+    ) -> None:
         issue_id = f"{key}_{self.entry.entry_id}"
         if active and issue_id not in self._issues:
             ir.async_create_issue(
@@ -254,6 +311,7 @@ class WattMapRuntime:
                     "name": self.config.name,
                     "entity": self.config.power_sensor,
                     "hours": str(STALE_AFTER_HOURS),
+                    **extra,
                 },
             )
             self._issues.add(issue_id)
@@ -263,11 +321,11 @@ class WattMapRuntime:
 
     # -- analysis -------------------------------------------------------------
     async def async_refresh_analysis(self) -> None:
-        from .analysis import async_analyze  # noqa: PLC0415
+        from .analysis import async_analyze
 
         try:
             analysis = await async_analyze(self.hass, self.config)
-        except Exception:  # noqa: BLE001 - analysis is a convenience
+        except Exception:
             _LOGGER.debug("Sampling analysis failed", exc_info=True)
             return
         if analysis is None:
@@ -418,13 +476,13 @@ class WattMapRuntime:
             raise BackfillError("horizon_empty")
         return summary
 
-    def download_file(self) -> tuple[bytes, str] | None:
-        """Read the exported file the outstanding token points at."""
-        return self.exporter.download_file()
+    def export_ticket(self, token: str | None) -> export.DownloadTicket | None:
+        """The ticket a token still unlocks, or None.
 
-    def download_allowed(self, token: str | None) -> bool:
-        """Whether the token still unlocks the file of this entry."""
-        return self.exporter.download_allowed(token)
+        The caller reads that ticket in an executor, so the file cannot change
+        between the check and the read.
+        """
+        return self.exporter.ticket_for(token)
 
     def reset(self) -> bool:
         if self.import_running:

@@ -15,8 +15,9 @@ was observed for it and how many samples landed in it.  Cell ``-1`` (i.e.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Final, Iterator
+from typing import Final
 
 NO_VALUE: Final = -1
 ELEVATION_TOP: Final = 90
@@ -25,13 +26,16 @@ MIN_BIN_SIZE: Final = 1
 MAX_BIN_SIZE: Final = 5
 MAX_BRIGHTNESS: Final = 255
 MAX_COUNT: Final = 65535
+#: highest maximum the storage format can hold; a value above it would be
+#: clamped on save and the picture would change after a restart
+MAX_VALUE: Final = 0xFFFFFFFE
 
 
 def round_degrees(value: float) -> int:
     """Round to whole degrees, halves away from zero (359.5 -> 360)."""
     if value >= 0:
-        return int(math.floor(value + 0.5))
-    return int(math.ceil(value - 0.5))
+        return math.floor(value + 0.5)
+    return math.ceil(value - 0.5)
 
 
 @dataclass(frozen=True)
@@ -235,9 +239,11 @@ class Heatmap:
         index = self.grid.cell(azimuth, elevation)
         if index is None:
             return False
-        value = int(round(watt))
+        value = round(watt)
         if value < 0:
             value = 0
+        elif value > MAX_VALUE:
+            value = MAX_VALUE
         changed = False
         if self.counts[index] < MAX_COUNT:
             self.counts[index] += 1
@@ -287,7 +293,7 @@ class Heatmap:
                     continue
                 # A measured 0 W pixel must stay distinguishable from "no data";
                 # when every measurement is 0 W (wanted == 0) it stays at 1 too.
-                scaled = 0 if wanted == 0 else int(round(MAX_BRIGHTNESS * value / wanted))
+                scaled = 0 if wanted == 0 else round(MAX_BRIGHTNESS * value / wanted)
                 buffer[target_base + column] = min(MAX_BRIGHTNESS, max(1, scaled))
         return bytes(buffer)
 

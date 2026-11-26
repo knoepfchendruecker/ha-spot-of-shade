@@ -100,6 +100,36 @@ serve the same file once per device.
   least one row) and only then reset; a refused start must never leave an empty
   heatmap. A failure *after* the reset does, and that is accepted: the import is
   the only data source the user asked for.
+- Units are converted, never guessed. `unit_is_supported` gates every conversion:
+  the live sample, the statistics-metadata fallback and **every historical row**
+  (raw history is fetched with attributes so each row keeps the unit it was
+  recorded with). An unsupported unit costs samples, not the grid - assuming
+  watts would store 1.2 MW as 1.2 W, and maxima never decay. A sensor stuck on an
+  unusable unit raises the `unsupported_unit` repair issue and clears it when watts
+  come back; `unit_factor` itself returns None for an unknown unit, so a future
+  call site cannot silently assume watts.
+- Only one import runs at a time, and the slot is taken **before** the first
+  `await` (`Importer._starting`). The unit check awaits the recorder; without the
+  flag two callers both find no task and start next to each other. `running`
+  therefore covers the starting phase, and `reset()` inside the start runs after
+  the flag is down.
+- A download token is resolved to its ticket **once**: the view validates and
+  reads the same `DownloadTicket`, so a second export cannot serve its newer file
+  to the old url. A closed importer refuses at the start and after its await, and
+  the dialogs turn that into an abort, never into a form error on a runtime that
+  is gone.
+- `crop: auto` follows the data: a live measurement outside the current window
+  refreshes it (setup/import/reset still refresh; measurements inside do not, so
+  the image is not re-rendered for nothing). Rows are latitude-based, so this is
+  mostly the azimuth side. `window_details` reports the grid's own range when
+  nothing is cropped - a restricted arc is not 0..360.
+- Imports stay friendly to the event loop: raw history yields every 2000 rows,
+  CSV delimiter detection reads only the first lines, and a start date older than
+  ten years is clamped. Only the import asks for attributes (`include_attributes`);
+  the cadence analysis reads timestamps alone. The codec rejects a zlib stream
+  without its end marker (`eof`), not just a wrong length. A malformed store payload (list, number, non-object grid,
+  infinite counter) starts empty instead of aborting the setup.
+
 - Rebuild the image only when the pixels really changed: `async_update_token()`
   rotates the URL, otherwise the frontend keeps showing the old picture. The image
   listener compares **`data.pixel_version`** (not `data.version`, which also moves
@@ -416,6 +446,12 @@ workspace notes around this repo (`WattMap/MEMORY.md`, `WattMap/marke/`, the roo
 - Commits written with a model carry a `Co-Authored-By: <model-id>` trailer.
 - Commit order: data/core → logic → presentation → docs, so the history reads like
   the build-up of the change.
+- The lint rule set lives in `pyproject.toml` (`[tool.ruff.lint]`), not in
+  `scripts/check.sh`: pyflakes and syntax as the floor, plus line length, bugbear,
+  simplifications, pyupgrade, stale `noqa`s, `int(round())`, and blocking path
+  calls in async code. Tests may read fixture files inside an async test (per-file
+  ignore for `ASYNC240`). A new rule family is enabled by cleaning its findings
+  first, never with a blanket ignore.
 
 ## Known limits
 

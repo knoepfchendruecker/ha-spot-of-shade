@@ -8,7 +8,7 @@ knows how an import merges its rows.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -21,6 +21,8 @@ from .errors import BackfillError
 from .values import state_timestamp, state_value, unit_factor, unit_is_supported
 
 CHUNK = timedelta(days=1)
+#: the oldest start an import accepts; recorder data never reaches back that far
+MAX_HISTORY_DAYS = 3650
 UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "none", ""}
 STATISTIC_TYPES = {"max", "mean"}
 
@@ -32,11 +34,19 @@ def recorder_available(hass: HomeAssistant) -> bool:
 def validate_import_window(
     hass: HomeAssistant, start: datetime, end: datetime | None = None
 ) -> tuple[datetime, datetime]:
-    """Check an import can run at all, without touching any data."""
+    """Check an import can run at all, without touching any data.
+
+    The start is clamped to ``MAX_HISTORY_DAYS``: a typo like 1900 would otherwise
+    queue tens of thousands of daily recorder queries (and keep the single import
+    slot busy for hours) for data that no recorder keeps anyway.
+    """
     if not recorder_available(hass):
         raise BackfillError("recorder_unavailable")
     start_utc = dt_util.as_utc(start)
     end_utc = dt_util.as_utc(end or dt_util.utcnow())
+    earliest = dt_util.utcnow() - timedelta(days=MAX_HISTORY_DAYS)
+    if start_utc < earliest:
+        start_utc = earliest
     if start_utc >= end_utc:
         raise BackfillError("invalid_range")
     return start_utc, end_utc
@@ -46,7 +56,7 @@ def purge_keep_days(hass: HomeAssistant) -> int | None:
     """How long the recorder keeps raw states, None when it is not loaded."""
     if not recorder_available(hass):
         return None
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     keep_days = getattr(get_instance(hass), "keep_days", None)
     try:
@@ -70,13 +80,22 @@ def _as_datetime(value: Any) -> datetime | None:
 
 
 async def async_raw_states(
-    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+    hass: HomeAssistant,
+    entity_id: str,
+    start: datetime,
+    end: datetime,
+    *,
+    include_attributes: bool = True,
 ) -> list[Any]:
-    """Query raw states on the recorder's executor (Home Assistant requires it)."""
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    """Query raw states on the recorder's executor (Home Assistant requires it).
+
+    Attributes carry the unit of each row and cost a join; the cadence analysis
+    only needs timestamps and switches them off.
+    """
+    from homeassistant.components.recorder import get_instance
 
     return await get_instance(hass).async_add_executor_job(
-        _query_raw_states, hass, entity_id, start, end
+        _query_raw_states, hass, entity_id, start, end, include_attributes
     )
 
 
@@ -84,7 +103,7 @@ async def async_statistics(
     hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
 ) -> list[dict[str, Any]]:
     """Query statistics on the recorder's executor."""
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     return await get_instance(hass).async_add_executor_job(
         _query_statistics, hass, statistic_id, start, end
@@ -92,9 +111,13 @@ async def async_statistics(
 
 
 def _query_raw_states(
-    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+    hass: HomeAssistant,
+    entity_id: str,
+    start: datetime,
+    end: datetime,
+    include_attributes: bool = True,
 ) -> list[Any]:
-    from homeassistant.components.recorder.history import (  # noqa: PLC0415
+    from homeassistant.components.recorder.history import (
         state_changes_during_period,
     )
 
@@ -103,7 +126,10 @@ def _query_raw_states(
         start,
         end,
         entity_id,
-        no_attributes=True,
+        # attributes carry the unit each row was recorded with: a sensor that
+        # switched from W to kW must not have its whole past converted with the
+        # current factor
+        no_attributes=not include_attributes,
         include_start_time_state=False,
     )
     if not isinstance(result, dict):
@@ -119,7 +145,7 @@ def _query_raw_states(
 def _query_statistics(
     hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
 ) -> list[dict[str, Any]]:
-    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import (
         statistics_during_period,
     )
 
@@ -190,7 +216,9 @@ async def async_collect_timestamps(
         return []
     end = dt_util.utcnow()
     start = end - timedelta(days=days)
-    rows = await async_raw_states(hass, entity_id, start, end)
+    rows = await async_raw_states(
+        hass, entity_id, start, end, include_attributes=False
+    )
     stamps = []
     for row in rows:
         if state_value(row) in UNUSABLE_STATES:
@@ -222,22 +250,28 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
     if not unit_is_supported(unit):
         raise BackfillError("unit_unknown", entity=entity_id)
     if unit is not None:
-        return unit_factor(unit)
+        factor = unit_factor(unit)
+        if factor is None:  # pragma: no cover - unit_is_supported already refused
+            raise BackfillError("unit_unknown", entity=entity_id)
+        return factor
 
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder import get_instance
 
     metadata = await get_instance(hass).async_add_executor_job(
         _query_statistic_unit, hass, entity_id
     )
-    if metadata is None:
+    if metadata is None or not unit_is_supported(metadata):
         raise BackfillError("unit_unknown", entity=entity_id)
-    return unit_factor(metadata)
+    factor = unit_factor(metadata)
+    if factor is None:  # pragma: no cover - unit_is_supported already refused
+        raise BackfillError("unit_unknown", entity=entity_id)
+    return factor
 
 
 def _query_statistic_unit(
     hass: HomeAssistant, entity_id: str
 ) -> str | None:
-    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import (
         get_metadata,
     )
 
@@ -248,12 +282,29 @@ def _query_statistic_unit(
     return entry[1].get("unit_of_measurement")
 
 
-def state_watts(row: Any, unit: float) -> float | None:
-    """Numerical value of a recorded state scaled to watts."""
+def state_watts(row: Any, fallback: float) -> float | None:
+    """Numerical value of a recorded state scaled to watts.
+
+    Uses the unit the row was recorded with; ``fallback`` is the factor of the
+    current sensor or the statistics metadata, used only when the row carries no
+    unit at all. An unsupported row unit is refused like everywhere else.
+    """
     try:
         value = float(state_value(row))
     except (TypeError, ValueError):
         return None
     if not math.isfinite(value):
         return None
-    return value * unit
+    attributes = getattr(row, "attributes", None)
+    if attributes is None and isinstance(row, Mapping):
+        attributes = row.get("attributes")
+    factor = fallback
+    if isinstance(attributes, Mapping):
+        unit = attributes.get("unit_of_measurement")
+        if unit is not None:
+            if not unit_is_supported(unit):
+                return None
+            factor = unit_factor(unit)
+            if factor is None:  # pragma: no cover - refused just above
+                return None
+    return value * factor

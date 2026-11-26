@@ -39,10 +39,13 @@ class WattMapExportView(HomeAssistantView):
         )
         if runtime is None:
             raise web.HTTPNotFound()
-        if not runtime.download_allowed(request.query.get(TOKEN_PARAM)):
+        # validate and take the ticket in one step: a second export between the
+        # check and the read would otherwise serve the newer file
+        ticket = runtime.export_ticket(request.query.get(TOKEN_PARAM))
+        if ticket is None:
             raise web.HTTPUnauthorized()
 
-        download = await self._hass.async_add_executor_job(runtime.download_file)
+        download = await self._hass.async_add_executor_job(ticket.read)
         if download is None:
             raise web.HTTPNotFound()
         payload, filename = download

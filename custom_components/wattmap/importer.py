@@ -33,10 +33,17 @@ class Importer:
         self._runtime = runtime
         self.task: asyncio.Task[Any] | None = None
         self.progress: dict[str, Any] | None = None
+        #: True from the guard to the created task. Without it, the ``await``
+        #: that validates the unit leaves a window in which a second caller
+        #: finds no task and starts a second import next to the first.
+        self._starting = False
+        #: set by async_cancel: nothing may start or reset after an unload or a
+        #: removal, even when the caller is still waiting for the unit
+        self._closed = False
 
     @property
     def running(self) -> bool:
-        return self.task is not None and not self.task.done()
+        return self._starting or (self.task is not None and not self.task.done())
 
     async def async_start_history(
         self,
@@ -48,15 +55,34 @@ class Importer:
         reset_first: bool = False,
     ) -> None:
         runtime = self._runtime
+        if self._closed or runtime.removing:
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
         if self.running:
             raise BackfillError("already_running")
         # Validate before touching anything: a refused import must not leave an
         # empty heatmap behind. The unit check is the authoritative one, so a
         # unitless sensor without statistics still fails before the reset.
-        start, end = recorder.validate_import_window(runtime.hass, start, end)
-        unit = await recorder.async_unit_factor(
-            runtime.hass, runtime.config.power_sensor
-        )
+        self._starting = True
+        try:
+            start, end = recorder.validate_import_window(runtime.hass, start, end)
+            unit = await recorder.async_unit_factor(
+                runtime.hass, runtime.config.power_sensor
+            )
+        except BaseException:
+            self._starting = False
+            raise
+        # everything from here to the created task is synchronous, so the slot
+        # cannot be taken twice. reset() asks running, which is why the flag has
+        # to be down before it.
+        self._starting = False
+        if self._closed or runtime.removing:
+            # the entry was unloaded or removed while the unit was resolved: a
+            # reset or a task now would resurrect data and the store file
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
         if reset_first:
             # Drop what is there, so maxima from a coarser grid cannot survive
             # as brighter cells in a finer one.
@@ -99,6 +125,10 @@ class Importer:
         ``fill_only`` keeps that estimate out of cells that already hold data.
         """
         runtime = self._runtime
+        if self._closed:
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
         if self.running:
             raise BackfillError("already_running")
         if not path.exists():
@@ -124,7 +154,13 @@ class Importer:
         )
 
     async def async_cancel(self) -> None:
-        """Stop a running import and wait until it has flushed."""
+        """Stop a running import and wait until it has flushed.
+
+        Sets the closed flag first: an import that is still resolving its unit
+        has no task yet, and without the flag it would create one after the entry
+        is gone.
+        """
+        self._closed = True
         if self.task is None or self.task.done():
             return
         self.task.cancel()
@@ -132,7 +168,7 @@ class Importer:
             await self.task
         except asyncio.CancelledError:
             pass
-        except Exception:  # noqa: BLE001 - unload must always finish
+        except Exception:
             _LOGGER.debug("Import task failed during unload", exc_info=True)
 
     @callback
@@ -152,7 +188,7 @@ class Importer:
             await self._async_flush_partial()
             runtime.async_publish_image()
             raise
-        except Exception as err:  # noqa: BLE001 - reported to the user
+        except Exception as err:
             _LOGGER.exception("WattMap import failed")
             key = getattr(err, "translation_key", None) or "unknown_error"
             self.progress = {"phase": "failed", "error": key}
@@ -181,7 +217,7 @@ class Importer:
             if cleanup_path is not None:
                 try:
                     await self._async_remove_file(cleanup_path)
-                except Exception:  # noqa: BLE001 - never lose the report
+                except Exception:
                     _LOGGER.debug("Cleanup failed", exc_info=True)
             await self.async_notify_user(
                 "import_finished_history"
@@ -217,12 +253,12 @@ class Importer:
         """Persist whatever the import already merged, also when it failed."""
         try:
             await self._runtime.data.async_save()
-        except Exception:  # noqa: BLE001 - a failed save must not mask the import
+        except Exception:
             _LOGGER.exception("Could not save the WattMap data")
 
     async def async_notify_user(self, key: str, **placeholders: Any) -> None:
         """Show a notification in the language of the instance."""
-        from homeassistant.components import persistent_notification  # noqa: PLC0415
+        from homeassistant.components import persistent_notification
 
         runtime = self._runtime
         try:
@@ -232,7 +268,7 @@ class Importer:
                 title=await messages.title(runtime.hass, key, **placeholders),
                 notification_id=f"{DOMAIN}_{runtime.entry.entry_id}",
             )
-        except Exception:  # noqa: BLE001 - a notification must never fail the import
+        except Exception:
             if not runtime.notify_failure_logged:
                 runtime.notify_failure_logged = True
                 _LOGGER.warning(

@@ -13,3 +13,20 @@ addopts = "-q"
 [tool.ruff]
 line-length = 88
 target-version = "py313"
+
+[tool.ruff.lint]
+# pyflakes and syntax are the floor; the rest are the anti-patterns a full-code
+# review kept finding by hand: blocking path calls in async code, mutable class
+# defaults, stale suppressions, old syntax, unnecessary int() around round().
+select = [
+  "E4", "E7", "E9", "E501",
+  "F", "I",
+  "B", "SIM", "RET", "C4", "UP", "FURB",
+  "RUF100", "RUF012", "RUF046",
+  "TRY400",
+  "ASYNC240",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# tests may read a fixture file inside an async test function
+"tests/*" = ["ASYNC240"]

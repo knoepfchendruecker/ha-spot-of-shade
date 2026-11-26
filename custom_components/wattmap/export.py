@@ -207,17 +207,26 @@ class Exporter:
         snapshot = copy_heatmap(runtime.data.heatmap)
         stamp = dt_util.utcnow().strftime("%Y%m%d-%H%M%S")
         # the entry id keeps two entries with the same name from overwriting each
-        # other's file; the token itself is scoped by the view resolving the
-        # runtime of the entry in the url
+        # other's file; the random suffix does the same for two exports of the
+        # same entry within one second, which the stamp cannot tell apart (a
+        # service caller exporting twice would otherwise silently lose the first
+        # file). The token itself is scoped by the view resolving the runtime of
+        # the entry in the url
         name = (
             f"{slugify(runtime.config.name)}-{stamp}-"
-            f"{runtime.entry.entry_id[:8]}.csv"
+            f"{runtime.entry.entry_id[:8]}-{secrets.token_hex(3)}.csv"
         )
         return snapshot, name
 
-    def download_file(self) -> tuple[bytes, str] | None:
-        """Read the exported file the outstanding token points at."""
-        return None if self._ticket is None else self._ticket.read()
+    def ticket_for(self, token: str | None) -> DownloadTicket | None:
+        """The ticket a token still unlocks, or None.
 
-    def download_allowed(self, token: str | None) -> bool:
-        return self._ticket is not None and self._ticket.is_valid(token)
+        Returning the ticket instead of a boolean lets the caller read exactly the
+        file it validated: between a check and a read in two steps, a second
+        export would have replaced the ticket, and the old url would serve the new
+        file.
+        """
+        ticket = self._ticket
+        if ticket is None or not ticket.is_valid(token):
+            return None
+        return ticket

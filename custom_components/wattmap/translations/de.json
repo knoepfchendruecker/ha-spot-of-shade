@@ -282,6 +282,10 @@
     "sensor_stale": {
       "title": "Keine Messwerte für {name}",
       "description": "Der Sensor {entity} liefert seit mehr als {hours} Stunden keinen neuen Wert. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
+    },
+    "unsupported_unit": {
+      "title": "Einheit von {entity} kann nicht umgerechnet werden",
+      "description": "Der Sensor {entity} meldet die Einheit {unit}, die WattMap nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder Watt oder Kilowatt liefert. WattMap {name} behält den letzten Stand."
     }
   },
   "services": {

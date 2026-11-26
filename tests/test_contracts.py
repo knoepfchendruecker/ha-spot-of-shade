@@ -56,7 +56,10 @@ def _form_schema(step: ast.AST) -> set[str] | None:
     for node in ast.walk(step):
         if not isinstance(node, ast.Call):
             continue
-        if not isinstance(node.func, ast.Attribute) or node.func.attr != "async_show_form":
+        if (
+            not isinstance(node.func, ast.Attribute)
+            or node.func.attr != "async_show_form"
+        ):
             continue
         for keyword in node.keywords:
             if keyword.arg == "data_schema":
@@ -161,7 +164,10 @@ def _registered_services(tree: ast.Module) -> dict[str, tuple[str, set[str] | No
 
     found: dict[str, tuple[str, set[str] | None]] = {}
     for node in ast.walk(tree):
-        if not isinstance(node, ast.FunctionDef) or node.name != "async_register_services":
+        if (
+            not isinstance(node, ast.FunctionDef)
+            or node.name != "async_register_services"
+        ):
             continue
         wrappers = {
             item.name: item
@@ -265,7 +271,10 @@ def _step_id(step: ast.AST) -> str:
     for node in ast.walk(step):
         if not isinstance(node, ast.Call):
             continue
-        if not isinstance(node.func, ast.Attribute) or node.func.attr != "async_show_form":
+        if (
+            not isinstance(node.func, ast.Attribute)
+            or node.func.attr != "async_show_form"
+        ):
             continue
         for keyword in node.keywords:
             if keyword.arg == "step_id" and isinstance(keyword.value, ast.Constant):

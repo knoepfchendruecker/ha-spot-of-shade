@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
@@ -48,12 +49,20 @@ class WattMapData:
             return
         try:
             payload = stored["data"]
+            if not isinstance(payload, Mapping):
+                raise TypeError("the payload is not an object")
             if payload.get("codec") != CODEC_NAME:
                 raise ValueError(f"unknown codec {payload.get('codec')!r}")
-            stored_grid = Grid.from_dict(payload["grid"])
-            maxima, counts = decode(payload["payload"], stored_grid.size)
+            grid_value = payload["grid"]
+            if not isinstance(grid_value, Mapping):
+                raise TypeError("the grid is not an object")
+            stored_grid = Grid.from_dict(grid_value)
+            encoded = payload["payload"]
+            if not isinstance(encoded, str):
+                raise TypeError("the payload is not a string")
+            maxima, counts = decode(encoded, stored_grid.size)
             heatmap = Heatmap.from_arrays(stored_grid, maxima, counts)
-        except (KeyError, TypeError, ValueError) as err:
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as err:
             _LOGGER.warning("Ignoring unreadable WattMap data: %s", err)
             return
 
@@ -84,7 +93,9 @@ class WattMapData:
         )
 
     @staticmethod
-    def _encode(snapshot: tuple[dict[str, int], list[int], list[int], dict[str, Any]]) -> dict[str, Any]:
+    def _encode(
+        snapshot: tuple[dict[str, int], list[int], list[int], dict[str, Any]],
+    ) -> dict[str, Any]:
         grid, maxima, counts, stats = snapshot
         return {
             "data": {
@@ -145,7 +156,7 @@ class WattMapData:
                     at=at,
                     azimuth=round(azimuth, 1),
                     elevation=round(elevation, 1),
-                    watt=int(round(watt)),
+                    watt=round(watt),
                 )
         self.version += 1
         if schedule_save:

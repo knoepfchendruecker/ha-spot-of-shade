@@ -6,6 +6,24 @@ import pytest
 from wattmap.heatmap import NO_VALUE, Grid, Heatmap, round_degrees
 
 
+def test_a_value_above_the_catalogued_maximum_is_clamped_at_ingestion() -> None:
+    """In memory and on disk must agree; the codec clamps, so admission does."""
+    from wattmap.heatmap import MAX_VALUE
+
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=10,
+        elevation_min=0,
+        elevation_max=10,
+        bin_size=1,
+    )
+    heatmap = Heatmap.empty(grid)
+    heatmap.add(5, 5, float(MAX_VALUE) * 3)
+    index = grid.cell(5, 5)
+    assert index is not None
+    assert heatmap.maxima[index] == MAX_VALUE
+
+
 def test_round_degrees_halves_away_from_zero() -> None:
     assert round_degrees(359.4) == 359
     assert round_degrees(359.5) == 360

@@ -24,26 +24,44 @@ _UNIT_FACTORS: dict[str, float] = {
     "kilowatt": 1000.0,
 }
 
+#: units already reported, so a sensor stuck on an unsupported unit logs once
+_REPORTED_UNITS: set[str] = set()
+
 
 def unit_is_supported(unit: str | None) -> bool:
     """True for units WattMap converts on its own."""
     return unit is None or unit in ACCEPTED_POWER_UNITS or unit in _UNIT_FACTORS
 
 
-def unit_factor(unit: str | None) -> float:
-    """Factor that turns a sensor value into watts."""
+def unit_factor(unit: str | None) -> float | None:
+    """Factor that turns a sensor value into watts, None for an unknown unit.
+
+    Refusing here as well keeps the primitive from reintroducing the old defect
+    at the next call site that forgets `unit_is_supported`.
+    """
     if unit is None:
         return 1.0
-    factor = _UNIT_FACTORS.get(unit)
-    if factor is None:
-        _LOGGER.debug("Unknown power unit %r, assuming watts", unit)
-        return 1.0
-    return factor
+    return _UNIT_FACTORS.get(unit)
 
 
 def power_to_watts(state: State | None) -> float | None:
-    """Return the state as watts, None if it is not a usable number."""
+    """Return the state as watts, None if it is not a usable number or unit.
+
+    An unsupported unit is refused instead of assumed to be watts: a sensor that
+    switches to MW would otherwise store 1.2 MW as 1.2 W, and maxima never decay,
+    so the mistake would stay in the picture forever.
+    """
     if state is None:
+        return None
+    unit = state.attributes.get("unit_of_measurement")
+    if not unit_is_supported(unit):
+        if unit not in _REPORTED_UNITS:
+            _REPORTED_UNITS.add(unit)
+            _LOGGER.warning(
+                "Ignoring %s: %r is not a power unit WattMap can convert",
+                state.entity_id,
+                unit,
+            )
         return None
     try:
         value = float(state.state)
@@ -51,7 +69,10 @@ def power_to_watts(state: State | None) -> float | None:
         return None
     if not math.isfinite(value):
         return None
-    return value * unit_factor(state.attributes.get("unit_of_measurement"))
+    factor = unit_factor(unit)
+    if factor is None:
+        return None
+    return value * factor
 
 
 def state_timestamp(state: State | Any) -> datetime | None:

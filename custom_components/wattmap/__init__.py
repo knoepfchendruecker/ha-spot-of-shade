@@ -54,8 +54,8 @@ async def async_setup_entry(
     """Set up one PV system."""
     try:
         config = WattMapConfig.from_dict(entry.data)
-    except (KeyError, TypeError, ValueError) as err:
-        _LOGGER.error("Invalid WattMap configuration: %s", err)
+    except (KeyError, TypeError, ValueError):
+        _LOGGER.exception("Invalid WattMap configuration")
         return False
 
     runtime = WattMapRuntime(
@@ -64,7 +64,7 @@ async def async_setup_entry(
     try:
         integration = await async_get_integration(hass, DOMAIN)
         runtime.version = integration.version or "unknown"
-    except Exception:  # noqa: BLE001 - the version is informational only
+    except Exception:
         _LOGGER.debug("Could not read the WattMap version", exc_info=True)
     entry.runtime_data = runtime
     await runtime.async_setup()
