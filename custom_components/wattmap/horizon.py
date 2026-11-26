@@ -46,8 +46,16 @@ NOISE_SHARE = 0.02
 #: A bifacial panel with the sun just above the horizon produces a few percent of
 #: its rating from the back, and in a band that an obstacle shades completely the
 #: band's own reference *is* that back light - so the relative test alone cannot
-#: reject it. A share above roughly 15 % starts to reject unshaded low sun, which
-#: is the elevational failure the band was introduced to avoid.
+#: reject it.
+#: A global floor cannot separate the two cases it faces here. Back light comes
+#: from behind the panel: on this balcony the east at sunrise, where the cells at
+#: 1-7 degrees are reached only from October to March. The west at 270-290 degrees
+#: and 1-5 degrees is reached from March to September, and the light there is real
+#: - the gap under the trees. Measured against the panorama: 10 % keeps the west
+#: at 4-7 degrees and lets the eastern back light through; 20 % lifts the west to
+#: 22-31 and turns eastern buckets into "never". 10 % keeps the real light; a
+#: floor limited to the sector behind the array would be the real fix, but that
+#: needs the panel's orientation, which the integration does not know.
 PEAK_SHARE = 0.10
 #: a horizon this high means "never unshaded" - above the sun's own maximum
 NEVER = 90.0

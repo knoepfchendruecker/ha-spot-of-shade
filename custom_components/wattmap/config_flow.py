@@ -19,7 +19,6 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import callback
-from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     BooleanSelector,
     DateSelector,
@@ -99,6 +98,7 @@ from .const import (
 )
 from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
+from .http import absolute_url
 from .image import image_size, view_for
 from .model import WattMapConfig
 from .recorder import purge_keep_days
@@ -1018,22 +1018,9 @@ class WattMapOptionsFlow(OptionsFlow):
             reason="csv_exported",
             description_placeholders={
                 "path": path,
-                "download": f"[{Path(path).name}]({self._absolute(url)})",
+                "download": f"[{Path(path).name}]({absolute_url(self.hass, url)})",
             },
         )
-
-    def _absolute(self, url: str) -> str:
-        """The ticket url as an absolute one.
-
-        A relative ``/api/...`` link inside the dialog is caught by the frontend's
-        router, so the click lands on the dashboard instead of the file. Without a
-        known URL (a bare test harness) the relative one is still better than
-        nothing.
-        """
-        try:
-            return f"{get_url(self.hass).rstrip('/')}{url}"
-        except NoURLAvailableError:
-            return url
 
     async def async_step_reset(
         self, user_input: dict[str, Any] | None = None

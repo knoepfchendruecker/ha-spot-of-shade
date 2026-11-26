@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import DOMAIN, MANUFACTURER
 
@@ -19,4 +19,7 @@ def device_info(entry_id: str, name: str) -> DeviceInfo:
         name=name,
         manufacturer=MANUFACTURER,
         model="PV heatmap",
+        # the entry groups a PV system, not hardware; Home Assistant lists and
+        # filters it as a service then, which is the word the dialog already uses
+        entry_type=DeviceEntryType.SERVICE,
     )

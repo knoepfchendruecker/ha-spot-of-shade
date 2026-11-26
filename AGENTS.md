@@ -7,7 +7,7 @@ These notes are for people changing the code. Installation and usage live in
 `README.md`; the invariants and the Home Assistant mechanics below explain why
 the code looks the way it does, including the parts that are easy to break.
 
-Tested against HA 2026.11 (the manifest requires `2026.11.0`). Home Assistant
+Tested against HA 2026.11 (`hacs.json` requires `2026.11.0`; `manifest.json` carries no minimum). Home Assistant
 2026.3+ runs on Python 3.14, so the HA test harness needs a 3.14 virtualenv
 (`requirements_test.txt` pins `pytest-homeassistant-custom-component` to the
 version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13.
@@ -38,7 +38,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `services.py` | the four services, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries `version` from the manifest, the `suggestion`, and `window` - the crop in degrees and cells, so the picture can be checked without decoding the PNG) |
-| `config_flow.py` | wizard (five steps: sensor, location, picture, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
+| `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
@@ -221,9 +221,16 @@ serve the same file once per device.
   just above the horizon delivers a few percent from the back, and in a band an
   obstacle shades completely that back light *is* the band's reference, so the
   relative test cannot see it. That is the east here: production at 0-7 degrees
-  against a wall of 63-85, and the wall is right. Above roughly 15 % the peak
-  floor starts to reject unshaded low sun - the failure the band was introduced to
-  avoid - so it is a ceiling, not a free parameter.
+  against a wall of 63-85, and the wall is right. The floor is **global**, and that
+  is its limit: the back light is the east at sunrise (cells at 1-7 degrees there
+  are only reached from October to March), while the west at 270-290 degrees and
+  1-5 is reached from March to September and holds the real gap under the trees.
+  Measured against the panorama on 2026-11-26: raising the floor to 20 % lifts the
+  western gap from 4-7 to 22-31 degrees and empties eastern buckets, because a
+  global floor cannot tell the two apart - and the panorama cannot show a gap, so
+  "closer to the panorama" rewarded exactly that loss. **10 % stays the default**;
+  a floor limited to the side behind the array is the real fix and needs the panel
+  orientation, which the entry does not carry.
   Guards worth keeping: the band reference skips its brightest 5 % (maxima are
   monotone, one spike would hide the band); the **anchor** of the peak floor is the
   95th percentile *of the band references* for the same reason one level up - the

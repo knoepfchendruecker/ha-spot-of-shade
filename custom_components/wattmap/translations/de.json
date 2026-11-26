@@ -383,7 +383,7 @@
           "name": "Ab welchem Anteil der hellsten Zelle im selben Höhenband eine Zelle als produzierend gilt. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn oberhalb der Spitzengrenze (siehe nächstes Feld), Streulicht inklusive. Wirksam ist der größte aus diesem Anteil, 2 % des mittleren Bands und jener Grenze."
         },
         "peak": {
-          "name": "Zusätzlich muss eine Zelle diesen Anteil der hellsten Zelle der Anlage erreichen. Das hält Rücklicht heraus: ein bifaziales Paneel mit der Sonne knapp über dem Horizont produziert einige Prozent von hinten, und in einem Band, das ein Hindernis komplett verschattet, ist genau dieses Rücklicht die Referenz des Bands. 10 % ist der Startwert; oberhalb von etwa 15 % beginnt die Grenze, unverschattete flache Sonne zu verwerfen."
+          "name": "Zusätzlich muss eine Zelle diesen Anteil der hellsten Zelle der Anlage erreichen. Das hält Rücklicht heraus: ein bifaziales Paneel mit der Sonne knapp über dem Horizont produziert einige Prozent von hinten, und in einem Band, das ein Hindernis komplett verschattet, ist genau dieses Rücklicht die Referenz des Bands. Die Grenze wirkt global: 10 % lassen echtes flaches Licht stehen, 20 % heben dieselben Zellen an und leeren Buckets, in denen nur Rücklicht steht. Eine auf die Rückseite der Anlage begrenzte Grenze wäre der eigentliche Fix und braucht deren Ausrichtung."
         }
       }
     }

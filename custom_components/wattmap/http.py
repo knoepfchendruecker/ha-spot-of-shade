@@ -12,10 +12,25 @@ from __future__ import annotations
 from aiohttp import hdrs, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import DOMAIN
 
 TOKEN_PARAM = "token"
+
+
+def absolute_url(hass: HomeAssistant, url: str) -> str:
+    """A relative download path as an absolute url.
+
+    A relative ``/api/...`` link inside a dialog is caught by the frontend router,
+    so a click there lands on the dashboard; a service response is more useful
+    absolute as well. Without a known base url (a bare test harness) the relative
+    one is still better than nothing.
+    """
+    try:
+        return f"{get_url(hass).rstrip('/')}{url}"
+    except NoURLAvailableError:
+        return url
 
 
 class WattMapExportView(HomeAssistantView):

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.22 (2026-11-26)
+
+- the entry is registered as a **service** (`DeviceEntryType.SERVICE`) instead of a
+  device: it groups a PV system, and the dialog already calls it one
+- the English UI says **Image** where it said Picture (German keeps "Bild"), and the
+  `export_csv` service returns an absolute `url` - the dialog link already was one
+- the peak floor keeps **10 %**, and the docs now say why it cannot be calibrated
+  against the panorama: the back light is the east at sunrise (cells at 1-7 degrees
+  there are reached only from October to March), while the west at 270-290 degrees
+  and 1-5 is reached from March to September and holds the real gap under the trees.
+  A global floor cannot separate the two, and a silhouette cannot show a gap. A test
+  keeps a 15 % cell alive at the default and shows what 20 % would cost
+
 ## 0.1.20 (2026-11-26)
 
 - a new icon, made from an illustration generated with Google Gemini and cut out in
