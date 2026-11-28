@@ -36,7 +36,6 @@ class WattMapStatusSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "status"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:chart-scatter-plot"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options: ClassVar[list[str]] = [
         "empty",

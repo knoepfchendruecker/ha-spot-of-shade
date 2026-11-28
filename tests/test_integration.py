@@ -2735,7 +2735,7 @@ async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> N
     payload = await async_get_config_entry_diagnostics(hass, entry)
 
     assert payload["location"]["source"] == "home"
-    assert payload["location"]["latitude"] == hass.config.latitude
+    assert payload["location"]["latitude"] == round(hass.config.latitude, 2)
     assert payload["suggestion"] is not None  # it still proposes something
     # the label has to match the maths: with an empty map the proposal is the pure
     # sun arc of the *effective* latitude, so a suggestion computed from the entry
@@ -3398,3 +3398,119 @@ async def test_the_entry_is_registered_as_a_service(hass: HomeAssistant) -> None
     )
     assert device is not None
     assert device.entry_type is dr.DeviceEntryType.SERVICE
+
+
+async def test_services_exist_before_any_entry_is_loaded(hass: HomeAssistant) -> None:
+    """An automation may call a service while no entry is loaded.
+
+    Registering them per entry made them disappear with the entry; the handlers
+    validate the entry they are given instead.
+    """
+    from custom_components.wattmap.const import (
+        SERVICE_EXPORT_CSV,
+        SERVICE_EXPORT_HORIZON,
+        SERVICE_IMPORT_CSV,
+        SERVICE_IMPORT_HISTORY,
+        SERVICE_RESET,
+    )
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    for service in (
+        SERVICE_IMPORT_HISTORY,
+        SERVICE_IMPORT_CSV,
+        SERVICE_EXPORT_CSV,
+        SERVICE_EXPORT_HORIZON,
+        SERVICE_RESET,
+    ):
+        assert hass.services.has_service(DOMAIN, service)
+
+
+async def test_config_flow_refuses_a_second_entry_on_the_same_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Two entries on one sensor would bin the same values twice."""
+    await _setup_entry(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "already_configured"
+
+
+async def test_invalid_stored_config_raises_a_setup_error(
+    hass: HomeAssistant,
+) -> None:
+    """A broken entry must be reported as a setup error, not as a quiet False."""
+    from homeassistant.exceptions import ConfigEntryError
+
+    from custom_components.wattmap import async_setup_entry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_NAME: "Ost"}, title="Ost", entry_id="broken"
+    )
+    entry.add_to_hass(hass)
+    with pytest.raises(ConfigEntryError) as caught:
+        await async_setup_entry(hass, entry)
+    assert caught.value.translation_key == "invalid_config"
+
+
+async def test_log_says_when_the_sensor_is_lost_and_comes_back(
+    hass: HomeAssistant, caplog
+) -> None:
+    """One info line per transition, not one per heartbeat."""
+    import logging
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass)
+    logger = "custom_components.wattmap.runtime"
+
+    with caplog.at_level(logging.INFO, logger=logger):
+        hass.states.async_set("sensor.pv", "unavailable")
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+        await hass.async_block_till_done()
+        assert "is unavailable" in caplog.text
+
+        caplog.clear()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+        await hass.async_block_till_done()
+        assert caplog.text == ""
+
+        hass.states.async_set("sensor.pv", "0", _power(0))
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=183))
+        await hass.async_block_till_done()
+        assert "available again" in caplog.text
+
+    assert entry.runtime_data.sensor_health().value == "ok"
+
+
+async def test_diagnostics_round_the_location(hass: HomeAssistant) -> None:
+    """Both copies of the coordinates are rounded: the address is diagnostic only."""
+    import json
+
+    from custom_components.wattmap.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    assert await async_setup_component(hass, "diagnostics", {})
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46371, "longitude": 13.32149}
+    entry = await _setup_entry(hass, data)
+
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    assert payload["location"] == {
+        "latitude": 52.46,
+        "longitude": 13.32,
+        "source": "entry",
+    }
+    assert payload["config"][CONF_LOCATION] == {
+        "latitude": 52.46,
+        "longitude": 13.32,
+    }
+    text = json.dumps(payload)
+    assert "52.46371" not in text
+    assert "13.32149" not in text

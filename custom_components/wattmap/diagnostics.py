@@ -2,14 +2,39 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
-from .model import effective_location
+from .const import CONF_LOCATION, DOMAIN
+from .model import WattMapConfig, effective_location
 from .runtime import WattMapRuntime
+
+#: two decimals are about a kilometre - enough to reproduce a sun path, and far
+#: less of an address than five
+LOCATION_DECIMALS = 2
+
+
+def _rounded_location(latitude: float, longitude: float) -> dict[str, float]:
+    """Coordinates at diagnostic precision, not at home-address precision."""
+    return {
+        "latitude": round(latitude, LOCATION_DECIMALS),
+        "longitude": round(longitude, LOCATION_DECIMALS),
+    }
+
+
+def _config_with_rounded_location(config: WattMapConfig) -> dict[str, Any]:
+    """The stored config, with its own copy of the location rounded as well."""
+    data = config.as_dict()
+    location = data.get(CONF_LOCATION)
+    if isinstance(location, Mapping):
+        latitude = location.get("latitude")
+        longitude = location.get("longitude")
+        if latitude is not None and longitude is not None:
+            data[CONF_LOCATION] = _rounded_location(latitude, longitude)
+    return data
 
 
 async def async_get_config_entry_diagnostics(
@@ -20,8 +45,9 @@ async def async_get_config_entry_diagnostics(
     The crop and the suggestion are here because "the picture is not cut" and
     "why does it propose -90" were the first questions this integration ever had
     to answer, and both live in memory anyway. The location is diagnostic for a
-    sun-path tool, but it is the owner's home: don't paste this file into a public
-    issue unchanged.
+    sun-path tool, but it is the owner's home: latitude and longitude are rounded
+    to two decimals (about a kilometre), in both copies - the effective one and
+    the one stored in the config.
     """
     runtime = entry.runtime_data
     data = runtime.data
@@ -41,11 +67,10 @@ async def async_get_config_entry_diagnostics(
     latitude, longitude, source = effective_location(hass, config)
     return {
         "integration_version": runtime.version,
-        "config": config.as_dict(),
+        "config": _config_with_rounded_location(config),
         "crop": crop,
         "location": {
-            "latitude": latitude,
-            "longitude": longitude,
+            **_rounded_location(latitude, longitude),
             "source": source,
         },
         "grid": data.heatmap.summary(),

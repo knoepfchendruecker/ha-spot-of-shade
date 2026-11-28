@@ -421,11 +421,12 @@ It does **not** contain the pixel matrix. It is the first thing to look at when 
 picture is not cut as expected or an import seems to have done nothing — and it
 still works while the status sensor says `sensor_missing`.
 
-The file names the location, which is diagnostic for a sun-path tool but is still
-the home address — and `location.source` says whether it came from the entry or
-from Home Assistant: don't paste it into a public issue unchanged. The elevation
-above sea level always comes from Home Assistant's configuration, not from the
-entry.
+The file names the location, rounded to two decimals — about a kilometre, enough
+for a sun path, and both copies are rounded (the effective one and the one stored
+in the config). `location.source` says whether it came from the entry or from Home
+Assistant. That is still your area, so don't paste the file into a public issue
+without a look. The elevation above sea level always comes from Home Assistant's
+configuration, not from the entry.
 
 ## Development
 

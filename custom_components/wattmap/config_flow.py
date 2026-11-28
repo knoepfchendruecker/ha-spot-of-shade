@@ -332,6 +332,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             if not unit_is_supported(unit):
                 errors["base"] = "invalid_unit"
             else:
+                # one sensor, one heatmap: a second entry would bin the same
+                # values twice. The reconfigure flow is exempt from this check.
+                self._async_abort_entries_match({CONF_POWER_SENSOR: sensor})
                 name = str(user_input.get(CONF_NAME) or "").strip() or (
                     self._default_name(sensor)
                 )
