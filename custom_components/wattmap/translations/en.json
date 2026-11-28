@@ -98,7 +98,6 @@
       "invalid_elevation": "The lower elevation bound must be below 90°."
     },
     "abort": {
-      "already_configured": "This power sensor already belongs to a WattMap service.",
       "invalid_config": "The configuration is incomplete or invalid.",
       "reconfigure_successful": "The configuration was updated."
     }

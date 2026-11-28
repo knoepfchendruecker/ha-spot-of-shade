@@ -98,7 +98,6 @@
       "invalid_elevation": "Die untere Elevationsgrenze muss unter 90° liegen."
     },
     "abort": {
-      "already_configured": "Dieser Leistungssensor gehört bereits zu einem WattMap-Dienst.",
       "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
       "reconfigure_successful": "Die Konfiguration wurde aktualisiert."
     }

@@ -13,7 +13,8 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
   <img src="custom_components/wattmap/brand/logo.png" alt="WattMap logo" width="360">
 </p>
 
-* one config entry per PV system (east and west roof on one house = two entries)
+* one config entry per PV system (east and west roof on one house = two entries);
+  two entries may share a power sensor to show it with another grid, crop or scale
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
   library, and the sun position uses `astral`, which ships with Home Assistant
@@ -54,9 +55,7 @@ restart Home Assistant.
 
 1. **PV system** — name, the power sensor and an optional upper limit. The
    picker only offers power sensors (device class `power`, or a unit of W/kW).
-   Measurements above the limit are discarded; `0` means no limit. One sensor
-   feeds one service: a second entry on the same sensor is refused while the
-   first exists.
+   Measurements above the limit are discarded; `0` means no limit.
 2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
    only if the panels stand somewhere else; azimuth and elevation are then
    computed for that point, and the service keeps its own copy, so moving the

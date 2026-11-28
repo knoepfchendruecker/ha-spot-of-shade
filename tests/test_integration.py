@@ -3431,22 +3431,6 @@ async def test_services_exist_before_any_entry_is_loaded(hass: HomeAssistant) ->
         assert hass.services.has_service(DOMAIN, service)
 
 
-async def test_config_flow_refuses_a_second_entry_on_the_same_sensor(
-    hass: HomeAssistant,
-) -> None:
-    """Two entries on one sensor would bin the same values twice."""
-    await _setup_entry(hass)
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": "user"}
-    )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
-    )
-    assert result["type"] == "abort"
-    assert result["reason"] == "already_configured"
-
-
 async def test_invalid_stored_config_raises_a_setup_error(
     hass: HomeAssistant,
 ) -> None:
@@ -3536,50 +3520,6 @@ async def test_diagnostics_round_the_location(hass: HomeAssistant) -> None:
     assert "13.32149" not in text
 
 
-async def test_reconfigure_refuses_a_sensor_of_another_entry(
-    hass: HomeAssistant,
-) -> None:
-    """The reconfigure exemption is for the entry itself, not for its neighbour."""
-    first = await _setup_entry(hass)
-    hass.states.async_set("sensor.pv2", "0", _power(0))
-    second = MockConfigEntry(
-        domain=DOMAIN,
-        data={**ENTRY_DATA, CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv2"},
-        title="West",
-        entry_id="west",
-    )
-    second.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(second.entry_id)
-
-    result = await first.start_reconfigure_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv2", CONF_MAX_POWER: 0},
-    )
-    assert result["type"] == "abort"
-    assert result["reason"] == "already_configured"
-
-
-async def test_reconfigure_keeps_a_sensor_that_another_entry_shares(
-    hass: HomeAssistant,
-) -> None:
-    """Two entries on one sensor may exist; the owner must still change them."""
-    first = await _setup_entry(hass)
-    twin = MockConfigEntry(
-        domain=DOMAIN, data=ENTRY_DATA, title="Zweit", entry_id="twin"
-    )
-    twin.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(twin.entry_id)
-
-    result = await first.start_reconfigure_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
-    )
-    # its own sensor is not a duplicate: the wizard continues
-    assert result["step_id"] == "location"
-
-
 async def test_non_finite_bin_size_is_a_setup_error(hass: HomeAssistant) -> None:
     """JSON can carry Infinity; the conversion must not escape as OverflowError."""
     from homeassistant.exceptions import ConfigEntryError
@@ -3623,3 +3563,19 @@ async def test_a_service_is_refused_while_the_entry_failed_to_set_up(
             blocking=True,
         )
     assert caught.value.translation_key == "entry_not_loaded"
+
+
+async def test_a_second_entry_may_share_the_power_sensor(hass: HomeAssistant) -> None:
+    """An entry is a view: another grid, crop or scale on the same sensor is fine.
+
+    This instance uses two forecast entries on one sensor on purpose.
+    """
+    await _setup_entry(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Zweit", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "location"
