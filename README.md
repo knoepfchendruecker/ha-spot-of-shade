@@ -48,6 +48,16 @@ you use the image entity as the card's `image`.
 Copy `custom_components/wattmap` into `/config/custom_components/wattmap` and
 restart Home Assistant.
 
+### Removal
+
+1. *Settings → Devices & services → WattMap*, open the entry's three-dot menu and
+   delete it. That also deletes the stored heatmap
+   (`.storage/wattmap.<entry_id>`); exported files under `/config/wattmap/`
+   stay where they are.
+2. Remove the integration: via HACS (*WattMap → Remove*) or by deleting
+   `custom_components/wattmap` from `/config`.
+3. Restart Home Assistant.
+
 ## Configuration
 
 *Settings → Devices & services → Add integration → WattMap*, five steps:
@@ -79,11 +89,53 @@ bounds live: a new service starts with the full range (0–360° azimuth, −90�
 elevation), because a battery reports at night and a bound that silently drops
 those measurements is a trap. Restrict them only to save memory — the picture is
 cropped anyway. Changing the grid remaps the stored data: cells outside the new
-bounds are dropped, everything else is kept. *Configure → the
-entry's settings menu* holds the actions: import recorder history, import a CSV
-(browser upload), export a CSV and reset the data. The export writes the file to
-`/config/wattmap/exports/` and offers a ten-minute download link, so no file
-editor is needed to get the data out.
+bounds are dropped, everything else is kept. The entry's settings menu next to
+*Configure* holds the image settings and the actions; both are described under
+[Options](#options). The export writes the file to `/config/wattmap/exports/` and
+offers a ten-minute download link, so no file editor is needed to get the data
+out.
+
+### Options
+
+The settings menu on the entry has five entries. Every field is also described
+in the dialog itself.
+
+* **Image** — how the heatmap is drawn, never what is stored.
+  * *Azimuth ticks*: `none`, `degrees` (language neutral), or `bearings`
+    (compass letters in the system language, so east is `E` or `O`).
+  * *Crop*: `auto` follows the measurements and falls back to the sun's arc while
+    there is too little data; `sun` uses that arc alone; `off` shows the whole
+    grid; `manual` uses the four fields.
+  * *Crop from/to azimuth* and *from/to elevation*: the frame for `manual`. An
+    empty azimuth minimum, or `0`, means the whole circle; `360` is the full
+    circle at the upper end. A frame that would run over north — southern
+    latitudes, or a grid bounded elsewhere — cannot be cropped and stays whole.
+    Enlarging the frame brings back cells it had trimmed away.
+* **Import recorder history** — re-read the recorder since a day.
+  * *Start date*: the day the import begins; older data is left untouched.
+  * *Use long term statistics*: fill periods without raw data from the hourly
+    statistics — coarser, one value per hour.
+  * *Spread hourly values along the sun path*: spreads each hourly value over the
+    arc the sun covered in that hour, so the band stays continuous instead of
+    becoming a dotted line. Applies only to values from the statistics.
+  * *Fill empty cells only* (on by default): those estimates do not raise a cell
+    that already holds data, so a finer grid is not degraded by coarser values.
+    Off, occupied cells are raised as well, as far as the new value is larger.
+  * *Delete existing data first*: empties the heatmap before the import, so old
+    values cannot stay brighter than the new ones.
+* **Import CSV** — merge a file from the browser upload.
+  * *CSV file*: either `azimuth, elevation, watt` per line, or `timestamp, watt`
+    with the sun position computed from the timestamp; an optional leading
+    timestamp and a header line are fine.
+  * *Fill gaps between samples*: spreads each timestamped value over the arc up to
+    the next one, at most an hour, and only above the horizon. An estimate, and
+    pointless for files without timestamps.
+  * *Fill empty cells only* and *Delete existing data first*: as in the recorder
+    import.
+* **Export CSV** — no fields. Writes the current heatmap to
+  `/config/wattmap/exports/` and shows a download link valid for ten minutes.
+* **Reset data** — *Really delete* removes every measurement of this service; the
+  image turns black and the counters start at zero again.
 
 ## How a value is placed
 
@@ -399,6 +451,35 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   inverter at night, for example) makes the status sensor say
   `sensor_unavailable` until the first value comes back. That is not a fault;
   the repair issue only appears after 24 hours without any usable value.
+
+## Troubleshooting
+
+* **The status sensor says `sensor_unavailable`.** The source sensor is
+  `unknown` or `unavailable` right now — normal for a battery inverter at night
+  or a cloud integration between polls. Recording resumes with the first usable
+  value; nothing is lost, the status keeps the last one.
+* **The status sensor says `sensor_missing`.** The entity no longer exists: it
+  was renamed, deleted, or its integration was removed. Pick the new entity under
+  *Configure*, or the entry stays silent.
+* **An import changed nothing visible.** The per-cell maximum never decreases,
+  so an import only shows up when it finds a value larger than the one already in
+  a cell. The *samples* attribute of the status sensor grows even when the image
+  does not — that is not a failed import.
+* **The picture is not cropped to the data.** Crop `auto` falls back to the sun's
+  arc while there are fewer measurements than the crop needs; `manual` with an
+  empty or `0` azimuth minimum shows the whole circle. A frame that would run
+  over north cannot be applied and stays whole.
+* **The picture stays black.** The status sensor tells why: `empty` (nothing
+  measured yet), `sensor_missing`, `sensor_unavailable` (above), or a sensor
+  whose values were all rejected — check the unit, the upper limit and the grid
+  bounds under *Configure*.
+* **A service is refused.** Everything that changes data or writes a file
+  (`import_history`, `import_csv`, `reset`, `export_horizon`) is admin-only; a
+  non-admin call fails with `Unauthorized`.
+* **First step for anything else:** download the diagnostics (see [Data](#data)).
+  It names the configuration, the grid counters, the last import, the crop mode
+  and the location the sun path was computed for, so most questions are answered
+  there without a log search.
 
 ## Data
 
