@@ -259,6 +259,19 @@ class WattMapRuntime:
             return SensorHealth.UNAVAILABLE
         return SensorHealth.OK
 
+    def _log_health(self, health: SensorHealth) -> None:
+        """One line when the sensor is lost, one when it is back.
+
+        Only on the transition: the heartbeat runs every minute, and the status
+        sensor already carries the state between the two lines.
+        """
+        if health is SensorHealth.OK:
+            _LOGGER.info("Power sensor %s is available again", self.config.power_sensor)
+        elif health is SensorHealth.MISSING:
+            _LOGGER.info("Power sensor %s is missing", self.config.power_sensor)
+        else:
+            _LOGGER.info("Power sensor %s is unavailable", self.config.power_sensor)
+
     @callback
     def _check_issues(self) -> None:
         """Health and repair issues run on the 60 s heartbeat, not per event.
@@ -271,6 +284,7 @@ class WattMapRuntime:
         if health != self._health:
             # the status sensor derives its state from this, so tell the entities
             # even when no measurement arrives
+            self._log_health(health)
             self._health = health
             self.async_notify()
         self._async_set_issue(

@@ -14,6 +14,8 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -39,12 +41,19 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.IMAGE, Platform.SENSOR]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 type WattMapConfigEntry = ConfigEntry[WattMapRuntime]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the integration: the download view is registered once per domain."""
+    """Set up the integration: view and services exist once per domain.
+
+    The services are registered here, not per entry, so a call is answered even
+    while no entry is loaded; every handler validates the entry it is given.
+    """
     hass.http.register_view(WattMapExportView(hass))
+    async_register_services(hass)
     return True
 
 
@@ -54,9 +63,12 @@ async def async_setup_entry(
     """Set up one PV system."""
     try:
         config = WattMapConfig.from_dict(entry.data)
-    except (KeyError, TypeError, ValueError):
-        _LOGGER.exception("Invalid WattMap configuration")
-        return False
+    except (KeyError, TypeError, ValueError, OverflowError) as err:
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_config",
+            translation_placeholders={"error": str(err)},
+        ) from err
 
     runtime = WattMapRuntime(
         hass, entry, config, build_sun_positioner(hass, config)
@@ -71,7 +83,6 @@ async def async_setup_entry(
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-    async_register_services(hass)
 
     pending = entry.data.get(CONF_INITIAL_IMPORT)
     if isinstance(pending, dict):

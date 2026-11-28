@@ -345,3 +345,11 @@ def test_every_service_field_has_a_name_in_every_language() -> None:
                     )
     assert checked >= 8, f"the scan found {checked} service fields"
     assert not problems, "\n".join(problems)
+
+
+def test_icon_translations_cover_the_status_icon() -> None:
+    """The icon lives in icons.json now, so the file must not drift from the key."""
+    icons = json.loads((PACKAGE / "icons.json").read_text())
+    assert (
+        icons["entity"]["sensor"]["status"]["default"] == "mdi:chart-scatter-plot"
+    )

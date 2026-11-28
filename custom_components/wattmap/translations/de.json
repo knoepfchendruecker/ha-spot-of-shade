@@ -222,6 +222,9 @@
     }
   },
   "exceptions": {
+    "invalid_config": {
+      "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
+    },
     "unknown_entry": {
       "message": "Es gibt keinen WattMap-Dienst mit der ID {entry_id}."
     },

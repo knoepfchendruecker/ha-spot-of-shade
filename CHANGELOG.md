@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.23 (2026-11-29)
+
+- the five services are registered in `async_setup`, not per entry, so a call is
+  answered even while no entry is loaded; `CONFIG_SCHEMA` says the integration is
+  set up from the UI only
+- an invalid stored configuration raises `ConfigEntryError` instead of failing
+  setup silently, so Home Assistant reports it as a setup error
+- the log gets one line when the power sensor is missing or unavailable and one
+  when it is back, instead of only the status sensor carrying it
+- the diagnostics round latitude and longitude to two decimals (about a
+  kilometre) in both copies: the effective location and the one in the config
+- the status icon comes from `icons.json` instead of code
+
 ## 0.1.22 (2026-11-26)
 
 - the entry is registered as a **service** (`DeviceEntryType.SERVICE`) instead of a

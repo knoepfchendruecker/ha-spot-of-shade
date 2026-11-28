@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from aiohttp import hdrs, web
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
@@ -49,7 +50,9 @@ class WattMapExportView(HomeAssistantView):
         entry = self._hass.config_entries.async_get_entry(entry_id)
         runtime = (
             getattr(entry, "runtime_data", None)
-            if entry is not None and entry.domain == DOMAIN
+            if entry is not None
+            and entry.domain == DOMAIN
+            and entry.state is ConfigEntryState.LOADED
             else None
         )
         if runtime is None:
