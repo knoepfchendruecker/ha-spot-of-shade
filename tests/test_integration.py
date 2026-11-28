@@ -3457,6 +3457,10 @@ async def test_invalid_stored_config_raises_a_setup_error(
         await async_setup_entry(hass, entry)
     assert caught.value.translation_key == "invalid_config"
 
+    # and through HA's machinery the entry ends in SETUP_ERROR, not in a retry
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
 
 async def test_log_says_when_the_sensor_is_lost_and_comes_back(
     hass: HomeAssistant, caplog
@@ -3480,8 +3484,14 @@ async def test_log_says_when_the_sensor_is_lost_and_comes_back(
         await hass.async_block_till_done()
         assert caplog.text == ""
 
-        hass.states.async_set("sensor.pv", "0", _power(0))
+        hass.states.async_remove("sensor.pv")
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=183))
+        await hass.async_block_till_done()
+        assert "is missing" in caplog.text
+
+        caplog.clear()
+        hass.states.async_set("sensor.pv", "0", _power(0))
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=244))
         await hass.async_block_till_done()
         assert "available again" in caplog.text
 
@@ -3514,3 +3524,27 @@ async def test_diagnostics_round_the_location(hass: HomeAssistant) -> None:
     text = json.dumps(payload)
     assert "52.46371" not in text
     assert "13.32149" not in text
+
+
+async def test_reconfigure_refuses_a_sensor_of_another_entry(
+    hass: HomeAssistant,
+) -> None:
+    """The reconfigure exemption is for the entry itself, not for its neighbour."""
+    first = await _setup_entry(hass)
+    hass.states.async_set("sensor.pv2", "0", _power(0))
+    second = MockConfigEntry(
+        domain=DOMAIN,
+        data={**ENTRY_DATA, CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv2"},
+        title="West",
+        entry_id="west",
+    )
+    second.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(second.entry_id)
+
+    result = await first.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv2", CONF_MAX_POWER: 0},
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "already_configured"

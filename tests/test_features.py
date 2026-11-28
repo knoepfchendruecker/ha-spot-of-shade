@@ -495,7 +495,8 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
 
     for section in ("notifications", "exceptions"):
         keys = set(loaded["strings.json"][section])
-        assert keys == set(loaded["translations/de.json"][section]), section
+        for name in files:
+            assert set(loaded[name][section]) == keys, (section, name)
         for key in keys:
             for part in ("message", "title"):
                 texts = {
@@ -510,6 +511,11 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
                     assert fields(text) == reference, (
                         f"{section}.{key}.{part} in {name}"
                     )
+
+    # the abort texts of the config flow are not part of either section above
+    abort_keys = set(loaded["strings.json"]["config"]["abort"])
+    for name in files:
+        assert set(loaded[name]["config"]["abort"]) == abort_keys, name
 
 
 def test_services_yaml_matches_the_service_schemas() -> None:
