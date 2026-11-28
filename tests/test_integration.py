@@ -2734,8 +2734,14 @@ async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> N
     entry = await _setup_entry(hass, data)
     payload = await async_get_config_entry_diagnostics(hass, entry)
 
+    import json
+
     assert payload["location"]["source"] == "home"
     assert payload["location"]["latitude"] == round(hass.config.latitude, 2)
+    assert payload["location"]["longitude"] == round(hass.config.longitude, 2)
+    text = json.dumps(payload)
+    assert str(hass.config.latitude) not in text
+    assert str(hass.config.longitude) not in text
     assert payload["suggestion"] is not None  # it still proposes something
     # the label has to match the maths: with an empty map the proposal is the pure
     # sun arc of the *effective* latitude, so a suggestion computed from the entry
@@ -3473,27 +3479,31 @@ async def test_log_says_when_the_sensor_is_lost_and_comes_back(
     entry = await _setup_entry(hass)
     logger = "custom_components.wattmap.runtime"
 
+    def lines() -> list[str]:
+        return [r.getMessage() for r in caplog.records if r.name == logger]
+
     with caplog.at_level(logging.INFO, logger=logger):
         hass.states.async_set("sensor.pv", "unavailable")
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
         await hass.async_block_till_done()
-        assert "is unavailable" in caplog.text
+        assert lines() == ["Power sensor sensor.pv is unavailable"]
 
+        # a heartbeat without a change must not repeat the line
         caplog.clear()
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
         await hass.async_block_till_done()
-        assert caplog.text == ""
+        assert lines() == []
 
         hass.states.async_remove("sensor.pv")
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=183))
         await hass.async_block_till_done()
-        assert "is missing" in caplog.text
+        assert lines() == ["Power sensor sensor.pv is missing"]
 
         caplog.clear()
         hass.states.async_set("sensor.pv", "0", _power(0))
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=244))
         await hass.async_block_till_done()
-        assert "available again" in caplog.text
+        assert lines() == ["Power sensor sensor.pv is available again"]
 
     assert entry.runtime_data.sensor_health().value == "ok"
 
@@ -3548,3 +3558,68 @@ async def test_reconfigure_refuses_a_sensor_of_another_entry(
     )
     assert result["type"] == "abort"
     assert result["reason"] == "already_configured"
+
+
+async def test_reconfigure_keeps_a_sensor_that_another_entry_shares(
+    hass: HomeAssistant,
+) -> None:
+    """Two entries on one sensor may exist; the owner must still change them."""
+    first = await _setup_entry(hass)
+    twin = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Zweit", entry_id="twin"
+    )
+    twin.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(twin.entry_id)
+
+    result = await first.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    # its own sensor is not a duplicate: the wizard continues
+    assert result["step_id"] == "location"
+
+
+async def test_non_finite_bin_size_is_a_setup_error(hass: HomeAssistant) -> None:
+    """JSON can carry Infinity; the conversion must not escape as OverflowError."""
+    from homeassistant.exceptions import ConfigEntryError
+
+    from custom_components.wattmap import async_setup_entry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**ENTRY_DATA, CONF_BIN_SIZE: float("inf")},
+        title="Ost",
+        entry_id="inf",
+    )
+    entry.add_to_hass(hass)
+    with pytest.raises(ConfigEntryError):
+        await async_setup_entry(hass, entry)
+
+
+async def test_a_service_is_refused_while_the_entry_failed_to_set_up(
+    hass: HomeAssistant,
+) -> None:
+    """runtime_data survives a failed setup; the service must not use it."""
+    from custom_components.wattmap.const import SERVICE_RESET
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="broken-setup"
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.wattmap.runtime.WattMapRuntime.async_setup",
+        side_effect=RuntimeError("boom"),
+    ):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert hasattr(entry, "runtime_data")
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_RESET,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_CONFIRM: True},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "entry_not_loaded"

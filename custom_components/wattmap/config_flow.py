@@ -225,6 +225,20 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
     def _reconfiguring(self) -> bool:
         return self.source == SOURCE_RECONFIGURE
 
+    def _async_abort_if_sensor_taken(self, sensor: str) -> None:
+        """One heatmap per power sensor; an entry keeps the sensor it has.
+
+        The reconfigure flow submits the stored sensor. If an installation
+        already has two entries on it (possible before this check existed),
+        aborting there would lock that entry out of every change, so an
+        unchanged sensor is accepted even when a neighbour shares it.
+        """
+        if self._reconfiguring:
+            current = self._get_reconfigure_entry().data.get(CONF_POWER_SENSOR)
+            if sensor == current:
+                return
+        self._async_abort_entries_match({CONF_POWER_SENSOR: sensor})
+
     def _merged(self) -> dict[str, Any]:
         base: dict[str, Any] = {}
         if self._reconfiguring:
@@ -332,9 +346,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             if not unit_is_supported(unit):
                 errors["base"] = "invalid_unit"
             else:
-                # one sensor, one heatmap: a second entry would bin the same
-                # values twice. The reconfigure flow is exempt from this check.
-                self._async_abort_entries_match({CONF_POWER_SENSOR: sensor})
+                self._async_abort_if_sensor_taken(sensor)
                 name = str(user_input.get(CONF_NAME) or "").strip() or (
                     self._default_name(sensor)
                 )

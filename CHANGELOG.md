@@ -8,7 +8,9 @@
 - an invalid stored configuration raises `ConfigEntryError` instead of failing
   setup silently, so Home Assistant reports it as a setup error
 - a second entry on the same power sensor is refused as "already configured"
-  during setup; the reconfigure flow is exempt and keeps working
+  during setup. An entry keeps its own sensor when it is reconfigured, even if
+  an older installation already has two entries on it; changing to the sensor
+  of another entry is still refused
 - the log gets one line when the power sensor is missing or unavailable and one
   when it is back, instead of only the status sensor carrying it
 - the diagnostics round latitude and longitude to two decimals (about a

@@ -54,7 +54,9 @@ restart Home Assistant.
 
 1. **PV system** — name, the power sensor and an optional upper limit. The
    picker only offers power sensors (device class `power`, or a unit of W/kW).
-   Measurements above the limit are discarded; `0` means no limit.
+   Measurements above the limit are discarded; `0` means no limit. One sensor
+   feeds one service: a second entry on the same sensor is refused while the
+   first exists.
 2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
    only if the panels stand somewhere else; azimuth and elevation are then
    computed for that point, and the service keeps its own copy, so moving the

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -148,7 +149,13 @@ def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> WattMapRuntime
             translation_key="unknown_entry",
             translation_placeholders={"entry_id": entry_id},
         )
-    runtime: WattMapRuntime | None = getattr(entry, "runtime_data", None)
+    # runtime_data is assigned before the entry finishes setup and survives a
+    # failed setup, so it alone does not say the runtime is usable
+    runtime: WattMapRuntime | None = (
+        getattr(entry, "runtime_data", None)
+        if entry.state is ConfigEntryState.LOADED
+        else None
+    )
     if runtime is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN,

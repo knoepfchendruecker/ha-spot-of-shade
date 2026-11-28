@@ -63,7 +63,7 @@ async def async_setup_entry(
     """Set up one PV system."""
     try:
         config = WattMapConfig.from_dict(entry.data)
-    except (KeyError, TypeError, ValueError) as err:
+    except (KeyError, TypeError, ValueError, OverflowError) as err:
         raise ConfigEntryError(
             translation_domain=DOMAIN,
             translation_key="invalid_config",
