@@ -9,9 +9,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STARTED,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    CoreState,
+    Event,
+    HomeAssistant,
+    callback,
+)
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -65,6 +75,8 @@ class WattMapRuntime:
         self._listeners: list[Callable[[], None]] = []
         self._publishers: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
+        #: the one-shot listener that waits for the end of the bootstrap
+        self._start_unsub: CALLBACK_TYPE | None = None
         self._issues: set[str] = set()
         #: the unit the unsupported_unit issue was raised for, so a change updates
         #: the issue instead of leaving the first unit on display
@@ -116,12 +128,23 @@ class WattMapRuntime:
                 state, min(dt_util.as_utc(seen), dt_util.utcnow())
             )
         self.async_refresh_suggestion()
-        self._check_issues()
+        if self.hass.state is CoreState.running:
+            self._check_issues()
+        else:
+            # The rest of the bootstrap is still loading integrations (MQTT
+            # discovery among them). A source that only appears later would raise
+            # a repair the next heartbeat deletes again, so wait for the start.
+            self._start_unsub = self.hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STARTED, self._handle_started
+            )
         self.entry.async_create_background_task(
             self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
         )
 
     async def async_unload(self) -> None:
+        if self._start_unsub is not None:
+            self._start_unsub()
+            self._start_unsub = None
         for unsubscriber in self._unsubscribers:
             unsubscriber()
         self._unsubscribers.clear()
@@ -257,6 +280,16 @@ class WattMapRuntime:
             return SensorHealth.UNAVAILABLE
         return SensorHealth.OK
 
+    @callback
+    def _handle_started(self, _event: Event) -> None:
+        """The bootstrap is done; now a missing source is really missing."""
+        self._start_unsub = None
+        if self.entry.state is not ConfigEntryState.LOADED:
+            # the entry failed or was unloaded while starting; issues raised here
+            # would belong to a runtime nobody unloads any more
+            return
+        self._check_issues()
+
     def _log_health(self, health: SensorHealth) -> None:
         """One line when the sensor is lost, one when it is back.
 
@@ -278,6 +311,10 @@ class WattMapRuntime:
         moment later; moving this into the state listener would duplicate the
         evaluation for every measurement.
         """
+        if self.hass.state is not CoreState.running:
+            # bootstrap (and `starting`): other integrations are still loading
+            # their entities; `is_running` would already be true there
+            return
         health = self.sensor_health()
         if health != self._health:
             # the status sensor derives its state from this, so tell the entities

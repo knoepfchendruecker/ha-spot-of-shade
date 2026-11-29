@@ -3837,3 +3837,41 @@ async def test_the_download_type_is_not_guessed_from_the_name(
     response = await client.get(f"{parsed.path}?{parsed.query}")
     assert response.status == 200
     assert response.content_type == "text/csv"
+
+
+
+async def test_a_missing_sensor_is_only_reported_after_home_assistant_started(
+    hass: HomeAssistant, caplog
+) -> None:
+    """The bootstrap still loads other integrations; that is not a missing sensor."""
+    import logging
+
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.core import CoreState
+    from homeassistant.helpers import issue_registry as ir
+
+    # `starting` is the state while the bootstrap loads the other integrations;
+    # `is_running` is already true there, which is why the gate asks for running
+    hass.set_state(CoreState.starting)
+    assert hass.is_running is True
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="boot"
+    )
+    entry.add_to_hass(hass)
+
+    logger = "custom_components.wattmap.runtime"
+    with caplog.at_level(logging.INFO, logger=logger):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        registry = ir.async_get(hass)
+        issue_id = f"sensor_missing_{entry.entry_id}"
+        assert registry.async_get_issue(DOMAIN, issue_id) is None
+        assert "is missing" not in caplog.text
+
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await hass.async_block_till_done()
+
+        assert registry.async_get_issue(DOMAIN, issue_id) is not None
+        assert "is missing" in caplog.text

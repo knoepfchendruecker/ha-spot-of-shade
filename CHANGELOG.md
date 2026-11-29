@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `sensor_missing` is checked only after Home Assistant has started. The runtime
+  is set up while other integrations (MQTT discovery among them) still load their
+  entities, so a source that appeared a second later raised a repair the next
+  heartbeat deleted again. The setup now waits for
+  `EVENT_HOMEASSISTANT_STARTED`; a reload while Home Assistant is running still
+  reports at once
+
 ## 0.1.26 (2026-11-29)
 
 - the download links in the CSV and horizon dialogs are HTML anchors with
