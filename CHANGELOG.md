@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mypy --strict` is clean and runs in `scripts/check.sh`. The flows and services
+  import `probatio` (Home Assistant's voluptuous) so the schema types match what
+  the framework expects; `astral` is the only untyped import and is exempted
+
 - `sensor_missing` is checked only after Home Assistant has started. The runtime
   is set up while other integrations (MQTT discovery among them) still load their
   entities, so a source that appeared a second later raised a repair the next

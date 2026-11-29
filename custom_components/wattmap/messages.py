@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
 
@@ -29,11 +29,14 @@ _DATA_KEY = f"{DOMAIN}_translations"
 
 def _cache(hass: HomeAssistant) -> tuple[dict[str, dict[str, Any]], set[str]]:
     data = hass.data.setdefault(_DATA_KEY, {"cache": {}, "missing": set()})
-    return data["cache"], data["missing"]
+    return (
+        cast("dict[str, dict[str, Any]]", data["cache"]),
+        cast("set[str]", data["missing"]),
+    )
 
 
 def _load_file(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
 
 
 async def _read(hass: HomeAssistant, language: str) -> dict[str, Any] | None:

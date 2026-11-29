@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import SAMPLE_MIN_SPACING, SensorHealth
@@ -37,16 +37,16 @@ class WattMapStatusSensor(SensorEntity):
     _attr_translation_key = "status"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options: ClassVar[list[str]] = [
-        "empty",
-        "recording",
-        "importing",
-        "sensor_missing",
-        "sensor_unavailable",
-    ]
 
     def __init__(self, runtime: WattMapRuntime) -> None:
         self._runtime = runtime
+        self._attr_options = [
+            "empty",
+            "recording",
+            "importing",
+            "sensor_missing",
+            "sensor_unavailable",
+        ]
         self._attr_unique_id = unique_id(runtime.entry.entry_id, "status")
         self._attr_device_info = device_info(
             runtime.entry.entry_id, runtime.config.name

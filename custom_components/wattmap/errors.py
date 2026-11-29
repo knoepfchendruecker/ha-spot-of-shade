@@ -12,6 +12,9 @@ from homeassistant.exceptions import HomeAssistantError
 class BackfillError(HomeAssistantError):
     """Raised when an import cannot run, carrying a translation key."""
 
+    #: always set by the constructor; narrows the optional attribute of the base
+    translation_key: str
+
     def __init__(self, translation_key: str, **placeholders: str) -> None:
         super().__init__(translation_key)
         self.translation_key = translation_key

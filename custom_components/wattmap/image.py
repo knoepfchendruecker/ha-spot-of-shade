@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import cast
 
 from homeassistant.components.image import ImageEntity
 from homeassistant.config_entries import ConfigEntry
@@ -115,7 +116,7 @@ class WattMapHeatmapImage(ImageEntity):
         )
         self._cached: tuple[object, ...] | None = None
         self._last_version = -1
-        self._last_rotate = None
+        self._last_rotate: datetime | None = None
         self._flush_handle: CALLBACK_TYPE | None = None
         self._unsub: CALLBACK_TYPE | None = None
         self._unsub_publisher: CALLBACK_TYPE | None = None
@@ -162,7 +163,7 @@ class WattMapHeatmapImage(ImageEntity):
         self._publish(version, now)
 
     @callback
-    def _async_flush(self, _now) -> None:
+    def _async_flush(self, _now: datetime) -> None:
         self._flush_handle = None
         self._async_refresh()
 
@@ -185,8 +186,8 @@ class WattMapHeatmapImage(ImageEntity):
         self._publish(version, dt_util.utcnow())
 
     @callback
-    def _schedule_flush(self, now) -> None:
-        if self._flush_handle is not None:
+    def _schedule_flush(self, now: datetime) -> None:
+        if self._flush_handle is not None or self._last_rotate is None:
             return
         remaining = IMAGE_THROTTLE - (now - self._last_rotate).total_seconds()
         self._flush_handle = async_call_later(
@@ -194,7 +195,7 @@ class WattMapHeatmapImage(ImageEntity):
         )
 
     @callback
-    def _publish(self, version: int, now) -> None:
+    def _publish(self, version: int, now: datetime) -> None:
         self._last_version = version
         self._last_rotate = now
         self._attr_image_last_updated = now
@@ -212,7 +213,7 @@ class WattMapHeatmapImage(ImageEntity):
         window = self._runtime.window
         key = (version, scale, labels, language, window)
         if self._cached is not None and self._cached[:-1] == key:
-            return self._cached[-1]
+            return cast(bytes, self._cached[-1])
 
         snapshot = self._snapshot()
         payload = await self.hass.async_add_executor_job(

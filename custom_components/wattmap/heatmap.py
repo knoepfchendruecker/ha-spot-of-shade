@@ -15,9 +15,9 @@ was observed for it and how many samples landed in it.  Cell ``-1`` (i.e.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
 NO_VALUE: Final = -1
 ELEVATION_TOP: Final = 90
@@ -103,7 +103,7 @@ class Grid:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, int]) -> Grid:
+    def from_dict(cls, data: Mapping[str, Any]) -> Grid:
         return cls(
             azimuth_min=int(data["azimuth_min"]),
             azimuth_span=int(data["azimuth_span"]),

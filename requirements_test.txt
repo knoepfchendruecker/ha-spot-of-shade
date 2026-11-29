@@ -3,3 +3,5 @@
 pytest-homeassistant-custom-component==0.13.375
 # coverage is a view, not a gate: look at the branches a change left unrun
 pytest-cov
+# type checking uses this environment: the integration is typed against Home Assistant
+mypy==2.4.1

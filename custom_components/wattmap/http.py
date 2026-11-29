@@ -13,7 +13,7 @@ import html
 from pathlib import Path
 
 from aiohttp import hdrs, web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import HomeAssistantView  # type: ignore[attr-defined]
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.network import NoURLAvailableError, get_url
@@ -30,17 +30,14 @@ def markdown_text(value: str) -> str:
     name is not markup: ``day_1.csv`` would turn into ``day<em>1</em>.csv``.
     Entities survive both steps and render as the literal character.
     """
-    return html.escape(value).translate(
-        str.maketrans(
-            {
-                "_": "&#95;",
-                "*": "&#42;",
-                "`": "&#96;",
-                "[": "&#91;",
-                "]": "&#93;",
-            }
-        )
-    )
+    table: dict[int, str | int | None] = {
+        ord("_"): "&#95;",
+        ord("*"): "&#42;",
+        ord("`"): "&#96;",
+        ord("["): "&#91;",
+        ord("]"): "&#93;",
+    }
+    return html.escape(value).translate(str.maketrans(table))
 
 
 def download_link(hass: HomeAssistant, path: str, url: str) -> str:

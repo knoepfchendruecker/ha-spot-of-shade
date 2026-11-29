@@ -15,6 +15,11 @@ echo "== ruff"
 # the rule set lives in pyproject.toml ([tool.ruff.lint]), not here
 uvx ruff check custom_components/wattmap tests scripts
 
+echo "== mypy (strict)"
+# the settings live in pyproject.toml ([tool.mypy]); the HA environment is needed
+# because the integration is typed against Home Assistant itself
+.venv-ha/bin/python -m mypy
+
 echo "== whitespace"
 git diff --check
 

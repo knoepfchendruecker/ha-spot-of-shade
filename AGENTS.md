@@ -401,7 +401,7 @@ uv venv --python 3.13 .venv && uv pip install pytest
 uv venv --python 3.14 .venv-ha && uv pip install -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
-scripts/check.sh                # both suites, ruff and whitespace in one command
+scripts/check.sh                # both suites, ruff, mypy and whitespace in one command
 
 ```
 

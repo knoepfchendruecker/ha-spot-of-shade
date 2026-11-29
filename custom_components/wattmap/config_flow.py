@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntry,
@@ -22,9 +22,9 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     DateSelector,
-    EntityFilterSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
+    EntityWithDeviceFilterSelectorConfig,
     FileSelector,
     FileSelectorConfig,
     LocationSelector,
@@ -353,10 +353,10 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                             domain="sensor",
                             multiple=False,
                             filter=[
-                                EntityFilterSelectorConfig(
+                                EntityWithDeviceFilterSelectorConfig(
                                     domain="sensor", device_class="power"
                                 ),
-                                EntityFilterSelectorConfig(
+                                EntityWithDeviceFilterSelectorConfig(
                                     domain="sensor",
                                     unit_of_measurement=["W", "kW"],
                                 ),
@@ -527,12 +527,12 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             suggestion = bounds.suggest(
                 latitude=latitude, extent=None, grid=grid
             ).as_dict()
-        low = int(suggestion["azimuth_min"])
-        high = int(suggestion["azimuth_max"])
+        low = _as_int(suggestion["azimuth_min"], 0)
+        high = _as_int(suggestion["azimuth_max"], 0)
         azimuth = "0°–360°" if low % 360 == high % 360 else f"{low}°–{high}°"
         return {
             "azimuth": azimuth,
-            "elevation_min": f"{int(suggestion['elevation_min'])}°",
+            "elevation_min": f"{_as_int(suggestion['elevation_min'], 0)}°",
         }
 
     # -- step 4: resolution ---------------------------------------------------
@@ -617,7 +617,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _stored_bin_size(self) -> int:
         """Bin width the stored data was recorded with."""
-        runtime = getattr(self._get_reconfigure_entry(), "runtime_data", None)
+        runtime: WattMapRuntime | None = getattr(
+            self._get_reconfigure_entry(), "runtime_data", None
+        )
         if runtime is not None:
             return runtime.data.heatmap.grid.bin_size
         return _as_int(
@@ -955,35 +957,41 @@ class WattMapOptionsFlow(OptionsFlow):
         stored: Path | None = None
         if user_input is not None:
             upload_id = user_input.get(CONF_FILE)
-            try:
-                stored = await self.hass.async_add_executor_job(
-                    store_uploaded_file,
-                    self.hass,
-                    upload_id,
-                    self.config_entry.title,
-                )
-                runtime.start_import_csv(
-                    stored,
-                    cleanup=True,
-                    reset_first=bool(
-                        user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
-                    ),
-                    spread_gaps=bool(user_input.get(CONF_SPREAD_GAPS, False)),
-                    fill_only=bool(
-                        user_input.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)
-                    ),
-                )
-            except BackfillError as err:
-                if stored is not None:
-                    await runtime.async_discard_file(stored)
-                if err.translation_key == "entry_not_loaded":
-                    return self.async_abort(reason="entry_not_loaded")
-                errors["base"] = err.translation_key
-            except (OSError, ValueError):
-                _LOGGER.exception("Reading the uploaded CSV failed")
+            if not isinstance(upload_id, str):
                 errors["base"] = "csv_failed"
             else:
-                return self.async_abort(reason="csv_import_started")
+                try:
+                    stored = await self.hass.async_add_executor_job(
+                        store_uploaded_file,
+                        self.hass,
+                        upload_id,
+                        self.config_entry.title,
+                    )
+                    runtime.start_import_csv(
+                        stored,
+                        cleanup=True,
+                        reset_first=bool(
+                            user_input.get(CONF_RESET_FIRST, DEFAULT_RESET_FIRST)
+                        ),
+                        spread_gaps=bool(user_input.get(CONF_SPREAD_GAPS, False)),
+                        fill_only=bool(
+                            user_input.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)
+                        ),
+                    )
+                except BackfillError as err:
+                    if stored is not None:
+                        await runtime.async_discard_file(stored)
+                    if err.translation_key == "entry_not_loaded":
+                        return self.async_abort(reason="entry_not_loaded")
+                    errors["base"] = err.translation_key
+                except (OSError, ValueError):
+                    # `stored` is None here: the copy failed before the runtime
+                    # took the file, and `start_import_csv` raises only
+                    # BackfillError, synchronously
+                    _LOGGER.exception("Reading the uploaded CSV failed")
+                    errors["base"] = "csv_failed"
+                else:
+                    return self.async_abort(reason="csv_import_started")
         return self.async_show_form(
             step_id="import_csv",
             data_schema=vol.Schema(

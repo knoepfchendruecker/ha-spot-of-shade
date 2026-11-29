@@ -56,7 +56,8 @@ supports (declared in `hacs.json`), so there is no HACS path for older versions.
 ### Manual
 
 Copy `custom_components/wattmap` into `/config/custom_components/wattmap` and
-restart Home Assistant.
+restart Home Assistant. This needs Home Assistant 2026.11 or newer, like the
+Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 ### Removal
 
@@ -601,7 +602,7 @@ uv pip install pytest                 # pure logic tests, no Home Assistant
 uv venv --python 3.14 .venv-ha
 uv pip install -r requirements_test.txt
 
-scripts/check.sh                      # both suites, ruff, whitespace
+scripts/check.sh                      # both suites, ruff, mypy --strict, whitespace
 ```
 
 `tests/test_contracts.py` reads the source instead of running it: every form field a
