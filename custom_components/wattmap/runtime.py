@@ -430,9 +430,15 @@ class WattMapRuntime:
         """Public cleanup for a copy that never became an import."""
         await self.imports.async_discard_file(path)
 
-    async def async_export_csv(self) -> tuple[str, str]:
-        """Write the CSV and return (path, short-lived download url)."""
-        return await self.exporter.async_export_csv()
+    async def async_export_csv(
+        self, destination: Path | None = None
+    ) -> tuple[str, str]:
+        """Write the CSV and return (path, short-lived download url).
+
+        Without a destination the export gets a timestamped, unique name; a
+        caller that passes one wants a fixed file an automation can read.
+        """
+        return await self.exporter.async_export_csv(destination)
 
     async def async_export_horizon(
         self,

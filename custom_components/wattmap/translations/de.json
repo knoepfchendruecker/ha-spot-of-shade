@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Dienst je PV-System. Ost- und Westdach am selben Haus sind zwei Dienste mit je eigenem Leistungssensor. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
+        "description": "Ein Dienst je Bild. Ein Sensor, der deine Strings summiert, zeigt die ganze Anlage in einem Dienst; derselbe Sensor kann mehrere Dienste speisen, wenn du unterschiedliche Raster, Ausschnitte oder Skalierungen willst. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -52,7 +52,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`: über die letzten {days} Tage gemessen, **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das bisher benutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du genau das willst.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor wird so abgeleitet, dass das Bild etwa 500 Pixel breit wird, und jede Option zeigt die Bildgröße und den Arbeitsspeicher, den das Raster im Betrieb belegt - die beiden Zellen-Arrays, nicht die Datei auf der Platte.\n\nEin Rasterwechsel schichtet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, und das Bild wird entsprechend beschnitten. Ein **feineres** Raster verteilt die vorhandenen Werte auf mehr Zellen: jede belegte Zelle deckt danach nur noch eine von N neuen (5° → 1°: 1 von 25), das Bild wird punktig, bis neue Messungen die Lücken füllen - verloren geht dabei nichts. Ein **gröberes** Raster verschmilzt Zellen und nimmt jeweils das Maximum; es ist der Weg aus einem zu feinen Raster. Ein neuer Dienst startet mit dem vollen Bereich - beschränke ihn nur, um Speicher zu sparen.",
+        "description": "Dein Sensor `{sensor}`: über die letzten {days} Tage gemessen, **{median}** zwischen zwei Werten, etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das bisher benutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du genau das willst.\n\nDie Rasterbreite sagt, wie viele Grad Azimut und Elevation ein Bildpunkt abdeckt. Größere Bins schließen Lücken träger Sensoren, verwischen aber das Bild. Der Skalierungsfaktor ist die kleinere der beiden ganzen Zahlen, die 500 Pixel Breite bzw. 250 Pixel Höhe erreichen würden; das Bild ist also etwa so groß und kann überschießen (ein 3°-Raster rendert 600 px, ein 1°-Raster 720). Jede Option zeigt die echte Bildgröße und den Arbeitsspeicher, den das Raster im Betrieb belegt - die beiden Zellen-Arrays, nicht die Datei auf der Platte.\n\nEin Rasterwechsel schichtet die gespeicherten Daten in die neuen Bins um; Messwerte außerhalb der Grenzen fallen weg, und das Bild wird entsprechend beschnitten. Ein **feineres** Raster verteilt die vorhandenen Werte auf mehr Zellen: jede belegte Zelle deckt danach nur noch eine von N neuen (5° → 1°: 1 von 25), das Bild wird punktig, bis neue Messungen die Lücken füllen - verloren geht dabei nichts. Ein **gröberes** Raster verschmilzt Zellen und nimmt jeweils das Maximum; es ist der Weg aus einem zu feinen Raster. Ein neuer Dienst startet mit dem vollen Bereich - beschränke ihn nur, um Speicher zu sparen.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -111,6 +111,7 @@
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
           "export_csv": "CSV exportieren",
+          "export_horizon": "Horizont exportieren",
           "reset": "Daten zurücksetzen",
           "image": "Bild"
         }
@@ -135,7 +136,7 @@
       },
       "import_csv": {
         "title": "CSV importieren",
-        "description": "Dateiinhalt: je Zeile Azimut, Elevation und Watt - oder nur Zeitstempel und Watt, dann wird die Sonnenposition aus dem Zeitstempel gerechnet. Optional steht ein Zeitstempel vor dem Tripel, eine Kopfzeile ist erlaubt. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
+        "description": "Dateiinhalt, eine von drei Formen je Zeile: `Zeitstempel,Watt`, `Zeitstempel,Azimut,Elevation,Watt` oder `Azimut,Elevation,Watt`; fehlt die Position, wird sie aus dem Zeitstempel gerechnet. Eine Kopfzeile ist erlaubt. Werte sind Watt ohne Einheit - ein kW-Export muss vorher umgerechnet werden. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei",
           "spread_gaps": "Lücken zwischen Werten füllen",
@@ -143,11 +144,15 @@
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
-          "file": "CSV-Datei, je Zeile Azimut, Elevation und Watt - oder Zeitstempel und Watt.",
+          "file": "CSV-Datei in einer der drei oben genannten Formen; Werte in Watt.",
           "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
           "fill_only": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält - so bleibt ein feineres Messraster erhalten. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
+      },
+      "export_horizon": {
+        "title": "Horizont exportieren",
+        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Schwellen und ein optionaler `compare`-Pfad bleiben an der Aktion `wattmap.export_horizon` für Automatisierungen."
       },
       "reset": {
         "title": "Daten zurücksetzen",
@@ -171,7 +176,7 @@
           "crop_elevation_max": "Zuschnitt bis (Elevation)"
         },
         "data_description": {
-          "labels": "Gradzahlen sind sprachneutral; Himmelsrichtungen benennen Osten in der Systemsprache (E oder O).",
+          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen dem Deutschen (O für Osten), wenn die Sprache Deutsch ist; jede andere Sprache bekommt die englischen Buchstaben (E, NE, ...).",
           "crop": "Automatisch folgt den Messwerten und nimmt sonst den Sonnenbereich. Sonnenbahn nimmt nur diesen: den astronomischen Tag vom Horizont bis zum Höchststand. Manuell nutzt die vier Felder darunter. Ein Ausschnitt, der über Norden liefe - Südhalbkugel oder anders begrenztes Raster - lässt sich nicht beschneiden und bleibt ganz.",
           "crop_azimuth_min": "0 oder leer bedeutet den vollen Kreis. Wirkt, wenn Zuschnitt auf manuell steht.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
@@ -181,6 +186,7 @@
       }
     },
     "error": {
+      "horizon_empty": "Zu wenig Produktion in der Karte, um einen Horizont zu schätzen.",
       "recorder_unavailable": "Der Recorder ist nicht verfügbar.",
       "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
       "already_running": "Es läuft bereits ein Import.",
@@ -195,6 +201,7 @@
       "import_started": "Der Import läuft im Hintergrund.",
       "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
       "csv_exported": "Geschrieben nach {path}. Download: {download}",
+      "horizon_exported": "Geschrieben nach {path}: {measured} Azimut-Buckets mit Produktion, {empty} ohne.",
       "export_failed": "Export fehlgeschlagen; Einzelheiten stehen im Log.",
       "data_reset": "Alle Messwerte wurden gelöscht.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
@@ -222,6 +229,9 @@
     }
   },
   "exceptions": {
+    "export_failed": {
+      "message": "Die Datei konnte nicht geschrieben werden."
+    },
     "invalid_config": {
       "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
     },
@@ -297,8 +307,8 @@
       "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Stundenstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
       "fields": {
         "entry_id": {
-          "name": "Dienst",
-          "description": "ID des WattMap-Dienstes (einer je PV-System)."
+          "name": "WattMap-Dienst",
+          "description": "Der Eintrag, für den die Aktion gilt."
         },
         "start": {
           "name": "Startzeitpunkt",
@@ -324,10 +334,11 @@
     },
     "import_csv": {
       "name": "CSV importieren",
-      "description": "CSV-Datei per Maximum zusammenführen: Azimut, Elevation und Watt je Zeile, oder Zeitstempel und Watt - dann wird die Position aus dem Zeitpunkt gerechnet.",
+      "description": "CSV-Datei per Maximum zusammenführen. Drei Formen: Zeitstempel und Watt, Zeitstempel und Positions-Tripel oder nur das Tripel; Werte sind Watt ohne Einheit.",
       "fields": {
         "entry_id": {
-          "name": "Dienst"
+          "name": "WattMap-Dienst",
+          "description": "Der Eintrag, für den die Aktion gilt."
         },
         "path": {
           "name": "Datei",
@@ -349,10 +360,15 @@
     },
     "export_csv": {
       "name": "CSV exportieren",
-      "description": "Aktuelle Heatmap nach /config/wattmap/exports/ schreiben und Pfad plus Download-Link zurückgeben.",
+      "description": "Aktuelle Heatmap als CSV schreiben und Pfad plus Download-Link zurückgeben. Ohne Pfad bekommt die Datei einen Zeitstempel-Namen in /config/wattmap/exports/; mit Pfad wird genau diese Datei ersetzt.",
       "fields": {
         "entry_id": {
-          "name": "Dienst"
+          "name": "WattMap-Dienst",
+          "description": "Der Eintrag, für den die Aktion gilt."
+        },
+        "path": {
+          "name": "Pfad",
+          "description": "Optionale Datei im HA-Konfigurationsverzeichnis, z. B. wattmap/exports/latest.csv. Leer: ein Zeitstempel-Name im Exportordner."
         }
       }
     },
@@ -361,7 +377,8 @@
       "description": "Alle Messwerte dieses Dienstes löschen.",
       "fields": {
         "entry_id": {
-          "name": "Dienst"
+          "name": "WattMap-Dienst",
+          "description": "Der Eintrag, für den die Aktion gilt."
         },
         "confirm": {
           "name": "Wirklich löschen",
@@ -374,7 +391,8 @@
       "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil der hellsten Zelle in ihrem eigenen Höhenband - damit fällt die Höhe aus der Frage heraus - und muss zusätzlich einen Anteil der Spitzenleistung der Anlage erreichen, was die schwächsten Zellen abschneidet: bei 25 % und 10 % folgt die Kurve der Direktsonne. Auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne, deshalb liegt die Kurve dort bewusst unter der geometrischen Silhouette. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
-          "name": "Dienst"
+          "name": "WattMap-Dienst",
+          "description": "Der Eintrag, für den die Aktion gilt."
         },
         "compare": {
           "name": "Vergleichsdatei, relativ zum Konfigurationsordner; geprüft, bevor die Datei ersetzt wird"

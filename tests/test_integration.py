@@ -350,6 +350,7 @@ async def test_options_menu(hass: HomeAssistant) -> None:
         "import_history",
         "import_csv",
         "export_csv",
+        "export_horizon",
         "reset",
     }
 
@@ -3579,3 +3580,120 @@ async def test_a_second_entry_may_share_the_power_sensor(hass: HomeAssistant) ->
         {CONF_NAME: "Zweit", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     assert result["step_id"] == "location"
+
+
+async def test_export_csv_writes_a_fixed_path(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """An automation names the file it reads instead of chasing a timestamp."""
+    from urllib.parse import urlparse
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    first = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest.csv"},
+        blocking=True,
+        return_response=True,
+    )
+    target = Path(first["path"])
+    assert target.name == "latest.csv"
+    assert target.parent.name == "exports"
+    assert "/api/wattmap/export/" in first["url"]
+    text = target.read_text()
+    assert text.startswith("azimuth,elevation,watt,count\n")
+    assert "180,30,500" in text
+
+    # the ticket serves the fixed file, not only the default name
+    parsed = urlparse(first["url"])
+    client = await hass_client()
+    response = await client.get(f"{parsed.path}?{parsed.query}")
+    assert response.status == 200
+    assert await response.read() == target.read_bytes()
+
+    before = {p.name for p in target.parent.iterdir()}
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest.csv"},
+        blocking=True,
+        return_response=True,
+    )
+    # the same file is replaced, not a second one next to it
+    assert {p.name for p in target.parent.iterdir()} == before
+
+
+async def test_options_export_horizon_writes_the_default_file(
+    hass: HomeAssistant,
+) -> None:
+    """The menu entry is the one-click form of the action, at the default path."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    for elevation in range(15, 60, 5):
+        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] == "menu"
+    assert "export_horizon" in flow["menu_options"]
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "export_horizon"}
+    )
+    assert form["type"] == "form"
+    assert form["description_placeholders"]["path"].endswith("ost-horizon.txt")
+
+    done = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert done["type"] == "abort"
+    assert done["reason"] == "horizon_exported"
+    path = Path(done["description_placeholders"]["path"])
+    assert path.is_file()
+    assert done["description_placeholders"]["measured"] == "1"
+
+
+
+async def test_export_csv_is_admin_only(hass: HomeAssistant) -> None:
+    """It can now replace a file the caller names, so it gets the same gate."""
+    from homeassistant.exceptions import Unauthorized
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+    assert user.is_admin is False
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_CSV,
+            {ATTR_ENTRY_ID: "testentry", CONF_PATH: "configuration.yaml"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+
+
+async def test_export_csv_reports_a_write_failure(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A full disk must be a translated error, not a traceback."""
+    from custom_components.wattmap import export as export_module
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    entry = await _setup_entry(hass)
+
+    def boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(export_module, "async_write_csv", boom)
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_CSV,
+            {ATTR_ENTRY_ID: entry.entry_id},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "export_failed"

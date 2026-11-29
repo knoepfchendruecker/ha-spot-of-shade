@@ -45,15 +45,29 @@ def csv_bytes(heatmap: Any) -> bytes:
 
 
 async def async_write_csv(
-    hass: HomeAssistant, heatmap: Any, filename: str
+    hass: HomeAssistant,
+    heatmap: Any,
+    filename: str,
+    destination: Path | None = None,
 ) -> str:
-    """Write a heatmap snapshot as CSV and return the path."""
+    """Write a heatmap snapshot as CSV and return the path.
+
+    Without a destination the file lands in the export folder under the
+    generated name; with one, exactly there - and the name is then the caller's,
+    so replacing it in place is the point (an automation reads that file).
+    """
     directory = Path(hass.config.path(*EXPORT_SUBDIR))
-    target = directory / filename
+    target = destination or directory / filename
 
     def _write() -> str:
-        directory.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(csv_bytes(heatmap))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
+        try:
+            temporary.write_bytes(csv_bytes(heatmap))
+            os.replace(temporary, target)
+            _sync_directory(target.parent)
+        finally:
+            temporary.unlink(missing_ok=True)
         return str(target)
 
     return await hass.async_add_executor_job(_write)
@@ -188,11 +202,13 @@ class Exporter:
     def ticket(self) -> DownloadTicket | None:
         return self._ticket
 
-    async def async_export_csv(self) -> tuple[str, str]:
+    async def async_export_csv(
+        self, destination: Path | None = None
+    ) -> tuple[str, str]:
         """Write the CSV and return (path, short-lived download url)."""
         snapshot, filename = self.snapshot()
         runtime = self._runtime
-        path = await async_write_csv(runtime.hass, snapshot, filename)
+        path = await async_write_csv(runtime.hass, snapshot, filename, destination)
         self._ticket = DownloadTicket.issue(path)
         return path, self._ticket.url(runtime.entry.entry_id)
 

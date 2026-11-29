@@ -541,7 +541,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
     declared = {
         "import_history": services.SERVICE_SCHEMA_IMPORT_HISTORY,
         "import_csv": services.SERVICE_SCHEMA_IMPORT_CSV,
-        "export_csv": services.SERVICE_SCHEMA_ENTRY,
+        "export_csv": services.SERVICE_SCHEMA_EXPORT_CSV,
         "export_horizon": services.SERVICE_SCHEMA_HORIZON,
         "reset": services.SERVICE_SCHEMA_RESET,
     }
@@ -1101,3 +1101,19 @@ def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
     assert state_watts(new, 1.0) == 500.0
     assert state_watts(unsupported, 1.0) is None
     assert state_watts(bare, 1000.0) == 700_000.0  # no unit: the fallback applies
+
+
+def test_actions_offer_the_wattmap_entries() -> None:
+    """A dropdown of the entries beats a text field that expects an entry id."""
+    import pathlib
+
+    import yaml
+
+    schema = yaml.safe_load(
+        (pathlib.Path("custom_components/wattmap") / "services.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    for name, spec in schema.items():
+        selector = spec["fields"]["entry_id"]["selector"]
+        assert selector == {"config_entry": {"integration": "wattmap"}}, name
