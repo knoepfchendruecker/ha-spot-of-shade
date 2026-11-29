@@ -1,0 +1,358 @@
+"""Unit tests for helpers the integration tests only reach indirectly."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip(
+    "pytest_homeassistant_custom_component",
+    reason="install pytest-homeassistant-custom-component (see README)",
+)
+
+from custom_components.wattmap import data as data_module
+from custom_components.wattmap import messages, values
+from custom_components.wattmap.codec import encode
+from custom_components.wattmap.data import WattMapData
+from custom_components.wattmap.heatmap import Grid
+from custom_components.wattmap.sunpos import SunPositioner
+
+NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _restore_reported_units():
+    """`values` remembers refused units process-wide; do not leak them."""
+    from custom_components.wattmap import values as values_module
+
+    before = set(values_module._REPORTED_UNITS)
+    yield
+    values_module._REPORTED_UNITS.clear()
+    values_module._REPORTED_UNITS.update(before)
+
+
+# -- messages ----------------------------------------------------------------
+
+
+async def test_messages_fall_back_to_english(hass) -> None:
+    hass.config.language = "zz"
+    title = await messages.title(hass, "import_finished_history", name="Ost")
+    assert title == "WattMap import finished for Ost"
+    # the missing language is remembered instead of probing the file again
+    _, missing = messages._cache(hass)
+    assert "zz" in missing
+
+
+async def test_messages_try_the_base_language(hass) -> None:
+    hass.config.language = "de_DE"
+    title = await messages.title(hass, "import_finished_history", name="Ost")
+    assert "Ost" in title and "abgeschlossen" in title
+
+
+async def test_messages_without_any_translation(hass, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(messages, "TRANSLATION_DIR", tmp_path)
+    hass.config.language = "zz"
+    assert await messages.message(hass, "import_finished_history") == ""
+    assert await messages.title(hass, "import_finished_history") == "WattMap"
+    assert await messages.exception(hass, "unit_unknown") == "unit_unknown"
+
+
+async def test_messages_ignore_a_damaged_file(hass, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(messages, "TRANSLATION_DIR", tmp_path)
+    (tmp_path / "xx.json").write_text("not json", encoding="utf-8")
+    (tmp_path / "yy.json").write_text("[]", encoding="utf-8")
+    hass.config.language = "xx"
+    assert await messages.message(hass, "import_finished_history") == ""
+    hass.config.language = "yy"
+    assert await messages.message(hass, "import_finished_history") == ""
+
+
+def test_format_keeps_a_text_with_wrong_placeholders(caplog) -> None:
+    with caplog.at_level("WARNING", logger="custom_components.wattmap.messages"):
+        assert messages._format("hi {name}", "k", {}) == "hi {name}"
+    assert "Placeholders" in caplog.text
+
+
+# -- values ------------------------------------------------------------------
+
+
+def _power_state(state: str, unit: str | None) -> SimpleNamespace:
+    return SimpleNamespace(
+        state=state,
+        entity_id="sensor.pv",
+        attributes={"unit_of_measurement": unit},
+    )
+
+
+def test_power_to_watts_refuses_unknown_input() -> None:
+    values._REPORTED_UNITS.clear()
+    assert values.power_to_watts(None) is None
+    assert values.power_to_watts(_power_state("1.5", "MW")) is None
+    # the warning is not repeated for a unit already reported
+    assert values.power_to_watts(_power_state("1.5", "MW")) is None
+    assert "MW" in values._REPORTED_UNITS
+    assert values.power_to_watts(_power_state("many", "W")) is None
+    assert values.power_to_watts(_power_state("nan", "W")) is None
+    assert values.power_to_watts(_power_state("2", "kW")) == 2000.0
+    assert values.power_to_watts(_power_state("2", None)) == 2.0
+
+
+def test_state_timestamp_reads_every_shape() -> None:
+    assert values.state_timestamp({"timestamp": NOW}) == NOW
+    assert values.state_timestamp({"last_changed": int(NOW.timestamp())}) == NOW
+    assert values.state_timestamp({"last_updated": NOW.isoformat()}) == NOW
+    assert values.state_timestamp({"state": "1"}) is None
+
+
+# -- data --------------------------------------------------------------------
+
+
+class _Store:
+    def __init__(self, stored=None) -> None:
+        self.stored = stored
+        self.saved = None
+        self.removed = False
+
+    async def async_load(self):
+        return self.stored
+
+    async def async_save(self, payload) -> None:
+        self.saved = payload
+
+    async def async_remove(self) -> None:
+        self.removed = True
+
+    def async_delay_save(self, function, delay) -> None:
+        self.delayed = True
+
+
+async def _loaded(hass, stored, grid=None):
+    store = _Store(stored)
+    model = WattMapData(hass, "entry", grid or Grid())
+    model._store = store
+    await model.async_load(grid or Grid())
+    return model, store
+
+
+async def test_the_store_ignores_every_damaged_payload(hass) -> None:
+    grid = Grid()
+    valid = {
+        "codec": "u32u16-zlib-b64",
+        "grid": grid.as_dict(),
+        "payload": encode([-1] * grid.size, [0] * grid.size),
+    }
+    payloads = [
+        {"data": []},
+        {"data": {"codec": "other"}},
+        {"data": {"codec": valid["codec"], "grid": []}},
+        {"data": {"codec": valid["codec"], "grid": valid["grid"], "payload": 1}},
+        {"data": {"codec": valid["codec"], "grid": valid["grid"], "payload": "!!!"}},
+    ]
+    for payload in payloads:
+        model, _ = await _loaded(hass, payload, grid)
+        assert model.heatmap.filled_cells == 0
+
+
+async def test_the_store_remaps_and_restores_stats(hass) -> None:
+    stored_grid = Grid(bin_size=2)
+    heat = data_module.Heatmap.empty(stored_grid)
+    heat.add(180, 20, 500)
+    stored = {
+        "data": {
+            "codec": "u32u16-zlib-b64",
+            "grid": stored_grid.as_dict(),
+            "payload": encode(heat.maxima, heat.counts),
+        },
+        "stats": {"samples": 7},
+    }
+    model, store = await _loaded(hass, stored, Grid(bin_size=1))
+    assert model.heatmap.filled_cells == 1
+    assert model.stats.samples == 7
+
+
+async def test_regrid_reset_and_analysis(hass) -> None:
+    model = WattMapData(hass, "entry", Grid())
+    store = _Store()
+    model._store = store
+    assert model.regrid(Grid()) is False
+    assert model.regrid(Grid(bin_size=3)) is True
+    assert model.pixel_version == 1
+    assert model.reset() is False
+    model.record_analysis({"sample_count": 1})
+    assert model.stats.analysis == {"sample_count": 1}
+    await model.async_remove_store()
+    assert store.removed is True
+
+
+# -- sun position ------------------------------------------------------------
+
+
+def test_the_observer_is_exposed() -> None:
+    observer = SunPositioner(49.0, 8.4).observer
+    assert observer.latitude == 49.0
+    assert observer.longitude == 8.4
+
+
+
+async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
+    from custom_components.wattmap import analysis
+    from custom_components.wattmap.model import WattMapConfig
+
+    config = WattMapConfig.from_dict({"power_sensor": "sensor.pv"})
+
+    async def stamps(*args, **kwargs):
+        return [NOW - timedelta(minutes=1), NOW]
+
+    monkeypatch.setattr(analysis, "async_collect_timestamps", stamps)
+    result = await analysis.async_analyze(hass, config, days=1)
+    assert result is not None
+    assert result.sample_count == 2
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("recorder down")
+
+    monkeypatch.setattr(analysis, "async_collect_timestamps", boom)
+    assert await analysis.async_analyze(hass, config, days=1) is None
+
+
+def test_parse_start_takes_every_shape() -> None:
+    from datetime import date as date_type
+
+    from custom_components.wattmap.backfill import parse_start
+
+    assert parse_start(NOW) == NOW
+    assert parse_start(date_type(2026, 11, 29)) == datetime(
+        2026, 11, 29, tzinfo=UTC
+    )
+    assert parse_start("2026-11-29T12:00:00+00:00") == NOW
+    assert parse_start("2026-11-29") == datetime(2026, 11, 29, tzinfo=UTC)
+    with pytest.raises(ValueError):
+        parse_start(None)
+    with pytest.raises(ValueError):
+        parse_start("not a date")
+
+
+def test_slugify_collapses_and_falls_back() -> None:
+    from custom_components.wattmap.backfill import slugify
+
+    assert slugify("Ost  Dach!") == "ost-dach"
+    assert slugify("--") == "wattmap"
+
+
+def _ingest(**kwargs):
+    from custom_components.wattmap.backfill import Ingest
+    from custom_components.wattmap.heatmap import Grid
+
+    writes = []
+
+    def add(azimuth, elevation, watt, **rest):
+        writes.append((azimuth, elevation, watt))
+        return True
+
+    return Ingest(Grid(), sun=lambda at: (180, 30), add=add, **kwargs), writes
+
+
+def test_ingest_merges_one_value_and_one_hour() -> None:
+    ingest, writes = _ingest()
+    assert ingest.merge_hour(NOW, 50, spread=False) == (1, "ok")
+    assert writes
+
+    ingest, writes = _ingest(filled=lambda cell: True)
+    assert ingest.merge_hour(NOW, 50, spread=False) == (0, "ok")
+
+    ingest, _ = _ingest(max_power=100)
+    assert ingest.merge_hour(NOW, 500, spread=False) == (0, "limit")
+
+
+def test_ingest_spreads_an_hour_over_the_arc() -> None:
+    ingest, writes = _ingest()
+    written, verdict = ingest.merge_hour(NOW, 50, spread=True)
+    assert verdict == "ok"
+    assert written >= 1
+
+    # every arc cell above the limit: the hour is a limit, not production
+    ingest, _ = _ingest(max_power=1)
+    written, verdict = ingest.merge_hour(NOW, 50, spread=True)
+    assert (written, verdict) == (0, "limit")
+
+
+def test_ingest_merge_span_stops_at_the_gap() -> None:
+    ingest, writes = _ingest()
+    assert ingest.merge_span(NOW, None, 50) == (1, 0, "ok")
+    written, arc, verdict = ingest.merge_span(
+        NOW, NOW + timedelta(minutes=20), 50
+    )
+    assert (written, arc, verdict) == (1, 0, "ok")
+
+    # below the horizon: the arc writes nothing
+    from custom_components.wattmap.backfill import Ingest
+    from custom_components.wattmap.heatmap import Grid
+
+    below = Ingest(Grid(), sun=lambda at: (180, -50), add=lambda *a, **k: True)
+    written, arc, verdict = below.merge_span(
+        NOW, NOW + timedelta(minutes=20), 50
+    )
+    assert (written, arc, verdict) == (0, 0, "outside")
+
+
+def test_copying_an_upload_gets_a_unique_name(hass, tmp_path) -> None:
+    from custom_components.wattmap.backfill import _copy_upload
+
+    source = tmp_path / "upload.csv"
+    source.write_text("180,30,500\n", encoding="utf-8")
+    target = _copy_upload(hass, source, "Ost Dach", "abcd-1234")
+    assert target.exists()
+    assert target.name.startswith("ost-dach-")
+    assert target.name.endswith("abcd1234.csv")
+
+
+
+async def test_import_csv_refuses_a_missing_or_unreadable_file(
+    hass, tmp_path
+) -> None:
+    from custom_components.wattmap.backfill import async_import_csv
+    from custom_components.wattmap.errors import BackfillError
+    from custom_components.wattmap.heatmap import Grid
+
+    runtime = SimpleNamespace(
+        hass=hass,
+        grid=Grid(),
+        sun=SimpleNamespace(at=lambda at: (180, 30)),
+        add_measurement=lambda *args, **kwargs: True,
+        config=SimpleNamespace(max_power=0, power_sensor="sensor.pv"),
+        data=SimpleNamespace(reset=lambda: False, record_import=lambda record: None),
+        async_notify=lambda: None,
+    )
+
+    with pytest.raises(BackfillError) as caught:
+        await async_import_csv(runtime, tmp_path / "missing.csv")
+    assert caught.value.translation_key == "file_missing"
+
+    with pytest.raises(BackfillError) as caught:
+        await async_import_csv(runtime, tmp_path)
+    assert caught.value.translation_key == "file_unreadable"
+
+
+async def test_import_csv_counts_outside_and_over_limit(hass, tmp_path) -> None:
+    from custom_components.wattmap.backfill import async_import_csv
+    from custom_components.wattmap.heatmap import Grid
+
+    runtime = SimpleNamespace(
+        hass=hass,
+        grid=Grid.from_bounds(
+            azimuth_min=0, azimuth_max=180, elevation_min=-5, bin_size=1
+        ),
+        sun=SimpleNamespace(at=lambda at: (180, 30)),
+        add_measurement=lambda *args, **kwargs: True,
+        config=SimpleNamespace(max_power=100, power_sensor="sensor.pv"),
+        data=SimpleNamespace(reset=lambda: False, record_import=lambda record: None),
+        async_notify=lambda: None,
+    )
+    path = tmp_path / "rows.csv"
+    path.write_text("200,30,10\n90,30,500\n90,30,50\n", encoding="utf-8")
+    summary = await async_import_csv(runtime, path, fill_only=False)
+    assert summary["outside"] == 1
+    assert summary["limit"] == 1
+    assert summary["raw_samples"] == 1

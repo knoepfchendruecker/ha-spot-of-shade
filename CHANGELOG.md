@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- the suites cover **more than 95 % of every module** (98 % overall). New unit
+  tests reach the recorder helpers, the store's damaged payloads, the flow aborts
+  and the import error paths; `scripts/coverage.sh` reproduces the per-module
+  table, still as a view rather than a gate
 - `mypy --strict` is clean and runs in `scripts/check.sh`. The flows and services
   import `probatio` (Home Assistant's voluptuous) so the schema types match what
   the framework expects; `astral` is the only untyped import and is exempted

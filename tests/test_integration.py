@@ -3875,3 +3875,679 @@ async def test_a_missing_sensor_is_only_reported_after_home_assistant_started(
 
         assert registry.async_get_issue(DOMAIN, issue_id) is not None
         assert "is missing" in caplog.text
+
+
+
+async def test_the_version_lookup_failure_is_ignored(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    async def boom(hass_, domain):
+        raise RuntimeError("registry down")
+
+    monkeypatch.setattr("custom_components.wattmap.async_get_integration", boom)
+    entry = await _setup_entry(hass)
+    assert entry.runtime_data.version == "unknown"
+
+
+async def test_an_invalid_initial_import_is_dropped(
+    hass: HomeAssistant, caplog
+) -> None:
+    from custom_components.wattmap.const import CONF_INITIAL_IMPORT
+
+    data = dict(ENTRY_DATA)
+    data[CONF_INITIAL_IMPORT] = {"start": "not a date"}
+    with caplog.at_level("WARNING", logger="custom_components.wattmap"):
+        entry = await _setup_entry(hass, data)
+    assert CONF_INITIAL_IMPORT not in entry.data
+    assert "Ignoring invalid initial import" in caplog.text
+    assert entry.runtime_data.import_running is False
+
+
+async def test_removing_an_entry_removes_its_store(hass: HomeAssistant) -> None:
+    from custom_components.wattmap import async_remove_entry
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    await async_remove_entry(hass, entry)
+    assert runtime.removing is True
+    from pathlib import Path as P
+
+    assert not P(hass.config.path(".storage", "wattmap.testentry")).exists()
+
+
+async def test_a_broken_update_reloads_the_entry(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    hass.config_entries.async_update_entry(entry, data={})
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_the_max_power_limit_is_applied(hass: HomeAssistant) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 100
+    entry = await _setup_entry(hass, data)
+    assert entry.runtime_data.add_measurement(180, 30, 200) is False
+    assert entry.runtime_data.add_measurement(180, 30, 50) is True
+
+
+async def test_the_auto_window_does_not_follow_when_cropping_is_off(
+    hass: HomeAssistant,
+) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = "off"
+    entry = await _setup_entry(hass, data)
+    assert entry.runtime_data._window_should_follow(180, 30) is False
+
+
+async def test_a_failing_analysis_is_only_logged(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap import analysis
+
+    async def boom(hass_, config):
+        raise RuntimeError("recorder down")
+
+    monkeypatch.setattr(analysis, "async_analyze", boom)
+    entry = await _setup_entry(hass)
+    await entry.runtime_data.async_refresh_analysis()
+
+
+async def test_an_unreadable_compare_file_is_refused(hass: HomeAssistant) -> None:
+    from pathlib import Path as P
+
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.add_measurement(180, 30, 500)
+    with pytest.raises(BackfillError) as caught:
+        await entry.runtime_data.async_export_horizon(compare=P("/does/not/exist.txt"))
+    assert caught.value.translation_key == "file_unreadable"
+
+
+async def test_services_reject_a_bad_start_and_a_missing_csv(
+    hass: HomeAssistant
+) -> None:
+    from custom_components.wattmap.const import (
+        CONF_START,
+        SERVICE_IMPORT_CSV,
+        SERVICE_IMPORT_HISTORY,
+    )
+
+    entry = await _setup_entry(hass)
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_IMPORT_HISTORY,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_START: "not a date"},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "invalid_start"
+
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_IMPORT_CSV,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/imports/nope.csv"},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "file_missing"
+
+
+async def test_the_export_reports_a_write_error(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+
+    async def boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(entry.runtime_data, "async_export_horizon", boom)
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_HORIZON,
+            {ATTR_ENTRY_ID: entry.entry_id},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "export_failed"
+
+
+async def test_the_reset_service_needs_confirmation(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import SERVICE_RESET
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.add_measurement(180, 30, 500)
+
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_RESET,
+            {ATTR_ENTRY_ID: entry.entry_id},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "confirm_required"
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_RESET,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_CONFIRM: True},
+        blocking=True,
+    )
+    assert entry.runtime_data.data.heatmap.filled_cells == 0
+
+
+def test_registering_the_services_twice_is_a_no_op(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import SERVICE_IMPORT_HISTORY
+    from custom_components.wattmap.services import async_register_services
+
+    async_register_services(hass)
+    handler = hass.services.async_services()[DOMAIN][SERVICE_IMPORT_HISTORY]
+    async_register_services(hass)
+    assert (
+        hass.services.async_services()[DOMAIN][SERVICE_IMPORT_HISTORY] is handler
+    )
+
+
+
+async def test_a_closed_importer_refuses_to_start(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.imports._closed = True
+    with pytest.raises(BackfillError) as caught:
+        await entry.runtime_data.start_import_history(
+            dt_util.utcnow() - timedelta(days=1)
+        )
+    assert caught.value.translation_key == "entry_not_loaded"
+
+
+async def test_cancelling_an_import_waits_for_the_task(
+    hass: HomeAssistant, caplog
+) -> None:
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    imports = entry.runtime_data.imports
+
+    # no task at all
+    await imports.async_cancel()
+
+    imports.task = asyncio.get_running_loop().create_task(asyncio.sleep(10))
+    await imports.async_cancel()
+    assert imports.task.cancelled()
+
+    # a finished task is not awaited again
+    done = asyncio.get_running_loop().create_task(asyncio.sleep(0))
+    await done
+    imports.task = done
+    await imports.async_cancel()
+
+    # a task that turns a cancellation into a normal error is only logged
+    async def stubborn():
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            raise ValueError("cleanup failed") from None
+
+    imports.task = asyncio.get_running_loop().create_task(stubborn())
+    await asyncio.sleep(0)
+    with caplog.at_level("DEBUG", logger="custom_components.wattmap.importer"):
+        await imports.async_cancel()
+    assert "Import task failed during unload" in caplog.text
+
+
+async def test_a_failing_cleanup_does_not_fail_the_import(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    source = Path(hass.config.path("wattmap", "imports")) / "cleanup.csv"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("180,30,500", encoding="utf-8")
+
+    async def boom(path):
+        raise OSError("cannot remove")
+
+    monkeypatch.setattr(runtime.imports, "_async_remove_file", boom)
+    runtime.start_import_csv(source, cleanup=True)
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_removing_a_directory_as_a_file_is_logged(
+    hass: HomeAssistant, caplog
+) -> None:
+    entry = await _setup_entry(hass)
+    directory = Path(hass.config.path("wattmap", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    with caplog.at_level("DEBUG", logger="custom_components.wattmap.importer"):
+        await entry.runtime_data.imports._async_remove_file(directory)
+    assert "Could not remove" in caplog.text
+
+
+async def test_a_failing_partial_save_is_logged(
+    hass: HomeAssistant, monkeypatch, caplog
+) -> None:
+    entry = await _setup_entry(hass)
+
+    async def boom():
+        raise OSError("disk full")
+
+    monkeypatch.setattr(entry.runtime_data.data, "async_save", boom)
+    with caplog.at_level("ERROR", logger="custom_components.wattmap.importer"):
+        await entry.runtime_data.imports._async_flush_partial()
+    assert "Could not save the WattMap data" in caplog.text
+
+
+def test_view_for_ignores_an_inverted_window() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.wattmap.heatmap import Grid
+    from custom_components.wattmap.image import view_for
+
+    view = view_for(Grid(), SimpleNamespace(columns=(5, 1), rows=(3, 2)))
+    assert view.column0 == 0
+    assert view.row0 == 0
+
+
+async def test_the_image_is_cached(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.image import WattMapHeatmapImage
+
+    entry = await _setup_entry(hass)
+    entity = WattMapHeatmapImage(entry.runtime_data)
+    entity.hass = hass
+    first = await entity.async_image()
+    second = await entity.async_image()
+    assert first is not None
+    assert second == first
+
+
+def test_a_crop_without_a_tick_gets_an_axis_mark() -> None:
+    from custom_components.wattmap.bounds import Window
+    from custom_components.wattmap.const import LABELS_DEGREES
+    from custom_components.wattmap.heatmap import Grid, Heatmap
+    from custom_components.wattmap.image import _render
+
+    grid = Grid()
+    payload = _render(
+        Heatmap.empty(grid), 3, LABELS_DEGREES, "en", Window(columns=(1, 20))
+    )
+    assert payload.startswith(b"\x89PNG")
+
+
+def test_narrow_labels_are_skipped() -> None:
+    from custom_components.wattmap.bounds import Window
+    from custom_components.wattmap.const import LABELS_DEGREES
+    from custom_components.wattmap.heatmap import Grid, Heatmap
+    from custom_components.wattmap.image import _render
+
+    payload = _render(
+        Heatmap.empty(Grid()),
+        1,
+        LABELS_DEGREES,
+        "en",
+        Window(columns=(0, 1)),
+    )
+    assert payload.startswith(b"\x89PNG")
+
+
+
+def test_config_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:
+    from datetime import date
+
+    from custom_components.wattmap import config_flow
+
+    assert config_flow._as_int("x", 7) == 7
+    assert config_flow._iso_date(None) is None
+    assert config_flow._iso_date(date(2026, 11, 29)) == "2026-11-29"
+    assert config_flow._iso_date(datetime(2026, 11, 29, 8, 0)) == "2026-11-29"
+    assert config_flow._iso_date("  ") is None
+    assert config_flow._iso_date("2026-11-29") == "2026-11-29"
+
+    flow = config_flow.WattMapConfigFlow()
+    flow.hass = hass
+    hass.states.async_set(
+        "sensor.pv", "1", {"friendly_name": "Balkon PV", "unit_of_measurement": "W"}
+    )
+    assert flow._default_name("sensor.pv") == "Balkon PV"
+    hass.states.async_set("sensor.pv", "1", {"unit_of_measurement": "W"})
+    assert flow._default_name("sensor.pv") == "Pv"
+    assert flow._default_name("sensor.unknown") == "Unknown"
+
+
+async def test_the_analysis_failure_falls_back_to_one_degree(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap import config_flow
+
+    async def boom(hass_, config, days=None):
+        raise RuntimeError("recorder down")
+
+    monkeypatch.setattr(config_flow, "async_analyze", boom)
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
+    )
+    assert result["step_id"] == "resolution"
+    assert result["description_placeholders"]["recommendation"] == "1°"
+
+
+async def test_the_history_step_can_request_an_import(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import CONF_INITIAL_IMPORT, CONF_START
+
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "1"}
+    )
+    assert result["step_id"] == "history"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"import_now": True, CONF_START: "2026-01-01"}
+    )
+    assert result["type"] == "create_entry"
+    assert result["data"][CONF_INITIAL_IMPORT][CONF_START] == "2026-01-01"
+
+
+async def test_invalid_stored_labels_and_crop_fall_back(hass: HomeAssistant) -> None:
+    from custom_components.wattmap.const import CONF_LABELS
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LABELS] = "weird"
+    data[CONF_CROP] = "weird"
+    entry = await _setup_entry(hass, data)
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "location"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "bounds"
+    # the garbage labels/crop must not disturb the reconfigure flow
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "reconfigure_resolution"
+
+
+async def test_options_exports_report_write_errors(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+
+    async def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(entry.runtime_data, "async_export_csv", broken)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "export_csv"}
+    )
+    assert result["reason"] == "export_failed"
+
+    monkeypatch.setattr(entry.runtime_data, "async_export_horizon", broken)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "export_horizon"}
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["reason"] == "export_failed"
+
+    async def empty(*args, **kwargs):
+        raise BackfillError("horizon_empty")
+
+    monkeypatch.setattr(entry.runtime_data, "async_export_horizon", empty)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "export_horizon"}
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"base": "horizon_empty"}
+
+    def refused(*args, **kwargs):
+        raise BackfillError("confirm_required")
+
+    monkeypatch.setattr(entry.runtime_data, "reset", refused)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    reset = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "reset"}
+    )
+    reset = await hass.config_entries.options.async_configure(
+        reset["flow_id"], {CONF_CONFIRM: True}
+    )
+    assert reset.get("errors") == {"base": "confirm_required"}, reset
+
+
+async def test_options_steps_abort_when_the_entry_is_gone(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    for step in (
+        "image",
+        "import_history",
+        "import_csv",
+        "export_csv",
+        "export_horizon",
+        "reset",
+    ):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {"next_step_id": step}
+        )
+        assert result["type"] == "abort"
+        assert result["reason"] == "entry_not_loaded"
+        assert await hass.config_entries.async_setup(entry.entry_id)
+
+
+
+async def test_options_image_falls_back_for_garbage_stored_values(
+    hass: HomeAssistant,
+) -> None:
+    data = dict(ENTRY_DATA)
+    data[CONF_LABELS] = "weird"
+    data[CONF_CROP] = "weird"
+    entry = await _setup_entry(hass, data)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    assert form["type"] == "form"
+    assert form["step_id"] == "image"
+
+
+
+async def test_option_handlers_guard_direct_input(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The selectors validate first; the handlers still refuse bad direct input."""
+    from types import SimpleNamespace
+
+    from custom_components.wattmap import config_flow as flow_module
+    from custom_components.wattmap.config_flow import WattMapOptionsFlow
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    fake = SimpleNamespace(
+        hass=hass,
+        config_entry=entry,
+        _loaded_runtime=entry.runtime_data,
+        _runtime=entry.runtime_data,
+    )
+    fake.async_show_form = lambda **kwargs: {"type": "form", **kwargs}
+    fake.async_abort = lambda **kwargs: {"type": "abort", **kwargs}
+
+    result = await WattMapOptionsFlow.async_step_import_history(
+        fake, {"start": "not a date"}
+    )
+    assert result["errors"] == {"base": "invalid_start"}
+
+    result = await WattMapOptionsFlow.async_step_import_csv(fake, {})
+    assert result["errors"] == {"base": "csv_failed"}
+
+    monkeypatch.setattr(
+        flow_module, "store_uploaded_file", lambda *args: Path("/tmp/upload.csv")
+    )
+
+    def running(*args, **kwargs):
+        raise BackfillError("already_running")
+
+    monkeypatch.setattr(entry.runtime_data, "start_import_csv", running)
+    result = await WattMapOptionsFlow.async_step_import_csv(fake, {"file": "id"})
+    assert result["errors"] == {"base": "already_running"}
+
+
+
+async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:
+    from types import SimpleNamespace
+
+    from homeassistant.config_entries import SOURCE_RECONFIGURE
+
+    from custom_components.wattmap import config_flow
+    from custom_components.wattmap.sampling import SamplingAnalysis
+
+    entry = await _setup_entry(hass)
+    flow = config_flow.WattMapConfigFlow()
+    flow.hass = hass
+    flow._collected = {
+        CONF_NAME: "Ost",
+        CONF_POWER_SENSOR: "sensor.pv",
+        CONF_MAX_POWER: 0,
+    }
+    flow.context = {"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+
+    analysis = SamplingAnalysis(
+        sample_count=1,
+        total_rows=1,
+        enough_data=True,
+        median_interval=300,
+    )
+    assert flow._measured_bin_size(analysis) == config_flow.static_recommendation(300)
+    # no stored bin size in the defaults: the runtime's grid is preselected
+    assert flow._preselected_bin_size({}, 1) == 1
+    # the bounds description falls back to the home location
+    placeholders = flow._bounds_placeholders({})
+    assert "azimuth" in placeholders
+
+    # a broken configuration aborts instead of raising
+    flow.context = {"source": "user"}
+    flow._collected = {}
+    result = flow._async_finish()
+    assert result["type"] == "abort"
+    assert result["reason"] == "invalid_config"
+
+    flow._get_reconfigure_entry = lambda: SimpleNamespace(
+        data={}, runtime_data=None
+    )
+    assert flow._stored_bin_size() == 1
+
+    # the wizard validates before storing, so a garbage value only arrives in
+    # a direct call - the fallbacks still hold
+    flow.context = {"source": "user"}
+    flow._collected = {
+        CONF_NAME: "Ost",
+        CONF_POWER_SENSOR: "sensor.pv",
+        CONF_MAX_POWER: 0,
+        CONF_LABELS: "weird",
+        CONF_CROP: "weird",
+    }
+    form = await flow.async_step_image(None)
+    assert form["type"] == "form"
+
+    # the bounds step is defence in depth as well: the selector stops at 89
+    rejected = await flow.async_step_bounds({CONF_ELEVATION_MIN: 90})
+    assert rejected["errors"] == {"base": "invalid_elevation"}
+    accepted = await flow.async_step_bounds({CONF_ELEVATION_MIN: 0})
+    assert accepted["type"] == "form"
+    assert accepted["step_id"] == "image"
+
+
+async def test_a_reconfigure_without_a_location_keeps_following_home(
+    hass: HomeAssistant,
+) -> None:
+    data = {key: value for key, value in ENTRY_DATA.items() if key != CONF_LOCATION}
+    entry = await _setup_entry(hass, data)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "location"
+    # no location submitted: the entry keeps following Home Assistant's
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "bounds"
+
+
+async def test_the_option_handlers_abort_on_import_errors(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from types import SimpleNamespace
+
+    from custom_components.wattmap import config_flow as flow_module
+    from custom_components.wattmap.config_flow import WattMapOptionsFlow
+    from custom_components.wattmap.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    fake = SimpleNamespace(
+        hass=hass,
+        config_entry=entry,
+        _loaded_runtime=entry.runtime_data,
+        _runtime=entry.runtime_data,
+    )
+    fake.async_show_form = lambda **kwargs: {"type": "form", **kwargs}
+    fake.async_abort = lambda **kwargs: {"type": "abort", **kwargs}
+
+    async def started(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(entry.runtime_data, "start_import_history", started)
+    result = await WattMapOptionsFlow.async_step_import_history(
+        fake, {"start": "2026-01-01"}
+    )
+    assert result["reason"] == "import_started"
+
+    monkeypatch.setattr(
+        flow_module, "store_uploaded_file", lambda *args: Path("/tmp/x")
+    )
+
+    def gone(*args, **kwargs):
+        raise BackfillError("entry_not_loaded")
+
+    monkeypatch.setattr(entry.runtime_data, "start_import_csv", gone)
+    result = await WattMapOptionsFlow.async_step_import_csv(fake, {"file": "id"})
+    assert result["reason"] == "entry_not_loaded"
+
+
+async def test_the_options_reset_can_be_cancelled(hass: HomeAssistant) -> None:
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    reset = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "reset"}
+    )
+    reset = await hass.config_entries.options.async_configure(
+        reset["flow_id"], {CONF_CONFIRM: False}
+    )
+    assert reset["reason"] == "reset_cancelled"

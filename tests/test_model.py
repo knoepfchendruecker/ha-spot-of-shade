@@ -96,3 +96,33 @@ def test_invalid_bounds_raise() -> None:
                 CONF_BIN_SIZE: 7,
             }
         )
+
+
+def test_from_dict_refuses_a_location_that_is_not_a_mapping() -> None:
+    with pytest.raises(ValueError):
+        WattMapConfig.from_dict(
+            {CONF_POWER_SENSOR: "sensor.pv", CONF_LOCATION: "here"}
+        )
+
+
+def test_unknown_crop_and_labels_fall_back() -> None:
+    from wattmap.const import CONF_CROP, CONF_LABELS, DEFAULT_CROP, DEFAULT_LABELS
+
+    config = WattMapConfig.from_dict(
+        {
+            CONF_POWER_SENSOR: "sensor.pv",
+            CONF_CROP: "weird",
+            CONF_LABELS: "weird",
+        }
+    )
+    assert config.crop == DEFAULT_CROP
+    assert config.labels == DEFAULT_LABELS
+
+
+def test_validate_bin_size_checks_the_range() -> None:
+    from wattmap.heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE
+
+    assert WattMapConfig.validate_bin_size(MIN_BIN_SIZE) == MIN_BIN_SIZE
+    assert WattMapConfig.validate_bin_size(MAX_BIN_SIZE) == MAX_BIN_SIZE
+    with pytest.raises(ValueError):
+        WattMapConfig.validate_bin_size(MIN_BIN_SIZE - 1)

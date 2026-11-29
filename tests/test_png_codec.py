@@ -176,3 +176,24 @@ def test_decode_stops_a_payload_that_expands_past_the_expected_size() -> None:
 def test_codec_reports_corruption_as_value_error(payload: str) -> None:
     with pytest.raises(ValueError):
         decode(payload, 4)
+
+
+def test_encode_refuses_bad_arrays() -> None:
+    from wattmap import codec
+
+    with pytest.raises(ValueError):
+        encode([1], [1, 2])
+    with pytest.raises(ValueError):
+        too_many = codec._MAX_CELLS + 1
+        encode([0] * too_many, [0] * too_many)
+
+
+def test_png_refuses_the_size_limits() -> None:
+    from wattmap.png import MAX_DIMENSION, MAX_PIXELS
+
+    with pytest.raises(ValueError):
+        encode_gray(MAX_DIMENSION, 1, b"\x00" * MAX_DIMENSION, scale=2)
+    with pytest.raises(ValueError):
+        width = height = 4000
+        assert width * height > MAX_PIXELS
+        encode_gray(width, height, b"\x00" * (width * height))
