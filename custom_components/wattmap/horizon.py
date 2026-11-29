@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from math import isfinite
 from statistics import median
 
-from .heatmap import NO_VALUE, Heatmap
+from .heatmap import NO_VALUE, Heatmap, round_degrees
 
 #: azimuth resolution of the result; finer than this the cells are too sparse
 STEP = 5
@@ -289,7 +289,7 @@ def parse(text: str) -> dict[int, float]:
         if len(parts) < 2:
             continue
         try:
-            azimuth = round(float(parts[0])) % 360
+            azimuth = round_degrees(float(parts[0])) % 360
             elevation = float(parts[1])
         except (ValueError, OverflowError):
             continue

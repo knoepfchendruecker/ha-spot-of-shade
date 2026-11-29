@@ -159,8 +159,10 @@ in the dialog itself.
   for an automation comes from the action's optional `path`, which replaces that
   file instead.
 * **Export horizon** — writes the production-onset curve of this service to
-  `/config/wattmap/exports/<entry>-horizon.txt` and replaces it. The thresholds
-  and an optional `compare` stay on the `wattmap.export_horizon` action.
+  `/config/wattmap/exports/<name>-horizon.txt`, replaces it and offers a
+  ten-minute download link. The dialog names the thresholds it uses (band share
+  25 %, peak floor 10 %); adjustable thresholds and an optional `compare` stay on
+  the `wattmap.export_horizon` action.
 * **Reset data** — *Really delete* removes every measurement of this service; the
   image turns black and the counters start at zero again. Without an import a
   complete picture takes a year to grow back; the recorder and the long term
@@ -375,8 +377,10 @@ data:
   response_variable: result
 
 # estimate the apparent horizon from the measurements and write it as
-# "azimuth<TAB>elevation" per 5 degrees. `path` is where a forecast reads it,
-# `compare` an existing horizon to diff against, `share` the production threshold
+# "azimuth<TAB>elevation" per 5 degrees; returns {"path": ..., "url": ...} with a
+# ten-minute download link like the CSV export. `path` is where a forecast reads
+# it, `compare` an existing horizon file in that same shape, `share` the band
+# share and `peak` the peak floor
 action: wattmap.export_horizon
 data:
   entry_id: 01JABCDEF...
@@ -396,7 +400,7 @@ data:
 
 `export_horizon` writes a curve of **production onset** per 5° of azimuth: the
 lowest elevation at which the array produced enough to count. The action writes
-`/config/wattmap/exports/<entry>-horizon.txt` unless you name a `path`, and the
+`/config/wattmap/exports/<name>-horizon.txt` unless you name a `path`, and the
 entry's settings menu runs the same export without arguments. "Enough" has two
 components, and both are needed:
 
@@ -564,9 +568,11 @@ overwriting each other, and the download link serves exactly that file, not a
 fresh snapshot. With `path`, the export writes to that file and replaces it — that
 is the form an automation wants.
 
-`export_horizon` writes `/config/wattmap/exports/<entry>-horizon.txt` unless a
-`path` is given. The file is meant to sit at a fixed place that a forecast reads,
-so it is replaced in place on every run.
+`export_horizon` writes `/config/wattmap/exports/<name>-horizon.txt` (the
+service name, not the entry id) unless a `path` is given. The file is meant to sit at a fixed place that a forecast reads,
+so it is replaced in place on every run; the action and the settings menu both
+return a ten-minute download link for it. One link per entry is valid at a time -
+the next export replaces it.
 
 ### Download diagnostics
 

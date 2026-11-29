@@ -357,3 +357,8 @@ def test_a_spike_in_a_narrow_top_band_does_not_raise_the_peak_floor() -> None:
     estimated = horizon.estimate(_map(points), share=0.25)
     # 400 W against a 40 W anchor (not 500 W from the spike)
     assert estimated.elevation_at(120) == 20
+
+
+def test_parse_rounds_half_degrees_like_the_grid() -> None:
+    """A compare file must land in the bucket the heatmap bins the angle into."""
+    assert horizon.parse("180.5\t10\n") == {181: 10}

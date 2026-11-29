@@ -73,6 +73,16 @@ async def async_write_csv(
     return await hass.async_add_executor_job(_write)
 
 
+def default_horizon_path(hass: HomeAssistant, name: str) -> Path:
+    """Where a horizon export lands without an explicit path.
+
+    The name carries the service name and no entry id on purpose: the file is
+    meant to sit at a fixed place that a forecast reads, so it is overwritten in
+    place on every run.
+    """
+    return Path(hass.config.path(*EXPORT_SUBDIR)) / f"{slugify(name)}-horizon.txt"
+
+
 def _sync_directory(directory: Path) -> None:
     """Make the rename itself durable; some filesystems refuse the fsync."""
     try:
@@ -202,6 +212,15 @@ class Exporter:
     def ticket(self) -> DownloadTicket | None:
         return self._ticket
 
+    def issue_ticket(self, path: str) -> DownloadTicket:
+        """Make one file downloadable for ten minutes.
+
+        One ticket at a time: a new export replaces the link of the previous one,
+        so the URL on screen always belongs to the export that just happened.
+        """
+        self._ticket = DownloadTicket.issue(path)
+        return self._ticket
+
     async def async_export_csv(
         self, destination: Path | None = None
     ) -> tuple[str, str]:
@@ -209,8 +228,7 @@ class Exporter:
         snapshot, filename = self.snapshot()
         runtime = self._runtime
         path = await async_write_csv(runtime.hass, snapshot, filename, destination)
-        self._ticket = DownloadTicket.issue(path)
-        return path, self._ticket.url(runtime.entry.entry_id)
+        return path, self.issue_ticket(path).url(runtime.entry.entry_id)
 
     @callback
     def snapshot(self) -> tuple[Heatmap, str]:

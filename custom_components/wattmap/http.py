@@ -20,6 +20,21 @@ from .const import DOMAIN
 TOKEN_PARAM = "token"
 
 
+def attachment_name(filename: str) -> str:
+    """A file name that survives the header, whatever the caller wrote.
+
+    The file on disk keeps its name; a quote, a backslash or a control character
+    would end the quoted string early or be rejected by aiohttp, so the download
+    gets a cleaned name instead.
+    """
+    cleaned = "".join(
+        char
+        for char in filename
+        if char.isprintable() and char not in '"\\'
+    ).strip()
+    return cleaned or f"{DOMAIN}-export"
+
+
 def absolute_url(hass: HomeAssistant, url: str) -> str:
     """A relative download path as an absolute url.
 
@@ -67,12 +82,15 @@ class WattMapExportView(HomeAssistantView):
         if download is None:
             raise web.HTTPNotFound()
         payload, filename = download
+        content_type = "text/csv" if filename.lower().endswith(".csv") else "text/plain"
         return web.Response(
             body=payload,
-            content_type="text/csv",
+            content_type=content_type,
             charset="utf-8",
             headers={
-                hdrs.CONTENT_DISPOSITION: f'attachment; filename="{filename}"',
+                hdrs.CONTENT_DISPOSITION: (
+                    f'attachment; filename="{attachment_name(filename)}"'
+                ),
                 hdrs.CACHE_CONTROL: "no-store",
             },
         )

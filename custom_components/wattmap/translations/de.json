@@ -105,15 +105,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "WattMap-Aktionen",
-        "description": "Daten importieren, exportieren oder diesen Dienst zurücksetzen.",
+        "title": "WattMap-Einstellungen",
+        "description": "Daten importieren, exportieren oder löschen und das Bild einstellen.",
         "menu_options": {
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
           "export_csv": "CSV exportieren",
           "export_horizon": "Horizont exportieren",
           "reset": "Daten zurücksetzen",
-          "image": "Bild"
+          "image": "Bild anpassen"
         }
       },
       "import_history": {
@@ -152,7 +152,7 @@
       },
       "export_horizon": {
         "title": "Horizont exportieren",
-        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Schwellen und ein optionaler `compare`-Pfad bleiben an der Aktion `wattmap.export_horizon` für Automatisierungen."
+        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Dieser Export nutzt einen Bandanteil von **{share} %** und eine Spitzengrenze von **{peak} %**. Die Aktion `wattmap.export_horizon` bietet für Automatisierungen einen optionalen Vergleich und einstellbare Schwellen - siehe [Aktionen](https://github.com/knoepfchendruecker/ha-wattmap#actions)."
       },
       "reset": {
         "title": "Daten zurücksetzen",
@@ -201,7 +201,7 @@
       "import_started": "Der Import läuft im Hintergrund.",
       "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
       "csv_exported": "Geschrieben nach {path}. Download: {download}",
-      "horizon_exported": "Geschrieben nach {path}: {measured} Azimut-Buckets mit Produktion, {empty} ohne.",
+      "horizon_exported": "Geschrieben nach {path}: {measured} Azimut-Buckets mit Produktion, {empty} ohne. Download: {download}",
       "export_failed": "Export fehlgeschlagen; Einzelheiten stehen im Log.",
       "data_reset": "Alle Messwerte wurden gelöscht.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
@@ -388,23 +388,27 @@
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Schätzen, wo die Anlage begonnen hat zu produzieren, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil der hellsten Zelle in ihrem eigenen Höhenband - damit fällt die Höhe aus der Frage heraus - und muss zusätzlich einen Anteil der Spitzenleistung der Anlage erreichen, was die schwächsten Zellen abschneidet: bei 25 % und 10 % folgt die Kurve der Direktsonne. Auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne, deshalb liegt die Kurve dort bewusst unter der geometrischen Silhouette. Wird atomar in die angegebene Datei geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
+      "description": "Den Produktionsbeginn der Anlage schätzen, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil an der hellsten Zelle im eigenen Höhenband, was die Höhe aus der Frage nimmt, und muss zusätzlich einen Anteil an der Spitze der Anlage erreichen, was die schwächsten Zellen abschneidet: bei 25 % und 10 % folgt die Kurve der Direktsonne. Auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne, deshalb liegt die Kurve dort bewusst unter der geometrischen Silhouette. Atomar an den angegebenen Pfad geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
           "name": "WattMap-Dienst",
           "description": "Der Eintrag, für den die Aktion gilt."
         },
         "compare": {
-          "name": "Vergleichsdatei, relativ zum Konfigurationsordner; geprüft, bevor die Datei ersetzt wird"
+          "name": "Vergleichsdatei",
+          "description": "Optionale vorhandene Horizontdatei - je Zeile ein Azimut/Elevations-Paar, durch Tab oder Leerzeichen getrennt (die horizon.txt-Form), relativ zum Konfigurationsordner. Leere Zeilen und Zeilen mit # oder ; werden übersprungen, Azimute auf ganze Grad gerundet; die Datei wird gelesen, bevor der Export die Zieldatei ersetzt."
         },
         "path": {
-          "name": "Wohin die Horizontdatei geschrieben wird (relativ zum Konfigurationsordner). Standard: wattmap/exports/<Name>-horizon.txt"
+          "name": "Pfad",
+          "description": "Wohin die Datei geschrieben wird, relativ zum Konfigurationsordner. Standard: wattmap/exports/NAME-horizon.txt"
         },
         "share": {
-          "name": "Ab welchem Anteil der hellsten Zelle im selben Höhenband eine Zelle als produzierend gilt. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn oberhalb der Spitzengrenze (siehe nächstes Feld), Streulicht inklusive. Wirksam ist der größte aus diesem Anteil, 2 % des mittleren Bands und jener Grenze."
+          "name": "Bandanteil",
+          "description": "Ab diesem Anteil an der hellsten Zelle im selben Höhenband gilt eine Zelle als produzierend. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn oberhalb der Spitzengrenze, Streulicht inklusive. Wirksam ist der größte aus diesem Anteil, 2 % des mittleren Bands und der Spitzengrenze."
         },
         "peak": {
-          "name": "Zusätzlich muss eine Zelle diesen Anteil einer gegen Ausreißer gesicherten Referenz nahe der hellsten Zelle der Anlage erreichen. Die Grenze schneidet die schwächsten Zellen ab, keine falschen: auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne einige Prozent, und das ist echte Erzeugung. Der Export beschreibt den Produktionsbeginn, nicht die Silhouette vor dem Paneel, liegt dort also bewusst tiefer. Die Grenze wirkt global; eine auf die Rückseite begrenzte wurde verworfen, weil sich die Ausrichtung nicht eindeutig angeben lässt und der Wert, den sie verbergen würde, nicht falsch ist."
+          "name": "Spitzengrenze",
+          "description": "Zusätzlich muss eine Zelle diesen Anteil einer gegen Ausreißer gesicherten Referenz nahe der hellsten Zelle der Anlage erreichen. Die Grenze schneidet die schwächsten Zellen ab, keine falschen: auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne einige Prozent, und das ist echte Erzeugung. Der Export beschreibt den Produktionsbeginn, nicht die Silhouette vor dem Paneel, liegt dort also bewusst tiefer. Die Grenze wirkt global; eine auf die Rückseite begrenzte wurde verworfen, weil sich die Ausrichtung nicht eindeutig angeben lässt und der Wert, den sie verbergen würde, nicht falsch ist."
         }
       }
     }

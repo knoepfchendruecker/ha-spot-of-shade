@@ -20,11 +20,9 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from . import bounds, export, horizon
-from .backfill import slugify
 from .const import (
     CROP_AUTO,
     DOMAIN,
-    EXPORT_SUBDIR,
     ISSUE_SENSOR_MISSING,
     ISSUE_SENSOR_STALE,
     ISSUE_UNSUPPORTED_UNIT,
@@ -476,9 +474,8 @@ class WattMapRuntime:
                 )
             except OSError as err:
                 raise BackfillError("file_unreadable") from err
-        target = destination or (
-            Path(self.hass.config.path(*EXPORT_SUBDIR))
-            / f"{slugify(self.config.name)}-horizon.txt"
+        target = destination or export.default_horizon_path(
+            self.hass, self.config.name
         )
         latitude, _longitude, _source = effective_location(self.hass, self.config)
         summary = await self.hass.async_add_executor_job(
@@ -494,6 +491,9 @@ class WattMapRuntime:
         )
         if not summary:
             raise BackfillError("horizon_empty")
+        summary["url"] = self.exporter.issue_ticket(str(summary["path"])).url(
+            self.entry.entry_id
+        )
         return summary
 
     def export_ticket(self, token: str | None) -> export.DownloadTicket | None:
