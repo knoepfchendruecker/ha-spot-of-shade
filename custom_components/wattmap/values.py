@@ -53,9 +53,9 @@ def power_to_watts(state: State | None) -> float | None:
     """
     if state is None:
         return None
-    unit = state.attributes.get("unit_of_measurement")
+    unit: str | None = state.attributes.get("unit_of_measurement")
     if not unit_is_supported(unit):
-        if unit not in _REPORTED_UNITS:
+        if unit is not None and unit not in _REPORTED_UNITS:
             _REPORTED_UNITS.add(unit)
             _LOGGER.warning(
                 "Ignoring %s: %r is not a power unit WattMap can convert",

@@ -43,6 +43,7 @@ from .const import (
 from .data import WattMapData
 from .errors import BackfillError
 from .export import Exporter
+from .heatmap import Grid
 from .importer import Importer
 from .model import WattMapConfig, effective_location
 from .sampler import Sampler
@@ -97,7 +98,7 @@ class WattMapRuntime:
         #: the part of the grid the image shows, refreshed with the suggestion
         self.window: bounds.Window = bounds.Window()
         #: the same window in degrees and cells, for the status sensor
-        self.window_info: dict[str, object] | None = None
+        self.window_info: dict[str, int | bool] | None = None
         #: the measured box the suggestion and the crop were derived from
         self.extent_info: dict[str, object] | None = None
 
@@ -250,7 +251,7 @@ class WattMapRuntime:
         return False
 
     @property
-    def grid(self):
+    def grid(self) -> Grid:
         """The grid the heatmap currently uses."""
         return self.data.heatmap.grid
 

@@ -150,8 +150,8 @@ class WattMapData:
             self.pixel_version += 1
         self.stats.samples += 1
         if at is not None:
-            previous = self.last_sample_at
-            if previous is None or at >= previous:
+            last_at = self.last_sample_at
+            if last_at is None or at >= last_at:
                 self.stats.last_sample = SampleRecord(
                     at=at,
                     azimuth=round(azimuth, 1),

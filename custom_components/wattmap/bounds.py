@@ -43,7 +43,7 @@ USED_SHARE: Final = 0.02
 #: band down to 0 degrees produces for every panel, so counting it as "night"
 #: made a forecast sensor look like a battery as soon as the grid reached below
 #: zero - the arc's feet at -5 to -12 degrees are dusk, not discharge.
-NIGHT_LEVEL: Final = -10.0
+NIGHT_LEVEL: Final = -10
 #: share of the used cells below the horizon from which the sensor is not a PV
 #: sensor (battery, inverter, consumption meter)
 NIGHT_SHARE: Final = 0.05
@@ -399,7 +399,7 @@ def sun_window(*, latitude: float | None, grid: Grid) -> Window:
     return Window(columns=columns, rows=_rows_between(grid, 0, top))
 
 
-def window_details(grid: Grid, window: Window) -> dict[str, object]:
+def window_details(grid: Grid, window: Window) -> dict[str, int | bool]:
     """The window in degrees and cells, for the status sensor and the flows."""
     if window.columns:
         first, last = window.columns

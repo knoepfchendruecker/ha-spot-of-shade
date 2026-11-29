@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Final, Literal
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -24,7 +24,9 @@ CHUNK = timedelta(days=1)
 #: the oldest start an import accepts; recorder data never reaches back that far
 MAX_HISTORY_DAYS = 3650
 UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "none", ""}
-STATISTIC_TYPES = {"max", "mean"}
+STATISTIC_TYPES: Final[
+    set[Literal["change", "last_reset", "max", "mean", "min", "state", "sum"]]
+] = {"max", "mean"}
 
 
 def recorder_available(hass: HomeAssistant) -> bool:
@@ -56,7 +58,7 @@ def purge_keep_days(hass: HomeAssistant) -> int | None:
     """How long the recorder keeps raw states, None when it is not loaded."""
     if not recorder_available(hass):
         return None
-    from homeassistant.components.recorder import get_instance
+    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
 
     keep_days = getattr(get_instance(hass), "keep_days", None)
     try:
@@ -92,7 +94,7 @@ async def async_raw_states(
     Attributes carry the unit of each row and cost a join; the cadence analysis
     only needs timestamps and switches them off.
     """
-    from homeassistant.components.recorder import get_instance
+    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
 
     return await get_instance(hass).async_add_executor_job(
         _query_raw_states, hass, entity_id, start, end, include_attributes
@@ -103,7 +105,7 @@ async def async_statistics(
     hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime
 ) -> list[dict[str, Any]]:
     """Query statistics on the recorder's executor."""
-    from homeassistant.components.recorder import get_instance
+    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
 
     return await get_instance(hass).async_add_executor_job(
         _query_statistics, hass, statistic_id, start, end
@@ -149,28 +151,20 @@ def _query_statistics(
         statistics_during_period,
     )
 
-    try:
-        result = statistics_during_period(
-            hass,
-            start,
-            end,
-            {statistic_id},
-            "hour",
-            None,
-            STATISTIC_TYPES,
-        )
-    except TypeError:
-        # older signature without the units argument
-        result = statistics_during_period(
-            hass, start, end, {statistic_id}, "hour", STATISTIC_TYPES
-        )
-    if not isinstance(result, dict):
-        return []
+    result = statistics_during_period(
+        hass,
+        start,
+        end,
+        {statistic_id},
+        "hour",
+        None,
+        STATISTIC_TYPES,
+    )
     for key in (statistic_id, statistic_id.lower()):
         if key in result:
-            return list(result[key])
+            return [dict(row) for row in result[key]]
     for rows in result.values():
-        return list(rows)
+        return [dict(row) for row in rows]
     return []
 
 
@@ -255,7 +249,7 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
             raise BackfillError("unit_unknown", entity=entity_id)
         return factor
 
-    from homeassistant.components.recorder import get_instance
+    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
 
     metadata = await get_instance(hass).async_add_executor_job(
         _query_statistic_unit, hass, entity_id
@@ -298,7 +292,7 @@ def state_watts(row: Any, fallback: float) -> float | None:
     attributes = getattr(row, "attributes", None)
     if attributes is None and isinstance(row, Mapping):
         attributes = row.get("attributes")
-    factor = fallback
+    factor: float | None = fallback
     if isinstance(attributes, Mapping):
         unit = attributes.get("unit_of_measurement")
         if unit is not None:
@@ -307,4 +301,4 @@ def state_watts(row: Any, fallback: float) -> float | None:
             factor = unit_factor(unit)
             if factor is None:  # pragma: no cover - refused just above
                 return None
-    return value * factor
+    return None if factor is None else value * factor
