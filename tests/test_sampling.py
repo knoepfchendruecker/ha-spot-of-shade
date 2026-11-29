@@ -161,3 +161,26 @@ def test_no_measured_recommendation_without_intervals() -> None:
     assert analysis.enough_data is True
     assert analysis.median_interval is None
     assert analysis.recommendation is None
+
+
+def test_coverage_helpers() -> None:
+    empty = SamplingAnalysis(sample_count=0, total_rows=0, enough_data=False)
+    assert empty.coverage_at(1) is None
+    assert empty.coverage_at(None) is None
+    assert empty.coverage_text() == "-"
+
+    full = SamplingAnalysis(
+        sample_count=1, total_rows=1, enough_data=False, coverage={1: 0.5, 3: 0.25}
+    )
+    assert full.coverage_at(1) == 0.5
+    assert full.coverage_text() == "1° 50 % · 3° 25 %"
+
+
+def test_percentile_and_azimuth_jump() -> None:
+    import pytest
+    from wattmap import sampling
+
+    with pytest.raises(ValueError):
+        sampling._percentile([], 0.5)
+    assert sampling._azimuth_jump(350, 10) == 20
+    assert sampling._azimuth_jump(10, 350) == 20

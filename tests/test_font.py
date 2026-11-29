@@ -83,3 +83,14 @@ def test_label_step_widens_until_the_labels_fit(
     bin_size: int, scale: int, labels: str, expected: int
 ) -> None:
     assert font.label_step(bin_size, scale, labels) == expected
+
+
+def test_fits_knows_the_glyphs() -> None:
+    assert font.fits("12°-")
+    assert not font.fits("ä")
+
+
+def test_draw_text_skips_unknown_characters() -> None:
+    buffer = bytearray(10 * 10)
+    font.draw_text(buffer, 10, 10, 0, 0, "a", 255)
+    assert max(buffer) == 0
