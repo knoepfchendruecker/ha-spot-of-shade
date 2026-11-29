@@ -49,9 +49,9 @@ The integration is not in the catalog, so add it as a custom repository:
 3. Open **WattMap**, select **Install**, and restart Home Assistant.
 
 Installing from the catalog needs no account; a custom repository does — the
-Marketplace uses GitHub device sign-in (read-only public data). On Home Assistant
-2026.10 or older there is no Marketplace; install manually — this integration
-needs 2026.11 or newer.
+Marketplace uses GitHub device sign-in (read-only public data). The Marketplace
+ships with Home Assistant 2026.11, which is also the minimum this integration
+supports (declared in `hacs.json`), so there is no HACS path for older versions.
 
 ### Manual
 
