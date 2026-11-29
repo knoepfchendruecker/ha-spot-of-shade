@@ -1149,3 +1149,42 @@ def test_the_attachment_name_is_safe_for_the_header() -> None:
     assert attachment_name("a\nb.csv") == "ab.csv"
     assert attachment_name("a\\b.csv") == "ab.csv"
     assert attachment_name('"\n') == "wattmap-export"
+
+
+def test_the_download_link_opts_out_of_the_frontend_router(monkeypatch) -> None:
+    """Same-origin links are routed in-app unless the anchor has a target."""
+    from custom_components.wattmap import http as http_module
+
+    monkeypatch.setattr(
+        http_module,
+        "absolute_url",
+        lambda hass, url: "https://haus.example/api/wattmap/export/x?token=a&b=1",
+    )
+    link = http_module.download_link(
+        None, "/config/wattmap/exports/a&b.csv", "/api/wattmap/export/x"
+    )
+    assert link == (
+        '<a href="https://haus.example/api/wattmap/export/x?token=a&amp;b=1"'
+        ' target="_blank">a&amp;b.csv</a>'
+    )
+
+
+def test_markdown_text_leaves_no_styling_characters() -> None:
+    """A file name is text, not markup: marked would italicise the underscores."""
+    from custom_components.wattmap.http import markdown_text
+
+    assert markdown_text("ost-2026.csv") == "ost-2026.csv"
+    assert markdown_text("day_1*csv") == "day&#95;1&#42;csv"
+    assert markdown_text("a[1]`x`.csv") == "a&#91;1&#93;&#96;x&#96;.csv"
+    assert markdown_text("a&b.csv") == "a&amp;b.csv"
+
+
+def test_both_exports_offer_a_download_placeholder() -> None:
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/wattmap")
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((base / name).read_text(encoding="utf-8"))
+        for reason in ("csv_exported", "horizon_exported"):
+            assert "{download}" in data["options"]["abort"][reason], (name, reason)

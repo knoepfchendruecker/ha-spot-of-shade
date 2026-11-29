@@ -314,6 +314,18 @@ serve the same file once per device.
 
 ## Home Assistant mechanics that cost time
 
+- **Download links in dialogs.** A config flow renders its description as
+  markdown, and the frontend routes every click on a *same-origin* anchor that has
+  no `target` to an in-app route (`layouts/home-assistant.ts` installs the global
+  click handler, `common/dom/is-navigation-click.ts` skips anchors with `target`,
+  `download` or `rel="external"`). A plain `[name](/api/...)` or even an absolute
+  `[name](http://host:8123/api/...)` therefore lands on the dashboard. Always build
+  these links with `http.download_link`, which emits `<a target="_blank">`. The
+  markdown sanitiser (`js-xss` defaults) keeps `target` on `a` but drops `rel`, and
+  browsers imply `noopener` for `target="_blank"` since 2021. File names and paths
+  in the text go through `http.markdown_text`, because marked styles `_`, `*`,
+  backticks and brackets.
+
 - `FileSelector` returns the **UUID of an upload**, not a path;
   `process_uploaded_file(self.hass, upload_id)` yields a temporary `Path` that
   disappears after the context → copy it to `/config/wattmap/imports/` first.
