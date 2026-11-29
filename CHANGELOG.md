@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.24 (2026-11-29)
+
+- every action takes the entry from a **dropdown of the WattMap services**
+  (`config_entry` selector) instead of a free-text field that expected an entry
+  id; the fields have names and descriptions in the Developer Tools
+- `export_csv` takes an optional `path`. Without it the file keeps the timestamped
+  name and the ten-minute download link; with it the export writes exactly there
+  and replaces the file, so an automation reads a fixed name instead of the
+  response. Because the caller can now name the file, the action is admin-only
+  like the other four
+- the settings menu has an **Export horizon** entry: one click writes
+  `wattmap/exports/<entry>-horizon.txt` and reports the path and the buckets. The
+  thresholds and `compare` stay on the action
+- the wizard says one service per image: a sensor that sums the strings shows the
+  whole array, and one sensor may feed several services with different grids,
+  crops or scales
+- documentation corrections: the picture *aims* at 500 px and the integer factor
+  can overshoot (3° = 600 px, 1° = 720); compass letters are German (O) or English,
+  nothing else; a finer grid leaves gaps and a coarser one loses detail, with the
+  long term statistics as the refill; the export and horizon file names, the
+  uint32 ceiling of a cell and the saturated counter; cloud latency shifts the
+  band along the sun's path, not simply westward; the JSON diagnostics carry no
+  elevation, and the sun angle depends on latitude and longitude only
+
 ## 0.1.23 (2026-11-29)
 
 - the five services are registered in `async_setup`, not per entry, so a call is

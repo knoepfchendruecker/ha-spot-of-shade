@@ -70,6 +70,12 @@ SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
     }
 )
 SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
+SERVICE_SCHEMA_EXPORT_CSV = vol.Schema(
+    {
+        vol.Required(ATTR_ENTRY_ID): cv.string,
+        vol.Optional(CONF_PATH): cv.string,
+    }
+)
 SERVICE_SCHEMA_HORIZON = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
@@ -128,6 +134,14 @@ def _horizon_paths(
 ) -> tuple[Path | None, Path | None]:
     """Both optional horizon paths, resolved off the event loop."""
     return _config_path(hass, compare), _config_path(hass, destination)
+
+
+def _file_error() -> ServiceValidationError:
+    """A write failure with a message the user can act on, not a traceback."""
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="export_failed",
+    )
 
 
 def _service_error(err: BackfillError) -> ServiceValidationError:
@@ -209,7 +223,13 @@ async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
 
 async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
-    path, url = await runtime.async_export_csv()
+    destination = await hass.async_add_executor_job(
+        _config_path, hass, call.data.get(CONF_PATH)
+    )
+    try:
+        path, url = await runtime.async_export_csv(destination)
+    except OSError as err:
+        raise _file_error() from err
     return {"path": path, "url": absolute_url(hass, url)}
 
 
@@ -231,6 +251,8 @@ async def _export_horizon(
         )
     except BackfillError as err:
         raise _service_error(err) from err
+    except OSError as err:
+        raise _file_error() from err
 
 
 async def _reset(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -284,11 +306,14 @@ def async_register_services(hass: HomeAssistant) -> None:
         import_csv,
         schema=SERVICE_SCHEMA_IMPORT_CSV,
     )
-    hass.services.async_register(
+    # admin-only since it can name the file it writes: inside the config folder
+    # that is everything from secrets.yaml to another integration's code
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_EXPORT_CSV,
         export_csv,
-        schema=SERVICE_SCHEMA_ENTRY,
+        schema=SERVICE_SCHEMA_EXPORT_CSV,
         supports_response=SupportsResponse.OPTIONAL,
     )
     # admin-only: the caller names the file it writes, and inside the config

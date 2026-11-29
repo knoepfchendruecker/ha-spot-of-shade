@@ -3,7 +3,8 @@ import_history:
     entry_id:
       required: true
       selector:
-        text:
+        config_entry:
+          integration: wattmap
     start:
       required: true
       selector:
@@ -33,7 +34,8 @@ import_csv:
     entry_id:
       required: true
       selector:
-        text:
+        config_entry:
+          integration: wattmap
     path:
       required: true
       selector:
@@ -58,13 +60,19 @@ export_csv:
     entry_id:
       required: true
       selector:
+        config_entry:
+          integration: wattmap
+    path:
+      required: false
+      selector:
         text:
 export_horizon:
   fields:
     entry_id:
       required: true
       selector:
-        text:
+        config_entry:
+          integration: wattmap
     compare:
       required: false
       selector:
@@ -96,7 +104,8 @@ reset:
     entry_id:
       required: true
       selector:
-        text:
+        config_entry:
+          integration: wattmap
     confirm:
       required: true
       default: false

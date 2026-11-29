@@ -13,8 +13,9 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
   <img src="custom_components/wattmap/brand/logo.png" alt="WattMap logo" width="360">
 </p>
 
-* one config entry per PV system (east and west roof on one house = two entries);
-  two entries may share a power sensor to show it with another grid, crop or scale
+* one config entry per image: a sensor that sums the strings shows the whole array
+  in one entry, and two entries may share one sensor when you want two different
+  pictures of it (another grid, crop or scale)
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
   library, and the sun position uses `astral`, which ships with Home Assistant
@@ -38,11 +39,19 @@ you use the image entity as the card's `image`.
 
 ## Installation
 
-### HACS (custom repository)
+### Marketplace (custom repository)
 
-1. HACS → three dots → *Custom repositories* → add
-   `https://github.com/knoepfchendruecker/ha-wattmap` as *Integration*.
-2. Install **WattMap** and restart Home Assistant.
+The integration is not in the catalog, so add it as a custom repository:
+
+1. *Settings → Marketplace → Add from link* and enter
+   `github.com/knoepfchendruecker/ha-wattmap`.
+2. If the type is asked, choose **Integration**, then **Add**.
+3. Open **WattMap**, select **Install**, and restart Home Assistant.
+
+Installing from the catalog needs no account; a custom repository does — the
+Marketplace uses GitHub device sign-in (read-only public data). On Home Assistant
+2026.10 or older there is no Marketplace; install manually — this integration
+needs 2026.11 or newer.
 
 ### Manual
 
@@ -55,8 +64,8 @@ restart Home Assistant.
    delete it. That also deletes the stored heatmap
    (`.storage/wattmap.<entry_id>`); exported files under `/config/wattmap/`
    stay where they are.
-2. Remove the integration: via HACS (*WattMap → Remove*) or by deleting
-   `custom_components/wattmap` from `/config`.
+2. Remove the integration: in the Marketplace open **WattMap** and uninstall it,
+   or delete `custom_components/wattmap` from `/config`.
 3. Restart Home Assistant.
 
 ## Configuration
@@ -65,45 +74,53 @@ restart Home Assistant.
 
 1. **PV system** — name, the power sensor and an optional upper limit. The
    picker only offers power sensors (device class `power`, or a unit of W/kW).
-   Measurements above the limit are discarded; `0` means no limit.
+   A sensor that already sums your strings is fine — the entry then shows the
+   whole array in one picture. Measurements above the limit are discarded; `0`
+   means no limit.
 2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
    only if the panels stand somewhere else; azimuth and elevation are then
-   computed for that point, and the service keeps its own copy, so moving the
+   computed for that point, and the entry keeps its own copy, so moving the
    home location later does not shift an existing heatmap.
 3. **Image** — how the picture looks: the azimuth ticks (no labels, degrees, or
-   compass letters in the system language) and whether the picture is cropped to
-   the measured area. Both are presentation only and can be changed in the
+   compass letters — German or English) and whether the picture is cropped to the
+   measured area. Both are presentation only and can be changed in the
    entry's options later.
 4. **Resolution** — the step first reports the measured cadence: WattMap reads
    the last seven days of the sensor's history from the recorder and shows the
    median update interval and how far the sun travels between two values. That
    distance is what the grid has to absorb, so the recommended grid width is
    preselected. Only the grid width (1° to 5°) is a question: the scaling factor
-   is derived so that the picture reaches about 500 px, and every option shows the
-   size and the memory it costs.
+   is the smaller of the two whole numbers that would reach 500 px wide and 250 px
+   high, so the picture is about that size and can overshoot (a 3° grid renders
+   600 px, a 1° grid 720). Every option shows the real size and the memory it
+   costs.
 5. **Import history** — optionally read the existing measurements once, starting
-   at a date one year back. The step shows how far the recorder actually reaches.
+   at a date one year back by default. The step shows how far the recorder
+   actually reaches.
    Can be skipped and repeated later from the entry's options.
 
 Later changes go through *Configure* on the entry. That is also where the grid
-bounds live: a new service starts with the full range (0–360° azimuth, −90–90°
+bounds live: a new entry starts with the full range (0–360° azimuth, −90–90°
 elevation), because a battery reports at night and a bound that silently drops
 those measurements is a trap. Restrict them only to save memory — the picture is
-cropped anyway. Changing the grid remaps the stored data: cells outside the new
-bounds are dropped, everything else is kept. The entry's settings menu next to
-*Configure* holds the image settings and the actions; both are described under
-[Options](#options). The export writes the file to `/config/wattmap/exports/` and
+cropped anyway. Changing the grid remaps the stored data: every occupied cell
+moves by its centre into one cell of the new grid — a finer grid leaves its
+neighbours empty until measurements fill them, a coarser one merges cells and
+loses detail (see [Notes and limits](#notes-and-limits)). Cells outside the new
+bounds are dropped. The entry's settings menu next to *Configure* holds the image
+settings and the actions; both are described under [Options](#options). The export writes the file to `/config/wattmap/exports/` and
 offers a ten-minute download link, so no file editor is needed to get the data
 out.
 
 ### Options
 
-The settings menu on the entry has five entries. Every field is also described
+The settings menu on the entry has six entries. Every field is also described
 in the dialog itself.
 
 * **Image** — how the heatmap is drawn, never what is stored.
   * *Azimuth ticks*: `none`, `degrees` (language neutral), or `bearings`
-    (compass letters in the system language, so east is `E` or `O`).
+    (compass letters — German uses `O` for east, every other language the
+    English letters).
   * *Crop*: `auto` follows the measurements and falls back to the sun's arc while
     there is too little data; `sun` uses that arc alone; `off` shows the whole
     grid; `manual` uses the four fields.
@@ -125,18 +142,29 @@ in the dialog itself.
   * *Delete existing data first*: empties the heatmap before the import, so old
     values cannot stay brighter than the new ones.
 * **Import CSV** — merge a file from the browser upload.
-  * *CSV file*: either `azimuth, elevation, watt` per line, or `timestamp, watt`
-    with the sun position computed from the timestamp; an optional leading
-    timestamp and a header line are fine.
+  * *CSV file*: one of three shapes per line — `timestamp,watt`,
+    `timestamp,azimuth,elevation,watt`, or `azimuth,elevation,watt`; where the
+    position is missing it is computed from the timestamp. A header line is fine.
+    Values are watts, without a unit suffix: a kW export must be converted first.
+    Azimuth must be 0–360 and elevation −90–90, and the entry's upper limit
+    (`max_power`, `0` = none, at most 1 MW) discards larger values. Examples are
+    under [CSV format](#csv-format).
   * *Fill gaps between samples*: spreads each timestamped value over the arc up to
     the next one, at most an hour, and only above the horizon. An estimate, and
     pointless for files without timestamps.
   * *Fill empty cells only* and *Delete existing data first*: as in the recorder
     import.
-* **Export CSV** — no fields. Writes the current heatmap to
-  `/config/wattmap/exports/` and shows a download link valid for ten minutes.
+* **Export CSV** — writes the current heatmap to `/config/wattmap/exports/` with a
+  timestamped name and shows a download link valid for ten minutes. A fixed name
+  for an automation comes from the action's optional `path`, which replaces that
+  file instead.
+* **Export horizon** — writes the production-onset curve of this service to
+  `/config/wattmap/exports/<entry>-horizon.txt` and replaces it. The thresholds
+  and an optional `compare` stay on the `wattmap.export_horizon` action.
 * **Reset data** — *Really delete* removes every measurement of this service; the
-  image turns black and the counters start at zero again.
+  image turns black and the counters start at zero again. Without an import a
+  complete picture takes a year to grow back; the recorder and the long term
+  statistics can refill it (see [Notes and limits](#notes-and-limits)).
 
 ## How a value is placed
 
@@ -161,6 +189,9 @@ Azimuth and elevation are computed with `astral` at the moment of each
 measurement, for Home Assistant's coordinates (or the location you configured).
 That is the same calculation the `sun` integration uses, but without its
 2–4 minute refresh interval — which would be too coarse for one-degree bins.
+Only latitude and longitude enter the angle. The observer's height above sea level
+would matter for sunrise and sunset times, which WattMap does not compute — the
+entry has no elevation field.
 
 ## History import
 
@@ -183,8 +214,8 @@ The three sources produce visibly different pictures, which is expected:
 | Source | Look |
 | --- | --- |
 | CSV (fine series, e.g. five minutes over a year) | detailed, structures and shadows visible |
-| Recorder states (limited by `purge_keep_days`) | smooth, but only a short window |
-| Long term statistics (hourly, forever) | closed surface, but hour-stepped bands |
+| Recorder states (limited by `purge_keep_days`) | smooth, but only along a narrow curve |
+| Long term statistics (hourly, forever) | closed surface with *spread hourly values*, otherwise one dot per hour; bands are hour-stepped |
 
 Switching to a finer grid does not add detail: the stored maxima keep their
 coarse placement and stay brighter than their new neighbours. Either import the
@@ -215,14 +246,16 @@ name carries a slice of the upload id, so two uploads never collide) and the cop
 is removed once it succeeded; a failed or cancelled import keeps it for
 diagnosis. Files
 you place in that folder yourself are never touched, so they can be imported with
-the service (below) and stay where they are. Exports accumulate in
-`/config/wattmap/exports/` — one file per export, kept deliberately.
+the action (below) and stay where they are. Exports accumulate in
+`/config/wattmap/exports/` under a generated name, kept deliberately; an export
+with a fixed `path` replaces that file instead.
 
 ### Import a CSV
 
 The file needs three values per line — azimuth, elevation and watt — or only
 **a timestamp and a watt value**, in which case the sun position is computed from
-the timestamp. That is the form a one-column export from InfluxDB or another time
+the timestamp. Values are watts: a unit suffix is not read, so a kW export must be
+converted first. That is the form a one-column export from InfluxDB or another time
 series database gives: a single complete timestamp column is easy to produce, while
 a second column immediately raises the question of how it interacts with a grouping
 (a `mean()` across azimuth, elevation and watt would be meaningless). A header line
@@ -267,9 +300,9 @@ may brighten measured cells.
 
 The switches are a per-import choice, not a stored setting: they sit in the history
 step of the wizard, in *Configure → Import recorder history*, and as
-`spread_hours` and `fill_only` on the `wattmap.import_history` service. *Delete
+`spread_hours` and `fill_only` on the `wattmap.import_history` action. *Delete
 existing data first* next to them is per import as well, and the CSV step has the
-same switches (plus `spread_gaps` and `reset_first` on both import services): it
+same switches (plus `spread_gaps` and `reset_first` on both import actions): it
 empties the heatmap before merging, so a single file becomes the whole picture
 instead of mixing with old values. Validation runs before the reset, so a missing
 file or a refused start leaves the data alone.
@@ -289,20 +322,34 @@ azimuth,elevation,watt
 2026-11-24T01:09:35Z,86
 ```
 
-Exports are written to `/config/wattmap/exports/` as
-`azimuth,elevation,watt,count`; imports keep the first three columns. A row
-without a position is written where the sun was at its timestamp — for an export
-of one column that is exactly what you want, and it is also why an exported file
-can be imported again unchanged.
+```csv
+2026-11-24T01:09:35Z,94.0,12.5,86
+```
 
-## Services
+All numbers are watts; a unit suffix is not read, and a decimal comma works.
 
-All services that change data or write a file — `import_history`, `import_csv`,
-`reset` and `export_horizon` — require an administrator; a non-admin call is refused with `Unauthorized`. Both
-import services take `reset_first`, and both validate before they reset: a refused
-start never clears anything. A failure *after* a reset (recorder error mid-import,
-cancellation) does leave an empty heatmap — the import is the
-only source you asked for, so import again or restore from a CSV export.
+An export carries a fourth column, the number of samples in that cell:
+
+```csv
+azimuth,elevation,watt,count
+94.0,12.5,86,3
+```
+
+Imports read the first three columns and ignore the fourth, so an exported file
+can be imported again unchanged. A row without a position is written where the sun
+was at its timestamp — for an export of one column that is exactly what you want.
+
+## Actions
+
+All actions that change data or write a file — `import_history`, `import_csv`,
+`export_csv`, `export_horizon` and `reset` — require an administrator; a non-admin
+call is refused with `Unauthorized`. The entry's settings menu runs the same
+operations and Home Assistant shows *Settings* to administrators only, so the UI
+cannot bypass the gate. Both import actions take `reset_first`, and
+both validate before they reset: a refused start never clears anything. A failure
+*after* a reset (recorder error mid-import, cancellation) does leave an empty
+heatmap — the import is the only source you asked for, so import again or restore
+from a CSV export.
 
 ```yaml
 # re-read the recorder history since a date
@@ -319,10 +366,12 @@ data:
   path: wattmap/imports/pv-2026.csv
 
 # write the current heatmap as CSV, returns {"path": ..., "url": ...}
-# (the url is absolute and carries a token valid for ten minutes)
+# (the url is absolute and carries a token valid for ten minutes).
+# Without `path` the file gets a timestamped name; with it, that file is replaced
 action: wattmap.export_csv
 data:
   entry_id: 01JABCDEF...
+  path: wattmap/exports/latest.csv
   response_variable: result
 
 # estimate the apparent horizon from the measurements and write it as
@@ -346,7 +395,9 @@ data:
 ### Horizon export
 
 `export_horizon` writes a curve of **production onset** per 5° of azimuth: the
-lowest elevation at which the array produced enough to count. "Enough" has two
+lowest elevation at which the array produced enough to count. The action writes
+`/config/wattmap/exports/<entry>-horizon.txt` unless you name a `path`, and the
+entry's settings menu runs the same export without arguments. "Enough" has two
 components, and both are needed:
 
 - **relative to the elevation band.** Clear sky at 10° elevation is about a third
@@ -361,9 +412,11 @@ components, and both are needed:
   faintest cells, not wrong ones. On a bifacial array the rear side delivers a few
   percent when the sun is just above the horizon, and in a band that an obstacle
   shades completely that rear-side light *is* the band's reference — so the
-  relative test alone cannot see it. That is the east on this balcony: the panel
-  faces south-west, the morning sun reaches its back, and the cells at 1–7° are
-  only visited from October to March. **The production there is genuine.** A
+  relative test alone cannot see it. One shape of this: a bifacial array near the
+  ground and facing south-west, where the low winter sun comes in under the trees
+  and reaches the back of the panels. It produces a little power at azimuths where
+  a `horizon.txt` would mark the trees as an obstacle — **and that production is
+  genuine.** A
   horizon file, however, describes what stands *in front of* the panel, so this
   export — a production onset, not a horizon — sits deliberately below the
   geometric silhouette in the east. No parameter should "fix" that.
@@ -390,9 +443,10 @@ A `compare` run reports where the two curves differ and **which way**:
 | `below` | we saw production under the given obstacle: back light, or a gap under something |
 | `above` | we claim an obstacle where the given horizon has open sky |
 
-A `below` is not a defect in either curve. The balcony has a spot at about 280°
-where the low sun shines *under* the trees and hits a panel near the ground: the
-heatmap shows individual bright cells there, the panorama shows the trees. A
+A `below` is not a defect in either curve. Production can also sit under an
+obstacle: at some azimuths the low sun shines *under* the trees and hits a panel
+near the ground, so the heatmap shows individual bright cells where the panorama
+shows the trees. A
 horizon file carries **one** elevation per azimuth, so it can only write the
 lowest — and for a forecast that means "everything above is free", which is
 wrong. The summary therefore counts `notched_buckets`: azimuths where production
@@ -406,8 +460,8 @@ dips that come back; a bucket that ends in shadow is left to the `below` reason 
 to the heatmap.
 
 Two limits stay, and both would need a model rather than data: the panel's own
-orientation is inside the curve (a south balcony produces little in the east at
-the same elevation), and a cell keeps its best moment, so shading that happens
+orientation is inside the curve (a south-facing array produces little in the east
+at the same elevation), and a cell keeps its best moment, so shading that happens
 only sometimes — leaves, a railing — leaves a producing cell behind.
 
 So this is a **cross-check**, not a replacement for a horizon derived from a site
@@ -436,18 +490,30 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
   two entries rather than expecting a time series.
-* Cloud integrations report with a delay of minutes; those values are placed at
-  the sun position of the arrival time, which shifts the bright band slightly
-  westward. Nothing compensates for it.
+* Cloud integrations report with a delay of minutes. The value is placed where
+  the sun stood when the update arrived — a little further along its path, i.e.
+  later in the day. In the afternoon that shifts the band westward; in the morning
+  it moves toward the meridian (south on the northern hemisphere, north on the
+  southern). Nothing compensates for it.
 * A sensor that publishes only every five minutes cannot fill one-degree bins
   near the horizon, where the azimuth changes fast. The cadence analysis in the
   resolution step measures exactly that.
 * The scaling factor only changes the rendered PNG, never the stored grid. It
   keeps the image sharp when the card is wider than the native pixel count;
   1x is fine for a small tile.
-* Recorder retention applies to the raw part of an import. If you want a year of
-  history, either raise `purge_keep_days`, use the long term statistics or
-  import a CSV.
+* Recorder retention applies to the raw part of an import. Raising
+  `purge_keep_days` does not bring back values that were already purged, and a raw
+  state history grown to a year is expensive to keep and expensive to shrink
+  again. For a year of history, import the long term statistics (accuracy drops to
+  one value per hour) or a CSV from a time series database, if you have one.
+  Otherwise: have patience and wait a year for the image to fill.
+* A grid change does not resample the data. Every occupied cell moves by its
+  centre into exactly one cell of the new grid: a **finer** grid leaves the
+  neighbours empty, so the band turns dotted or checkered until new measurements
+  fill it — nothing is lost, and re-importing the long term statistics with
+  *spread hourly values along the sun path* refills it at once (`fill only` keeps
+  the measured cells). A **coarser** grid merges cells and keeps the maximum of
+  each, which loses detail by design. Cells outside changed bounds are dropped.
 * A device that reports `unknown` or `unavailable` while it sleeps (a battery
   inverter at night, for example) makes the status sensor say
   `sensor_unavailable` until the first value comes back. That is not a fault;
@@ -474,9 +540,9 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   measured yet), `sensor_missing`, `sensor_unavailable` (above), or a sensor
   whose values were all rejected — check the unit, the upper limit and the grid
   bounds under *Configure*.
-* **A service is refused.** Everything that changes data or writes a file
-  (`import_history`, `import_csv`, `reset`, `export_horizon`) is admin-only; a
-  non-admin call fails with `Unauthorized`.
+* **An action is refused.** Everything that changes data or writes a file
+  (`import_history`, `import_csv`, `export_csv`, `export_horizon`, `reset`) is
+  admin-only; a non-admin call fails with `Unauthorized`.
 * **First step for anything else:** download the diagnostics (see [Data](#data)).
   It names the configuration, the grid counters, the last import, the crop mode
   and the location the sun path was computed for, so most questions are answered
@@ -486,11 +552,21 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 
 The heatmap lives in `.storage/wattmap.<entry_id>` as deflated base64 (uint32
 maximum plus uint16 count per cell; about 40–80 KiB for a one-degree grid).
-Deleting the entry deletes the file.
+Deleting the entry deletes the file. The maxima are uint32 with `0xFFFFFFFF`
+reserved for "never measured", so a cell holds at most 4 294 967 294 W (about
+4.3 GW); anything above is clamped on arrival. The sample counter saturates at
+65 535 per cell.
 
-An export file is named `<entry>-<timestamp>-<id>.csv`: the entry id keeps two
-entries with the same name apart, and the download link serves exactly that
-file, not a fresh snapshot.
+An export from the UI, or an action call without `path`, is named
+`<entry>-<timestamp>-<id>.csv`: the entry id keeps two entries with the same name
+apart, the timestamp and a random suffix keep two exports within one second from
+overwriting each other, and the download link serves exactly that file, not a
+fresh snapshot. With `path`, the export writes to that file and replaces it — that
+is the form an automation wants.
+
+`export_horizon` writes `/config/wattmap/exports/<entry>-horizon.txt` unless a
+`path` is given. The file is meant to sit at a fixed place that a forecast reads,
+so it is replaced in place on every run.
 
 ### Download diagnostics
 
@@ -507,8 +583,7 @@ The file names the location, rounded to two decimals — about a kilometre, enou
 for a sun path, and both copies are rounded (the effective one and the one stored
 in the config). `location.source` says whether it came from the entry or from Home
 Assistant. That is still your area, so don't paste the file into a public issue
-without a look. The elevation above sea level always comes from Home Assistant's
-configuration, not from the entry.
+without a look.
 
 ## Development
 
@@ -524,7 +599,7 @@ scripts/check.sh                      # both suites, ruff, whitespace
 ```
 
 `tests/test_contracts.py` reads the source instead of running it: every form field a
-step reads has to be declared in that step's schema, and every key a service handler
+step reads has to be declared in that step's schema, and every key an action handler
 reads in its schema. Two dead toggles in this project's history would have failed
 there before anyone clicked them.
 

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV system",
-        "description": "One service per PV system. An east and a west roof on the same house are two services, each with its own power sensor. The list only offers power sensors: device class *power*, or a unit of W/kW.",
+        "description": "One service per image. A sensor that sums your strings shows the whole array in one service; the same sensor can feed several services when you want different grids, crops or scales. The list only offers power sensors: device class *power*, or a unit of W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
@@ -52,7 +52,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the image. The scaling factor is derived so the image reaches about 500 pixels wide, and every option shows the image size and the memory the grid occupies while the integration runs - the two per-cell arrays, not the file on disk.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A **finer** grid spreads the existing values over more cells: every occupied cell then covers only one of N new ones (5° → 1°: 1 of 25), so the image becomes dotted until new measurements fill the gaps - nothing is lost. A **coarser** grid merges cells and takes the maximum of each; that is the way out of a grid that is too fine. A new service starts with the full range - restrict it only to save space.",
+        "description": "Your sensor `{sensor}`: measured over the last {days} days, **{median}** between two values, about **{jump}°** of sun movement in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do.\n\nThe grid width is how many degrees of azimuth and elevation one pixel covers. Larger bins close the gaps of slow sensors but blur the image. The scaling factor is the smaller of the two whole numbers that would reach 500 pixels wide and 250 pixels high, so the image is about that size and can overshoot (a 3° grid renders 600 px, a 1° grid 720). Every option shows the real image size and the memory the grid occupies while the integration runs - the two per-cell arrays, not the file on disk.\n\nChanging the grid moves the stored data into the new bins; measurements outside the bounds are dropped and the image is cropped accordingly. A **finer** grid spreads the existing values over more cells: every occupied cell then covers only one of N new ones (5° → 1°: 1 of 25), so the image becomes dotted until new measurements fill the gaps - nothing is lost. A **coarser** grid merges cells and takes the maximum of each; that is the way out of a grid that is too fine. A new service starts with the full range - restrict it only to save space.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -111,6 +111,7 @@
           "import_history": "Import recorder history",
           "import_csv": "Import CSV",
           "export_csv": "Export CSV",
+          "export_horizon": "Export horizon",
           "reset": "Reset data",
           "image": "Image"
         }
@@ -135,7 +136,7 @@
       },
       "import_csv": {
         "title": "Import CSV",
-        "description": "File content: one azimuth, elevation and watt value per line - or only a timestamp and a watt value, then the sun position is computed from the timestamp. An optional timestamp column in front of the triple is fine, and so is a header line. Values are merged by maximum: repeating an import never changes the image, but the per-cell counters count every merge.",
+        "description": "File content, one of three shapes per line: `timestamp,watt`, `timestamp,azimuth,elevation,watt` or `azimuth,elevation,watt`; where the position is missing it is computed from the timestamp. A header line is fine. Values are watts, without a unit suffix - a kW export must be converted first. Values are merged by maximum: repeating an import never changes the image, but the per-cell counters count every merge.",
         "data": {
           "file": "CSV file",
           "spread_gaps": "Fill gaps between samples",
@@ -143,11 +144,15 @@
           "reset_first": "Delete existing data first"
         },
         "data_description": {
-          "file": "CSV file, one azimuth, elevation and watt value per line - or a timestamp and a watt value.",
+          "file": "CSV file in one of the three shapes described above; values in watts.",
           "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
           "fill_only": "The filled arc does not raise a cell that already holds data, so a finer grid survives the import. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole image instead of mixing with old values."
         }
+      },
+      "export_horizon": {
+        "title": "Export horizon",
+        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. The thresholds and an optional `compare` stay on the `wattmap.export_horizon` action for automations."
       },
       "reset": {
         "title": "Reset data",
@@ -171,7 +176,7 @@
           "crop_elevation_max": "Crop to (elevation)"
         },
         "data_description": {
-          "labels": "Degrees are language neutral; compass letters name east in the system language (E or O).",
+          "labels": "Degrees are language neutral. The compass letters follow German (O for east) when the language is German; every other language gets the English ones (E, NE, ...).",
           "crop": "Auto follows the measurements and falls back to the sun's area when there are too few. Sun uses that area alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would run over north - southern latitudes, or a grid bounded elsewhere - cannot be cropped and stays whole.",
           "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
@@ -181,6 +186,7 @@
       }
     },
     "error": {
+      "horizon_empty": "Not enough production in the map to estimate a horizon.",
       "recorder_unavailable": "The recorder is not available.",
       "invalid_range": "The start date is after the end date.",
       "already_running": "An import is already running.",
@@ -195,6 +201,7 @@
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
       "csv_exported": "Written to {path}. Download: {download}",
+      "horizon_exported": "Written to {path}: {measured} azimuth buckets with production, {empty} without.",
       "export_failed": "Export failed; see the log for details.",
       "data_reset": "All measurements were deleted.",
       "reset_empty": "There was no data to delete.",
@@ -222,6 +229,9 @@
     }
   },
   "exceptions": {
+    "export_failed": {
+      "message": "The file could not be written."
+    },
     "invalid_config": {
       "message": "The stored configuration is incomplete or invalid: {error}"
     },
@@ -297,8 +307,8 @@
       "description": "Reads recorder states, and hourly statistics where they have been purged, from a start date and merges them by maximum.",
       "fields": {
         "entry_id": {
-          "name": "Service",
-          "description": "ID of the WattMap service (one per PV system)."
+          "name": "WattMap service",
+          "description": "The entry this action applies to."
         },
         "start": {
           "name": "Start date",
@@ -324,10 +334,11 @@
     },
     "import_csv": {
       "name": "Import CSV",
-      "description": "Merges a CSV file by maximum: azimuth, elevation and watt per line, or timestamp and watt, where the position is computed from the moment.",
+      "description": "Merges a CSV file by maximum. Three shapes are understood: timestamp and watt, timestamp and a position triple, or the position triple alone; values are watts, without a unit suffix.",
       "fields": {
         "entry_id": {
-          "name": "Service"
+          "name": "WattMap service",
+          "description": "The entry this action applies to."
         },
         "path": {
           "name": "File",
@@ -349,10 +360,15 @@
     },
     "export_csv": {
       "name": "Export CSV",
-      "description": "Writes the current heatmap to /config/wattmap/exports/ and returns its path and a download link.",
+      "description": "Writes the current heatmap as CSV and returns its path and a download link. Without path the file gets a timestamped name in /config/wattmap/exports/; with path it replaces that file.",
       "fields": {
         "entry_id": {
-          "name": "Service"
+          "name": "WattMap service",
+          "description": "The entry this action applies to."
+        },
+        "path": {
+          "name": "Path",
+          "description": "Optional file inside the Home Assistant config directory, e.g. wattmap/exports/latest.csv. Empty: a timestamped name in the export folder."
         }
       }
     },
@@ -361,7 +377,8 @@
       "description": "Delete every measurement of this service.",
       "fields": {
         "entry_id": {
-          "name": "Service"
+          "name": "WattMap service",
+          "description": "The entry this action applies to."
         },
         "confirm": {
           "name": "Really delete",
@@ -374,7 +391,8 @@
       "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question, and must also clear a share of the array's own peak, which trims the faintest cells: at 25 % and 10 % the curve follows direct sunlight. On a bifacial array the rear side produces at low sun, so the curve sits below the geometric silhouette there on purpose. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
-          "name": "Service"
+          "name": "WattMap service",
+          "description": "The entry this action applies to."
         },
         "compare": {
           "name": "Horizon file to compare against, relative to the config folder; checked before the file is replaced"

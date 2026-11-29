@@ -42,7 +42,7 @@ from homeassistant.util import dt as dt_util
 
 from . import bounds
 from .analysis import analysis_days, async_analyze
-from .backfill import store_uploaded_file
+from .backfill import slugify, store_uploaded_file
 from .const import (
     ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
@@ -87,6 +87,7 @@ from .const import (
     DOMAIN,
     ELEVATION_MIN_ALLOWED,
     ELEVATION_TOP,
+    EXPORT_SUBDIR,
     LABELS_BEARINGS,
     LABELS_DEGREES,
     LABELS_NONE,
@@ -755,6 +756,7 @@ class WattMapOptionsFlow(OptionsFlow):
                 "import_history",
                 "import_csv",
                 "export_csv",
+                "export_horizon",
                 "reset",
             ],
         )
@@ -1020,6 +1022,45 @@ class WattMapOptionsFlow(OptionsFlow):
                 "path": path,
                 "download": f"[{Path(path).name}]({absolute_url(self.hass, url)})",
             },
+        )
+
+    async def async_step_export_horizon(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Write the production-onset curve to the entry's default path.
+
+        The two knobs (`share`, `peak`) and `compare` stay on the action: this
+        step is for looking at the file once, an automation passes a path.
+        """
+        runtime = self._loaded_runtime
+        if runtime is None:
+            return self.async_abort(reason="entry_not_loaded")
+        errors: dict[str, str] = {}
+        target = Path(self.hass.config.path(*EXPORT_SUBDIR)) / (
+            f"{slugify(runtime.config.name)}-horizon.txt"
+        )
+        if user_input is not None:
+            try:
+                summary = await runtime.async_export_horizon()
+            except BackfillError as err:
+                errors["base"] = err.translation_key
+            except OSError:
+                _LOGGER.exception("Writing the horizon failed")
+                return self.async_abort(reason="export_failed")
+            else:
+                return self.async_abort(
+                    reason="horizon_exported",
+                    description_placeholders={
+                        "path": str(summary["path"]),
+                        "measured": str(summary["measured_buckets"]),
+                        "empty": str(summary["empty_buckets"]),
+                    },
+                )
+        return self.async_show_form(
+            step_id="export_horizon",
+            data_schema=vol.Schema({}),
+            errors=errors,
+            description_placeholders={"path": str(target)},
         )
 
     async def async_step_reset(

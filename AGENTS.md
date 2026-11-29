@@ -92,7 +92,9 @@ serve the same file once per device.
   would otherwise lift a finer measurement and make the picture look stepped (the
   owner measured exactly that: a 15-minute CSV gradient turned coarse after an
   hourly import). A real measurement is always written, whichever switch is on.
-  Both import services are admin-only because `reset_first` can erase data.
+  All five services are admin-only: the imports because `reset_first` can erase
+  data, `export_csv` and `export_horizon` because the caller names the file it
+  writes, and `reset` by nature.
   `spread_hours`, `spread_gaps`, `fill_only` and `reset_first` are import options
   on purpose: they belong to one import, not to the configuration and therefore
   not to the reconfigure flow.
