@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.26 (2026-11-29)
+
+- the download links in the CSV and horizon dialogs are HTML anchors with
+  `target="_blank"`. The frontend intercepts clicks on same-origin links without a
+  target and routes them inside the app, so both links landed on the dashboard and
+  only "Save as" fetched the file. The link stays absolute; the target is what
+  opts out of the router. File names and paths in the message are escaped, so a
+  `day_1.csv` no longer turns into italics
+
 ## 0.1.25 (2026-11-29)
 
 - the settings menu is called **WattMap settings** and its description mentions the

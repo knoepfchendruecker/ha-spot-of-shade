@@ -9,6 +9,9 @@ minutes and only for its own config entry.
 
 from __future__ import annotations
 
+import html
+from pathlib import Path
+
 from aiohttp import hdrs, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntryState
@@ -18,6 +21,39 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from .const import DOMAIN
 
 TOKEN_PARAM = "token"
+
+
+def markdown_text(value: str) -> str:
+    """Escape the characters the dialog's markdown would style.
+
+    The whole abort text goes through marked before the sanitiser, and a file
+    name is not markup: ``day_1.csv`` would turn into ``day<em>1</em>.csv``.
+    Entities survive both steps and render as the literal character.
+    """
+    return html.escape(value).translate(
+        str.maketrans(
+            {
+                "_": "&#95;",
+                "*": "&#42;",
+                "`": "&#96;",
+                "[": "&#91;",
+                "]": "&#93;",
+            }
+        )
+    )
+
+
+def download_link(hass: HomeAssistant, path: str, url: str) -> str:
+    """An HTML link the config flow dialog cannot turn into a route change.
+
+    The frontend intercepts every click on a same-origin anchor without a
+    ``target`` and routes it inside the app, so a download URL lands on the
+    dashboard. ``target`` opts out of that handler and lets the browser fetch
+    the file. The sanitiser drops ``rel``, and every browser implies
+    ``noopener`` for ``target="_blank"`` since 2021, so none is set here.
+    """
+    target = html.escape(absolute_url(hass, url), quote=True)
+    return f'<a href="{target}" target="_blank">{markdown_text(Path(path).name)}</a>'
 
 
 def attachment_name(filename: str) -> str:

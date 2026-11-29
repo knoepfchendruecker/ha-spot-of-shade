@@ -673,7 +673,9 @@ async def test_the_export_message_links_the_file_by_name(
     assert exported["reason"] == "csv_exported"
     download = exported["description_placeholders"]["download"]
     name = Path(exported["description_placeholders"]["path"]).name
-    assert download.startswith(f"[{name}](https://haus.example/api/wattmap/export/")
+    assert download.startswith('<a href="https://haus.example/api/wattmap/export/')
+    assert 'target="_blank"' in download
+    assert f">{name}</a>" in download
     assert "?token=" in download
 
 
@@ -3653,15 +3655,20 @@ async def test_options_export_horizon_writes_the_default_file(
     done = await hass.config_entries.options.async_configure(form["flow_id"], {})
     assert done["type"] == "abort"
     assert done["reason"] == "horizon_exported"
-    path = Path(done["description_placeholders"]["path"])
+    import html
+
+    path = Path(html.unescape(done["description_placeholders"]["path"]))
     assert path.is_file()
     assert done["description_placeholders"]["measured"] == "1"
 
     # the abort carries a download link, and the view serves the text file
+    import re
     from urllib.parse import urlparse
 
     download = done["description_placeholders"]["download"]
-    parsed = urlparse(download.split("(")[-1].rstrip(")"))
+    match = re.search(r'href="([^"]+)"', download)
+    assert match is not None and 'target="_blank"' in download
+    parsed = urlparse(match.group(1))
     client = await hass_client()
     response = await client.get(f"{parsed.path}?{parsed.query}")
     assert response.status == 200

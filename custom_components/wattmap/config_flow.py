@@ -98,7 +98,7 @@ from .const import (
 )
 from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
-from .http import absolute_url
+from .http import download_link, markdown_text
 from .image import image_size, view_for
 from .model import WattMapConfig
 from .recorder import purge_keep_days
@@ -1018,8 +1018,8 @@ class WattMapOptionsFlow(OptionsFlow):
         return self.async_abort(
             reason="csv_exported",
             description_placeholders={
-                "path": path,
-                "download": f"[{Path(path).name}]({absolute_url(self.hass, url)})",
+                "path": markdown_text(path),
+                "download": download_link(self.hass, path, url),
             },
         )
 
@@ -1048,12 +1048,13 @@ class WattMapOptionsFlow(OptionsFlow):
                 return self.async_abort(
                     reason="horizon_exported",
                     description_placeholders={
-                        "path": str(summary["path"]),
+                        "path": markdown_text(str(summary["path"])),
                         "measured": str(summary["measured_buckets"]),
                         "empty": str(summary["empty_buckets"]),
-                        "download": (
-                            f"[{Path(summary['path']).name}]"
-                            f"({absolute_url(self.hass, str(summary['url']))})"
+                        "download": download_link(
+                            self.hass,
+                            str(summary["path"]),
+                            str(summary["url"]),
                         ),
                     },
                 )
@@ -1062,7 +1063,7 @@ class WattMapOptionsFlow(OptionsFlow):
             data_schema=vol.Schema({}),
             errors=errors,
             description_placeholders={
-                "path": str(target),
+                "path": markdown_text(str(target)),
                 "share": f"{horizon.THRESHOLD_SHARE * 100:g}",
                 "peak": f"{horizon.PEAK_SHARE * 100:g}",
             },
