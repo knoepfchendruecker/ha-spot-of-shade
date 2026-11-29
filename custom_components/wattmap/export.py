@@ -172,14 +172,23 @@ class DownloadTicket:
     token: str
     path: str
     expires_at: datetime
+    #: what the file is, not what its name ends in: a caller-chosen name can be
+    #: anything from "latest.csv" to "latest" and must still download correctly
+    content_type: str = "text/csv"
 
     @classmethod
-    def issue(cls, path: str, now: datetime | None = None) -> DownloadTicket:
+    def issue(
+        cls,
+        path: str,
+        content_type: str = "text/csv",
+        now: datetime | None = None,
+    ) -> DownloadTicket:
         moment = dt_util.utcnow() if now is None else now
         return cls(
             token=secrets.token_hex(16),
             path=path,
             expires_at=moment + DOWNLOAD_LIFETIME,
+            content_type=content_type,
         )
 
     def url(self, entry_id: str) -> str:
@@ -212,13 +221,15 @@ class Exporter:
     def ticket(self) -> DownloadTicket | None:
         return self._ticket
 
-    def issue_ticket(self, path: str) -> DownloadTicket:
+    def issue_ticket(
+        self, path: str, content_type: str = "text/csv"
+    ) -> DownloadTicket:
         """Make one file downloadable for ten minutes.
 
         One ticket at a time: a new export replaces the link of the previous one,
         so the URL on screen always belongs to the export that just happened.
         """
-        self._ticket = DownloadTicket.issue(path)
+        self._ticket = DownloadTicket.issue(path, content_type)
         return self._ticket
 
     async def async_export_csv(

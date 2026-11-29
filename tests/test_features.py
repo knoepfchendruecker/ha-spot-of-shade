@@ -1119,22 +1119,24 @@ def test_actions_offer_the_wattmap_entries() -> None:
         assert selector == {"config_entry": {"integration": "wattmap"}}, name
 
 
-def test_service_field_names_carry_no_markup() -> None:
-    """A label is rendered as HTML: "<name>" in it becomes UNCLOSED_TAG."""
+def test_translations_carry_no_markup() -> None:
+    """Flow texts and labels are rendered as HTML: "<name>" becomes UNCLOSED_TAG."""
     import json
     import pathlib
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for item in value.values():
+                yield from strings(item)
 
     base = pathlib.Path("custom_components/wattmap")
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((base / name).read_text(encoding="utf-8"))
-        for service, spec in data["services"].items():
-            for field, meta in spec.get("fields", {}).items():
-                assert "<" not in meta.get("name", ""), (name, service, field)
-                assert "<" not in meta.get("description", ""), (
-                    name,
-                    service,
-                    field,
-                )
+        for section in ("config", "options", "services"):
+            for text in strings(data[section]):
+                assert "<" not in text, (name, section, text[:60])
 
 
 def test_the_attachment_name_is_safe_for_the_header() -> None:

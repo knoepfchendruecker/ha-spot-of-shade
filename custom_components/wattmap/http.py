@@ -82,10 +82,9 @@ class WattMapExportView(HomeAssistantView):
         if download is None:
             raise web.HTTPNotFound()
         payload, filename = download
-        content_type = "text/csv" if filename.lower().endswith(".csv") else "text/plain"
         return web.Response(
             body=payload,
-            content_type=content_type,
+            content_type=ticket.content_type,
             charset="utf-8",
             headers={
                 hdrs.CONTENT_DISPOSITION: (

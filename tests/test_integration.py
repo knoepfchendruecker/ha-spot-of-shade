@@ -3805,3 +3805,28 @@ async def test_the_download_name_survives_quotes_and_newlines(
         response = await client.get(f"{parsed.path}?{parsed.query}")
         assert response.status == 200
         assert 'filename="ab.csv"' in response.headers["Content-Disposition"]
+
+
+
+async def test_the_download_type_is_not_guessed_from_the_name(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """An extension-less CSV is still a CSV; the ticket knows what it serves."""
+    from urllib.parse import urlparse
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest"},
+        blocking=True,
+        return_response=True,
+    )
+    parsed = urlparse(result["url"])
+    client = await hass_client()
+    response = await client.get(f"{parsed.path}?{parsed.query}")
+    assert response.status == 200
+    assert response.content_type == "text/csv"

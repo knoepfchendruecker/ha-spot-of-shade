@@ -491,9 +491,9 @@ class WattMapRuntime:
         )
         if not summary:
             raise BackfillError("horizon_empty")
-        summary["url"] = self.exporter.issue_ticket(str(summary["path"])).url(
-            self.entry.entry_id
-        )
+        summary["url"] = self.exporter.issue_ticket(
+            str(summary["path"]), content_type="text/plain"
+        ).url(self.entry.entry_id)
         return summary
 
     def export_ticket(self, token: str | None) -> export.DownloadTicket | None:
