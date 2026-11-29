@@ -40,9 +40,9 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds
+from . import bounds, export, horizon
 from .analysis import analysis_days, async_analyze
-from .backfill import slugify, store_uploaded_file
+from .backfill import store_uploaded_file
 from .const import (
     ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
@@ -87,7 +87,6 @@ from .const import (
     DOMAIN,
     ELEVATION_MIN_ALLOWED,
     ELEVATION_TOP,
-    EXPORT_SUBDIR,
     LABELS_BEARINGS,
     LABELS_DEGREES,
     LABELS_NONE,
@@ -1036,9 +1035,7 @@ class WattMapOptionsFlow(OptionsFlow):
         if runtime is None:
             return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
-        target = Path(self.hass.config.path(*EXPORT_SUBDIR)) / (
-            f"{slugify(runtime.config.name)}-horizon.txt"
-        )
+        target = export.default_horizon_path(self.hass, runtime.config.name)
         if user_input is not None:
             try:
                 summary = await runtime.async_export_horizon()
@@ -1054,13 +1051,21 @@ class WattMapOptionsFlow(OptionsFlow):
                         "path": str(summary["path"]),
                         "measured": str(summary["measured_buckets"]),
                         "empty": str(summary["empty_buckets"]),
+                        "download": (
+                            f"[{Path(summary['path']).name}]"
+                            f"({absolute_url(self.hass, str(summary['url']))})"
+                        ),
                     },
                 )
         return self.async_show_form(
             step_id="export_horizon",
             data_schema=vol.Schema({}),
             errors=errors,
-            description_placeholders={"path": str(target)},
+            description_placeholders={
+                "path": str(target),
+                "share": f"{horizon.THRESHOLD_SHARE * 100:g}",
+                "peak": f"{horizon.PEAK_SHARE * 100:g}",
+            },
         )
 
     async def async_step_reset(

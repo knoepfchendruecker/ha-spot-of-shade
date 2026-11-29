@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.25 (2026-11-29)
+
+- the settings menu is called **WattMap settings** and its description mentions the
+  image options; the entry **Image** is now **Adjust image**, like the other
+  entries (German: WattMap-Einstellungen, Bild anpassen)
+- **Export horizon** is downloadable: the action returns a `url`, the dialog shows
+  a ten-minute link, and the download view serves `.txt` as `text/plain` instead of
+  pretending it is a CSV
+- the horizon dialog names the thresholds it uses (band share 25 %, peak floor
+  10 %, taken from the constants) and links the actions in the README
+- a download name that carries a quote or a control character is cleaned for the
+  response header; the file on disk keeps its name
+- the `export_horizon` field labels are short names with proper descriptions; the
+  long text had been in the label, and `wattmap/exports/<name>-horizon.txt` made
+  the frontend report UNCLOSED_TAG. The compare field now says it expects a
+  `horizon.txt` (azimuth/elevation per line) and rounds half degrees like the
+  grid (180.5 is bucket 181, not 180)
+
 ## 0.1.24 (2026-11-29)
 
 - every action takes the entry from a **dropdown of the WattMap services**
@@ -11,7 +29,7 @@
   response. Because the caller can now name the file, the action is admin-only
   like the other four
 - the settings menu has an **Export horizon** entry: one click writes
-  `wattmap/exports/<entry>-horizon.txt` and reports the path and the buckets. The
+  `wattmap/exports/<name>-horizon.txt` and reports the path and the buckets. The
   thresholds and `compare` stay on the action
 - the wizard says one service per image: a sensor that sums the strings shows the
   whole array, and one sensor may feed several services with different grids,

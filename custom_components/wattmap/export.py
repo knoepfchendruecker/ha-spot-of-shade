@@ -73,6 +73,16 @@ async def async_write_csv(
     return await hass.async_add_executor_job(_write)
 
 
+def default_horizon_path(hass: HomeAssistant, name: str) -> Path:
+    """Where a horizon export lands without an explicit path.
+
+    The name carries the service name and no entry id on purpose: the file is
+    meant to sit at a fixed place that a forecast reads, so it is overwritten in
+    place on every run.
+    """
+    return Path(hass.config.path(*EXPORT_SUBDIR)) / f"{slugify(name)}-horizon.txt"
+
+
 def _sync_directory(directory: Path) -> None:
     """Make the rename itself durable; some filesystems refuse the fsync."""
     try:
@@ -162,14 +172,23 @@ class DownloadTicket:
     token: str
     path: str
     expires_at: datetime
+    #: what the file is, not what its name ends in: a caller-chosen name can be
+    #: anything from "latest.csv" to "latest" and must still download correctly
+    content_type: str = "text/csv"
 
     @classmethod
-    def issue(cls, path: str, now: datetime | None = None) -> DownloadTicket:
+    def issue(
+        cls,
+        path: str,
+        content_type: str = "text/csv",
+        now: datetime | None = None,
+    ) -> DownloadTicket:
         moment = dt_util.utcnow() if now is None else now
         return cls(
             token=secrets.token_hex(16),
             path=path,
             expires_at=moment + DOWNLOAD_LIFETIME,
+            content_type=content_type,
         )
 
     def url(self, entry_id: str) -> str:
@@ -202,6 +221,17 @@ class Exporter:
     def ticket(self) -> DownloadTicket | None:
         return self._ticket
 
+    def issue_ticket(
+        self, path: str, content_type: str = "text/csv"
+    ) -> DownloadTicket:
+        """Make one file downloadable for ten minutes.
+
+        One ticket at a time: a new export replaces the link of the previous one,
+        so the URL on screen always belongs to the export that just happened.
+        """
+        self._ticket = DownloadTicket.issue(path, content_type)
+        return self._ticket
+
     async def async_export_csv(
         self, destination: Path | None = None
     ) -> tuple[str, str]:
@@ -209,8 +239,7 @@ class Exporter:
         snapshot, filename = self.snapshot()
         runtime = self._runtime
         path = await async_write_csv(runtime.hass, snapshot, filename, destination)
-        self._ticket = DownloadTicket.issue(path)
-        return path, self._ticket.url(runtime.entry.entry_id)
+        return path, self.issue_ticket(path).url(runtime.entry.entry_id)
 
     @callback
     def snapshot(self) -> tuple[Heatmap, str]:

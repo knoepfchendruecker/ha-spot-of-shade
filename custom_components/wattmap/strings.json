@@ -105,15 +105,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "WattMap actions",
-        "description": "Import, export or reset the data of this service.",
+        "title": "WattMap settings",
+        "description": "Import, export or reset data, and adjust how the image is drawn.",
         "menu_options": {
           "import_history": "Import recorder history",
           "import_csv": "Import CSV",
           "export_csv": "Export CSV",
           "export_horizon": "Export horizon",
           "reset": "Reset data",
-          "image": "Image"
+          "image": "Adjust image"
         }
       },
       "import_history": {
@@ -152,7 +152,7 @@
       },
       "export_horizon": {
         "title": "Export horizon",
-        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. The thresholds and an optional `compare` stay on the `wattmap.export_horizon` action for automations."
+        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. This export uses a band share of **{share} %** and a peak floor of **{peak} %**. The `wattmap.export_horizon` action offers an optional `compare` and adjustable thresholds for automations - see [Actions](https://github.com/knoepfchendruecker/ha-wattmap#actions)."
       },
       "reset": {
         "title": "Reset data",
@@ -201,7 +201,7 @@
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
       "csv_exported": "Written to {path}. Download: {download}",
-      "horizon_exported": "Written to {path}: {measured} azimuth buckets with production, {empty} without.",
+      "horizon_exported": "Written to {path}: {measured} azimuth buckets with production, {empty} without. Download: {download}",
       "export_failed": "Export failed; see the log for details.",
       "data_reset": "All measurements were deleted.",
       "reset_empty": "There was no data to delete.",
@@ -395,16 +395,20 @@
           "description": "The entry this action applies to."
         },
         "compare": {
-          "name": "Horizon file to compare against, relative to the config folder; checked before the file is replaced"
+          "name": "Compare with",
+          "description": "Optional existing horizon file - one azimuth/elevation pair per line, separated by a tab or spaces (the horizon.txt form), relative to the config folder. Empty lines and lines starting with # or ; are ignored, azimuths are matched to the whole degree, and the file is read before the export replaces the target."
         },
         "path": {
-          "name": "Where to write the horizon file (relative to the config folder). Default: wattmap/exports/<name>-horizon.txt"
+          "name": "Path",
+          "description": "Where to write the file, relative to the config folder. Default: wattmap/exports/NAME-horizon.txt"
         },
         "share": {
-          "name": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset above the peak floor (see the next field), diffuse light included. The effective threshold is the largest of this share, 2 % of the median band and that floor."
+          "name": "Band share",
+          "description": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset above the peak floor, diffuse light included. The effective threshold is the largest of this share, 2 % of the median band and the peak floor."
         },
         "peak": {
-          "name": "A cell must also reach this share of a spike-proofed reference near the array's brightest cell. The floor trims the faintest cells, not false ones: on a bifacial array the rear side produces a few percent at low sun, and that production is real. The export describes the production onset, not the silhouette in front of the panel, so it sits lower there on purpose. The floor is global; a directional one was rejected because a panel orientation is ambiguous to state and the reading it would hide is not wrong."
+          "name": "Peak floor",
+          "description": "A cell must also reach this share of a spike-proofed reference near the array's brightest cell. The floor trims the faintest cells, not false ones: on a bifacial array the rear side produces a few percent at low sun, and that production is real. The export describes the production onset, not the silhouette in front of the panel, so it sits lower there on purpose. The floor is global; a directional one was rejected because a panel orientation is ambiguous to state and the reading it would hide is not wrong."
         }
       }
     }

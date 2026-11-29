@@ -2488,6 +2488,7 @@ async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
     )
     assert set(result) == {
         "path",
+        "url",
         "replaced",
         "measured_buckets",
         "empty_buckets",
@@ -2495,6 +2496,7 @@ async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
         "notched_buckets",
         "notched_azimuths",
     }
+    assert "/api/wattmap/export/" in result["url"]
     assert result["measured_buckets"] == 1
     assert result["empty_buckets"] == 71
 
@@ -3628,7 +3630,7 @@ async def test_export_csv_writes_a_fixed_path(
 
 
 async def test_options_export_horizon_writes_the_default_file(
-    hass: HomeAssistant,
+    hass: HomeAssistant, hass_client
 ) -> None:
     """The menu entry is the one-click form of the action, at the default path."""
     entry = await _setup_entry(hass)
@@ -3643,7 +3645,10 @@ async def test_options_export_horizon_writes_the_default_file(
         flow["flow_id"], {"next_step_id": "export_horizon"}
     )
     assert form["type"] == "form"
-    assert form["description_placeholders"]["path"].endswith("ost-horizon.txt")
+    placeholders = form["description_placeholders"]
+    assert placeholders["path"].endswith("ost-horizon.txt")
+    assert placeholders["share"] == "25"
+    assert placeholders["peak"] == "10"
 
     done = await hass.config_entries.options.async_configure(form["flow_id"], {})
     assert done["type"] == "abort"
@@ -3651,6 +3656,17 @@ async def test_options_export_horizon_writes_the_default_file(
     path = Path(done["description_placeholders"]["path"])
     assert path.is_file()
     assert done["description_placeholders"]["measured"] == "1"
+
+    # the abort carries a download link, and the view serves the text file
+    from urllib.parse import urlparse
+
+    download = done["description_placeholders"]["download"]
+    parsed = urlparse(download.split("(")[-1].rstrip(")"))
+    client = await hass_client()
+    response = await client.get(f"{parsed.path}?{parsed.query}")
+    assert response.status == 200
+    assert response.content_type == "text/plain"
+    assert await response.read() == path.read_bytes()
 
 
 
@@ -3697,3 +3713,120 @@ async def test_export_csv_reports_a_write_failure(
             blocking=True,
         )
     assert caught.value.translation_key == "export_failed"
+
+
+
+async def test_export_horizon_returns_an_absolute_url(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The action promises a link a notification can carry, like the CSV export."""
+    from custom_components.wattmap import http as http_module
+    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+
+    monkeypatch.setattr(http_module, "get_url", lambda hass_: "https://haus.example/")
+    entry = await _setup_entry(hass)
+    for elevation in range(15, 60, 5):
+        entry.runtime_data.add_measurement(180, elevation, 500, at=dt_util.utcnow())
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["url"].startswith("https://haus.example/api/wattmap/export/")
+    assert "?token=" in result["url"]
+
+
+async def test_a_new_export_retires_the_previous_link(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """One link per entry: a horizon export invalidates an earlier CSV link."""
+    from urllib.parse import urlparse
+
+    from custom_components.wattmap.const import (
+        SERVICE_EXPORT_CSV,
+        SERVICE_EXPORT_HORIZON,
+    )
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    for elevation in range(15, 60, 5):
+        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
+
+    csv = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    horizon = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+
+    client = await hass_client()
+    old = urlparse(csv["url"])
+    assert (await client.get(f"{old.path}?{old.query}")).status == 401
+    new = urlparse(horizon["url"])
+    response = await client.get(f"{new.path}?{new.query}")
+    assert response.status == 200
+    assert response.content_type == "text/plain"
+
+
+async def test_the_download_name_survives_quotes_and_newlines(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """A caller-named file must not break the Content-Disposition header."""
+    from urllib.parse import urlparse
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
+
+    for path in ('wattmap/exports/a"b.csv', "wattmap/exports/a\nb.csv"):
+        result = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_CSV,
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: path},
+            blocking=True,
+            return_response=True,
+        )
+        assert Path(result["path"]).name == Path(path).name
+        parsed = urlparse(result["url"])
+        client = await hass_client()
+        response = await client.get(f"{parsed.path}?{parsed.query}")
+        assert response.status == 200
+        assert 'filename="ab.csv"' in response.headers["Content-Disposition"]
+
+
+
+async def test_the_download_type_is_not_guessed_from_the_name(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """An extension-less CSV is still a CSV; the ticket knows what it serves."""
+    from urllib.parse import urlparse
+
+    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+
+    entry = await _setup_entry(hass)
+    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_CSV,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest"},
+        blocking=True,
+        return_response=True,
+    )
+    parsed = urlparse(result["url"])
+    client = await hass_client()
+    response = await client.get(f"{parsed.path}?{parsed.query}")
+    assert response.status == 200
+    assert response.content_type == "text/csv"

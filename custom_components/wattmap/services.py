@@ -243,16 +243,18 @@ async def _export_horizon(
         call.data.get(CONF_COMPARE),
         call.data.get(CONF_PATH),
     )
-    share = float(call.data.get(CONF_SHARE, horizon.THRESHOLD_SHARE * 100)) / 100
-    peak = float(call.data.get(CONF_PEAK, horizon.PEAK_SHARE * 100)) / 100
+    share = call.data[CONF_SHARE] / 100
+    peak = call.data[CONF_PEAK] / 100
     try:
-        return await runtime.async_export_horizon(
+        summary = await runtime.async_export_horizon(
             compare, destination=destination, share=share, peak=peak
         )
     except BackfillError as err:
         raise _service_error(err) from err
     except OSError as err:
         raise _file_error() from err
+    summary["url"] = absolute_url(hass, str(summary["url"]))
+    return summary
 
 
 async def _reset(hass: HomeAssistant, call: ServiceCall) -> None:

@@ -1117,3 +1117,35 @@ def test_actions_offer_the_wattmap_entries() -> None:
     for name, spec in schema.items():
         selector = spec["fields"]["entry_id"]["selector"]
         assert selector == {"config_entry": {"integration": "wattmap"}}, name
+
+
+def test_translations_carry_no_markup() -> None:
+    """Flow texts and labels are rendered as HTML: "<name>" becomes UNCLOSED_TAG."""
+    import json
+    import pathlib
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for item in value.values():
+                yield from strings(item)
+
+    base = pathlib.Path("custom_components/wattmap")
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((base / name).read_text(encoding="utf-8"))
+        for section in ("config", "options", "services"):
+            for text in strings(data[section]):
+                assert "<" not in text, (name, section, text[:60])
+
+
+def test_the_attachment_name_is_safe_for_the_header() -> None:
+    """The header gets a cleaned name; the file on disk keeps its own."""
+    from custom_components.wattmap.http import attachment_name
+
+    assert attachment_name("ost-2026-11-29.csv") == "ost-2026-11-29.csv"
+    assert attachment_name("küste.csv") == "küste.csv"
+    assert attachment_name('a"b.csv') == "ab.csv"
+    assert attachment_name("a\nb.csv") == "ab.csv"
+    assert attachment_name("a\\b.csv") == "ab.csv"
+    assert attachment_name('"\n') == "wattmap-export"
