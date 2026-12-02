@@ -206,6 +206,17 @@ can grow without a pixel changing. While an import runs, the picture is refreshe
 at most every 30 seconds, so the browser does not refetch it for every merged
 value.
 
+An import is quick. As a reference, a history import over one year takes about a
+minute on a small virtual machine with the database on an SSD: without *spread
+hourly values* it is 9–20 s, because the recorder is asked one day at a time, and
+the spread adds roughly half a millisecond per written cell — over a year that is
+30–60 s. A CSV is cheaper per row when it carries positions (about 160,000 rows
+take 15 s) and costs a sun position per row when it carries only timestamps:
+17,000 rows take 4 s, 25–35 s with the hourly spread. The result notification
+ends with the seconds the import really took, and the status sensor keeps it in
+`last_import.duration`. A slower machine takes longer mainly in the spread, which
+is arithmetic; the recorder part is disk-bound.
+
 | Source | Range | Accuracy |
 | --- | --- | --- |
 | Recorder states | `purge_keep_days` (default 10 days) | exact timestamps |
