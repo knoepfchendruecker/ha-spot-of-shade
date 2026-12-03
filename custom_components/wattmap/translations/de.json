@@ -203,7 +203,7 @@
       "csv_exported": "Geschrieben nach {path}. Download: {download}",
       "horizon_exported": "Geschrieben nach {path}: {measured} Azimut-Buckets mit Produktion, {empty} ohne. Download: {download}",
       "export_failed": "Export fehlgeschlagen; Einzelheiten stehen im Log.",
-      "data_reset": "Alle Messwerte wurden gelöscht.",
+      "data_reset": "Alle Messwerte wurden gelöscht. Die Karte beginnt wieder mit dem nächsten Wert des Sensors.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
       "reset_cancelled": "Es wurde nichts gelöscht.",
       "entry_not_loaded": "Der Eintrag ist nicht geladen."
@@ -219,7 +219,7 @@
       "status": {
         "name": "Status",
         "state": {
-          "empty": "Noch keine Daten",
+          "empty": "Wartet auf erste Daten",
           "recording": "Zeichnet auf",
           "importing": "Importiert",
           "sensor_missing": "Leistungssensor fehlt",

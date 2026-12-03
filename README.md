@@ -544,6 +544,13 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 * **The status sensor says `sensor_missing`.** The entity no longer exists: it
   was renamed, deleted, or its integration was removed. Pick the new entity under
   *Configure*, or the entry stays silent.
+* **The status sensor says `empty` — *Waiting for first data*.** The source sensor
+  is available, but WattMap records only values it sees *change*: the sample's time
+  is the state's own `last_updated`, so the value that is already sitting in the
+  entity never becomes a measurement, and neither does a poll that repeats the same
+  number (a plateau). After a reset, or with a sensor that rarely changes, the map
+  therefore stays empty until its first real value — possibly longer than the
+  sensor's own update interval.
 * **An import changed nothing visible.** The per-cell maximum never decreases,
   so an import only shows up when it finds a value larger than the one already in
   a cell. The *samples* attribute of the status sensor grows even when the image
@@ -552,10 +559,10 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   arc while there are fewer measurements than the crop needs; `manual` with an
   empty or `0` azimuth minimum shows the whole circle. A frame that would run
   over north cannot be applied and stays whole.
-* **The picture stays black.** The status sensor tells why: `empty` (nothing
-  measured yet), `sensor_missing`, `sensor_unavailable` (above), or a sensor
-  whose values were all rejected — check the unit, the upper limit and the grid
-  bounds under *Configure*.
+* **The picture stays black.** The status sensor tells why: `empty` (waiting for
+  its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
+  sensor whose values were all rejected — check the unit, the upper limit and the
+  grid bounds under *Configure*.
 * **An action is refused.** Everything that changes data or writes a file
   (`import_history`, `import_csv`, `export_csv`, `export_horizon`, `reset`) is
   admin-only; a non-admin call fails with `Unauthorized`.
