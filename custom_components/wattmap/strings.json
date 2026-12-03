@@ -203,7 +203,7 @@
       "csv_exported": "Written to {path}. Download: {download}",
       "horizon_exported": "Written to {path}: {measured} azimuth buckets with production, {empty} without. Download: {download}",
       "export_failed": "Export failed; see the log for details.",
-      "data_reset": "All measurements were deleted.",
+      "data_reset": "All measurements were deleted. The map starts over with the next value of the sensor.",
       "reset_empty": "There was no data to delete.",
       "reset_cancelled": "Nothing was deleted.",
       "entry_not_loaded": "The entry is not loaded."
@@ -219,7 +219,7 @@
       "status": {
         "name": "Status",
         "state": {
-          "empty": "No data yet",
+          "empty": "Waiting for first data",
           "recording": "Recording",
           "importing": "Importing",
           "sensor_missing": "Power sensor missing",

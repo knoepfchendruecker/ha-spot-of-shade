@@ -287,6 +287,15 @@ serve the same file once per device.
 - A measurement belongs to `state.last_updated`; `sampler.last_seen` tracks the
   sensor's health independently of the heatmap, so a reset cannot hide a dead
   sensor and a sensor that never delivered still gets the stale issue.
+- **A reset does not re-read the current value.** The heatmap starts at zero and
+  the value that already sits in the entity is not taken again: its `last_updated`
+  can be hours old, and a fresh map holding it would report `recording` for a
+  measurement nobody just made. The status stays `empty` (*Waiting for first data*)
+  until the next real change - a repeating value (a plateau) does not count either,
+  so with a forecast sensor this can take its whole poll interval. Seeding after a
+  reset was considered and rejected (owner, 2026-12-03); seeding at setup is worse,
+  because a restored state carries a fresh `last_updated` at startup and would put
+  an old value at the current sun.
 - Liveness counts a **report**, not a change: `sample()` advances `last_seen` when
   `state.last_reported` moved, so a plateau (same value, same attributes) keeps a
   live sensor alive while a dead integration - which stops reporting - still

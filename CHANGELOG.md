@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- the status sensor's `empty` state now reads **Waiting for first data** (German:
+  *Wartet auf erste Daten*), and the message after a reset says that the map starts
+  over with the next value of the sensor. Only values that change become
+  measurements, so a sensor that keeps its value leaves the map empty by design
+  until the first real update - a value that is already there, or one that a poll
+  repeats (a plateau), is not taken
+
 - the suites cover **more than 95 % of every module** (98 % overall). New unit
   tests reach the recorder helpers, the store's damaged payloads, the flow aborts
   and the import error paths; `scripts/coverage.sh` reproduces the per-module
