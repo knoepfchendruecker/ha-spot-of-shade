@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- the azimuth labels now appear on both sides of a wrapping window. A southern
+  entry (or any crop that crosses the grid's seam) showed ticks at 270-330
+  degrees without numbers: the renderer walked absolute azimuths from 0 upwards
+  and its right-edge guard dropped every label that sat left of one already drawn
+
 - the README explains signed sensors: a negative value is stored as a measured
   `0 W` cell, and a template sensor (`max(0, -(states(...) | float(0)))`) gives a
   single-direction map for a battery that reports charge and discharge in one

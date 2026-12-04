@@ -2584,6 +2584,56 @@ async def test_image_honours_the_crop_window(hass: HomeAssistant) -> None:
     assert pixels[-1] == FRAME_GREY
 
 
+async def test_image_labels_both_sides_of_a_wrapping_window(
+    hass: HomeAssistant,
+) -> None:
+    """A window over the seam puts 270 degrees left of 0; both need a label."""
+    from custom_components.wattmap import bounds, font
+    from custom_components.wattmap.const import IMAGE_MARGIN
+    from custom_components.wattmap.image import TICK_GREY, _render, view_for
+
+    # a southern entry anchors the grid at south, so 242..112 is one straight run
+    entry = await _setup_entry(
+        hass,
+        data={
+            **ENTRY_DATA,
+            CONF_LOCATION: {"latitude": -33.87, "longitude": 151.21},
+            CONF_AZIMUTH_MIN: 180,
+            CONF_AZIMUTH_MAX: 180,
+        },
+    )
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    runtime.add_measurement(0, 60, 500, at=dt_util.utcnow())
+
+    window = bounds.manual_window(
+        azimuth_min=242,
+        azimuth_max=112,
+        elevation_min=-4,
+        elevation_max=84,
+        grid=grid,
+    )
+    view = view_for(grid, window)
+    assert view.columns < grid.columns
+
+    scale = 4
+    for mode in ("degrees", "bearings"):
+        payload = await hass.async_add_executor_job(
+            _render, runtime.data.heatmap, scale, mode, "de", window
+        )
+        width, _, pixels = _decode_gray(payload)
+        top = IMAGE_MARGIN + view.rows * scale
+        first_row = top + IMAGE_MARGIN + font.LABEL_PAD
+        rows = font.text_height(font.label_scale(scale))
+        left = right = 0
+        for row in range(first_row, first_row + rows):
+            line = pixels[row * width : (row + 1) * width]
+            left += sum(1 for value in line[: width // 2] if value == TICK_GREY)
+            right += sum(1 for value in line[width // 2 :] if value == TICK_GREY)
+        assert left > 0, f"the labels left of the seam are missing ({mode})"
+        assert right > 0, mode
+
+
 async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
     """The manual window is stored in the entry and reaches the runtime."""
     entry = await _setup_entry(hass)

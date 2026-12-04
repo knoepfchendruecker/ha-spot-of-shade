@@ -212,7 +212,10 @@ serve the same file once per device.
   value - so compass letters follow the **system** language and digits are the
   neutral default. Ticks and labels share one step (`font.label_step()`), chosen
   so the labels fit the spacing; a window without any tick gets one anchored at
-  its edge, or it would lose its azimuth scale.
+  its edge, or it would lose its azimuth scale. The ticks are drawn in **view
+  order** (sorted by column), not in absolute azimuth order: a window that wraps
+  over the seam puts 270 degrees left of 0, and the right-edge guard would then
+  drop every label left of one already drawn.
 - The image carries a 3 px frame band (`const.IMAGE_MARGIN`) in grey 90, azimuth
   ticks every 30° in the bottom margin, and a **dashed horizon line** at 0°:
   it only paints pixels that hold no data, so a measurement is never covered,
