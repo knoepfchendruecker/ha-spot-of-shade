@@ -77,8 +77,19 @@ def test_values_are_clamped() -> None:
             CONF_MAX_POWER: -10,
         }
     )
-    assert config.scale == 10
+    # the cap is 20, but a 360 column grid cannot be encoded beyond 11x
+    assert config.scale == 11
     assert config.max_power == 0
+
+    # a coarse grid may use the full cap
+    coarse = WattMapConfig.from_dict(
+        {
+            CONF_POWER_SENSOR: "sensor.pv",
+            CONF_SCALE: 42,
+            CONF_BIN_SIZE: 5,
+        }
+    )
+    assert coarse.scale == 20
 
 
 def test_invalid_bounds_raise() -> None:

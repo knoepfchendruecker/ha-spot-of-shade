@@ -47,6 +47,7 @@ from .const import (
     STALE_AFTER_CHOICES,
 )
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
+from .png import encodable_scale
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -146,7 +147,13 @@ class WattMapConfig:
             longitude=None if longitude is None else float(longitude),
             grid=grid,
             scale=min(
-                MAX_SCALE, max(MIN_SCALE, int(data.get(CONF_SCALE, DEFAULT_SCALE)))
+                min(
+                    MAX_SCALE,
+                    max(MIN_SCALE, int(data.get(CONF_SCALE, DEFAULT_SCALE))),
+                ),
+                # a hand-edited factor must still produce a picture the writer
+                # accepts; a factor the flow derives is always below this
+                encodable_scale(grid.columns, grid.rows, labels),
             ),
         )
 

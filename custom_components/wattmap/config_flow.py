@@ -95,14 +95,14 @@ from .const import (
     MAX_SCALE,
     MIN_SCALE,
     STALE_AFTER_CHOICES,
-    TARGET_IMAGE_HEIGHT,
-    TARGET_IMAGE_WIDTH,
+    TARGET_IMAGE_SIDE,
 )
 from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 from .http import download_link, markdown_text
-from .image import image_size, view_for
+from .image import view_for
 from .model import WattMapConfig, stale_after_hours
+from .png import image_size
 from .recorder import purge_keep_days
 from .runtime import WattMapRuntime
 from .sampling import SamplingAnalysis, format_seconds, static_recommendation
@@ -146,10 +146,18 @@ def _iso_date(value: Any) -> str | None:
 
 
 def recommended_scale(columns: int, rows: int) -> int:
-    """Smallest factor that reaches the target width or height."""
-    width = math.ceil(TARGET_IMAGE_WIDTH / columns) if columns else MAX_SCALE
-    height = math.ceil(TARGET_IMAGE_HEIGHT / rows) if rows else MAX_SCALE
-    return min(MAX_SCALE, max(MIN_SCALE, min(width, height)))
+    """The factor that brings the longer side nearest the target (halves up).
+
+    A single factor scales both axes, so the target belongs to the longer side:
+    every landscape grid then renders about the same width, the height follows
+    the elevation range, and a portrait grid cannot be blown up into a column of
+    three thousand pixels. A coarse grid reaches MAX_SCALE first.
+    """
+    longest = max(columns, rows)
+    if not longest:
+        return MAX_SCALE
+    factor = math.floor(TARGET_IMAGE_SIDE / longest + 0.5)
+    return min(MAX_SCALE, max(MIN_SCALE, factor))
 
 
 def _window_degrees(grid: Grid, window: Any) -> tuple[int, int, int, int]:

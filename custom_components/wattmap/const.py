@@ -84,7 +84,7 @@ IMAGE_THROTTLE: Final = 30  # seconds between image re-renders
 ELEVATION_TOP: Final = 90
 ELEVATION_MIN_ALLOWED: Final = -90
 MIN_SCALE: Final = 1
-MAX_SCALE: Final = 10
+MAX_SCALE: Final = 20
 MAX_POWER_LIMIT: Final = 1_000_000
 
 # --- storage ----------------------------------------------------------------
@@ -95,8 +95,9 @@ SAVE_DELAY: Final = 60  # seconds between debounced store writes
 ANALYSIS_DAYS: Final = 7  # window used to recommend a bin size (inside the
 # default recorder retention of ten days, long enough that a single cloudy day
 # does not flip the recommendation)
-TARGET_IMAGE_WIDTH: Final = 500  # px, scale recommendation
-TARGET_IMAGE_HEIGHT: Final = 250  # px, scale recommendation
+#: the longer side the scale aims at: every grid width renders about this size,
+#: the shorter side follows from the aspect. A coarse grid hits MAX_SCALE first.
+TARGET_IMAGE_SIDE: Final = 720  # px, scale recommendation
 ANALYSIS_MAX_CHUNK: Final = 50_000  # downsample above this many history rows
 
 # --- files ------------------------------------------------------------------

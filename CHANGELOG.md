@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- the scale is derived from the **longer side** of the grid and aims at 720 px
+  instead of the old 500×250 pair, and the cap rose from 10x to 20x. Every grid
+  width now renders about the same size (within a few pixels), so a coarser bin
+  no longer shrinks the picture; the height follows the elevation range. Stored
+  entries keep their factor until they are reconfigured
+
 - the azimuth labels now appear on both sides of a wrapping window. A southern
   entry (or any crop that crosses the grid's seam) showed ticks at 270-330
   degrees without numbers: the renderer walked absolute azimuths from 0 upwards

@@ -45,6 +45,7 @@ from custom_components.wattmap.const import (
     DOMAIN,
 )
 from custom_components.wattmap.heatmap import Grid
+from custom_components.wattmap.png import image_size
 
 ENTRY_DATA = {
     CONF_NAME: "Ost",
@@ -114,11 +115,32 @@ async def test_power_sensor_filter_is_configured(hass: HomeAssistant) -> None:
 
 
 def test_recommended_scale() -> None:
-    assert recommended_scale(120, 32) == 5  # 600x160, the owner's choice
-    assert recommended_scale(360, 96) == 2  # 720x192
-    assert recommended_scale(72, 20) == 7  # 504x140
-    assert recommended_scale(20, 5) == 10  # clamped
+    # the longer side aims at 720 px, whatever the bin: no size inversion
+    assert recommended_scale(120, 32) == 6
+    assert recommended_scale(360, 96) == 2
+    assert recommended_scale(72, 20) == 10
+    assert recommended_scale(20, 5) == 20  # clamped
     assert recommended_scale(360, 181) == 2
+    # a narrow arc reaches the cap before the target
+    assert recommended_scale(24, 19) == 20
+    # exact halves round up, not to even (720 / 160 = 4.5 -> 5)
+    assert recommended_scale(160, 32) == 5
+
+
+def test_every_bin_renders_about_the_same_width() -> None:
+    """A coarser bin must not render smaller - that would invite finer bins."""
+    widths = []
+    for bin_size in range(1, 6):
+        grid = Grid.from_bounds(
+            azimuth_min=0,
+            azimuth_max=350,
+            elevation_min=-5,
+            bin_size=bin_size,
+        )
+        factor = recommended_scale(grid.columns, grid.rows)
+        widths.append(image_size(grid.columns, grid.rows, factor)[0])
+    assert all(700 <= width <= 730 for width in widths)
+    assert max(widths) - min(widths) <= 10
 
 
 def test_selector_labels_carry_size_and_memory() -> None:
@@ -130,10 +152,10 @@ def test_selector_labels_carry_size_and_memory() -> None:
         bin_size=1,
     )
     bins = {option["value"]: option["label"] for option in _bin_options(grid)}
-    # 360 columns need a factor of 2 to reach the target width
+    # 360 columns need a factor of 2 to reach the target side
     assert bins["1"] == "1° – 726×380 px · 4.7 MB"
-    # 120 columns need 5 - the factor is not the user's choice any more
-    assert bins["3"] == "3° – 606×330 px · 0.5 MB"
+    # 120 columns need 6 - the factor is not the user's choice any more
+    assert bins["3"] == "3° – 726×398 px · 0.5 MB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:
@@ -392,7 +414,7 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     assert result["type"] == "create_entry"
     assert result["data"][CONF_BIN_SIZE] == 3
     # the factor follows from the grid: 120 columns at 3 degrees
-    assert result["data"][CONF_SCALE] == 5
+    assert result["data"][CONF_SCALE] == 6
 
 
 async def test_resolution_defaults_follow_the_recommendation(

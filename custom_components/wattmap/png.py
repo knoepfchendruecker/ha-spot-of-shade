@@ -13,10 +13,42 @@ from __future__ import annotations
 import struct
 import zlib
 
+from . import font
+from .const import IMAGE_MARGIN, LABELS_DEGREES, MAX_SCALE
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-MAX_SCALE = 10
 MAX_DIMENSION = 4096
-MAX_PIXELS = 12_000_000  # guards a 10x render of a deep grid
+MAX_PIXELS = 12_000_000  # guards a 20x render of a deep grid
+
+
+def image_size(
+    columns: int, rows: int, scale: int, labels: str = LABELS_DEGREES
+) -> tuple[int, int]:
+    """Pixels of the rendered image: the grid, the frame band, the label line."""
+    return (
+        columns * scale + 2 * IMAGE_MARGIN,
+        rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, labels),
+    )
+
+
+def encodable_scale(
+    columns: int, rows: int, labels: str = LABELS_DEGREES
+) -> int:
+    """The largest factor whose picture the writer accepts.
+
+    A factor derived by the flow is always below this; the guard is for a stored
+    or hand-edited value, so a bad number cannot leave the entry without a
+    picture.
+    """
+    for factor in range(MAX_SCALE, 0, -1):
+        width, height = image_size(columns, rows, factor, labels)
+        if (
+            width <= MAX_DIMENSION
+            and height <= MAX_DIMENSION
+            and width * height <= MAX_PIXELS
+        ):
+            return factor
+    return 1
 
 
 def _chunk(tag: bytes, payload: bytes) -> bytes:

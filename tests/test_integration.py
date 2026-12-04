@@ -1068,8 +1068,8 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
 
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data[CONF_BIN_SIZE] == 3
-    # the factor is derived: 120 columns at 3 degrees need 5x
-    assert entry.runtime_data.config.scale == 5
+    # the factor is derived: 120 columns at 3 degrees need 6x
+    assert entry.runtime_data.config.scale == 6
     assert entry.runtime_data.data.heatmap.grid.bin_size == 3
 
 
@@ -1703,7 +1703,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
     # grid, frame band and label line, at the factor derived for this grid
-    assert placeholders["size"] == "606×185"
+    assert placeholders["size"] == "726×224"
     # the selector starts with the grid in use, not with the recommendation: a
     # submit that changes nothing must not regrid a running installation
     assert _preselected_bin(result) == "3"
