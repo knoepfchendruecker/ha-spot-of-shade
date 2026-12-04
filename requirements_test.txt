@@ -2,6 +2,6 @@
 # and requires Python >= 3.14 (Home Assistant 2026.3+ moved to 3.14).
 pytest-homeassistant-custom-component==0.13.375
 # coverage is a view, not a gate: look at the branches a change left unrun
-pytest-cov
+pytest-cov==7.1.0
 # type checking uses this environment: the integration is typed against Home Assistant
 mypy==2.4.1
