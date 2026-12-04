@@ -8,12 +8,14 @@
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
-          "max_power": "Upper limit"
+          "max_power": "Upper limit",
+          "stale_after": "Silence warning"
         },
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
           "power_sensor": "Sensor with the PV input power in W or kW.",
-          "max_power": "Measurements above this value are discarded. 0 means no limit."
+          "max_power": "Measurements above this value are discarded. 0 means no limit.",
+          "stale_after": "A repair appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can stay quiet for days."
         }
       },
       "location": {
@@ -441,6 +443,15 @@
         "off": "Off (whole grid)",
         "manual": "Manual",
         "sun": "Sun path (day only)"
+      }
+    },
+    "stale_after": {
+      "options": {
+        "24": "1 day",
+        "72": "3 days",
+        "168": "1 week",
+        "336": "2 weeks",
+        "0": "Never"
       }
     }
   }

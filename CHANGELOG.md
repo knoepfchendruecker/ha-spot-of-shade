@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- the stale-sensor repair is a **warning** now, and the sensor step asks how long
+  a source may stay silent: `3 days` (default), `1 day`, `1 week`, `2 weeks` or
+  `never`. A battery that idles or a dark spell can leave a sensor quiet for days,
+  and the old 24-hour threshold fired on ordinary winter days
+
 - the status sensor's `empty` state now reads **Waiting for first data** (German:
   *Wartet auf erste Daten*), and the message after a reset says that the map starts
   over with the next value of the sensor. Only values that change become

@@ -8,12 +8,14 @@
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
-          "max_power": "Obergrenze"
+          "max_power": "Obergrenze",
+          "stale_after": "Warnung bei Stille"
         },
         "data_description": {
           "name": "Erscheint am Gerät und im Dashboard.",
           "power_sensor": "Sensor mit der PV-Eingangsleistung in W oder kW.",
-          "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt."
+          "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt.",
+          "stale_after": "Eine Reparatur erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still sein."
         }
       },
       "location": {
@@ -441,6 +443,15 @@
         "off": "Aus (volles Raster)",
         "manual": "Manuell",
         "sun": "Sonnenbahn (nur Tag)"
+      }
+    },
+    "stale_after": {
+      "options": {
+        "24": "1 Tag",
+        "72": "3 Tage",
+        "168": "1 Woche",
+        "336": "2 Wochen",
+        "0": "Nie"
       }
     }
   }

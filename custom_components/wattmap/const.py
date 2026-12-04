@@ -29,6 +29,7 @@ CONF_SPREAD_GAPS: Final = "spread_gaps"
 CONF_SPREAD_HOURS: Final = "spread_hours"
 CONF_FILL_ONLY: Final = "fill_only"
 CONF_RESET_FIRST: Final = "reset_first"
+CONF_STALE_AFTER: Final = "stale_after"
 
 # --- defaults ---------------------------------------------------------------
 DEFAULT_AZIMUTH_MIN: Final = 0
@@ -41,6 +42,13 @@ DEFAULT_INCLUDE_LTS: Final = True
 DEFAULT_SPREAD_HOURS: Final = True
 DEFAULT_FILL_ONLY: Final = True
 DEFAULT_RESET_FIRST: Final = False
+DEFAULT_STALE_AFTER: Final = 72
+#: hours without a report before the stale-sensor repair; 0 disables it.
+#: The right value is a property of the source sensor: a PV sensor reports every
+#: few minutes, a battery can idle for days when the weather is dark. Three days
+#: is the default - the picture is a long-term record, not an alarm, and 24 h
+#: fired on ordinary winter days (22-25 times in 17 months, all on quiet sensors).
+STALE_AFTER_CHOICES: Final = (24, 72, 168, 336, 0)
 
 # One sample per minute is the finest cadence the sun geometry can use:
 # at 1 degree it needs roughly one to four minutes per cell, so anything
@@ -115,7 +123,6 @@ ATTR_ENTRY_ID: Final = "entry_id"
 ISSUE_SENSOR_MISSING: Final = "sensor_missing"
 ISSUE_SENSOR_STALE: Final = "sensor_stale"
 ISSUE_UNSUPPORTED_UNIT: Final = "unsupported_unit"
-STALE_AFTER_HOURS: Final = 24
 
 # --- vocabulary -------------------------------------------------------------
 class SensorHealth(StrEnum):
