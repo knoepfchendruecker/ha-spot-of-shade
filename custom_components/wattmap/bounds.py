@@ -89,6 +89,23 @@ def sun_arc(latitude: float) -> SunArc | None:
     )
 
 
+def azimuth_anchor(latitude: float) -> int:
+    """Where a full-circle grid starts: the seam opposite the noon sun.
+
+    North of the equator the arc sits over the south, so the grid starts at north
+    (0, the historic default). South of it the arc runs over north, and a grid
+    anchored at 0 would split the band across both edges of the picture. The full
+    circle is kept either way - only the column order changes.
+    """
+    return 180 if latitude < 0 else 0
+
+
+def full_circle_bounds(latitude: float) -> tuple[int, int]:
+    """The (start, end) pair that stores a full circle at the anchored seam."""
+    anchor = azimuth_anchor(latitude)
+    return anchor, 360 if anchor == 0 else anchor
+
+
 def sun_top(latitude: float) -> int:
     """Highest elevation the sun reaches at this latitude (summer solstice)."""
     return round_degrees(min(90.0, 90.0 - abs(latitude) + AXIAL_TILT))

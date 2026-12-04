@@ -291,6 +291,9 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["data"][CONF_POWER_SENSOR] == "sensor.pv"
     assert result["data"][CONF_LABELS] == "bearings"
     assert result["data"][CONF_CROP] == "sun"
+    # north of the equator the full circle keeps starting at north
+    assert result["data"][CONF_AZIMUTH_MIN] == 0
+    assert result["data"][CONF_AZIMUTH_MAX] == 360
 
 
 async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
@@ -324,6 +327,95 @@ async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
     assert result["type"] == "create_entry"
     # the selector submits a string; the entry stores the hours as a number
     assert result["data"][CONF_STALE_AFTER] == 168
+
+
+async def test_a_new_entry_south_of_the_equator_starts_at_south(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("sensor.pv", "0", _power(0))
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Süd", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_LOCATION: {"latitude": -33.87, "longitude": 151.21}},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "1"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"import_now": False}
+    )
+    assert result["type"] == "create_entry"
+    # the full circle starts at south, so the sun's arc over north sits in the
+    # middle of the picture instead of on both edges
+    assert result["data"][CONF_AZIMUTH_MIN] == 180
+    assert result["data"][CONF_AZIMUTH_MAX] == 180
+
+
+async def test_reconfigure_keeps_a_stored_anchor(hass: HomeAssistant) -> None:
+    """An entry created before the anchor rule must not be re-anchored silently."""
+    entry = await _setup_entry(
+        hass,
+        data={
+            **ENTRY_DATA,
+            CONF_LOCATION: {"latitude": -33.87, "longitude": 151.21},
+        },
+    )
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "bounds"
+    # the form shows what is stored, not what the hemisphere would suggest
+    assert _selector_default(result, CONF_AZIMUTH_MIN) == 0
+    assert _selector_default(result, CONF_AZIMUTH_MAX) == 360
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "1"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data[CONF_AZIMUTH_MIN] == 0
+    assert entry.data[CONF_AZIMUTH_MAX] == 360
+
+
+async def test_reconfigure_anchors_a_legacy_southern_entry(
+    hass: HomeAssistant,
+) -> None:
+    data = {
+        key: value
+        for key, value in ENTRY_DATA.items()
+        if key not in (CONF_AZIMUTH_MIN, CONF_AZIMUTH_MAX)
+    }
+    data[CONF_LOCATION] = {"latitude": -33.87, "longitude": 151.21}
+    entry = await _setup_entry(hass, data=data)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "bounds"
+    # an entry without stored bounds is offered the anchor
+    assert _selector_default(result, CONF_AZIMUTH_MIN) == 180
+    assert _selector_default(result, CONF_AZIMUTH_MAX) == 180
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "1"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data[CONF_AZIMUTH_MIN] == 180
+    assert entry.data[CONF_AZIMUTH_MAX] == 180
 
 
 async def test_config_flow_rejects_wrong_unit(hass: HomeAssistant) -> None:

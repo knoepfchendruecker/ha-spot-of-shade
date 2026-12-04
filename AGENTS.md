@@ -177,8 +177,9 @@ serve the same file once per device.
   used to switch the crop off entirely, which left a forecast sensor with huge
   black margins. `sun` shows the astronomical day (the sun path from the horizon
   to its top) regardless of the sensor, a wrapping arc is not cropped either (two
-  strips with a seam; on a default 0-360 grid that is why a southern `sun`
-  window only trims rows). Every drawn element - ticks, horizon, labels -
+  strips with a seam; on a grid anchored at 0 that is why a southern `sun`
+  window only trims rows, while an entry anchored at 180 crops it). Every drawn
+  element - ticks, horizon, labels -
   works on the window's origin via `image.view_for()`, which treats an inverted
   or empty range as "no crop": a bad window must never reach the encoder as a
   negative width. The white point of a cropped picture is the window's own
@@ -186,8 +187,11 @@ serve the same file once per device.
   the evening out to grey.
 - A **new service starts with the full grid** (0–360°, −90…90°): the bounds are
   storage, not display, and a default that silently drops everything below −5°
-  is a trap for a battery sensor. They are set in reconfigure only. The image
-  side is the `crop` option.
+  is a trap for a battery sensor. They are set in reconfigure only. The circle is
+  anchored at the seam opposite the noon sun (`bounds.azimuth_anchor`): 0 north of
+  the equator, 180 south of it, so the sun's arc never sits on both edges of the
+  picture - same size either way, only the column order changes. The image side is
+  the `crop` option.
 - The **scaling factor is derived** (`recommended_scale`: smallest factor that
   reaches 500 px width or 250 px height, clamped 1–10), never chosen: the old
   form printed pixel sizes for the preselected bin while the user could pick

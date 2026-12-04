@@ -179,7 +179,7 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral. The compass letters follow German (O for east) when the language is German; every other language gets the English ones (E, NE, ...).",
-          "crop": "Auto follows the measurements and falls back to the sun's area when there are too few. Sun uses that area alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would run over north - southern latitudes, or a grid bounded elsewhere - cannot be cropped and stays whole.",
+          "crop": "Auto follows the measurements and falls back to the sun's area when there are too few. Sun uses that area alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would cross the grid's seam (north on a 0-360 grid, south on one that starts at 180) cannot be cropped and stays whole.",
           "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
