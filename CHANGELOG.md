@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- the README explains signed sensors: a negative value is stored as a measured
+  `0 W` cell, and a template sensor (`max(0, -(states(...) | float(0)))`) gives a
+  single-direction map for a battery that reports charge and discharge in one
+  value
+
 - a new entry south of the equator starts its full-circle grid at south, so the
   sun's arc sits in the middle of the picture instead of on both edges. The grid
   keeps its size - only the column order changes; north of the equator the
