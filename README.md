@@ -103,18 +103,21 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    actually reaches.
    Can be skipped and repeated later from the entry's options.
 
-Later changes go through *Configure* on the entry. That is also where the grid
-bounds live: a new entry starts with the full range (0–360° azimuth, −90–90°
-elevation), because a battery reports at night and a bound that silently drops
-those measurements is a trap. Restrict them only to save memory — the picture is
-cropped anyway. Changing the grid remaps the stored data: every occupied cell
-moves by its centre into one cell of the new grid — a finer grid leaves its
-neighbours empty until measurements fill them, a coarser one merges cells and
-loses detail (see [Notes and limits](#notes-and-limits)). Cells outside the new
-bounds are dropped. The entry's settings menu next to *Configure* holds the image
-settings and the actions; both are described under [Options](#options). The export writes the file to `/config/wattmap/exports/` and
-offers a ten-minute download link, so no file editor is needed to get the data
-out.
+Later changes go through the entry's menu: **Reconfigure** re-runs this wizard,
+and its *Bounds* step is where the grid lives; **Configure** holds the actions and
+the image settings (crop, labels), described under [Options](#options). A new
+entry starts with the full range (0–360° azimuth, −90–90° elevation), because a
+battery reports at night and a bound that silently drops those measurements is a
+trap. South of the equator the full circle starts at south instead of north, so
+the sun's arc sits in the middle of the picture rather than on both edges — the
+grid keeps the same size, only its column order changes. Restrict the bounds only
+to save memory — the picture is cropped anyway. Changing the grid remaps the
+stored data: every occupied cell moves by its centre into one cell of the new
+grid — a finer grid leaves its neighbours empty until measurements fill them, a
+coarser one merges cells and loses detail (see [Notes and limits](#notes-and-limits)).
+Cells outside the new bounds are dropped. The export writes the file to
+`/config/wattmap/exports/` and offers a ten-minute download link, so no file
+editor is needed to get the data out.
 
 ### Options
 
@@ -130,8 +133,9 @@ in the dialog itself.
     grid; `manual` uses the four fields.
   * *Crop from/to azimuth* and *from/to elevation*: the frame for `manual`. An
     empty azimuth minimum, or `0`, means the whole circle; `360` is the full
-    circle at the upper end. A frame that would run over north — southern
-    latitudes, or a grid bounded elsewhere — cannot be cropped and stays whole.
+    circle at the upper end. A frame that would cross the grid's seam — north on
+    a 0–360 grid, south on one that starts at 180 — cannot be cropped and stays
+    whole.
     Enlarging the frame brings back cells it had trimmed away.
 * **Import recorder history** — re-read the recorder since a day.
   * *Start date*: the day the import begins; older data is left untouched.
@@ -563,7 +567,7 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 * **The picture is not cropped to the data.** Crop `auto` falls back to the sun's
   arc while there are fewer measurements than the crop needs; `manual` with an
   empty or `0` azimuth minimum shows the whole circle. A frame that would run
-  over north cannot be applied and stays whole.
+  seam cannot be applied and stays whole.
 * **The picture stays black.** The status sensor tells why: `empty` (waiting for
   its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
   sensor whose values were all rejected — check the unit, the upper limit and the

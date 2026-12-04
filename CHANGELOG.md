@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- a new entry south of the equator starts its full-circle grid at south, so the
+  sun's arc sits in the middle of the picture instead of on both edges. The grid
+  keeps its size - only the column order changes; north of the equator the
+  default stays 0/360
+
 - the stale-sensor repair is a **warning** now, and the sensor step asks how long
   a source may stay silent: `3 days` (default), `1 day`, `1 week`, `2 weeks` or
   `never`. A battery that idles or a dark spell can leave a sensor quiet for days,

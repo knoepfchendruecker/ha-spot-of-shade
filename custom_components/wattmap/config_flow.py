@@ -238,6 +238,12 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         base.update(self._collected)
         return base
 
+    def _latitude(self, data: dict[str, Any]) -> float:
+        """The latitude the entry works with: its own, or Home Assistant's."""
+        location = data.get(CONF_LOCATION)
+        latitude = location.get("latitude") if isinstance(location, dict) else None
+        return self.hass.config.latitude if latitude is None else float(latitude)
+
     def _partial_config(self) -> WattMapConfig:
         return WattMapConfig.from_dict(self._merged())
 
@@ -303,6 +309,12 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         }
         if self._pending_import is not None:
             data[CONF_INITIAL_IMPORT] = self._pending_import
+        if CONF_AZIMUTH_MIN not in data and CONF_AZIMUTH_MAX not in data:
+            # a new entry has no stored grid yet: start the full circle at the
+            # seam opposite the noon sun, so the arc does not sit on both edges
+            data[CONF_AZIMUTH_MIN], data[CONF_AZIMUTH_MAX] = (
+                bounds.full_circle_bounds(self._latitude(data))
+            )
         try:
             config = WattMapConfig.from_dict(data)
         except (KeyError, TypeError, ValueError) as err:
@@ -473,13 +485,18 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 if self._reconfiguring:
                     return await self.async_step_reconfigure_resolution()
                 return await self.async_step_image()
+        anchor_start, anchor_end = bounds.full_circle_bounds(
+            self._latitude(defaults)
+        )
+        start = _as_int(defaults.get(CONF_AZIMUTH_MIN, anchor_start), anchor_start)
+        end = _as_int(defaults.get(CONF_AZIMUTH_MAX, anchor_end), anchor_end)
         return self.async_show_form(
             step_id=STEP_BOUNDS,
             data_schema=vol.Schema(
                 {
                     vol.Optional(
                         CONF_AZIMUTH_MIN,
-                        default=defaults.get(CONF_AZIMUTH_MIN, DEFAULT_AZIMUTH_MIN),
+                        default=start,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=0,
@@ -491,7 +508,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                     vol.Optional(
                         CONF_AZIMUTH_MAX,
-                        default=defaults.get(CONF_AZIMUTH_MAX, DEFAULT_AZIMUTH_MAX),
+                        default=end,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=1,
@@ -533,10 +550,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             if runtime is not None:
                 suggestion = runtime.suggestion
         if suggestion is None:
-            location = defaults.get(CONF_LOCATION) or {}
-            latitude = location.get("latitude")
-            if latitude is None:
-                latitude = self.hass.config.latitude
+            latitude = self._latitude(defaults)
             grid = self._grid_for(
                 defaults, int(defaults.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE))
             )

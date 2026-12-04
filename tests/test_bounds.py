@@ -510,6 +510,17 @@ def test_sun_arc_is_rotated_on_the_southern_hemisphere() -> None:
     assert (north.azimuth_min + 180) % 360 == south.azimuth_min
 
 
+def test_the_grid_anchor_follows_the_hemisphere() -> None:
+    """The full circle starts opposite the noon sun, so the arc is not on the seam."""
+    assert bounds.azimuth_anchor(BERLIN) == 0
+    assert bounds.azimuth_anchor(-33.87) == 180
+    assert bounds.azimuth_anchor(0.0) == 0
+    # equal bounds mean the full circle, whichever end it starts at
+    assert Grid.from_bounds(
+        azimuth_min=180, azimuth_max=180, elevation_min=-90, bin_size=1
+    ).azimuth_span == 360
+
+
 def test_sun_window_shows_the_astronomical_day() -> None:
     grid = _pv_grid()
     window = bounds.window_for(
@@ -555,6 +566,18 @@ def test_a_southern_sun_window_crops_rows_but_not_columns() -> None:
         "sun", extent=None, latitude=-34.0, grid=grid, manual=None
     )
     assert window.columns is None
+    assert window.rows is not None
+
+
+def test_an_anchored_southern_grid_crops_the_sun_window() -> None:
+    """On a grid that starts at south the mirrored arc is one straight run."""
+    grid = Grid.from_bounds(
+        azimuth_min=180, azimuth_max=180, elevation_min=-90, bin_size=5
+    )
+    window = bounds.window_for(
+        "sun", extent=None, latitude=-34.0, grid=grid, manual=None
+    )
+    assert window.columns is not None
     assert window.rows is not None
 
 
