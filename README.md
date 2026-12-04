@@ -73,11 +73,14 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 *Settings → Devices & services → Add integration → WattMap*, five steps:
 
-1. **PV system** — name, the power sensor and an optional upper limit. The
-   picker only offers power sensors (device class `power`, or a unit of W/kW).
-   A sensor that already sums your strings is fine — the entry then shows the
-   whole array in one picture. Measurements above the limit are discarded; `0`
-   means no limit.
+1. **PV system** — name, the power sensor, an optional upper limit and how long
+   the sensor may stay silent before a repair appears. The picker only offers
+   power sensors (device class `power`, or a unit of W/kW). A sensor that already
+   sums your strings is fine — the entry then shows the whole array in one
+   picture. Measurements above the limit are discarded; `0` means no limit. The
+   silence warning defaults to three days: the picture is a long-term record, not
+   an alarm. One day is the strict choice, a week or two for a source that is
+   quiet by nature, and *never* turns the check off.
 2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
    only if the panels stand somewhere else; azimuth and elevation are then
    computed for that point, and the entry keeps its own copy, so moving the
@@ -533,7 +536,9 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 * A device that reports `unknown` or `unavailable` while it sleeps (a battery
   inverter at night, for example) makes the status sensor say
   `sensor_unavailable` until the first value comes back. That is not a fault;
-  the repair issue only appears after 24 hours without any usable value.
+  the repair issue only appears after the configured silence has passed (three
+  days by default), and it is a warning: a source that is quiet by nature can be
+  allowed a week or two, or no warning at all.
 
 ## Troubleshooting
 

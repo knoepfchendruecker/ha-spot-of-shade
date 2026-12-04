@@ -22,6 +22,7 @@ from .const import (
     CONF_NAME,
     CONF_POWER_SENSOR,
     CONF_SCALE,
+    CONF_STALE_AFTER,
     CROP_AUTO,
     CROP_MANUAL,
     CROP_OFF,
@@ -36,12 +37,14 @@ from .const import (
     DEFAULT_LABELS,
     DEFAULT_MAX_POWER,
     DEFAULT_SCALE,
+    DEFAULT_STALE_AFTER,
     ELEVATION_TOP,
     LABELS_BEARINGS,
     LABELS_DEGREES,
     LABELS_NONE,
     MAX_SCALE,
     MIN_SCALE,
+    STALE_AFTER_CHOICES,
 )
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 
@@ -63,6 +66,20 @@ def effective_location(
     return hass.config.latitude, hass.config.longitude, "home"
 
 
+def stale_after_hours(value: Any) -> int:
+    """The offered thresholds only; anything else falls back to the default.
+
+    One rule for the stored data, the flow default and the flow's submit: a
+    foreign value (an older entry, a hand-edited file, a stray form value) must
+    neither fail the setup nor silently become a different threshold.
+    """
+    try:
+        hours = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_STALE_AFTER
+    return hours if hours in STALE_AFTER_CHOICES else DEFAULT_STALE_AFTER
+
+
 @dataclass(frozen=True)
 class WattMapConfig:
     """Everything the runtime needs, parsed and validated once."""
@@ -70,6 +87,7 @@ class WattMapConfig:
     name: str
     power_sensor: str
     max_power: int
+    stale_after: int
     latitude: float | None
     longitude: float | None
     grid: Grid
@@ -102,10 +120,14 @@ class WattMapConfig:
         if labels not in (LABELS_NONE, LABELS_DEGREES, LABELS_BEARINGS):
             # an unknown value must not keep the entry from loading
             labels = DEFAULT_LABELS
+        # how long a silent sensor may stay silent; the stored value is one of
+        # the offered thresholds, everything else falls back instead of failing
+        stale_after = stale_after_hours(data.get(CONF_STALE_AFTER))
         return cls(
             name=str(data.get(CONF_NAME) or "WattMap"),
             labels=labels,
             crop=crop,
+            stale_after=stale_after,
             crop_azimuth_min=int(
                 data.get(CONF_CROP_AZIMUTH_MIN, DEFAULT_CROP_AZIMUTH_MIN)
             ),
@@ -133,6 +155,7 @@ class WattMapConfig:
             CONF_NAME: self.name,
             CONF_POWER_SENSOR: self.power_sensor,
             CONF_MAX_POWER: self.max_power,
+            CONF_STALE_AFTER: self.stale_after,
             CONF_AZIMUTH_MIN: self.grid.azimuth_min,
             CONF_AZIMUTH_MAX: self.grid.azimuth_max,
             CONF_ELEVATION_MIN: self.grid.elevation_min,

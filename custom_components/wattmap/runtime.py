@@ -37,7 +37,6 @@ from .const import (
     ISSUE_SENSOR_STALE,
     ISSUE_UNSUPPORTED_UNIT,
     SAMPLE_MIN_SPACING,
-    STALE_AFTER_HOURS,
     SensorHealth,
 )
 from .data import WattMapData
@@ -120,10 +119,11 @@ class WattMapRuntime:
         state = self.hass.states.get(self.config.power_sensor)
         if state is not None:
             # A sensor that died during a Home Assistant downtime must not get a
-            # fresh 24 hour grace period just because its state object survived.
-            # Therefore the seed uses last_updated, although sampling counts
-            # last_reported as liveness: a restored state gets a fresh
-            # last_reported at startup, which would hide exactly that downtime.
+            # fresh grace period just because its state object survived. The seed
+            # therefore uses last_updated, the only timestamp the state carries -
+            # though an entity the integration rewrites at startup hands out a
+            # fresh one, so a restart still shortens the silence. Persisting
+            # last_seen in the store would close that.
             seen = state.last_updated or dt_util.utcnow()
             self.sampler.seed(
                 state, min(dt_util.as_utc(seen), dt_util.utcnow())
@@ -338,15 +338,29 @@ class WattMapRuntime:
         # sensor that has been silent for days, and a sensor that never produced
         # an accepted sample must still be reported.
         seen = self.sampler.last_seen or self.data.last_sample_at
+        hours = self.config.stale_after
         stale = (
-            seen is not None
-            and dt_util.utcnow() - seen > timedelta(hours=STALE_AFTER_HOURS)
+            hours > 0
+            and seen is not None
+            and dt_util.utcnow() - seen > timedelta(hours=hours)
         )
-        self._async_set_issue(ISSUE_SENSOR_STALE, stale)
+        # A quiet source is often normal - an idle battery, a dark spell - so this
+        # is a warning, and how long is acceptable is the entry's own choice.
+        self._async_set_issue(
+            ISSUE_SENSOR_STALE,
+            stale,
+            severity=ir.IssueSeverity.WARNING,
+            hours=str(hours),
+        )
 
     @callback
     def _async_set_issue(
-        self, key: str, active: bool, **extra: str
+        self,
+        key: str,
+        active: bool,
+        *,
+        severity: ir.IssueSeverity = ir.IssueSeverity.ERROR,
+        **extra: str,
     ) -> None:
         issue_id = f"{key}_{self.entry.entry_id}"
         if active and issue_id not in self._issues:
@@ -355,12 +369,11 @@ class WattMapRuntime:
                 DOMAIN,
                 issue_id,
                 is_fixable=False,
-                severity=ir.IssueSeverity.ERROR,
+                severity=severity,
                 translation_key=key,
                 translation_placeholders={
                     "name": self.config.name,
                     "entity": self.config.power_sensor,
-                    "hours": str(STALE_AFTER_HOURS),
                     **extra,
                 },
             )

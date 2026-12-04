@@ -51,6 +51,7 @@ from custom_components.wattmap.const import (
     CONF_SCALE,
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
+    CONF_STALE_AFTER,
     DOMAIN,
 )
 from custom_components.wattmap.stats import ImportRecord
@@ -231,6 +232,15 @@ def _preselected_bin(result: dict) -> str:
     raise AssertionError("the form has no grid selector")
 
 
+def _selector_default(result: dict, key: str) -> str:
+    """The value a selector of this form starts with."""
+    for marker in result["data_schema"].schema:
+        if getattr(marker, "schema", None) == key:
+            default = getattr(marker, "default", None)
+            return default() if callable(default) else default
+    raise AssertionError(f"the form has no {key} selector")
+
+
 async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.pv", "0", _power(0))
 
@@ -281,6 +291,39 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["data"][CONF_POWER_SENSOR] == "sensor.pv"
     assert result["data"][CONF_LABELS] == "bearings"
     assert result["data"][CONF_CROP] == "sun"
+
+
+async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("sensor.pv", "0", _power(0))
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert _selector_default(result, CONF_STALE_AFTER) == "72"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_NAME: "Ost",
+            CONF_POWER_SENSOR: "sensor.pv",
+            CONF_MAX_POWER: 0,
+            CONF_STALE_AFTER: "168",
+        },
+    )
+    assert result["step_id"] == "location"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "1"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"import_now": False}
+    )
+    assert result["type"] == "create_entry"
+    # the selector submits a string; the entry stores the hours as a number
+    assert result["data"][CONF_STALE_AFTER] == 168
 
 
 async def test_config_flow_rejects_wrong_unit(hass: HomeAssistant) -> None:
@@ -628,7 +671,10 @@ async def test_repair_issue_when_sensor_disappears(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
     registry = ir.async_get(hass)
-    assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}")
+    issue = registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}")
+    assert issue is not None
+    # a vanished entity needs action; only the silence check is a warning
+    assert issue.severity is ir.IssueSeverity.ERROR
 
     hass.states.async_set("sensor.pv", "100", _power(100))
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
@@ -640,7 +686,7 @@ async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
     from homeassistant.helpers import issue_registry as ir
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-    entry = await _setup_entry(hass)
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 24})
     runtime = entry.runtime_data
     hass.states.async_set("sensor.pv", "200", _power(200))
     await hass.async_block_till_done()
@@ -652,7 +698,136 @@ async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
     registry = ir.async_get(hass)
+    issue = registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+    assert issue is not None
+    # a quiet source is often normal; the repair is a warning, not an error
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert issue.translation_placeholders["hours"] == "24"
+
+
+async def test_the_stale_threshold_belongs_to_the_entry(
+    hass: HomeAssistant,
+) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 336})
+    runtime = entry.runtime_data
+    state = hass.states.get("sensor.pv")
+    registry = ir.async_get(hass)
+
+    runtime.sampler.seed(state, dt_util.utcnow() - timedelta(hours=30))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}") is None
+
+    runtime.sampler.seed(state, dt_util.utcnow() - timedelta(hours=400))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+    issue = registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+    assert issue is not None
+    assert issue.translation_placeholders["hours"] == "336"
+
+
+async def test_never_warns_about_a_silent_sensor(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 0})
+    runtime = entry.runtime_data
+    runtime.sampler.seed(
+        hass.states.get("sensor.pv"), dt_util.utcnow() - timedelta(days=30)
+    )
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}") is None
+
+
+async def test_the_stale_issue_clears_when_the_sensor_reports(
+    hass: HomeAssistant,
+) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 24})
+    runtime = entry.runtime_data
+    state = hass.states.get("sensor.pv")
+    registry = ir.async_get(hass)
+
+    runtime.sampler.seed(state, dt_util.utcnow() - timedelta(hours=48))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
     assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+
+    runtime.sampler.seed(state, dt_util.utcnow())
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}") is None
+
+
+async def test_never_removes_an_existing_stale_issue(
+    hass: HomeAssistant, freezer
+) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 24})
+    hass.states.async_set("sensor.pv", "200", _power(200))
+    await hass.async_block_till_done()
+    # no further write: the state keeps NOON as last_updated, so a reload seeds
+    # the same old silence again - only the threshold can keep the issue away
+    freezer.tick(timedelta(hours=48))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}")
+
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_STALE_AFTER: 0}
+    )
+    await hass.async_block_till_done()
+    # the reload seeded the same old silence; only the threshold keeps it quiet -
+    # under any positive value the next heartbeat would raise the issue again
+    assert entry.runtime_data.sampler.last_seen == datetime.fromisoformat(NOON)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
+
+    assert registry.async_get_issue(DOMAIN, f"sensor_stale_{entry.entry_id}") is None
+
+
+async def test_reconfigure_preselects_the_stored_silence(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 336})
+
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "user"
+    assert _selector_default(result, CONF_STALE_AFTER) == "336"
+
+    # a form submit that does not touch the field keeps the stored value
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_AZIMUTH_MIN: 0,
+            CONF_AZIMUTH_MAX: 360,
+            CONF_ELEVATION_MIN: -5,
+        },
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BIN_SIZE: "1"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    # the flow asks the update listener to reload; let it finish before teardown
+    await hass.async_block_till_done()
+    assert entry.data[CONF_STALE_AFTER] == 336
 
 
 async def test_the_export_message_links_the_file_by_name(
@@ -1659,7 +1834,7 @@ async def test_stale_issue_without_any_accepted_sample(hass: HomeAssistant) -> N
     from homeassistant.helpers import issue_registry as ir
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-    entry = await _setup_entry(hass)
+    entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 24})
     runtime = entry.runtime_data
     # the sensor exists but delivers nothing usable
     hass.states.async_set("sensor.pv", "unavailable")

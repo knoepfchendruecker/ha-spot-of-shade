@@ -68,6 +68,7 @@ from .const import (
     CONF_SCALE,
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
+    CONF_STALE_AFTER,
     CONF_START,
     CROP_AUTO,
     CROP_MANUAL,
@@ -93,6 +94,7 @@ from .const import (
     MAX_POWER_LIMIT,
     MAX_SCALE,
     MIN_SCALE,
+    STALE_AFTER_CHOICES,
     TARGET_IMAGE_HEIGHT,
     TARGET_IMAGE_WIDTH,
 )
@@ -100,7 +102,7 @@ from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 from .http import download_link, markdown_text
 from .image import image_size, view_for
-from .model import WattMapConfig
+from .model import WattMapConfig, stale_after_hours
 from .recorder import purge_keep_days
 from .runtime import WattMapRuntime
 from .sampling import SamplingAnalysis, format_seconds, static_recommendation
@@ -337,6 +339,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
                 self._collected.update(user_input)
                 self._collected[CONF_NAME] = name
+                self._collected[CONF_STALE_AFTER] = stale_after_hours(
+                    user_input.get(CONF_STALE_AFTER)
+                )
                 return await self.async_step_location()
         return self.async_show_form(
             step_id=STEP_USER,
@@ -373,6 +378,17 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                             step=1,
                             unit_of_measurement="W",
                             mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_STALE_AFTER,
+                        default=str(
+                            stale_after_hours(defaults.get(CONF_STALE_AFTER))
+                        ),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[str(hours) for hours in STALE_AFTER_CHOICES],
+                            translation_key="stale_after",
                         )
                     ),
                 }

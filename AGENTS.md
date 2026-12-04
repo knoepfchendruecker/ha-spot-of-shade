@@ -299,14 +299,26 @@ serve the same file once per device.
 - Liveness counts a **report**, not a change: `sample()` advances `last_seen` when
   `state.last_reported` moved, so a plateau (same value, same attributes) keeps a
   live sensor alive while a dead integration - which stops reporting - still
-  triggers the stale issue after 24 h. This depends on the 60 s heartbeat, because
-  `async_track_state_change_event` only sees `EVENT_STATE_CHANGED`. Deliberate
+  triggers the stale issue after the entry's threshold. This depends on the 60 s
+  heartbeat, because `async_track_state_change_event` only sees
+  `EVENT_STATE_CHANGED`. Deliberate
   blind spot: an entity that re-renders a constant from another source (template,
   group) reports on every source update and can mask a dead upstream. The setup
-  seed on purpose uses `last_updated` instead: a state restored at startup carries
-  a fresh `last_reported`, which would hide a sensor that died during a downtime.
+  seed uses `last_updated`, the only timestamp a state object offers; measured
+  2026-12-04, an entity the integration rewrites at startup (a retained MQTT
+  value, a restored helper) carries a *fresh* `last_updated`, so a restart does
+  grant a grace period. Persisting `last_seen` in the store would close that.
   Consequence: reloading an entry while the sensor sits on a plateau older than
-  24 h shows the stale issue for one reporting interval and then drops it.
+  the threshold shows the stale issue for one reporting interval and then drops it.
+- The stale threshold belongs to the entry (`stale_after`: 24/72/168/336/0 hours,
+  default 72) and the repair is a **warning**: a quiet source is often normal.
+  Three days is the default because the picture is a long-term record, not an
+  alarm, and 24 h fired on ordinary winter days: over 17 months of InfluxDB
+  history of two battery power sensors (which include a republish per restart)
+  there were 22-25 report gaps >= 24 h but only 2-3 >= 72 h and none >= a week
+  (longest 93.8 h). Two weeks exists for sources that idle through a dark spell:
+  the literature puts low-yield spells at 5-10+ days in winter, and a solar-only
+  installation can stay dark longer than the wind-plus-solar case.
 - Validation happens before any reset (`backfill.validate_import_window`), so a
   refused import never leaves an empty heatmap; `import_history` is admin-only
   because `reset_first` can erase data.

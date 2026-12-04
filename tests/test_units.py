@@ -195,6 +195,19 @@ def test_the_observer_is_exposed() -> None:
     assert observer.longitude == 8.4
 
 
+def test_the_stale_threshold_takes_only_the_offered_values() -> None:
+    from custom_components.wattmap.model import WattMapConfig
+
+    base = {"power_sensor": "sensor.pv"}
+    assert WattMapConfig.from_dict(base).stale_after == 72
+    assert WattMapConfig.from_dict({**base, "stale_after": 72}).stale_after == 72
+    assert WattMapConfig.from_dict({**base, "stale_after": 336}).stale_after == 336
+    assert WattMapConfig.from_dict({**base, "stale_after": "168"}).stale_after == 168
+    assert WattMapConfig.from_dict({**base, "stale_after": 0}).stale_after == 0
+    # a stored value the form never offered falls back instead of failing setup
+    assert WattMapConfig.from_dict({**base, "stale_after": 5}).stale_after == 72
+    assert WattMapConfig.from_dict({**base, "stale_after": "weekly"}).stale_after == 72
+
 
 async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
     from custom_components.wattmap import analysis
