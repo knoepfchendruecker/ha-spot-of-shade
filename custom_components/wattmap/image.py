@@ -339,11 +339,20 @@ def _draw_azimuth_ticks(
     text_scale = font.label_scale(scale)
     text_y = top + IMAGE_MARGIN + font.LABEL_PAD
     right_edge = -1
+    #: ticks that landed in the window, not labels - the fallback below fires
+    #: only when no mark fell in at all
     drawn = 0
+    # A window that wraps over the seam (a southern sun arc, a manual crop across
+    # the seam) puts 270 degrees left of 0. Collect the ticks first and draw them
+    # in view order - walking absolute azimuths would let the right_edge guard
+    # below drop every label whose x sits left of one already drawn.
+    ticks: list[tuple[int, int]] = []
     for azimuth in range(0, 360, step):
         column = (azimuth - view.azimuth_min) % 360 // view.bin_size
-        if not 0 <= column < view.columns:
-            continue
+        if 0 <= column < view.columns:
+            ticks.append((column, azimuth))
+    ticks.sort()
+    for column, azimuth in ticks:
         x = IMAGE_MARGIN + column * scale + scale // 2
         for offset in range(TICK_LENGTH):
             buffer[(top + offset) * width + x] = TICK_GREY
