@@ -91,7 +91,9 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    entry's options later.
 4. **Resolution** — the step first reports the measured cadence: WattMap reads
    the last seven days of the sensor's history from the recorder and shows the
-   median update interval and how far the sun travels between two values. That
+   median update interval and how far the sun travels between two values (a gap
+   far beyond the typical interval counts as silence, not as the cadence, so a
+   slow forecast or a battery that idles still shows its real interval). That
    distance is what the grid has to absorb, so the recommended grid width is
    preselected. Only the grid width (1° to 5°) is a question: the scaling factor
    is the whole number that brings the longer side closest to 720 px, so every
