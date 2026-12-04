@@ -110,6 +110,14 @@ serve the same file once per device.
   unusable unit raises the `unsupported_unit` repair issue and clears it when watts
   come back; `unit_factor` itself returns None for an unknown unit, so a future
   call site cannot silently assume watts.
+- A **negative value is stored as a measured 0 W**, clamped in `Heatmap.add`;
+  nothing in the integration inverts a value or takes its absolute value. A
+  signed sensor (charge positive, discharge negative) therefore shows one
+  direction and turns the other into measured 0 W cells (counters, `filled_cells`
+  and the measured box include them). The README points at a template sensor; an
+  `invert` option was considered and rejected (2026-12-04) - it duplicates the
+  template and still leaves the other direction as 0 W cells instead of dropping
+  it.
 - Only one import runs at a time, and the slot is taken **before** the first
   `await` (`Importer._starting`). The unit check awaits the recorder; without the
   flag two callers both find no task and start next to each other. `running`
