@@ -94,10 +94,10 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    median update interval and how far the sun travels between two values. That
    distance is what the grid has to absorb, so the recommended grid width is
    preselected. Only the grid width (1° to 5°) is a question: the scaling factor
-   is the smaller of the two whole numbers that would reach 500 px wide and 250 px
-   high, so the picture is about that size and can overshoot (a 3° grid renders
-   600 px, a 1° grid 720). Every option shows the real size and the memory it
-   costs.
+   is the whole number that brings the longer side closest to 720 px, so every
+   grid width renders about the same size and the height follows the elevation
+   range (a coarse grid hits the 20x cap). Every option shows the real size and
+   the memory it costs.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back by default. The step shows how far the recorder
    actually reaches.

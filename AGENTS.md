@@ -18,7 +18,7 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | --- | --- |
 | `heatmap.py` | `Grid` (azimuth arc with wrap, elevation bins anchored at the lower bound, bin width 1–5°) and `Heatmap` (maximum plus count per cell, brightness, regridding, export rows) |
 | `codec.py` | storage format: uint32 maxima (sentinel `0xFFFFFFFF`) plus uint16 counts, zlib and base64 |
-| `png.py` | 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
+| `png.py` | the picture's arithmetic and encoding: `image_size`, `encodable_scale` (the largest factor the writer accepts) and the 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
 | `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
 | `sunpos.py` | `SunPositioner` (astral) |
 | `model.py` | `WattMapConfig` (validated, parses `entry.data`) |
@@ -72,12 +72,17 @@ serve the same file once per device.
 - Brightness reference is the largest maximum in the image (not `max_power`).
 - Regridding on a configuration change maps cells by their centre, keeps the
   maximum, adds the counts, and drops everything outside the new bounds.
-- Scaling: `recommended_scale` picks the smallest factor that reaches 500 px width
-  or 250 px height (1–10x); the PNG limits are 4096 px per side and 12 MP. It is
-  derived from the **grid**, never from the crop or the window a picture happens to
-  show, so the same entry renders at the same size with `crop: off`; cropped images
-  are smaller on purpose. Do not make it window-dependent (a file would change size
-  on every import) and do not offer it as a choice - comparisons run on
+- Scaling: `recommended_scale` picks the factor that brings the **longer side**
+  closest to 720 px (1–20x; a coarse grid hits the cap first). The longer side,
+  because one factor scales both axes: a width-only target would blow a portrait
+  grid up to three thousand pixels tall. The PNG limits are 4096 px per side and
+  12 MP, and a stored factor is clamped to `png.encodable_scale(...)` so a
+  hand-edited value cannot leave the entry without a picture. It is derived from
+  the **grid**, never from the crop or the window a
+  picture happens to show, so the same entry renders at the same size with
+  `crop: off`; cropped images are smaller on purpose. Do not make it
+  window-dependent (a file would change size on every import) and do not offer it
+  as a choice - comparisons run on
   `crop: off` or `manual`.
 - The resolution step carries the cadence measurement: an information step of its
   own had nothing to fill in and only added a Submit button between the analysis
@@ -200,11 +205,11 @@ serve the same file once per device.
   the equator, 180 south of it, so the sun's arc never sits on both edges of the
   picture - same size either way, only the column order changes. The image side is
   the `crop` option.
-- The **scaling factor is derived** (`recommended_scale`: smallest factor that
-  reaches 500 px width or 250 px height, clamped 1–10), never chosen: the old
-  form printed pixel sizes for the preselected bin while the user could pick
-  another in the same submit, so the numbers could lie. The bin labels show the
-  final size and the memory (`BYTES_PER_CELL`, two Python int lists).
+- The **scaling factor is derived** (`recommended_scale`: the factor that brings
+  the longer side closest to 720 px, clamped 1–20), never chosen: the old form
+  printed pixel sizes for the preselected bin while the user could pick another
+  in the same submit, so the numbers could lie. The bin labels show the final
+  size and the memory (`BYTES_PER_CELL`, two Python int lists).
 - Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
   default `degrees`), set in the options flow step "image". A server-rendered
   PNG cannot know the language of the user opening it - `image_proxy`

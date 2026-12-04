@@ -24,7 +24,7 @@ from .const import (
 )
 from .entity import device_info, unique_id
 from .heatmap import NO_VALUE, Grid, Heatmap
-from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray
+from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray, image_size
 from .runtime import WattMapRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,16 +76,6 @@ def view_for(grid: Grid, window: object | None) -> View:
         bin_size=grid.bin_size,
         column0=c0,
         row0=r0,
-    )
-
-
-def image_size(
-    columns: int, rows: int, scale: int, labels: str = LABELS_DEGREES
-) -> tuple[int, int]:
-    """Pixels of the rendered image: the grid, the frame band, the label line."""
-    return (
-        columns * scale + 2 * IMAGE_MARGIN,
-        rows * scale + 2 * IMAGE_MARGIN + font.label_height(scale, labels),
     )
 
 
