@@ -111,10 +111,7 @@ class WattMapExportView(HomeAssistantView):
         if ticket is None:
             raise web.HTTPUnauthorized()
 
-        download = await self._hass.async_add_executor_job(ticket.read)
-        if download is None:
-            raise web.HTTPNotFound()
-        payload, filename = download
+        payload, filename = ticket.read()
         return web.Response(
             body=payload,
             content_type=ticket.content_type,

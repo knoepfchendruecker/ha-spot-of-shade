@@ -4,7 +4,8 @@ The export runs in a worker thread because it renders and writes a file; the
 arrays it reads are copied on the event loop first.  A finished export issues a
 ``DownloadTicket``: a random token, valid for ten minutes and only for the file
 of its own config entry, so a plain link in a notification works without a
-bearer token.
+bearer token.  The ticket carries the file's bytes, so a newer export can never
+change what an already issued link returns.
 """
 
 from __future__ import annotations
@@ -49,26 +50,29 @@ async def async_write_csv(
     heatmap: Any,
     filename: str,
     destination: Path | None = None,
-) -> str:
-    """Write a heatmap snapshot as CSV and return the path.
+) -> tuple[str, bytes]:
+    """Write a heatmap snapshot as CSV and return the path and its bytes.
 
     Without a destination the file lands in the export folder under the
     generated name; with one, exactly there - and the name is then the caller's,
-    so replacing it in place is the point (an automation reads that file).
+    so replacing it in place is the point (an automation reads that file). The
+    bytes go back to the caller so the download ticket never has to read the
+    file again: a second export to the same path could replace it in between.
     """
     directory = Path(hass.config.path(*EXPORT_SUBDIR))
     target = destination or directory / filename
 
-    def _write() -> str:
+    def _write() -> tuple[str, bytes]:
+        payload = csv_bytes(heatmap)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
         try:
-            temporary.write_bytes(csv_bytes(heatmap))
+            temporary.write_bytes(payload)
             os.replace(temporary, target)
             _sync_directory(target.parent)
         finally:
             temporary.unlink(missing_ok=True)
-        return str(target)
+        return str(target), payload
 
     return await hass.async_add_executor_job(_write)
 
@@ -112,16 +116,18 @@ def write_horizon(
     peak: float = horizon.PEAK_SHARE,
     compare_text: str | None = None,
     ignore_above: float | None = None,
-) -> dict[str, object]:
-    """Estimate the horizon and replace ``target`` with it, atomically.
+) -> tuple[dict[str, object], bytes]:
+    """Estimate the horizon, replace ``target`` with it atomically, return its bytes.
 
     A forecast that reads the file while it is being written would otherwise see
     half a horizon: the text goes to a temporary file in the same directory
-    first, is flushed to disk, and then replaces the target in one step.
+    first, is flushed to disk, and then replaces the target in one step. The
+    bytes travel with the summary so the download ticket does not have to read
+    the file again.
     """
     estimated = horizon.estimate(heatmap, share=share, peak=peak)
     if not estimated.points:
-        return {}
+        return {}, b""
     # the comparison is read and checked first: a comparison the file cannot
     # answer must not replace a horizon a forecast is reading right now
     deviations: list[dict[str, object]] | None = None
@@ -140,10 +146,11 @@ def write_horizon(
         deviations = horizon.deviations(estimated, theirs, ignore_above=ignore_above)
     target.parent.mkdir(parents=True, exist_ok=True)
     replaced = target.exists()
+    payload = estimated.as_text().encode("utf-8")
     temporary = target.with_name(f".{target.name}.{secrets.token_hex(4)}.tmp")
     try:
-        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-            handle.write(estimated.as_text())
+        with temporary.open("wb") as handle:
+            handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, target)
@@ -162,15 +169,21 @@ def write_horizon(
     if deviations is not None:
         summary["deviations"] = deviations
         summary["compared_buckets"] = compared
-    return summary
+    return summary, payload
 
 
 @dataclass(frozen=True, slots=True)
 class DownloadTicket:
-    """One short-lived permission to read one exported file."""
+    """One short-lived permission to read one exported file.
+
+    The bytes are part of the permission, not a path: a second export to the
+    same fixed ``path`` replaces that file, and a ticket already in a browser
+    must keep serving what it was issued for.
+    """
 
     token: str
-    path: str
+    payload: bytes
+    filename: str
     expires_at: datetime
     #: what the file is, not what its name ends in: a caller-chosen name can be
     #: anything from "latest.csv" to "latest" and must still download correctly
@@ -179,14 +192,16 @@ class DownloadTicket:
     @classmethod
     def issue(
         cls,
-        path: str,
+        payload: bytes,
+        filename: str,
         content_type: str = "text/csv",
         now: datetime | None = None,
     ) -> DownloadTicket:
         moment = dt_util.utcnow() if now is None else now
         return cls(
             token=secrets.token_hex(16),
-            path=path,
+            payload=payload,
+            filename=filename,
             expires_at=moment + DOWNLOAD_LIFETIME,
             content_type=content_type,
         )
@@ -200,14 +215,9 @@ class DownloadTicket:
             return False
         return secrets.compare_digest(token, self.token)
 
-    def read(self) -> tuple[bytes, str] | None:
-        """Read the file this ticket points at, None if it is gone."""
-        path = Path(self.path)
-        try:
-            return path.read_bytes(), path.name
-        except OSError:
-            _LOGGER.debug("Export file %s is gone", path, exc_info=True)
-            return None
+    def read(self) -> tuple[bytes, str]:
+        """The bytes this ticket was issued for."""
+        return self.payload, self.filename
 
 
 class Exporter:
@@ -222,14 +232,16 @@ class Exporter:
         return self._ticket
 
     def issue_ticket(
-        self, path: str, content_type: str = "text/csv"
+        self, payload: bytes, filename: str, content_type: str = "text/csv"
     ) -> DownloadTicket:
-        """Make one file downloadable for ten minutes.
+        """Make the bytes just written downloadable for ten minutes.
 
         One ticket at a time: a new export replaces the link of the previous one,
-        so the URL on screen always belongs to the export that just happened.
+        so the URL on screen always belongs to the export that just happened. The
+        bytes are carried, not the path, so a later export to the same fixed path
+        cannot change what an old link returns.
         """
-        self._ticket = DownloadTicket.issue(path, content_type)
+        self._ticket = DownloadTicket.issue(payload, filename, content_type)
         return self._ticket
 
     async def async_export_csv(
@@ -238,8 +250,11 @@ class Exporter:
         """Write the CSV and return (path, short-lived download url)."""
         snapshot, filename = self.snapshot()
         runtime = self._runtime
-        path = await async_write_csv(runtime.hass, snapshot, filename, destination)
-        return path, self.issue_ticket(path).url(runtime.entry.entry_id)
+        path, payload = await async_write_csv(
+            runtime.hass, snapshot, filename, destination
+        )
+        ticket = self.issue_ticket(payload, Path(path).name)
+        return path, ticket.url(runtime.entry.entry_id)
 
     @callback
     def snapshot(self) -> tuple[Heatmap, str]:
@@ -266,12 +281,15 @@ class Exporter:
     def ticket_for(self, token: str | None) -> DownloadTicket | None:
         """The ticket a token still unlocks, or None.
 
-        Returning the ticket instead of a boolean lets the caller read exactly the
-        file it validated: between a check and a read in two steps, a second
-        export would have replaced the ticket, and the old url would serve the new
-        file.
+        Returning the ticket instead of a boolean lets the caller serve exactly
+        the bytes it validated: a second export replaces the ticket, and the old
+        url would otherwise serve the new file (even more so with a fixed path).
         """
         ticket = self._ticket
+        if ticket is not None and dt_util.utcnow() > ticket.expires_at:
+            # release the payload; a download after the window is refused anyway
+            self._ticket = None
+            return None
         if ticket is None or not ticket.is_valid(token):
             return None
         return ticket

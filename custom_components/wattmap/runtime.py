@@ -92,7 +92,8 @@ class WattMapRuntime:
         )
         self.exporter = Exporter(self)
         #: what the bounds step and the status sensor propose; refreshed at
-        #: setup, after an import and after a reset (not per sample)
+        #: setup, after an import/reset, and for a live sample that must move
+        #: a full or too-small auto window
         self.suggestion: dict[str, object] | None = None
         #: the part of the grid the image shows, refreshed with the suggestion
         self.window: bounds.Window = bounds.Window()
@@ -100,6 +101,8 @@ class WattMapRuntime:
         self.window_info: dict[str, int | bool] | None = None
         #: the measured box the suggestion and the crop were derived from
         self.extent_info: dict[str, object] | None = None
+        #: the same box as cells, for the live crop check
+        self._extent: bounds.Extent | None = None
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -224,16 +227,45 @@ class WattMapRuntime:
             return False
         grid = self.data.grid
         index = grid.cell(azimuth, elevation)
-        if index is None or not self._window_misses(index):
+        if index is None:
+            return False
+        if not self._window_misses(index) and (
+            not self._window_is_full() or self._inside_extent(index)
+        ):
+            # A full window is the one case where "outside the window" cannot
+            # happen: a fresh entry and a reset start there, and the crop could
+            # never follow live measurements. Then the stored extent is the
+            # reference - a sample inside it cannot change the crop either.
             return False
         # measure() looks at the stored (rounded) maximum and ignores cells below
-        # USED_SHARE of the brightest: a dim sample outside the window cannot move
-        # it and would only repeat the same full-grid measurement on every sample
+        # its used_threshold(): a dim sample outside the window cannot move the
+        # extent and would only repeat the same full-grid measurement
         heatmap = self.data.heatmap
         reference = heatmap.reference
-        return reference <= 0 or heatmap.maxima[index] >= max(
-            1, int(reference * bounds.USED_SHARE)
-        )
+        if reference <= 0:
+            # an all-zero map has no measured extent (measure() returns None), so
+            # refreshing cannot change the crop - and 0 W is still a measurement
+            return False
+        return heatmap.maxima[index] >= bounds.used_threshold(reference)
+
+    @callback
+    def _window_is_full(self) -> bool:
+        """Whether the image shows the whole grid."""
+        return self.window.columns is None and self.window.rows is None
+
+    @callback
+    def _inside_extent(self, index: int) -> bool:
+        """Whether a cell lies inside the measured box of the last refresh."""
+        extent = self._extent
+        if extent is None:
+            return False
+        grid = self.data.grid
+        row, column = divmod(index, grid.columns)
+        first, last = extent.columns
+        if not first <= column <= last:
+            return False
+        first, last = extent.rows
+        return first <= row <= last
 
     @callback
     def _window_misses(self, index: int) -> bool:
@@ -401,13 +433,15 @@ class WattMapRuntime:
     def async_refresh_suggestion(self) -> None:
         """Recompute the bounds suggestion from the stored measurements.
 
-        Coarse on purpose: it runs at setup, after an import and after a reset,
-        not per sample.  Measuring walks the maxima twice with plain arithmetic
-        and no await - 34 560 cells at bin 1, a few milliseconds - so it stays on
-        the event loop; the expensive part (rendering the PNG) snapshots into an
-        executor already.
+        Coarse on purpose: it runs at setup, after an import/reset, and for a
+        live sample that must move the auto window (a full window only follows a
+        sample outside the stored extent).  Measuring walks the maxima twice with
+        plain arithmetic and no await - 34 560 cells at bin 1, a few milliseconds
+        - so it stays on the event loop; the expensive part (rendering the PNG)
+        snapshots into an executor already.
         """
         extent = bounds.measure(self.data.heatmap)
+        self._extent = extent
         self.extent_info = None if extent is None else extent.as_dict()
         # the same rule as the observer: a freshly created entry carries no
         # location, and without one the sun path is unknown
@@ -529,7 +563,7 @@ class WattMapRuntime:
             self.hass, self.config.name
         )
         latitude, _longitude, _source = effective_location(self.hass, self.config)
-        summary = await self.hass.async_add_executor_job(
+        summary, payload = await self.hass.async_add_executor_job(
             functools.partial(
                 export.write_horizon,
                 snapshot,
@@ -543,23 +577,36 @@ class WattMapRuntime:
         if not summary:
             raise BackfillError("horizon_empty")
         summary["url"] = self.exporter.issue_ticket(
-            str(summary["path"]), content_type="text/plain"
+            payload, target.name, content_type="text/plain"
         ).url(self.entry.entry_id)
         return summary
 
     def export_ticket(self, token: str | None) -> export.DownloadTicket | None:
         """The ticket a token still unlocks, or None.
 
-        The caller reads that ticket in an executor, so the file cannot change
-        between the check and the read.
+        The ticket carries the bytes it was issued for, so reading it cannot be
+        overtaken by a newer export.
         """
         return self.exporter.ticket_for(token)
+
+    @callback
+    def async_skip_standing_value(self) -> None:
+        """Mark the value currently in the entity as handled.
+
+        A reset empties the map, and the same rule as at setup applies: the value
+        already there is not a measurement of the fresh map. The CSV import with
+        ``reset_first`` resets on the data layer and calls this too.
+        """
+        self.sampler.skip(self.hass.states.get(self.config.power_sensor))
 
     def reset(self) -> bool:
         if self.import_running:
             # clearing the grid under a running import would silently refill it
             raise BackfillError("already_running")
         changed = self.data.reset()
+        # the value standing in the entity right now is not the first measurement
+        # of the fresh map - it can be much older than the reset
+        self.async_skip_standing_value()
         if changed:
             self.async_refresh_suggestion()
             self.async_notify()

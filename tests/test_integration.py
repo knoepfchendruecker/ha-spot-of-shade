@@ -135,6 +135,8 @@ async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
+    # the value standing at setup is not a measurement; a later change is
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "420", _power(420))
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
@@ -159,6 +161,7 @@ async def test_sampling_skips_values_faster_than_the_geometry(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "300", _power(300))
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=10))
@@ -186,6 +189,7 @@ async def test_max_power_discards_outliers(
     entry = await _setup_entry(hass, data)
     runtime = entry.runtime_data
 
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "900", _power(900))
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 0
@@ -202,6 +206,7 @@ async def test_kilowatt_sensor_is_converted(
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "1.2", {"unit_of_measurement": "kW"})
     await hass.async_block_till_done()
     assert runtime.data.heatmap.reference == 1200
@@ -689,6 +694,7 @@ async def test_reset_clears_data(hass: HomeAssistant, freezer) -> None:
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "500", _power(500))
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
@@ -704,6 +710,7 @@ async def test_regrid_on_configuration_change(
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "700", _power(700))
     await hass.async_block_till_done()
     await runtime.data.async_save()
@@ -948,6 +955,7 @@ async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "650", _power(650))
     await hass.async_block_till_done()
 
@@ -1012,8 +1020,10 @@ async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) 
 
     payload = await response.read()
     assert payload[:8] == b"\x89PNG\r\n\x1a\n"
-    width, height = struct.unpack(">II", payload[16:24])
-    assert (width, height) == (366, 114)  # grid, frame band and label line
+    (width, height) = struct.unpack(">II", payload[16:24])
+    # the first live sample makes auto crop follow it: the sun arc, frame band and
+    # label line, not the full 360 degree grid
+    assert (width, height) == (276, 82)
 
 
 async def test_reconfigure_writes_data_and_lets_the_listener_reload(
@@ -1275,9 +1285,10 @@ async def test_options_csv_import_with_bad_upload_reports_an_error(
     assert result["step_id"] == "import_csv"
 
 
-async def test_stale_state_is_not_refreshed_to_now(
+async def test_the_standing_value_is_not_a_measurement(
     hass: HomeAssistant, freezer
 ) -> None:
+    """A restored value must not enter the map at the current sun."""
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
     freezer.move_to(NOON)
@@ -1295,8 +1306,78 @@ async def test_stale_state_is_not_refreshed_to_now(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
 
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.data.last_sample_at is None
+    assert runtime.sampler.last_stamp == recorded_at
+
+    # the next real change is recorded at its own timestamp, not at "now"
+    freezer.tick(timedelta(seconds=1))
+    changed_at = dt_util.utcnow()
+    hass.states.async_set("sensor.pv", "450", _power(450))
+    await hass.async_block_till_done()
+
     assert runtime.data.heatmap.filled_cells == 1
-    assert runtime.data.last_sample_at == recorded_at
+    assert runtime.data.last_sample_at is not None
+    sample = runtime.data.stats.last_sample
+    assert sample is not None
+    assert sample.at == changed_at
+
+
+async def test_an_attribute_update_is_not_a_new_measurement(
+    hass: HomeAssistant, freezer
+) -> None:
+    """last_updated moves for attributes too; only last_changed is a new value."""
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.sample_count == 1
+
+    freezer.tick(timedelta(seconds=61))
+    # same 300 W, but the attributes change (a poll, a forecast, a unit note)
+    hass.states.async_set("sensor.pv", "300", {**_power(300), "forecast": 1})
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.sample_count == 1
+
+
+async def test_a_reset_does_not_reread_the_standing_value(
+    hass: HomeAssistant, freezer
+) -> None:
+    """The map starts empty; a value skipped before the reset stays skipped."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+
+    # a change inside the minimum spacing is not accepted; its timestamp must not
+    # leak into the fresh map through the reset
+    freezer.tick(timedelta(seconds=5))
+    hass.states.async_set("sensor.pv", "600", _power(600))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+
+    assert runtime.reset() is True
+    assert runtime.data.heatmap.filled_cells == 0
+
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 0
+
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "650", _power(650))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
 
 
 async def test_image_throttle_publishes_the_final_state(
@@ -2065,6 +2146,7 @@ async def test_status_reports_an_unavailable_sensor(
     freezer.move_to(NOON)
     await _setup_entry(hass)
     sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "1", {"unit_of_measurement": "W"})
     await hass.async_block_till_done()
     assert hass.states.get(sensor_id).state == "recording"
@@ -2126,9 +2208,10 @@ async def test_status_keeps_the_sensor_state_during_an_import(
     await hass.async_block_till_done()
 
 
-async def test_download_of_a_deleted_export_is_a_404(
+async def test_a_download_survives_the_file_being_deleted(
     hass: HomeAssistant, hass_client
 ) -> None:
+    """The ticket carries the bytes, so deleting the export cannot break it."""
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
@@ -2138,7 +2221,9 @@ async def test_download_of_a_deleted_export_is_a_404(
     Path(path).unlink()
 
     client = await hass_client()
-    assert (await client.get(url)).status == 404
+    response = await client.get(url)
+    assert response.status == 200
+    assert (await response.read()).startswith(b"azimuth,elevation,watt,count")
 
 
 async def test_import_republishes_the_image_without_new_maxima(
@@ -3311,13 +3396,101 @@ async def test_a_token_reads_the_file_it_was_issued_for(
     await runtime.async_export_csv()  # replaces the outstanding ticket
     assert runtime.export_ticket(token) is None  # the url is retired
 
-    download = await hass.async_add_executor_job(ticket.read)
-    assert download is not None
+    download = ticket.read()
     payload, name = download
-    # the ticket still points at the file it was issued for, not at the newer one
-    assert name == Path(ticket.path).name
+    # the ticket still serves the bytes it was issued for, not the newer export
+    assert name == ticket.filename
     assert Path(first_path).name == name
     assert payload.decode("utf-8").startswith("azimuth,elevation,watt,count")
+
+
+async def test_a_csv_reset_does_not_reread_the_standing_value(
+    hass: HomeAssistant, freezer
+) -> None:
+    """reset_first empties the data layer; the standing value must stay out."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 1
+
+    # refused by the minimum spacing, so the sampler still marks the 500 W value;
+    # after the reset the standing 600 W must not slip into the fresh map
+    freezer.tick(timedelta(seconds=5))
+    hass.states.async_set("sensor.pv", "600", _power(600))
+    await hass.async_block_till_done()
+
+    start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "reset.csv"
+    source.write_text(f"{start.isoformat()},420\n", encoding="utf-8")
+
+    runtime.start_import_csv(source, reset_first=True)
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    index = runtime.grid.cell(*runtime.sun.at(start))
+    assert index is not None
+    assert runtime.data.heatmap.maxima[index] == 420
+
+    # past the spacing, the heartbeat would take the standing 600 W if the import
+    # reset had not marked it
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.maxima[index] == 420
+
+
+async def test_an_expired_ticket_releases_its_payload(
+    hass: HomeAssistant, freezer
+) -> None:
+    """The bytes go away when the link can no longer be used."""
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    _, url = await runtime.async_export_csv()
+    token = url.split("token=")[1]
+    assert runtime.export_ticket(token) is not None
+
+    freezer.tick(timedelta(minutes=11))
+    assert runtime.export_ticket(token) is None
+    assert runtime.exporter.ticket is None
+
+
+async def test_a_fixed_path_export_keeps_its_bytes(hass: HomeAssistant) -> None:
+    """A second export to the same path must not change an old link's content."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    target = Path(hass.config.path("wattmap/exports/latest.csv"))
+
+    _, first_url = await runtime.async_export_csv(destination=target)
+    first = runtime.export_ticket(first_url.split("token=")[1])
+    assert first is not None
+    first_payload, first_name = first.read()
+
+    # a measurement changes the file the second export writes to the same path
+    assert runtime.add_measurement(180.0, 30.0, 500, at=dt_util.utcnow())
+    _, second_url = await runtime.async_export_csv(destination=target)
+    second = runtime.export_ticket(second_url.split("token=")[1])
+    assert second is not None
+    second_payload, _ = second.read()
+    assert second_payload != first_payload
+    assert target.read_bytes() == second_payload
+
+    # the old link still serves exactly what it was issued for
+    assert first.read() == (first_payload, first_name)
+    assert first_payload != target.read_bytes()
 
 
 async def test_raw_data_keeps_the_statistics_out_of_its_hour(
@@ -3396,6 +3569,7 @@ async def test_a_measurement_outside_the_window_widens_the_crop(
     runtime.window = bounds.Window(columns=(0, 5), rows=None)
     assert runtime.window.columns == (0, 5)
 
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "500", _power(500))
     await hass.async_block_till_done()
 
@@ -3433,9 +3607,85 @@ async def test_a_dim_sample_outside_the_window_is_not_refreshed(
     calls: list[int] = []
     runtime.async_refresh_suggestion = lambda: calls.append(1)
 
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "1", _power(1))
     await hass.async_block_till_done()
+    # the sample reached the sampler, so the missing refresh is the USED_SHARE gate
+    assert runtime.data.heatmap.filled_cells == 2
     assert calls == []  # 1 W is below 2 % of 5000, so it cannot move the extent
+
+
+async def test_auto_crop_follows_a_fresh_live_entry(
+    hass: HomeAssistant, freezer
+) -> None:
+    """A new entry starts on the full grid; the first real sample crops it."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import CROP_AUTO
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = CROP_AUTO
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    assert runtime.window == bounds.Window()  # empty map, no extent yet
+
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "800", _power(800))
+    await hass.async_block_till_done()
+
+    assert runtime.window != bounds.Window()
+    assert runtime.window.rows is not None
+
+
+async def test_a_sample_inside_the_extent_does_not_refresh_a_full_window(
+    hass: HomeAssistant, freezer
+) -> None:
+    """While the window is full, only a sample outside the extent can move it."""
+    from custom_components.wattmap import bounds
+    from custom_components.wattmap.const import CROP_AUTO
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = CROP_AUTO
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+
+    assert runtime.add_measurement(90, 10, 800, at=dt_util.utcnow())
+    runtime.async_refresh_suggestion()
+    runtime.window = bounds.Window()  # a full circle keeps the full window
+
+    assert runtime._window_should_follow(90, 10) is False  # inside the extent
+
+    # the sample is already in the map, as in the live path, but outside the extent
+    assert runtime.add_measurement(200, 30, 700, at=dt_util.utcnow())
+    assert runtime._window_should_follow(200, 30) is True
+
+
+async def test_zero_watt_samples_do_not_refresh_the_crop(
+    hass: HomeAssistant, freezer
+) -> None:
+    """0 W is a measurement, but it gives measure() no extent to crop to."""
+    from custom_components.wattmap.const import CROP_AUTO
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_CROP] = CROP_AUTO
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+
+    calls: list[int] = []
+    runtime.async_refresh_suggestion = lambda: calls.append(1)
+
+    # 0 -> 0 is a report, not a state change; go through unavailable so the first
+    # accepted value is a real 0 W measurement
+    hass.states.async_set("sensor.pv", "unavailable")
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.filled_cells == 1
+    assert calls == []
 
 
 async def test_unloading_while_the_unit_is_resolved_starts_nothing(
@@ -3598,6 +3848,7 @@ async def test_a_rounded_sample_at_the_threshold_is_shown(
     runtime.async_refresh_suggestion = lambda: calls.append(1)
 
     # 99.6 is stored as 100, which reaches the 2 % threshold of 5000
+    freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "99.6", _power(99.6))
     await hass.async_block_till_done()
     assert calls

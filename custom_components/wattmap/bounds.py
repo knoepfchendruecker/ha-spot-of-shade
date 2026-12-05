@@ -196,6 +196,15 @@ class Extent:
         return self.sunlit_cells > 0 and self.night_share < NIGHT_SHARE
 
 
+def used_threshold(reference: float) -> int:
+    """Minimum maximum that still counts as a used cell.
+
+    Shared with the live crop check so a change to the measure() rule cannot
+    make the refresh gate disagree with what measure() actually sees.
+    """
+    return max(1, int(reference * USED_SHARE))
+
+
 def measure(heatmap: Heatmap) -> Extent | None:
     """Bounding box of the cells that carry a meaningful maximum.
 
@@ -206,7 +215,7 @@ def measure(heatmap: Heatmap) -> Extent | None:
     reference = heatmap.reference
     if reference <= 0:
         return None
-    threshold = max(1, int(reference * USED_SHARE))
+    threshold = used_threshold(reference)
     grid = heatmap.grid
     azimuths: list[float] = []
     elevations: list[float] = []

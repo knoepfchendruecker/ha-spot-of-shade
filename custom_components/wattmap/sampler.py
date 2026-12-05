@@ -24,8 +24,9 @@ class Sampler:
     Four timestamps with different jobs live here, which is why they are in one
     object with names instead of loose attributes on the runtime:
 
-    * ``last_stamp`` - the ``last_updated`` that was handled last, so a plateau is
-      not recorded twice,
+    * ``last_stamp`` - the ``last_changed`` of the value that was handled last, so
+      a plateau is not recorded twice - ``last_changed`` advances only when the
+      value changes, while an attribute-only update must not count,
     * ``last_sample_at`` - the wall clock of the last accepted measurement, which
       enforces the minimum spacing,
     * ``last_seen`` - the wall clock of the last numeric value seen at all (even
@@ -67,9 +68,24 @@ class Sampler:
         self._last_reported: datetime | None = None
 
     def seed(self, state: State | None, when: datetime | None) -> None:
-        """Start the staleness clock at entry setup."""
+        """Start the staleness clock at entry setup.
+
+        The value that already sits in the entity is marked as handled: only the
+        next real change becomes a measurement. A restored or republished value
+        carries a fresh ``last_updated`` at startup, and recording it would put
+        an old value at the current sun.
+        """
         self.last_seen = None if when is None else dt_util.as_utc(when)
         self._last_reported = None if state is None else state.last_reported
+        self.last_stamp = None if state is None else state.last_changed
+
+    def skip(self, state: State | None) -> None:
+        """Mark the current value as handled, e.g. after a reset.
+
+        A reset empties the heatmap; the value standing in the entity now must
+        not become its first measurement for the same reason as at setup.
+        """
+        self.last_stamp = None if state is None else state.last_changed
 
     def sample(self, state: State | None) -> bool:
         """Record one measurement from the state, True if the heatmap changed."""
@@ -90,14 +106,17 @@ class Sampler:
         now = self._clock()
         # The sensor is alive when Home Assistant *received* something new, even
         # if the value repeats (a plateau) - last_reported advances on every
-        # report, last_updated only when the value changes. A dead integration
-        # stops reporting altogether, which is what the stale check must catch.
+        # report. A dead integration stops reporting altogether, which is what
+        # the stale check must catch.
         reported = state.last_reported
         if reported != self._last_reported:
             self._last_reported = reported
             self.last_seen = now
 
-        stamp = state.last_updated
+        # last_changed is the value's own timestamp: it survives an attribute-only
+        # update, which must not turn a plateau into a measurement. last_updated
+        # would advance for those too.
+        stamp = state.last_changed
         if stamp == self.last_stamp:
             return False
         if (

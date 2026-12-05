@@ -128,15 +128,18 @@ serve the same file once per device.
   flag two callers both find no task and start next to each other. `running`
   therefore covers the starting phase, and `reset()` inside the start runs after
   the flag is down.
-- A download token is resolved to its ticket **once**: the view validates and
-  reads the same `DownloadTicket`, so a second export cannot serve its newer file
-  to the old url. A closed importer refuses at the start and after its await, and
-  the dialogs turn that into an abort, never into a form error on a runtime that
-  is gone.
+- A download token is resolved to its ticket **once**, and the ticket carries
+  the file's **bytes**, not its path: even a fixed `path` rewritten by the next
+  export cannot change what an old link returns. A closed importer refuses at the
+  start and after its await, and the dialogs turn that into an abort, never into
+  a form error on a runtime that is gone.
 - `crop: auto` follows the data: a live measurement outside the current window
-  refreshes it (setup/import/reset still refresh; measurements inside do not, so
-  the image is not re-rendered for nothing). Rows are latitude-based, so this is
-  mostly the azimuth side. `window_details` reports the grid's own range when
+  refreshes it. While the window is still the full grid (a fresh entry, a reset)
+  a measurement outside the stored extent does - nothing can be outside a full
+  window, so the first samples would otherwise never crop the picture. Setup,
+  import and reset still refresh; once the window is cropped, measurements inside
+  it do not, so the image is not re-rendered for nothing. Rows are latitude-based,
+  so this is mostly the azimuth side. `window_details` reports the grid's own range when
   nothing is cropped - a restricted arc is not 0..360.
 - Imports stay friendly to the event loop: raw history yields every 2000 rows,
   CSV delimiter detection reads only the first lines, and a start date older than
@@ -153,12 +156,15 @@ serve the same file once per device.
   and a pin of our own could make Home Assistant install a different version.
 - Measurement times belong in `add_sample(..., at=...)`: only that keeps
   `last_sample` honest (an old import must not hide a dead sensor). The live
-  sampler uses `state.last_updated`, not the wall clock, so a restored or
-  delayed state lands at the sun position it belongs to.
+  sampler uses `state.last_changed`, the value's own timestamp, not the wall
+  clock, so a delayed state lands at the sun position it belongs to. It also
+  deduplicates on `last_changed`: an attribute-only update advances
+  `last_updated` but must not turn a plateau into a measurement.
 - Exports work on a snapshot (`runtime.csv_snapshot()`): the arrays are copied
   on the event loop before a worker thread renders the CSV, exactly like the
   image entity does. The file name carries the entry id (two entries may share
-  a name) and the download view streams that file, not a new snapshot.
+  a name); the download ticket carries the rendered bytes, so the view never
+  re-reads a file a newer export could have replaced.
 - `runtime.sensor_health()` returns a `SensorHealth` enum and is the single source
   for the status sensor and the missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.
@@ -295,8 +301,11 @@ serve the same file once per device.
   `NIGHT_LEVEL` alone would cut a night cell off the proposal that the store still
   holds, and the regrid would then drop it. A grid configured above the night level
   keeps its dusk band.
-  `measure()` runs on the event loop, but only at setup, after an import and
-  after a reset (it walks the maxima once), never per sample.
+  `measure()` runs on the event loop at setup, after an import and after a
+  reset, and for a live sample only when the auto window must follow it: a
+  sample outside the window, or outside the stored extent while the window is
+  still full. It walks the maxima once and costs a few milliseconds at bin 1;
+  measurements inside the window do not trigger it.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` must produce
   exactly the dict the plain-dict version wrote (keys per import kind, `at` as
   an ISO string, `watt` as `int`), and `from_dict()` must never raise - an
@@ -312,10 +321,12 @@ serve the same file once per device.
   can be hours old, and a fresh map holding it would report `recording` for a
   measurement nobody just made. The status stays `empty` (*Waiting for first data*)
   until the next real change - a repeating value (a plateau) does not count either,
-  so with a forecast sensor this can take its whole poll interval. Seeding after a
-  reset was considered and rejected (owner, 2026-12-03); seeding at setup is worse,
-  because a restored state carries a fresh `last_updated` at startup and would put
-  an old value at the current sun.
+  so with a forecast sensor this can take its whole poll interval. Recording the
+  standing value ("seeding") after a reset was considered and rejected (owner,
+  2026-12-03), and at setup it is worse: a restored state carries a fresh
+  `last_updated` at startup and would put an old value at the current sun. The
+  sampler therefore marks the standing timestamp as handled (`seed`/`skip` set
+  `last_stamp`) instead of recording it; the heartbeat then skips it.
 - Liveness counts a **report**, not a change: `sample()` advances `last_seen` when
   `state.last_reported` moved, so a plateau (same value, same attributes) keeps a
   live sensor alive while a dead integration - which stops reporting - still
