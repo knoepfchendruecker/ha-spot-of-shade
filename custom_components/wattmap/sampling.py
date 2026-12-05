@@ -26,7 +26,17 @@ from .heatmap import Grid, round_degrees
 
 CANDIDATE_BIN_SIZES: tuple[int, ...] = (1, 2, 3, 4, 5)
 MIN_SAMPLES = 20
-MAX_GAP_SECONDS = 30 * 60
+#: A gap is the cadence when it is not far beyond the typical one: at most twice
+#: the median, never below the old 30 minute tolerance (a fast sensor with a
+#: slower second mode stays measurable), and never above six hours. A gap that
+#: long is a silence, and its endpoint distance is no longer what the sun
+#: travelled: a daily reporter at the same clock time would even jump ~0.
+MIN_GAP_SECONDS = 30 * 60
+MAX_GAP_FACTOR = 2.0
+MAX_GAP_SECONDS = 6 * 60 * 60
+#: one pair is not a percentile; below this the caller falls back to the rule of
+#: thumb on the median, which one interval still supports
+MIN_JUMPS = 3
 PATH_STEP_SECONDS = 60
 MAX_PATH_STEPS = 6000
 P95 = 0.95
@@ -131,42 +141,51 @@ def analyze(
         if grid.contains(azimuth, elevation):
             inside.append((stamp, azimuth, elevation))
 
-    if len(samples) < MIN_SAMPLES:
-        return SamplingAnalysis(
-            sample_count=len(samples),
-            total_rows=total_rows,
-            enough_data=False,
-            coverage=None,
-            window_start=ordered[0],
-            window_end=ordered[-1],
-        )
+    pairs = list(zip(samples, samples[1:], strict=False))
+    gaps: list[float] = []
+    for previous, current in pairs:
+        gap = (current[0] - previous[0]).total_seconds()
+        if gap > 0:
+            gaps.append(gap)
+    median = _percentile(gaps, 0.5) if gaps else None
 
-    intervals: list[float] = []
+    # A gap is the cadence within MIN_GAP_SECONDS .. MAX_GAP_SECONDS around twice
+    # the median; anything longer is a silence (see the constants), and its jump
+    # would only push the percentile towards the cap.
+    cadence_cap = (
+        None
+        if median is None
+        else min(
+            MAX_GAP_SECONDS, max(MIN_GAP_SECONDS, median * MAX_GAP_FACTOR)
+        )
+    )
     azimuth_jumps: list[float] = []
     elevation_jumps: list[float] = []
-    for previous, current in zip(samples, samples[1:], strict=False):
+    for previous, current in pairs:
         gap = (current[0] - previous[0]).total_seconds()
-        if not 0 < gap <= MAX_GAP_SECONDS:
+        if gap <= 0 or (cadence_cap is not None and gap > cadence_cap):
             continue
-        intervals.append(gap)
         azimuth_jumps.append(_azimuth_jump(previous[1], current[1]))
         elevation_jumps.append(abs(current[2] - previous[2]))
 
     azimuth_p95 = _percentile(azimuth_jumps, P95) if azimuth_jumps else None
     elevation_p95 = _percentile(elevation_jumps, P95) if elevation_jumps else None
-    # Without a single usable gap there is nothing measured to recommend from;
-    # the caller then falls back to the static rule of thumb.
+    # One or two pairs are not a percentile; the caller then falls back to the
+    # static rule of thumb on the median, which a single interval still supports.
     recommendation = (
         recommend_bin_size(azimuth_p95, elevation_p95)
-        if azimuth_jumps or elevation_jumps
+        if len(azimuth_jumps) >= MIN_JUMPS
         else None
     )
+    # the coverage simulation needs points on the sun's path; the cadence does
+    # not, so it is measured from whatever pairs exist
+    enough_data = len(samples) >= MIN_SAMPLES
 
     window_start = samples[0][0]
     window_end = samples[-1][0]
-    coverage: dict[int, float] = {}
+    coverage: dict[int, float] | None = None
     length = (window_end - window_start).total_seconds()
-    if length > 0:
+    if enough_data and length > 0:
         step = max(PATH_STEP_SECONDS, length / MAX_PATH_STEPS)
         grids = {size: replace(grid, bin_size=size) for size in candidates}
         sample_cells: dict[int, set[int]] = {
@@ -189,21 +208,23 @@ def analyze(
                 cell = candidate_grid.cell(azimuth, elevation)
                 if cell is not None:
                     seen[size].add(cell)
+        filled: dict[int, float] = {}
         for size, cells in seen.items():
-            coverage[size] = (
+            filled[size] = (
                 len(cells & sample_cells[size]) / len(cells) if cells else 0.0
             )
+        # all-zero coverage means "nothing was on the path", not "0 % covered"
+        coverage = filled if inside else None
 
     return SamplingAnalysis(
         sample_count=len(samples),
         total_rows=total_rows,
-        enough_data=True,
-        median_interval=_percentile(intervals, 0.5) if intervals else None,
+        enough_data=enough_data,
+        median_interval=median,
         azimuth_jump_p95=azimuth_p95,
         azimuth_jump_max=max(azimuth_jumps) if azimuth_jumps else None,
         elevation_jump_p95=elevation_p95,
-        # all-zero coverage means "nothing was on the path", not "0 % covered"
-        coverage=coverage if inside else None,
+        coverage=coverage,
         recommendation=recommendation,
         window_start=window_start,
         window_end=window_end,

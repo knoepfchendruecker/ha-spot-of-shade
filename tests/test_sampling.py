@@ -98,12 +98,15 @@ def test_recommend_bin_size() -> None:
     assert recommend_bin_size(0.4, 2.2) == 3
 
 
-def test_too_few_samples_is_reported() -> None:
+def test_few_samples_lose_the_coverage_not_the_cadence() -> None:
+    """The coverage needs twenty points; the cadence is measured from five."""
     analysis = analyze(
         stamps(START, 5, 300), make_position(), Grid(elevation_min=-5)
     )
     assert analysis.enough_data is False
-    assert analysis.recommendation is None
+    assert analysis.coverage is None
+    assert analysis.median_interval == 300
+    assert analysis.recommendation == 2
     assert analysis.sample_count == 5
 
 
@@ -154,12 +157,58 @@ def test_azimuth_gap_helper() -> None:
     assert azimuth_gap_for(1, 900) == 3.75
 
 
-def test_no_measured_recommendation_without_intervals() -> None:
-    """Twenty samples that are hours apart must not produce a measured value."""
-    series = stamps(START, 20, 3 * 3600)
-    analysis = analyze(series, make_position(), Grid(elevation_min=-5))
+def test_an_hourly_sensor_is_measured() -> None:
+    """A forecast polls hourly; the old 30 minute cap left it without cadence."""
+    analysis = analyze(
+        stamps(START, 48, 3600), make_position(), Grid(elevation_min=-5)
+    )
     assert analysis.enough_data is True
-    assert analysis.median_interval is None
+    assert analysis.median_interval == 3600
+    assert analysis.azimuth_jump_p95 == 15.0
+    assert analysis.recommendation == 5
+
+
+def test_a_silence_is_not_the_cadence() -> None:
+    """An outage gap stays out of the jump percentile; the median survives it."""
+    series = stamps(START, 10, 300) + stamps(START + timedelta(hours=5), 10, 300)
+    analysis = analyze(series, make_position(), Grid(elevation_min=-5))
+    assert analysis.median_interval == 300
+    assert analysis.azimuth_jump_p95 == 1.25
+    assert analysis.recommendation == 2
+
+
+def test_a_slower_second_mode_is_still_the_cadence() -> None:
+    """Alternating 5 and 15 minute gaps: the old 30 minute tolerance keeps both."""
+    series = [START]
+    for index in range(19):
+        series.append(series[-1] + timedelta(seconds=300 if index % 2 == 0 else 900))
+    analysis = analyze(series, make_position(), Grid(elevation_min=-5))
+    assert analysis.median_interval == 300
+    assert analysis.azimuth_jump_p95 == 3.75
+    assert analysis.recommendation == 4
+
+
+def test_a_daily_report_at_the_same_time_is_not_the_cadence() -> None:
+    """24 hours bring the sun back: its endpoint distance says nothing.
+
+    The jump set stops at six hours, so the recommendation comes from the median
+    (the static rule) rather than from a ~0 degree endpoint difference.
+    """
+    analysis = analyze(
+        stamps(START, 7, 24 * 3600), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.median_interval == 24 * 3600
+    assert analysis.azimuth_jump_p95 is None
+    assert analysis.recommendation is None
+    assert analysis.enough_data is False
+
+
+def test_two_values_are_not_a_percentile() -> None:
+    """One pair supports the median, not a measured recommendation."""
+    analysis = analyze(
+        stamps(START, 2, 10), make_position(), Grid(elevation_min=-5)
+    )
+    assert analysis.median_interval == 10
     assert analysis.recommendation is None
 
 

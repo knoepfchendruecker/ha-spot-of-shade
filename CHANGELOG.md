@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- the cadence analysis measures slow sensors now. A gap longer than 30 minutes
+  was discarded, so an hourly forecast sensor had no median and no jump at all,
+  and the dialog recommended 1° - the opposite of the rule of thumb. The median
+  uses every gap, and the jump percentile counts gaps near the typical interval
+  (30 minutes to six hours around twice the median): a longer one is a silence,
+  and beyond six hours the endpoint distance is no longer what the sun travelled.
+  Fewer than three pairs fall back to the rule of thumb on the median; fewer than
+  twenty values still give a cadence, only the coverage simulation needs that many
+
 - the scale is derived from the **longer side** of the grid and aims at 720 px
   instead of the old 500×250 pair, and the cap rose from 10x to 20x. Every grid
   width now renders about the same size (within a few pixels), so a coarser bin

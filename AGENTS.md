@@ -544,7 +544,18 @@ workspace notes around this repo (`WattMap/MEMORY.md`, `WattMap/marke/`, the roo
 - The cadence measurement in the resolution step needs recorder data; without it a
   static rule of thumb applies. The window is seven days - or less when the
   recorder keeps less (`analysis.analysis_days`); `{days}` must always name the
-  window that was really analysed.
+  window that was really analysed. The cadence is the median of every gap; the
+  jump percentile counts gaps between 30 minutes and six hours around twice the
+  median. The floor keeps a fast sensor's slower second mode (5 and 15 minute
+  gaps alternating) measurable, the relative part drops outage hours, and the
+  ceiling matters because beyond six hours the endpoint distance is no longer
+  what the sun travelled - a daily reporter at the same clock time would even
+  jump ~0. A slow sensor (hourly forecast, daily battery) therefore still shows
+  its real interval - the old absolute 30 minute cap left it without a median and
+  made the dialog recommend 1°, the opposite of the rule of thumb - while a few
+  outage hours cannot drag the percentile towards the cap. Fewer than three
+  usable pairs fall back to the static rule of thumb on the median, which one
+  interval still supports.
 - The recommendation shown in the flow is the *measured* one
   (`_measured_bin_size`); the stored bin size only preselects the selector
   (`_preselected_bin_size`). Never let stored config masquerade as a measurement -
