@@ -1077,10 +1077,11 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
     from custom_components.wattmap.export import DOWNLOAD_LIFETIME, DownloadTicket
 
     now = datetime(2026, 6, 21, 12, 0, tzinfo=UTC)
-    ticket = DownloadTicket.issue("/config/wattmap/exports/a.csv", now=now)
+    ticket = DownloadTicket.issue(b"a,b\n1,2\n", "a.csv", now=now)
 
     assert ticket.expires_at == now + DOWNLOAD_LIFETIME
-    assert ticket.path == "/config/wattmap/exports/a.csv"
+    assert ticket.filename == "a.csv"
+    assert ticket.read() == (b"a,b\n1,2\n", "a.csv")
     assert ticket.url("entry1") == (
         f"/api/wattmap/export/entry1?token={ticket.token}"
     )

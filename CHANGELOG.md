@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- a value that already sits in the sensor at setup or after a reset is no longer
+  recorded as a measurement; only the next real change counts. A restored or
+  republished value carries a fresh `last_updated` at startup, so taking it put
+  an old value at the current sun
+
+- `crop: auto` follows the data from the full window too. A new entry and a reset
+  start with the whole grid, and nothing can lie outside it, so the first live
+  samples never cropped the picture until a reload or an import; a sample outside
+  the stored extent now refreshes the window
+
+- a download link keeps the file it was issued for. The ticket carries the bytes
+  instead of the path, so exporting again to the same fixed `path` no longer
+  changes what an old link returns
+
 - the two resolution dialogs are shorter - one paragraph for the grid, one for
   what changing it does - and they name how many values the recommendation rests
   on: below twenty it is called a rule of thumb. The sentence about a new entry

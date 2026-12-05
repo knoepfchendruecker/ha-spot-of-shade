@@ -186,6 +186,9 @@ class Importer:
             self.progress = {"phase": "cancelled"}
             runtime.async_notify()
             await self._async_flush_partial()
+            # a cancelled import may already have reset or merged the map; the
+            # window must not keep describing the data from before it
+            runtime.async_refresh_suggestion()
             runtime.async_publish_image()
             raise
         except Exception as err:
