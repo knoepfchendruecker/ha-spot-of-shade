@@ -193,6 +193,7 @@
       "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
       "already_running": "Es läuft bereits ein Import.",
       "file_missing": "Die Datei existiert nicht.",
+      "crop_range": "Die höchste Elevation muss über der niedrigsten liegen.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
       "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden.",
@@ -425,8 +426,7 @@
       "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Nachtwerte übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_failed": {
-      "title": "WattMap-Import für {name} fehlgeschlagen",
-      "message": "{error}"
+      "title": "WattMap-Import für {name} fehlgeschlagen"
     }
   },
   "selector": {

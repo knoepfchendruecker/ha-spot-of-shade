@@ -124,10 +124,12 @@ serve the same file once per device.
   template and still leaves the other direction as 0 W cells instead of dropping
   it.
 - Only one import runs at a time, and the slot is taken **before** the first
-  `await` (`Importer._starting`). The unit check awaits the recorder; without the
-  flag two callers both find no task and start next to each other. `running`
-  therefore covers the starting phase, and `reset()` inside the start runs after
-  the flag is down.
+  `await` (`Importer._starting`). Both paths await before the task exists - the
+  history path the recorder unit, the CSV path the file stat - so without the
+  flag two callers both find no task and start next to each other, and an unload
+  during the await could still create one. `running` covers the starting phase,
+  the closed flag is re-checked after the await, and `reset()` inside the start
+  runs after the flag is down.
 - A download token is resolved to its ticket **once**, and the ticket carries
   the file's **bytes**, not its path: even a fixed `path` rewritten by the next
   export cannot change what an old link returns. A closed importer refuses at the
@@ -310,12 +312,15 @@ serve the same file once per device.
   exactly the dict the plain-dict version wrote (keys per import kind, `at` as
   an ISO string, `watt` as `int`), and `from_dict()` must never raise - an
   unreadable counter may not keep the heatmap from loading.
-- `data.pixel_version` bumps only when a maximum changes; the image compares
-  that, while counters and import records use `data.version`. Otherwise a
-  count-only change would rotate the image token.
-- A measurement belongs to `state.last_updated`; `sampler.last_seen` tracks the
-  sensor's health independently of the heatmap, so a reset cannot hide a dead
-  sensor and a sensor that never delivered still gets the stale issue.
+- `data.pixel_version` bumps when a maximum changes, when an import finishes
+  (`record_import`) and when the analysis moves the crop without touching a
+  pixel; the image compares that, while counters and import records use
+  `data.version`. Otherwise a count-only change would rotate the image token.
+- A measurement belongs to `state.last_changed` (the value's own timestamp;
+  `last_updated` also moves for attribute-only updates); `sampler.last_seen`
+  tracks the sensor's health independently of the heatmap, so a reset cannot
+  hide a dead sensor and a sensor that never delivered still gets the stale
+  issue.
 - **A reset does not re-read the current value.** The heatmap starts at zero and
   the value that already sits in the entity is not taken again: its `last_updated`
   can be hours old, and a fresh map holding it would report `recording` for a

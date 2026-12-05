@@ -578,7 +578,16 @@ def _copy_upload(
         directory / f"{slugify(name)}-{dt_util.utcnow():%Y%m%d-%H%M%S}-{suffix}.csv"
     )
     directory.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+    try:
+        shutil.copyfile(source, target)
+    except OSError:
+        # a copy that died after creating the target must not stay behind; the
+        # flow cannot clean it up because the exception leaves it without a path
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            _LOGGER.debug("Could not remove the partial upload copy", exc_info=True)
+        raise
     return target
 
 

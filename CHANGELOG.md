@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- the recommendation's p95 used `round()`, which picks one rank too low at 30,
+  70, 110 ... values (round(28.5) is 28) and can hide a jump near the tail. The
+  percentile is nearest-rank now, so a slow sensor is not recommended a grid
+  finer than its data supports
+
+- an analysis that changes the crop after setup now republishes the image; the
+  browser kept the pre-analysis frame because the window changed without a
+  pixel and the image token did not move
+
+- an initial import that cannot start (no recorder, a bad range) tells the user
+  with a notification instead of leaving only a log line; the wizard promised
+  the import
+
+- the options form rejects an inverted elevation crop instead of silently
+  showing the full height again, and a failed upload copy no longer leaves half
+  a file behind; the CSV start check stats the file in the executor
+
+- German dialog and notification numbers use a decimal comma (14,0°, 4,7 MB,
+  3,5 s) instead of a decimal point
+
+- the failed-import notification carries the exception text as its body instead
+  of pushing a whole translated sentence through a `{error}` placeholder
+
 - a value that already sits in the sensor at setup or after a reset is no longer
   recorded as a measurement; only the next real change counts. A restored or
   republished value carries a fresh `last_updated` at startup, so taking it put
