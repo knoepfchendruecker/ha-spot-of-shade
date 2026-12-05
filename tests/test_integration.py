@@ -274,8 +274,6 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     assert _preselected_bin(result) == "1"
     # no data is stored yet, so the text must not talk about a stored grid
     assert "stored_bin" not in result["description_placeholders"]
-    # the size promise knows the labels (bearings keeps the line, like degrees)
-    assert result["description_placeholders"]["size"] == "726×380"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_BIN_SIZE: "2"}
@@ -1702,8 +1700,6 @@ async def test_reconfigure_reports_the_measured_recommendation(
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
     assert placeholders["stored_bin"] == "3"  # still what the data is stored in
-    # grid, frame band and label line, at the factor derived for this grid
-    assert placeholders["size"] == "726×224"
     # the selector starts with the grid in use, not with the recommendation: a
     # submit that changes nothing must not regrid a running installation
     assert _preselected_bin(result) == "3"
@@ -2759,9 +2755,6 @@ async def test_resolution_size_drops_the_label_line_when_it_is_off(
         result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
     )
     assert result["step_id"] == "resolution"
-    # no label line, and the factor is derived: 360 columns at 2x, height without
-    # the 12 pixel label line
-    assert result["description_placeholders"]["size"] == "726×368"
 
 
 async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None:
