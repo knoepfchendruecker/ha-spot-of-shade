@@ -105,7 +105,12 @@ from .model import WattMapConfig, stale_after_hours
 from .png import image_size
 from .recorder import purge_keep_days
 from .runtime import WattMapRuntime
-from .sampling import SamplingAnalysis, format_seconds, static_recommendation
+from .sampling import (
+    MIN_SAMPLES,
+    SamplingAnalysis,
+    format_seconds,
+    static_recommendation,
+)
 from .values import unit_is_supported
 
 _LOGGER = logging.getLogger(__name__)
@@ -607,10 +612,11 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         measured = self._measured_bin_size(analysis)
         selected = self._preselected_bin_size(defaults, measured)
         grid = self._grid_for(defaults, selected)
-        scale = recommended_scale(grid.columns, grid.rows)
         placeholders = {
             "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
             "days": str(self._analysis_days),
+            "values": str(analysis.sample_count if analysis is not None else 0),
+            "min_values": str(MIN_SAMPLES),
             "median": format_seconds(
                 analysis.median_interval if analysis is not None else None
             ),
@@ -620,9 +626,6 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 else f"{analysis.azimuth_jump_p95:.1f}"
             ),
             "recommendation": f"{measured}°",
-            "size": "{}×{}".format(
-                *_image_size(grid.columns, grid.rows, scale, self._labels())
-            ),
         }
         if step_id == STEP_RECONFIGURE_RESOLUTION:
             # only this step's text writes {stored_bin}; a future step routed

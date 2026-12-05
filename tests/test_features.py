@@ -156,6 +156,9 @@ def test_selector_labels_carry_size_and_memory() -> None:
     assert bins["1"] == "1° – 726×380 px · 4.7 MB"
     # 120 columns need 6 - the factor is not the user's choice any more
     assert bins["3"] == "3° – 726×398 px · 0.5 MB"
+    # labels change the line below the picture, and the label says so
+    none = {option["value"]: option["label"] for option in _bin_options(grid, "none")}
+    assert none["1"] == "1° – 726×368 px · 4.7 MB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:
@@ -627,11 +630,20 @@ def test_config_step_placeholders_match_the_code() -> None:
         "user": set(),
         "location": {"latitude", "longitude"},
         "bounds": {"azimuth", "elevation_min"},
-        "resolution": {"days", "median", "jump", "recommendation"},
+        "resolution": {
+            "days",
+            "values",
+            "min_values",
+            "median",
+            "jump",
+            "recommendation",
+        },
         "image": set(),
         "reconfigure_resolution": {
             "sensor",
             "days",
+            "values",
+            "min_values",
             "median",
             "jump",
             "recommendation",

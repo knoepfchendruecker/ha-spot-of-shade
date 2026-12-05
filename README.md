@@ -90,16 +90,17 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    measured area. Both are presentation only and can be changed in the
    entry's options later.
 4. **Resolution** — the step first reports the measured cadence: WattMap reads
-   the last seven days of the sensor's history from the recorder and shows the
-   median update interval and how far the sun travels between two values (a gap
-   far beyond the typical interval counts as silence, not as the cadence, so a
-   slow forecast or a battery that idles still shows its real interval). That
-   distance is what the grid has to absorb, so the recommended grid width is
-   preselected. Only the grid width (1° to 5°) is a question: the scaling factor
-   is the whole number that brings the longer side closest to 720 px, so every
-   grid width renders about the same size and the height follows the elevation
-   range (a coarse grid hits the 20x cap). Every option shows the real size and
-   the memory it costs.
+   the sensor's history from the recorder (seven days, or less when the recorder
+   keeps less) and shows how many values it found, the median update interval and
+   how far the sun travels between two values (a gap far beyond the typical
+   interval counts as silence, not as the cadence, so a slow forecast or a
+   battery that idles still shows its real interval). That distance is what the
+   grid has to absorb, so the recommended grid width is preselected; below twenty
+   values the step says the recommendation is a rule of thumb. Only the grid
+   width (1° to 5°) is a question: the scaling factor is the whole number that
+   brings the longer side closest to 720 px, so every grid width renders about
+   the same size and the height follows the elevation range (a coarse grid hits
+   the 20x cap). Every option shows the real size and the memory it costs.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back by default. The step shows how far the recorder
    actually reaches.

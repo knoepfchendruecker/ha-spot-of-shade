@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- the two resolution dialogs are shorter - one paragraph for the grid, one for
+  what changing it does - and they name how many values the recommendation rests
+  on: below twenty it is called a rule of thumb. The sentence about a new entry
+  starting with the full range moved to the bounds step, where it belongs
+
 - the cadence analysis measures slow sensors now. A gap longer than 30 minutes
   was discarded, so an hourly forecast sensor had no median and no jump at all,
   and the dialog recommended 1° - the opposite of the rule of thumb. The median
