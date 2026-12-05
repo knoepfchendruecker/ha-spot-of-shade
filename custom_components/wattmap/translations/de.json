@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Dienst je Bild. Ein Sensor, der deine Strings summiert, zeigt die ganze Anlage in einem Dienst; derselbe Sensor kann mehrere Dienste speisen, wenn du unterschiedliche Raster, Ausschnitte oder Skalierungen willst. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
+        "description": "Ein Dienst je Bild. Ein Sensor, der deine Strings summiert, zeigt die ganze Anlage in einem Dienst; derselbe Sensor kann mehrere Dienste speisen, wenn du unterschiedliche Raster oder Ausschnitte willst. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -44,7 +44,7 @@
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf 720 px, Kappung 20-fach), und jede Option zeigt ihre echte Größe und den Speicher ihrer beiden Zellen-Arrays.\n\n*Ohne brauchbare Recorder-Daten:* jede Minute → 1°, alle fünf Minuten → 2–3°, langsamere Sensoren → 4–5°.\n\nDas Raster ist der volle Kreis; seine Grenzen später (Neu konfigurieren) einzuschränken spart nur Arbeitsspeicher. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
+        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den Arbeitsspeicher ihrer beiden Zellen-Arrays.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; die Grenzen, die es einschränken, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf 720 px, Kappung 20-fach), und jede Option zeigt ihre echte Größe und den Speicher ihrer beiden Zellen-Arrays.\n\nDas Ändern des Rasters verschiebt die gespeicherten Werte in die neuen Bins: ein feineres Raster verteilt jede belegte Zelle auf mehrere neue - gepunktet, bis Messwerte nachrücken, nichts geht verloren - und ein gröberes fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
+        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den Arbeitsspeicher ihrer beiden Zellen-Arrays.\n\nDas Ändern des Rasters verschiebt die gespeicherten Werte in die neuen Bins: ein feineres Raster verschiebt jede belegte Zelle in eine von mehreren neuen - gepunktet, bis Messwerte nachrücken, nichts geht verloren - und ein gröberes fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Historie importieren",
-        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Eintrags lässt er sich später wiederholen.",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken, sofern aktiviert.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Eintrags lässt er sich später wiederholen.",
         "data": {
           "import_now": "Jetzt importieren",
           "start": "Startzeitpunkt",
@@ -84,7 +84,7 @@
       },
       "image": {
         "title": "Bild",
-        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort. Sonnenbahn zeigt von Anfang an den astronomischen Tag; Automatisch und Aus lassen das volle Raster stehen, bis Messwerte da sind - danach folgt Automatisch den Messwerten. Beides lässt sich später unter Optionen - Bild ändern.",
+        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort. Sonnenbahn zeigt von Anfang an den astronomischen Tag; Automatisch und Aus lassen das volle Raster stehen, bis Messwerte da sind - danach folgt Automatisch den Messwerten. Beides lässt sich später unter Konfigurieren - Bild anpassen ändern.",
         "data": {
           "labels": "Azimut-Beschriftung",
           "crop": "Zuschnitt"
@@ -179,8 +179,8 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen dem Deutschen (O für Osten), wenn die Sprache Deutsch ist; jede andere Sprache bekommt die englischen Buchstaben (E, NE, ...).",
-          "crop": "Automatisch folgt den Messwerten und nimmt sonst den Sonnenbereich. Sonnenbahn nimmt nur diesen: den astronomischen Tag vom Horizont bis zum Höchststand. Manuell nutzt die vier Felder darunter. Ein Ausschnitt, der über die Naht des Rasters liefe (bei 0-360 Norden, bei einem Raster ab 180 Süden), lässt sich nicht beschneiden und bleibt ganz.",
-          "crop_azimuth_min": "0 oder leer bedeutet den vollen Kreis. Wirkt, wenn Zuschnitt auf manuell steht.",
+          "crop": "Automatisch folgt den Messwerten; bei zu wenig Daten fällt es bei einem PV-Sensor auf die Sonnenbahn zurück und behält sonst den vollen Azimut. Sonnenbahn nutzt allein diese Bahn: den astronomischen Tag vom Horizont bis zur höchsten Sonne. Manuell nutzt die vier Felder unten. Ein Rahmen, der über die Naht des Rasters läuft (Norden bei 0–360, Süden bei einem Raster, das bei 180 beginnt), wird im Azimut nicht zugeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis. Wirkt mit Zuschnitt = Manuell.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
           "crop_elevation_max": "Höchste Elevation im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
@@ -193,12 +193,11 @@
       "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
       "already_running": "Es läuft bereits ein Import.",
       "file_missing": "Die Datei existiert nicht.",
+      "file_unreadable": "Die Datei konnte nicht gelesen werden.",
       "crop_range": "Die höchste Elevation muss über der niedrigsten liegen.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
       "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
-      "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden.",
-      "empty_file": "Die Datei enthält keine brauchbare Zeile mit Azimut, Elevation und Watt.",
-      "file_unreadable": "Die Datei konnte nicht als Text gelesen werden."
+      "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "abort": {
       "import_started": "Der Import läuft im Hintergrund.",
@@ -269,7 +268,7 @@
       "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW."
     },
     "empty_file": {
-      "message": "Die Datei enthält keine brauchbare Zeile mit Azimut, Elevation und Watt."
+      "message": "Die Datei enthält keine brauchbare Zeile (Zeitstempel,Watt / Zeitstempel,Azimut,Elevation,Watt / Azimut,Elevation,Watt)."
     },
     "file_unreadable": {
       "message": "Die Datei konnte nicht als Text gelesen werden."
@@ -278,7 +277,7 @@
       "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
     },
     "horizon_empty": {
-      "message": "Noch keine Messwerte, ein Horizont lässt sich nicht schätzen"
+      "message": "Zu wenig Produktion, um einen Horizont zu schätzen"
     },
     "path_is_directory": {
       "message": "Der Pfad ist ein Verzeichnis, keine Datei"
@@ -296,8 +295,8 @@
       "description": "Der Sensor {entity} existiert nicht mehr. WattMap {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder in den Einstellungen ein anderer Sensor gewählt wird."
     },
     "sensor_stale": {
-      "title": "Keine Messwerte für {name}",
-      "description": "Der Sensor {entity} liefert seit mehr als {hours} Stunden keinen neuen Wert. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
+      "title": "Keine Meldungen für {name}",
+      "description": "Der Sensor {entity} hat sich seit mehr als {hours} Stunden nicht gemeldet. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
     },
     "unsupported_unit": {
       "title": "Einheit von {entity} kann nicht umgerechnet werden",
@@ -419,11 +418,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "WattMap-Import für {name} abgeschlossen",
-      "message": "{raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Nachtwerte übersprungen, {limit} über dem Limit. {duration} s."
+      "message": "{raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_finished_csv": {
       "title": "WattMap-CSV-Import für {name} abgeschlossen",
-      "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Nachtwerte übersprungen, {limit} über dem Limit. {duration} s."
+      "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_failed": {
       "title": "WattMap-Import für {name} fehlgeschlagen"

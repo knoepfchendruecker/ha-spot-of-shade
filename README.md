@@ -15,7 +15,7 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
 
 * one config entry per image: a sensor that sums the strings shows the whole array
   in one entry, and two entries may share one sensor when you want two different
-  pictures of it (another grid, crop or scale)
+  pictures of it (another grid or crop)
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
   library, and the sun position uses `astral`, which ships with Home Assistant
@@ -96,18 +96,20 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    interval counts as silence, not as the cadence, so a slow forecast or a
    battery that idles still shows its real interval). That distance is what the
    grid has to absorb, so the recommended grid width is preselected; below twenty
-   values the step says the recommendation is a rule of thumb. Only the grid
+   values the step calls the recommendation a rough guess. Only the grid
    width (1° to 5°) is a question: the scaling factor is the whole number that
    brings the longer side closest to 720 px, so every grid width renders about
    the same size and the height follows the elevation range (a coarse grid hits
-   the 20x cap). Every option shows the real size and the memory it costs.
+   the 20× cap). Every option shows the real size and what its two cell arrays
+   cost in memory.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back by default. The step shows how far the recorder
    actually reaches.
    Can be skipped and repeated later from the entry's options.
 
-Later changes go through the entry's menu: **Reconfigure** re-runs this wizard,
-and its *Bounds* step is where the grid lives; **Configure** holds the actions and
+Later changes go through the entry's menu: **Reconfigure** re-runs the sensor,
+location, bounds and resolution steps, and its *Bounds* step is where the grid
+lives; **Configure** holds the actions and
 the image settings (crop, labels), described under [Options](#options). A new
 entry starts with the full range (0–360° azimuth, −90–90° elevation), because a
 battery reports at night and a bound that silently drops those measurements is a
@@ -131,14 +133,15 @@ in the dialog itself.
   * *Azimuth ticks*: `none`, `degrees` (language neutral), or `bearings`
     (compass letters — German uses `O` for east, every other language the
     English letters).
-  * *Crop*: `auto` follows the measurements and falls back to the sun's arc while
-    there is too little data; `sun` uses that arc alone; `off` shows the whole
-    grid; `manual` uses the four fields.
-  * *Crop from/to azimuth* and *from/to elevation*: the frame for `manual`. An
-    empty azimuth minimum, or `0`, means the whole circle; `360` is the full
-    circle at the upper end. A frame that would cross the grid's seam — north on
-    a 0–360 grid, south on one that starts at 180 — cannot be cropped and stays
-    whole.
+  * *Crop*: `auto` follows the measurements; with too little data it falls back to
+    the sun's arc for a PV sensor and keeps the full azimuth otherwise; `sun`
+    uses that arc alone; `off` shows the whole grid; `manual` uses the four
+    fields.
+  * *Crop from/to azimuth* and *from/to elevation*: the frame for `manual`. The
+    whole circle is a minimum of 0 with a maximum of 360; clearing a field keeps
+    the stored value. A frame that would cross the grid's seam — north on a
+    0–360 grid, south on one that starts at 180 — is not cropped in azimuth; its
+    elevation is still cropped.
     Enlarging the frame brings back cells it had trimmed away.
 * **Import recorder history** — re-read the recorder since a day.
   * *Start date*: the day the import begins; older data is left untouched.
@@ -284,11 +287,11 @@ and without timestamps nothing is spread. What that leaves is an estimate, repor
 as `spread_cells` in the import result.
 
 Per one-day window the import prefers the raw states and falls back to the
-hourly statistics for exactly the hours the recorder no longer holds. Both are
+hourly statistics for the hours without usable raw states. Both are
 merged with "maximum wins", so an import can be repeated without changing the
 result. The notification reports how many values came from which source, how many
-were skipped because the sun was below the lower bound, and how many exceeded the
-configured maximum. Long term statistics exist only for sensors with a
+fell outside the grid (below the lower bound or outside a restricted arc), and
+how many exceeded the configured maximum. Long term statistics exist only for sensors with a
 `state_class`.
 
 Uploads are copied to `/config/wattmap/imports/` while the import runs (the file
@@ -313,8 +316,9 @@ is allowed, as is an optional timestamp in front of the triple; delimiters may b
 `,` `;` or a tab, and a decimal comma is understood.
 
 A timestamp row with three more numbers is always read as *azimuth, elevation,
-watt* — column order matters, so a `watt, azimuth, elevation` export needs a header
-line or the two-column form instead.
+watt* — column order matters, so a `watt, azimuth, elevation` export must be
+reordered or use the two-column form instead. A header line is skipped, not used
+to reorder the columns.
 
 Timestamps may be ISO 8601 (with `Z`, an offset, or up to nine fractional digits)
 or an epoch in seconds, milliseconds, microseconds or nanoseconds; a timestamp
@@ -422,9 +426,9 @@ action: wattmap.export_csv
 data:
   entry_id: 01JABCDEF...
   path: wattmap/exports/latest.csv
-  response_variable: result
+response_variable: result
 
-# estimate the apparent horizon from the measurements and write it as
+# estimate the production-onset curve from the measurements and write it as
 # "azimuth<TAB>elevation" per 5 degrees; returns {"path": ..., "url": ...} with a
 # ten-minute download link like the CSV export. `path` is where a forecast reads
 # it, `compare` an existing horizon file in that same shape, `share` the band
@@ -435,7 +439,7 @@ data:
   path: wattmap/exports/horizon-balkon.txt
   compare: custom_components/open_meteo_solar_forecast/horizon.txt
   # share: 25 (the default) follows direct sunlight; 3 is the onset curve
-  response_variable: result
+response_variable: result
 
 # delete every measurement (needs confirm)
 action: wattmap.reset
@@ -552,7 +556,7 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   resolution step measures exactly that.
 * The scaling factor only changes the rendered PNG, never the stored grid. It
   keeps the image sharp when the card is wider than the native pixel count;
-  1x is fine for a small tile.
+  1× is fine for a small tile.
 * Recorder retention applies to the raw part of an import. Raising
   `purge_keep_days` does not bring back values that were already purged, and a raw
   state history grown to a year is expensive to keep and expensive to shrink
@@ -581,10 +585,10 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   value; nothing is lost, the status keeps the last one.
 * **The status sensor says `sensor_missing`.** The entity no longer exists: it
   was renamed, deleted, or its integration was removed. Pick the new entity under
-  *Configure*, or the entry stays silent.
+  *Reconfigure*, or the entry stays silent.
 * **The status sensor says `empty` — *Waiting for first data*.** The source sensor
   is available, but WattMap records only values it sees *change*: the sample's time
-  is the state's own `last_updated`, so the value that is already sitting in the
+  is the state's own `last_changed`, so the value that is already sitting in the
   entity never becomes a measurement, and neither does a poll that repeats the same
   number (a plateau). After a reset, or with a sensor that rarely changes, the map
   therefore stays empty until its first real value — possibly longer than the
@@ -593,14 +597,15 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   so an import only shows up when it finds a value larger than the one already in
   a cell. The *samples* attribute of the status sensor grows even when the image
   does not — that is not a failed import.
-* **The picture is not cropped to the data.** Crop `auto` falls back to the sun's
-  arc while there are fewer measurements than the crop needs; `manual` with an
-  empty or `0` azimuth minimum shows the whole circle. A frame that would run
-  seam cannot be applied and stays whole.
+* **The picture is not cropped to the data.** Crop `auto` follows the
+  measurements; with too few it falls back to the sun's arc for a PV sensor and
+  keeps the full azimuth otherwise. With `manual`, 0 to 360 is the whole circle.
+  A frame that would cross the grid's seam is not cropped in azimuth and keeps
+  its full width; the elevation is still cropped.
 * **The picture stays black.** The status sensor tells why: `empty` (waiting for
   its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
   sensor whose values were all rejected — check the unit, the upper limit and the
-  grid bounds under *Configure*.
+  grid bounds under *Reconfigure*.
 * **An action is refused.** Everything that changes data or writes a file
   (`import_history`, `import_csv`, `export_csv`, `export_horizon`, `reset`) is
   admin-only; a non-admin call fails with `Unauthorized`.

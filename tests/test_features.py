@@ -643,6 +643,8 @@ def test_config_step_placeholders_match_the_code() -> None:
             "median",
             "jump",
             "recommendation",
+            "target_px",
+            "max_scale",
         },
         "image": set(),
         "reconfigure_resolution": {
@@ -654,6 +656,8 @@ def test_config_step_placeholders_match_the_code() -> None:
             "jump",
             "recommendation",
             "stored_bin",
+            "target_px",
+            "max_scale",
         },
         "history": {"retention_days", "retention_date"},
     }
