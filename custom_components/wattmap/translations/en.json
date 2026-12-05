@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV system",
-        "description": "One service per image. A sensor that sums your strings shows the whole array in one service; the same sensor can feed several services when you want different grids, crops or scales. The list only offers power sensors: device class *power*, or a unit of W/kW.",
+        "description": "One service per image. A sensor that sums your strings shows the whole array in one service; the same sensor can feed several services when you want different grids or crops. The list only offers power sensors: device class *power*, or a unit of W/kW.",
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
@@ -44,7 +44,7 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at 720 px, 20× cap), and every option shows its real size and the memory of its two cell arrays.\n\n*Without usable recorder data:* every minute → 1°, every five minutes → 2–3°, slower sensors → 4–5°.\n\nThe grid is the full circle; restricting its bounds later (Reconfigure) only saves memory. The sizes are before cropping; the image option crops the idle part away.",
+        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory of its two cell arrays.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the bounds that narrow it are set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at 720 px, 20× cap), and every option shows its real size and the memory of its two cell arrays.\n\nChanging the grid moves the stored values into the new bins: a finer grid spreads each occupied cell over several new ones - dotted until measurements fill in, nothing lost - and a coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
+        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory of its two cell arrays.\n\nChanging the grid moves the stored values into the new bins: a finer grid moves each occupied cell into one of several new ones - dotted until measurements fill in, nothing lost - and a coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Import history",
-        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the hourly long term statistics.\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification. You can repeat it later from this entry's options.",
+        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the hourly long term statistics when enabled.\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification. You can repeat it later from this entry's options.",
         "data": {
           "import_now": "Import now",
           "start": "Start date",
@@ -84,7 +84,7 @@
       },
       "image": {
         "title": "Image",
-        "description": "How the heatmap will look. The labels take effect immediately. Sun shows the astronomical day from the start; auto and off keep the whole grid until measurements arrive, then auto follows them. Both can be changed later under Options - Image.",
+        "description": "How the heatmap will look. The labels take effect immediately. Sun shows the astronomical day from the start; auto and off keep the whole grid until measurements arrive, then auto follows them. Both can be changed later under Configure - Adjust image.",
         "data": {
           "labels": "Azimuth ticks",
           "crop": "Crop"
@@ -179,8 +179,8 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral. The compass letters follow German (O for east) when the language is German; every other language gets the English ones (E, NE, ...).",
-          "crop": "Auto follows the measurements and falls back to the sun's area when there are too few. Sun uses that area alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would cross the grid's seam (north on a 0-360 grid, south on one that starts at 180) cannot be cropped and stays whole.",
-          "crop_azimuth_min": "Leave empty or use 0 for the whole circle. Takes effect with crop = manual.",
+          "crop": "Auto follows the measurements; with too little data it falls back to the sun's arc for a PV sensor and keeps the full azimuth otherwise. Sun uses that arc alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would cross the grid's seam (north on a 0–360 grid, south on one that starts at 180) is not cropped in azimuth; the elevation is still cropped.",
+          "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
           "crop_elevation_max": "Highest elevation the image shows; above the sun's own maximum there is nothing to see."
@@ -193,12 +193,11 @@
       "invalid_range": "The start date is after the end date.",
       "already_running": "An import is already running.",
       "file_missing": "The file does not exist.",
+      "file_unreadable": "The file could not be read.",
       "crop_range": "The highest elevation must be above the lowest.",
       "csv_failed": "The file could not be read.",
       "unit_unknown": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW.",
-      "invalid_start": "The start value could not be read as a date.",
-      "empty_file": "The file contains no usable line with azimuth, elevation and watt.",
-      "file_unreadable": "The file could not be read as text."
+      "invalid_start": "The start value could not be read as a date."
     },
     "abort": {
       "import_started": "The import runs in the background.",
@@ -269,7 +268,7 @@
       "message": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW."
     },
     "empty_file": {
-      "message": "The file contains no usable line with azimuth, elevation and watt."
+      "message": "The file contains no usable line (timestamp,watt / timestamp,azimuth,elevation,watt / azimuth,elevation,watt)."
     },
     "file_unreadable": {
       "message": "The file could not be read as text."
@@ -278,7 +277,7 @@
       "message": "The file {path} is outside the Home Assistant configuration directory."
     },
     "horizon_empty": {
-      "message": "No measurements yet, so no horizon can be estimated"
+      "message": "Not enough production, so no horizon can be estimated"
     },
     "path_is_directory": {
       "message": "The path is a directory, not a file"
@@ -296,8 +295,8 @@
       "description": "The sensor {entity} no longer exists. WattMap {name} cannot record measurements until it is available again or a different sensor is selected in the settings."
     },
     "sensor_stale": {
-      "title": "No measurements for {name}",
-      "description": "The sensor {entity} has not delivered a new value for more than {hours} hours. WattMap {name} keeps the last state; check the sensor."
+      "title": "No reports for {name}",
+      "description": "The sensor {entity} has not reported for more than {hours} hours. WattMap {name} keeps the last state; check the sensor."
     },
     "unsupported_unit": {
       "title": "Unit of {entity} cannot be used",
@@ -307,7 +306,7 @@
   "services": {
     "import_history": {
       "name": "Import history",
-      "description": "Reads recorder states, and hourly statistics where they have been purged, from a start date and merges them by maximum.",
+      "description": "Reads recorder states, and hourly statistics where raw states are missing, from a start date and merges them by maximum.",
       "fields": {
         "entry_id": {
           "name": "WattMap service",
@@ -419,11 +418,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "WattMap import finished for {name}",
-      "message": "{raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} night values skipped, {limit} above the limit. {duration} s."
+      "message": "{raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
     },
     "import_finished_csv": {
       "title": "WattMap CSV import finished for {name}",
-      "message": "{rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s."
+      "message": "{rows} lines read, {raw} values merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
     },
     "import_failed": {
       "title": "WattMap import failed for {name}"

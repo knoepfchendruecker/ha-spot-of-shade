@@ -632,6 +632,8 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
             ),
             "recommendation": f"{measured}°",
+            "target_px": str(TARGET_IMAGE_SIDE),
+            "max_scale": str(MAX_SCALE),
         }
         if step_id == STEP_RECONFIGURE_RESOLUTION:
             # only this step's text writes {stored_bin}; a future step routed

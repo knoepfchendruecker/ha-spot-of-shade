@@ -5113,6 +5113,37 @@ async def test_options_image_falls_back_for_garbage_stored_values(
 
 
 
+async def test_the_options_flow_translates_a_stat_error(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A stat failure while starting the CSV must show its text, not the key."""
+    from custom_components.wattmap import config_flow
+
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    monkeypatch.setattr(
+        config_flow,
+        "store_uploaded_file",
+        lambda *args: Path(hass.config.path("wattmap", "imports", "x.csv")),
+    )
+
+    original = Path.exists
+
+    def broken(self):
+        if self.name == "x.csv":
+            raise OSError("stat failed")
+        return original(self)
+
+    monkeypatch.setattr(Path, "exists", broken)
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"file": "00000000-0000-0000-0000-000000000000"}
+    )
+    assert result["errors"] == {"base": "file_unreadable"}
+
+
 async def test_options_image_rejects_an_inverted_elevation_crop(
     hass: HomeAssistant,
 ) -> None:

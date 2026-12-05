@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- the texts and the README got a full review pass: the action examples put
+  `response_variable` at the action level instead of inside `data`, Configure and
+  Reconfigure are no longer mixed up, the crop help stops promising that an
+  empty field resets the frame or that a seam-crossing frame stays whole, the
+  auto fallback names the PV case, the import notification says "outside the
+  grid" instead of "night values", the stale repair says "has not reported", the
+  horizon error speaks of production, the CSV error names all three accepted shapes,
+  and the 720 px/20× figures come from the constants as placeholders. Dead
+  error keys under the options flow are gone
+
 - the recommendation's p95 used `round()`, which picks one rank too low at 30,
   70, 110 ... values (round(28.5) is 28) and can hide a jump near the tail. The
   percentile is nearest-rank now, so a slow sensor is not recommended a grid
@@ -27,7 +37,7 @@
 
 - a value that already sits in the sensor at setup or after a reset is no longer
   recorded as a measurement; only the next real change counts. A restored or
-  republished value carries a fresh `last_updated` at startup, so taking it put
+  republished value carries a fresh timestamp at startup, so taking it put
   an old value at the current sun
 
 - `crop: auto` follows the data from the full window too. A new entry and a reset
@@ -41,7 +51,7 @@
 
 - the two resolution dialogs are shorter - one paragraph for the grid, one for
   what changing it does - and they name how many values the recommendation rests
-  on: below twenty it is called a rule of thumb. The sentence about a new entry
+  on: below twenty it is called a rough guess. The sentence about a new entry
   starting with the full range moved to the bounds step, where it belongs
 
 - the cadence analysis measures slow sensors now. A gap longer than 30 minutes
@@ -54,13 +64,13 @@
   twenty values still give a cadence, only the coverage simulation needs that many
 
 - the scale is derived from the **longer side** of the grid and aims at 720 px
-  instead of the old 500×250 pair, and the cap rose from 10x to 20x. Every grid
+  instead of the old 500×250 pair, and the cap rose from 10× to 20×. Every grid
   width now renders about the same size (within a few pixels), so a coarser bin
   no longer shrinks the picture; the height follows the elevation range. Stored
   entries keep their factor until they are reconfigured
 
 - the azimuth labels now appear on both sides of a wrapping window. A southern
-  entry (or any crop that crosses the grid's seam) showed ticks at 270-330
+  entry (or any crop that crosses the grid's seam) showed ticks at 270–330
   degrees without numbers: the renderer walked absolute azimuths from 0 upwards
   and its right-edge guard dropped every label that sat left of one already drawn
 
