@@ -19,6 +19,7 @@ from homeassistant.core import callback
 from . import backfill, messages, recorder
 from .const import DOMAIN
 from .errors import BackfillError
+from .sampling import format_decimal
 
 if TYPE_CHECKING:
     from .runtime import WattMapRuntime
@@ -106,7 +107,7 @@ class Importer:
             name=f"{DOMAIN} import history",
         )
 
-    def start_csv(
+    async def start_csv(
         self,
         path: Path,
         *,
@@ -125,15 +126,34 @@ class Importer:
         ``fill_only`` keeps that estimate out of cells that already hold data.
         """
         runtime = self._runtime
-        if self._closed:
+        if self._closed or runtime.removing:
             raise BackfillError(
                 "entry_not_loaded", entry_id=runtime.entry.entry_id
             )
         if self.running:
             raise BackfillError("already_running")
-        if not path.exists():
-            # a fast UX guard only; the authoritative check (readable, at least one
-            # row) happens in the task before anything is reset
+        # The stat is the first await between the guard and the task. Take the
+        # start slot and re-check the closed flag afterwards, exactly like the
+        # history path: otherwise two callers can both start, or an unload during
+        # the stat can still create an import.
+        self._starting = True
+        try:
+            # a fast UX guard only; the authoritative check (readable, at least
+            # one row) happens in the task before anything is reset
+            exists = await runtime.hass.async_add_executor_job(path.exists)
+        except OSError as err:
+            self._starting = False
+            raise BackfillError("file_unreadable", path=str(path)) from err
+        except BaseException:
+            self._starting = False
+            raise
+        self._starting = False
+        if self._closed or runtime.removing:
+            # the entry was unloaded or removed while the path was checked
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
+        if not exists:
             raise BackfillError("file_missing", path=str(path))
         self.progress = {"phase": "queued", "source": "csv"}
         runtime.async_notify()
@@ -203,7 +223,7 @@ class Importer:
             await self.async_notify_user(
                 "import_failed",
                 name=runtime.config.name,
-                error=await messages.exception(
+                body=await messages.exception(
                     runtime.hass, key, **getattr(err, "placeholders", {})
                 ),
             )
@@ -233,7 +253,10 @@ class Importer:
                 rows=(record.csv_rows or 0) if record else 0,
                 outside=record.outside if record else 0,
                 limit=record.limit if record else 0,
-                duration=record.duration if record else 0,
+                duration=format_decimal(
+                    record.duration if record else 0.0,
+                    runtime.hass.config.language,
+                ),
             )
             await runtime.async_refresh_analysis()
 
@@ -259,15 +282,24 @@ class Importer:
         except Exception:
             _LOGGER.exception("Could not save the WattMap data")
 
-    async def async_notify_user(self, key: str, **placeholders: Any) -> None:
-        """Show a notification in the language of the instance."""
+    async def async_notify_user(
+        self, key: str, *, body: str | None = None, **placeholders: Any
+    ) -> None:
+        """Show a notification in the language of the instance.
+
+        ``body`` replaces the translated message: a failure hands the exception's
+        own sentence over, so the notification text is not prose inside a
+        placeholder.
+        """
         from homeassistant.components import persistent_notification
 
         runtime = self._runtime
         try:
             persistent_notification.async_create(
                 runtime.hass,
-                await messages.message(runtime.hass, key, **placeholders),
+                body
+                if body is not None
+                else await messages.message(runtime.hass, key, **placeholders),
                 title=await messages.title(runtime.hass, key, **placeholders),
                 notification_id=f"{DOMAIN}_{runtime.entry.entry_id}",
             )

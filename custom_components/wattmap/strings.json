@@ -193,6 +193,7 @@
       "invalid_range": "The start date is after the end date.",
       "already_running": "An import is already running.",
       "file_missing": "The file does not exist.",
+      "crop_range": "The highest elevation must be above the lowest.",
       "csv_failed": "The file could not be read.",
       "unit_unknown": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW.",
       "invalid_start": "The start value could not be read as a date.",
@@ -425,8 +426,7 @@
       "message": "{rows} lines read, {raw} values merged, {outside} night values skipped, {limit} above the limit. {duration} s."
     },
     "import_failed": {
-      "title": "WattMap import failed for {name}",
-      "message": "{error}"
+      "title": "WattMap import failed for {name}"
     }
   },
   "selector": {

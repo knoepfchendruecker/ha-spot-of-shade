@@ -211,7 +211,7 @@ async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
         _checked_path, hass, call.data[CONF_PATH]
     )
     try:
-        runtime.start_import_csv(
+        await runtime.start_import_csv(
             path,
             reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
             spread_gaps=bool(call.data.get(CONF_SPREAD_GAPS, False)),

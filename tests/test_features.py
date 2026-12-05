@@ -159,6 +159,12 @@ def test_selector_labels_carry_size_and_memory() -> None:
     # labels change the line below the picture, and the label says so
     none = {option["value"]: option["label"] for option in _bin_options(grid, "none")}
     assert none["1"] == "1° – 726×368 px · 4.7 MB"
+    # German shows a decimal comma in the memory figure
+    german = {
+        option["value"]: option["label"]
+        for option in _bin_options(grid, "degrees", "de")
+    }
+    assert german["1"] == "1° – 726×380 px · 4,7 MB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:
@@ -810,7 +816,7 @@ async def test_translation_cache_lives_on_the_instance(hass: HomeAssistant) -> N
     from custom_components.wattmap import messages
 
     assert messages._DATA_KEY not in hass.data
-    text = await messages.message(hass, "import_failed", error="x")
+    text = await messages.title(hass, "import_failed", name="X")
 
     cache, _missing = messages._cache(hass)
     assert hass.data[messages._DATA_KEY]["cache"] is cache

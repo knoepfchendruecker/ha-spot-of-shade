@@ -426,7 +426,12 @@ class WattMapRuntime:
         if analysis is None:
             return
         self.data.record_analysis(analysis.summary())
+        before = self.window
         self.async_refresh_suggestion()
+        if self.window != before:
+            # the analysis can crop the picture without changing a pixel; the
+            # image listener only rotates its token on a version bump
+            self.data.pixel_version += 1
         self.async_notify()
 
     @callback
@@ -492,7 +497,7 @@ class WattMapRuntime:
             reset_first=reset_first,
         )
 
-    def start_import_csv(
+    async def start_import_csv(
         self,
         path: Path,
         *,
@@ -501,7 +506,7 @@ class WattMapRuntime:
         spread_gaps: bool = False,
         fill_only: bool = True,
     ) -> None:
-        self.imports.start_csv(
+        await self.imports.start_csv(
             path,
             cleanup=cleanup,
             reset_first=reset_first,

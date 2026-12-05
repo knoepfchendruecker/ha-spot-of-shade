@@ -516,7 +516,7 @@ async def test_csv_import_derives_the_position_from_a_timestamp(
         encoding="utf-8",
     )
 
-    runtime.start_import_csv(source)
+    await runtime.start_import_csv(source)
     await hass.async_block_till_done()
     for _ in range(100):
         if not runtime.import_running:
@@ -553,7 +553,7 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
     )
 
     async def run(**kwargs) -> int:
-        runtime.start_import_csv(source, **kwargs)
+        await runtime.start_import_csv(source, **kwargs)
         await hass.async_block_till_done()
         for _ in range(100):
             if not runtime.import_running:
@@ -596,7 +596,7 @@ async def test_the_import_never_paints_below_the_horizon(
         encoding="utf-8",
     )
 
-    runtime.start_import_csv(source, spread_gaps=True)
+    await runtime.start_import_csv(source, spread_gaps=True)
     await hass.async_block_till_done()
     for _ in range(100):
         if not runtime.import_running:
@@ -621,7 +621,7 @@ async def test_spread_gaps_does_nothing_without_timestamps(
     source = import_dir / "places.csv"
     source.write_text("180,30,420\n181,31,410\n", encoding="utf-8")
 
-    runtime.start_import_csv(source, spread_gaps=True)
+    await runtime.start_import_csv(source, spread_gaps=True)
     await hass.async_block_till_done()
     for _ in range(100):
         if not runtime.import_running:
@@ -646,7 +646,7 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
         encoding="utf-8",
     )
 
-    runtime.start_import_csv(source)
+    await runtime.start_import_csv(source)
     await hass.async_block_till_done()
     for _ in range(100):
         if not runtime.import_running:
@@ -1179,7 +1179,7 @@ async def test_failed_csv_import_persists_what_was_merged(hass: HomeAssistant) -
         return original(*args, **kwargs)
 
     runtime.add_measurement = flaky  # type: ignore[method-assign]
-    runtime.start_import_csv(path)
+    await runtime.start_import_csv(path)
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1430,7 +1430,7 @@ async def test_an_import_shows_its_result_without_waiting_for_the_throttle(
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "bkw-20261124-220000.csv"
     path.write_text("130,45,150\n", encoding="utf-8")
-    runtime.start_import_csv(path, cleanup=True)
+    await runtime.start_import_csv(path, cleanup=True)
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1458,7 +1458,7 @@ async def test_a_spread_import_leaves_measured_cells_alone(
     source.write_text(
         f"{start.isoformat()},500\n{end.isoformat()},500\n", encoding="utf-8"
     )
-    runtime.start_import_csv(source, spread_gaps=True)
+    await runtime.start_import_csv(source, spread_gaps=True)
     for _ in range(100):
         if not runtime.import_running:
             break
@@ -1590,7 +1590,7 @@ async def test_upload_copy_is_removed_after_a_successful_import(
     ours = directory / "bkw-20261122-210000.csv"
     ours.write_text("180,30,100\n", encoding="utf-8")
 
-    runtime.start_import_csv(ours, cleanup=True)
+    await runtime.start_import_csv(ours, cleanup=True)
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1602,7 +1602,7 @@ async def test_upload_copy_is_removed_after_a_successful_import(
     # a file the user placed itself survives
     theirs = directory / "merged_data.csv"
     theirs.write_text("190,20,200\n", encoding="utf-8")
-    runtime.start_import_csv(theirs)
+    await runtime.start_import_csv(theirs)
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1630,7 +1630,7 @@ async def test_failed_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
         return original(*args, **kwargs)
 
     runtime.add_measurement = flaky  # type: ignore[method-assign]
-    runtime.start_import_csv(ours, cleanup=True)
+    await runtime.start_import_csv(ours, cleanup=True)
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -1651,7 +1651,7 @@ async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> No
     rows = "\n".join(f"{170 + i % 30},30,100" for i in range(20_000))
     ours.write_text(rows + "\n", encoding="utf-8")
 
-    runtime.start_import_csv(ours, cleanup=True)
+    await runtime.start_import_csv(ours, cleanup=True)
     runtime.imports.task.cancel()
     for _ in range(50):
         await hass.async_block_till_done()
@@ -2249,7 +2249,7 @@ async def test_import_republishes_the_image_without_new_maxima(
 
     freezer.tick(timedelta(seconds=61))
     before_count = runtime.data.heatmap.sample_count
-    runtime.start_import_csv(source)
+    await runtime.start_import_csv(source)
     for _ in range(100):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -2286,7 +2286,7 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
     source = directory / "clean.csv"
     source.write_text("180,30,400\n", encoding="utf-8")
 
-    runtime.start_import_csv(source, reset_first=True)
+    await runtime.start_import_csv(source, reset_first=True)
     # the read runs in an executor thread, which block_till_done does not wait for
     import asyncio
 
@@ -2310,7 +2310,7 @@ async def test_csv_import_with_a_missing_file_keeps_the_data(
     runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
 
     with pytest.raises(BackfillError) as caught:
-        runtime.start_import_csv(
+        await runtime.start_import_csv(
             Path(hass.config.path("wattmap", "nope.csv")), reset_first=True
         )
 
@@ -2337,6 +2337,92 @@ async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
         )
 
 
+async def test_two_csv_starts_cannot_share_the_import_slot(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap.errors import BackfillError
+    """The stat await must not open the slot for a second start."""
+    import asyncio
+    import threading
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    path = Path(hass.config.path("wattmap", "imports", "twice.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
+        encoding="utf-8",
+    )
+
+    release = threading.Event()
+    original = Path.exists
+
+    def gated(self):
+        if self == path:
+            release.wait(5)
+            return True
+        return original(self)
+
+    monkeypatch.setattr(Path, "exists", gated)
+    first = asyncio.create_task(runtime.start_import_csv(path))
+    await asyncio.sleep(0)  # the first caller is now waiting for the stat
+    second = asyncio.create_task(runtime.start_import_csv(path))
+    await asyncio.sleep(0)
+    release.set()
+
+    results = await asyncio.gather(first, second, return_exceptions=True)
+    refused = [
+        result
+        for result in results
+        if isinstance(result, BackfillError)
+        and result.translation_key == "already_running"
+    ]
+    assert len(refused) == 1
+
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+
+async def test_a_cancel_during_the_csv_stat_starts_nothing(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    from custom_components.wattmap.errors import BackfillError
+    """A start that is still statting must not create a task after unload."""
+    import asyncio
+    import threading
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    path = Path(hass.config.path("wattmap", "imports", "cancelled.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
+        encoding="utf-8",
+    )
+
+    release = threading.Event()
+    original = Path.exists
+
+    def gated(self):
+        if self == path:
+            release.wait(5)
+            return True
+        return original(self)
+
+    monkeypatch.setattr(Path, "exists", gated)
+    starting = asyncio.create_task(runtime.start_import_csv(path))
+    await asyncio.sleep(0)
+    await runtime.imports.async_cancel()
+    release.set()
+
+    with pytest.raises(BackfillError) as caught:
+        await starting
+    assert caught.value.translation_key == "entry_not_loaded"
+    assert runtime.imports.task is None
+
+
 async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
     """An existing but useless file must not cost the heatmap (reset_first)."""
     entry = await _setup_entry(hass)
@@ -2348,7 +2434,7 @@ async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
     broken = directory / "header_only.csv"
     broken.write_text("azimuth,elevation,watt\n", encoding="utf-8")
 
-    runtime.start_import_csv(broken, reset_first=True)
+    await runtime.start_import_csv(broken, reset_first=True)
     for _ in range(50):
         await hass.async_block_till_done()
         if not runtime.import_running:
@@ -2358,6 +2444,38 @@ async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
     assert runtime.progress["phase"] == "failed"
     assert runtime.data.heatmap.reference == 900  # nothing was wiped
     assert runtime.data.heatmap.filled_cells == 1
+
+    # the notification body is the exception sentence itself, not a placeholder
+    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    assert note is not None
+    assert "usable line" in note["message"]
+
+
+async def test_a_german_import_notification_uses_a_decimal_comma(
+    hass: HomeAssistant,
+) -> None:
+    """The duration placeholder must not reach the German text with a point."""
+    import re
+
+    hass.config.language = "de"
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+
+    path = Path(hass.config.path("wattmap", "imports", "german.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
+        encoding="utf-8",
+    )
+    await runtime.start_import_csv(path)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    assert note is not None
+    assert re.search(r"\d,\d s", note["message"])
 
 
 async def test_csv_import_via_the_options_flow_can_reset_first(
@@ -2421,22 +2539,32 @@ async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None
     assert runtime.data.heatmap.reference == 200
 
 
-async def test_notification_text_does_not_block_the_loop(hass: HomeAssistant) -> None:
-    """Reading the translation file must happen in the executor (HA logs it)."""
+async def test_notification_text_does_not_block_the_loop(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """Reading the translation file and its existence check stay off the loop."""
+    import asyncio
+
     from custom_components.wattmap import messages
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
+    def guarded_exists(self):
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return True  # the executor thread, as intended
+        raise AssertionError("path.exists() ran on the event loop")
+
+    monkeypatch.setattr(Path, "exists", guarded_exists)
     with patch.object(
         hass, "async_add_executor_job", wraps=hass.async_add_executor_job
     ) as executor:
-        text = await messages.message(
-            runtime.hass, "import_failed", name="X", error="Y"
-        )
+        text = await messages.title(runtime.hass, "import_failed", name="X")
 
     assert executor.called  # the file was read off the loop
-    assert text == "Y"  # the name is in the title now
+    assert "X" in text
 
 
 async def test_status_suggests_bounds_from_the_sun_path(hass: HomeAssistant) -> None:
@@ -3308,7 +3436,7 @@ async def test_a_second_import_is_refused_while_the_unit_is_checked(
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text("180,30,100\n", encoding="utf-8")
     with pytest.raises(BackfillError) as caught:
-        runtime.start_import_csv(source)
+        await runtime.start_import_csv(source)
     assert caught.value.translation_key == "already_running"
 
     gate.set()
@@ -3431,7 +3559,7 @@ async def test_a_csv_reset_does_not_reread_the_standing_value(
     source = import_dir / "reset.csv"
     source.write_text(f"{start.isoformat()},420\n", encoding="utf-8")
 
-    runtime.start_import_csv(source, reset_first=True)
+    await runtime.start_import_csv(source, reset_first=True)
     await hass.async_block_till_done()
     for _ in range(100):
         if not runtime.import_running:
@@ -3491,6 +3619,27 @@ async def test_a_fixed_path_export_keeps_its_bytes(hass: HomeAssistant) -> None:
     # the old link still serves exactly what it was issued for
     assert first.read() == (first_payload, first_name)
     assert first_payload != target.read_bytes()
+
+
+async def test_a_failed_upload_copy_leaves_no_half_file(
+    hass: HomeAssistant, monkeypatch, tmp_path
+) -> None:
+    """A copy that dies after creating the target must not leave it behind."""
+    from custom_components.wattmap import backfill
+
+    source = tmp_path / "in.csv"
+    source.write_text("a,b\n", encoding="utf-8")
+
+    def broken(_source, target):
+        Path(target).write_text("half", encoding="utf-8")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("shutil.copyfile", broken)
+    with pytest.raises(OSError):
+        backfill._copy_upload(hass, source, "x", "00000000-0000-0000-0000-000000000000")
+
+    directory = Path(hass.config.path("wattmap", "imports"))
+    assert list(directory.glob("x-*.csv")) == []
 
 
 async def test_raw_data_keeps_the_statistics_out_of_its_hour(
@@ -4500,6 +4649,29 @@ async def test_the_auto_window_does_not_follow_when_cropping_is_off(
     assert entry.runtime_data._window_should_follow(180, 30) is False
 
 
+async def test_the_analysis_republishes_a_changed_window(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A crop that only the analysis changes must rotate the image token."""
+    from custom_components.wattmap import analysis
+    from custom_components.wattmap.sampling import SamplingAnalysis
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.add_measurement(180, 30, 800, at=dt_util.utcnow())
+    before_window = runtime.window
+    before_version = runtime.data.pixel_version
+
+    async def fake(hass_, config):
+        return SamplingAnalysis(sample_count=30, total_rows=30, enough_data=True)
+
+    monkeypatch.setattr(analysis, "async_analyze", fake)
+    await runtime.async_refresh_analysis()
+
+    assert runtime.window != before_window
+    assert runtime.data.pixel_version == before_version + 1
+
+
 async def test_a_failing_analysis_is_only_logged(
     hass: HomeAssistant, monkeypatch
 ) -> None:
@@ -4672,7 +4844,7 @@ async def test_a_failing_cleanup_does_not_fail_the_import(
         raise OSError("cannot remove")
 
     monkeypatch.setattr(runtime.imports, "_async_remove_file", boom)
-    runtime.start_import_csv(source, cleanup=True)
+    await runtime.start_import_csv(source, cleanup=True)
     for _ in range(100):
         if not runtime.import_running:
             break
@@ -4939,6 +5111,64 @@ async def test_options_image_falls_back_for_garbage_stored_values(
     assert form["type"] == "form"
     assert form["step_id"] == "image"
 
+
+
+async def test_options_image_rejects_an_inverted_elevation_crop(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.wattmap.const import CROP_MANUAL, LABELS_DEGREES
+
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {
+            CONF_LABELS: LABELS_DEGREES,
+            CONF_CROP: CROP_MANUAL,
+            CONF_CROP_AZIMUTH_MIN: 90,
+            CONF_CROP_AZIMUTH_MAX: 270,
+            CONF_CROP_ELEVATION_MIN: 60,
+            CONF_CROP_ELEVATION_MAX: 20,
+        },
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "crop_range"}
+    # nothing was stored, so the next submit starts from the old value again
+    assert entry.data.get(CONF_CROP_ELEVATION_MIN) != 60
+
+
+async def test_a_pending_import_that_cannot_start_notifies(
+    hass: HomeAssistant,
+) -> None:
+    """A start date the import rejects must not end in a silent entry."""
+    data = dict(ENTRY_DATA)
+    data["initial_import"] = {"start": "2099-01-01", "include_lts": True}
+    await _setup_entry(hass, data)
+    await hass.async_block_till_done()
+
+    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    assert note is not None
+    # without a recorder the import stops before the date is even checked; the
+    # point is that the wizard user is told instead of the log alone
+    assert "recorder" in note["message"].lower()
+
+
+async def test_a_pending_import_with_a_bad_start_notifies(
+    hass: HomeAssistant,
+) -> None:
+    """A stored start the parser rejects must still reach the user."""
+    data = dict(ENTRY_DATA)
+    data["initial_import"] = {"start": "not a date"}
+    await _setup_entry(hass, data)
+    await hass.async_block_till_done()
+
+    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    assert note is not None
+    assert "date" in note["message"].lower()
 
 
 async def test_option_handlers_guard_direct_input(

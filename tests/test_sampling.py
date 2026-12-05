@@ -233,3 +233,23 @@ def test_percentile_and_azimuth_jump() -> None:
         sampling._percentile([], 0.5)
     assert sampling._azimuth_jump(350, 10) == 20
     assert sampling._azimuth_jump(10, 350) == 20
+
+
+def test_the_percentile_uses_the_nearest_rank():
+    """Ties-to-even picked one rank too low at 30, 70, 110 ... values."""
+    from wattmap.sampling import _percentile
+
+    values = [float(index) for index in range(30)]
+    # 0.95 * 30 = 28.5 -> the 29th value (index 28), not the 28th
+    assert _percentile(values, 0.95) == 28.0
+    # an odd count has a real middle; round(2.5) used to pick the second value
+    assert _percentile([1.0, 2.0, 3.0, 4.0, 5.0], 0.5) == 3.0
+
+
+def test_decimal_format_follows_the_language():
+    from wattmap.sampling import format_decimal
+
+    assert format_decimal(4.25, "en") == "4.2"
+    assert format_decimal(4.25, "de") == "4,2"
+    assert format_decimal(4.25, "de-DE") == "4,2"
+    assert format_decimal(14.0, "de") == "14,0"

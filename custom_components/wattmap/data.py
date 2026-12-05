@@ -27,8 +27,9 @@ class WattMapData:
         self.heatmap = Heatmap.empty(grid)
         self.version = 0
         # bumps only when a maximum changes, so the image does not rotate its
-        # token for a counter that changed - the single exception is
-        # record_import(), which forces one refresh per finished import
+        # token for a counter that changed. Exceptions: record_import() forces one
+        # refresh per finished import, and the analysis bumps it when it moves the
+        # crop without touching a pixel
         self.pixel_version = 0
         self.stats = Stats()
         # serialize_in_event_loop=False: the delayed save builds and compresses

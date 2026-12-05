@@ -135,6 +135,7 @@ async def _async_start_pending_import(
     }
     hass.config_entries.async_update_entry(entry, data=data)
     if start is None:
+        await _async_notify_import_failure(hass, entry, "invalid_start")
         return
     try:
         await runtime.start_import_history(
@@ -146,6 +147,23 @@ async def _async_start_pending_import(
         )
     except BackfillError as err:
         _LOGGER.warning("Initial import did not start: %s", err.translation_key)
+        await _async_notify_import_failure(
+            hass, entry, err.translation_key, **err.placeholders
+        )
+
+
+async def _async_notify_import_failure(
+    hass: HomeAssistant, entry: WattMapConfigEntry, key: str, **placeholders: Any
+) -> None:
+    """Tell the wizard user that the import they asked for never started."""
+    from . import messages
+
+    runtime = entry.runtime_data
+    await runtime.imports.async_notify_user(
+        "import_failed",
+        name=entry.title,
+        body=await messages.exception(hass, key, **placeholders),
+    )
 
 
 async def _async_update_listener(

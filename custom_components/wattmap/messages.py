@@ -35,7 +35,14 @@ def _cache(hass: HomeAssistant) -> tuple[dict[str, dict[str, Any]], set[str]]:
     )
 
 
-def _load_file(path: Path) -> dict[str, Any]:
+#: a file that does not exist, distinct from a file that contains JSON null
+_MISSING = object()
+
+
+def _load_file(path: Path) -> dict[str, Any] | object:
+    """Read one translation file; ``_MISSING`` when it does not exist."""
+    if not path.exists():
+        return _MISSING
     return cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
 
 
@@ -47,13 +54,13 @@ async def _read(hass: HomeAssistant, language: str) -> dict[str, Any] | None:
         # no file for this language: remember it instead of probing every time
         return None
     path = TRANSLATION_DIR / f"{language}.json"
-    if not path.exists():
-        missing.add(language)
-        return None
     try:
         data = await hass.async_add_executor_job(_load_file, path)
     except (OSError, ValueError) as err:
         _LOGGER.warning("Cannot read %s: %s", path.name, err)
+        missing.add(language)
+        return None
+    if data is _MISSING:
         missing.add(language)
         return None
     if not isinstance(data, dict):

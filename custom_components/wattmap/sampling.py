@@ -87,6 +87,12 @@ class SamplingAnalysis:
         }
 
 
+def format_decimal(value: float, language: str, digits: int = 1) -> str:
+    """Format a decimal for the UI; German uses a comma, the translations cover de."""
+    text = f"{value:.{digits}f}"
+    return text.replace(".", ",") if language.lower().startswith("de") else text
+
+
 def format_seconds(seconds: float | None) -> str:
     """Format a duration for the UI: 5 min, 4:58 min, 40 s."""
     if seconds is None:
@@ -100,10 +106,16 @@ def format_seconds(seconds: float | None) -> str:
 
 
 def _percentile(values: Sequence[float], share: float) -> float:
+    """Nearest-rank percentile: the smallest value above ``share`` of the set.
+
+    ``round()`` uses ties-to-even, which picked one rank too low for 30, 70, 110
+    ... values (round(28.5) is 28) and hid a high jump near the tail. Ceiling the
+    rank is the definition used by the recommendation.
+    """
     if not values:
         raise ValueError("percentile of an empty sequence")
     ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, round(share * len(ordered)) - 1))
+    index = min(len(ordered) - 1, max(0, math.ceil(share * len(ordered)) - 1))
     return ordered[index]
 
 

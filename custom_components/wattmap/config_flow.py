@@ -108,6 +108,7 @@ from .runtime import WattMapRuntime
 from .sampling import (
     MIN_SAMPLES,
     SamplingAnalysis,
+    format_decimal,
     format_seconds,
     static_recommendation,
 )
@@ -186,7 +187,7 @@ BYTES_PER_CELL = 72
 
 
 def _bin_options(
-    grid: Grid, labels: str = DEFAULT_LABELS
+    grid: Grid, labels: str = DEFAULT_LABELS, language: str = "en"
 ) -> list[SelectOptionDict]:
     """One option per bin, labelled with the size and memory it really costs.
 
@@ -204,7 +205,10 @@ def _bin_options(
         options.append(
             {
                 "value": str(size),
-                "label": f"{size}° – {width}×{height} px · {megabytes:.1f} MB",
+                "label": (
+                    f"{size}° – {width}×{height} px · "
+                    f"{format_decimal(megabytes, language)} MB"
+                ),
             }
         )
     return options
@@ -623,7 +627,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
             "jump": (
                 "-"
                 if analysis is None or analysis.azimuth_jump_p95 is None
-                else f"{analysis.azimuth_jump_p95:.1f}"
+                else format_decimal(
+                    analysis.azimuth_jump_p95, self.hass.config.language
+                )
             ),
             "recommendation": f"{measured}°",
         }
@@ -640,7 +646,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_BIN_SIZE, default=str(selected)
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=_bin_options(grid, self._labels()),
+                            options=_bin_options(
+                                grid, self._labels(), self.hass.config.language
+                            ),
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
@@ -839,18 +847,46 @@ class WattMapOptionsFlow(OptionsFlow):
             ):
                 if key in user_input:
                     data[key] = _as_int(user_input[key], int(data.get(key, 0)))
+            # an inverted elevation is not a crop, and silently showing the whole
+            # height again reads as "the setting worked"
+            elevation_min = _as_int(data.get(CONF_CROP_ELEVATION_MIN), 0)
+            elevation_max = _as_int(data.get(CONF_CROP_ELEVATION_MAX), 0)
+            if data[CONF_CROP] == CROP_MANUAL and elevation_min >= elevation_max:
+                return self._image_form(
+                    data[CONF_LABELS],
+                    data[CONF_CROP],
+                    (
+                        data[CONF_CROP_AZIMUTH_MIN],
+                        data[CONF_CROP_AZIMUTH_MAX],
+                        data[CONF_CROP_ELEVATION_MIN],
+                        data[CONF_CROP_ELEVATION_MAX],
+                    ),
+                    runtime,
+                    errors={"base": "crop_range"},
+                )
             if data != entry.data:
                 # a setting in entry.data, like every other one: the update
                 # listener reloads the entry and the renderer picks it up
                 self.hass.config_entries.async_update_entry(entry, data=data)
             return self.async_create_entry(title="", data=dict(entry.options))
-        window = runtime.window
-        grid = runtime.data.grid
-        view = view_for(grid, window)
+        degrees = _window_degrees(runtime.data.grid, runtime.window)
+        return self._image_form(labels, crop, degrees, runtime)
+
+    def _image_form(
+        self,
+        labels: str,
+        crop: str,
+        degrees: tuple[int, int, int, int],
+        runtime: WattMapRuntime,
+        errors: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
+        """The options form, also used to show a rejected submission."""
+        view = view_for(runtime.data.grid, runtime.window)
+        # "Current size" is the size of the saved image, not a preview of the
+        # submitted labels - a rejected submission did not change either
         size = _image_size(
-            view.columns, view.rows, runtime.config.scale, labels
+            view.columns, view.rows, runtime.config.scale, runtime.config.labels
         )
-        degrees = _window_degrees(grid, window)
         return self.async_show_form(
             step_id="image",
             data_schema=vol.Schema(
@@ -905,6 +941,7 @@ class WattMapOptionsFlow(OptionsFlow):
                     ),
                 }
             ),
+            errors=errors,
             description_placeholders={"size": f"{size[0]}×{size[1]}"},
         )
 
@@ -1008,7 +1045,7 @@ class WattMapOptionsFlow(OptionsFlow):
                         upload_id,
                         self.config_entry.title,
                     )
-                    runtime.start_import_csv(
+                    await runtime.start_import_csv(
                         stored,
                         cleanup=True,
                         reset_first=bool(
@@ -1026,9 +1063,10 @@ class WattMapOptionsFlow(OptionsFlow):
                         return self.async_abort(reason="entry_not_loaded")
                     errors["base"] = err.translation_key
                 except (OSError, ValueError):
-                    # `stored` is None here: the copy failed before the runtime
-                    # took the file, and `start_import_csv` raises only
-                    # BackfillError, synchronously
+                    # the copy itself failed; a stat error in start_import_csv is
+                    # a BackfillError now, so `stored` is normally None here
+                    if stored is not None:
+                        await runtime.async_discard_file(stored)
                     _LOGGER.exception("Reading the uploaded CSV failed")
                     errors["base"] = "csv_failed"
                 else:
