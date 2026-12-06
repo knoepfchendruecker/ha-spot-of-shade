@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Spot of Shade — card preview</title>
+  <style>
+    :root {
+      --card-background-color: #1c1c1e;
+      --primary-text-color: #f2f2f2;
+      --secondary-text-color: #9a9a9a;
+      --divider-color: #3a3a3c;
+      --error-color: #ff6b6b;
+    }
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif;
+           background: #111; color: #eee; }
+    .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
+    button { padding: 6px 12px; border-radius: 6px; border: 1px solid #555;
+             background: #222; color: #eee; cursor: pointer; }
+    .frame { max-width: 860px; background: var(--card-background-color);
+             border-radius: 12px; padding: 12px; }
+    p { color: #aaa; max-width: 860px; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <strong>Spot of Shade — Kartenvorschau</strong>
+    <button id="theme">hell / dunkel</button>
+  </div>
+  <p>Diese Seite lädt die Karte ohne Home Assistant und füttert sie mit einem
+     synthetischen Payload. Starten mit
+     <code>python3 -m http.server</code> im Repository und
+     <code>/dev/card-preview.html</code> öffnen.</p>
+  <div class="frame"><spot-of-shade-card></spot-of-shade-card></div>
+  <pre id="debug" style="color:#ff8b8b;white-space:pre-wrap"></pre>
+
+  <script>
+    const debug = (message) => {
+      const box = document.querySelector("#debug");
+      if (box) box.textContent += `${message}\n`;
+    };
+    window.addEventListener("error", (event) =>
+      debug(`error: ${event.message} @ ${event.filename}:${event.lineno}`)
+    );
+    window.addEventListener("unhandledrejection", (event) =>
+      debug(`rejection: ${event.reason}`)
+    );
+  </script>
+  <script type="module">
+    import "../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+
+    const BIN = 3;
+    const AZ_MIN = 0;
+    const ELEV_MIN = -20;
+    const ELEV_MAX = 90;
+    const COLUMNS = 360 / BIN;
+    const ROWS = Math.ceil((ELEV_MAX - ELEV_MIN) / BIN);
+    const CELLS = COLUMNS * ROWS;
+
+    function envelope(azimuth, high) {
+      const distance = Math.abs(((azimuth - 180 + 540) % 360) - 180);
+      if (distance > 130) return null;
+      return Math.max(0, high * Math.cos((distance / 130) * (Math.PI / 2)));
+    }
+
+    function build() {
+      const maxima = new Uint32Array(CELLS);
+      const counts = new Uint16Array(CELLS);
+      for (let row = 0; row < ROWS; row += 1) {
+        const elevation = ELEV_MIN + (row + 0.5) * BIN;
+        for (let col = 0; col < COLUMNS; col += 1) {
+          const azimuth = AZ_MIN + (col + 0.5) * BIN;
+          const peak = envelope(azimuth, 900);
+          const index = row * COLUMNS + col;
+          if (peak === null || elevation < -5) continue;
+          const distance = Math.abs(elevation - peak);
+          if (distance > 7) continue;
+          const watt = Math.max(0, Math.round(peak - distance * 110));
+          maxima[index] = watt;
+          counts[index] = watt === 0 ? 1 : 3 + ((col + row) % 9);
+        }
+      }
+      return { maxima, counts };
+    }
+
+    async function encoded({ maxima, counts }) {
+      const bytes = new Uint8Array(CELLS * 6);
+      const maxView = new DataView(bytes.buffer);
+      for (let index = 0; index < CELLS; index += 1) {
+        maxView.setUint32(index * 4, maxima[index], true);
+      }
+      const countView = new DataView(bytes.buffer, CELLS * 4);
+      for (let index = 0; index < CELLS; index += 1) {
+        countView.setUint16(index * 2, counts[index], true);
+      }
+      const stream = new Blob([bytes]).stream().pipeThrough(
+        new CompressionStream("deflate")
+      );
+      const buffer = await new Response(stream).arrayBuffer();
+      const raw = new Uint8Array(buffer);
+      let binary = "";
+      for (const byte of raw) binary += String.fromCharCode(byte);
+      return btoa(binary);
+    }
+
+    function path(dayShift) {
+      const points = [];
+      for (let minute = 0; minute < 24 * 60; minute += 5) {
+        const share = minute / (24 * 60);
+        const elevation = 70 * Math.sin(Math.PI * share) - 10 + dayShift;
+        const azimuth = (80 + 200 * share) % 360;
+        points.push([Math.round(azimuth * 10) / 10, Math.round(elevation * 10) / 10]);
+      }
+      return points;
+    }
+
+    function profile(high) {
+      return Array.from({ length: 360 }, (_, azimuth) =>
+        envelope(azimuth, high)
+      ).map((value) => (value === null ? null : Math.round(value * 10) / 10));
+    }
+
+    const { maxima, counts } = build();
+    const payload = {
+      api_version: 1,
+      entry_id: "preview",
+      title: "BKW Solar Input (Vorschau)",
+      status_entity: "sensor.preview_status",
+      image_entity: "image.preview_heatmap",
+      grid: {
+        azimuth_min: AZ_MIN,
+        azimuth_span: 360,
+        elevation_min: ELEV_MIN,
+        elevation_max: ELEV_MAX,
+        bin_size: BIN,
+        columns: COLUMNS,
+        rows: ROWS,
+      },
+      window: {
+        azimuth_min: 50,
+        azimuth_max: 310,
+        elevation_min: -5,
+        elevation_max: 70,
+        column0: Math.floor((50 - AZ_MIN) / BIN),
+        row0: Math.floor((-5 - ELEV_MIN) / BIN),
+        columns: Math.floor(260 / BIN),
+        rows: Math.ceil(75 / BIN),
+        cropped: true,
+      },
+      values: {
+        codec: "u32u16-zlib-b64",
+        payload: await encoded({ maxima, counts }),
+        cells: CELLS,
+        row_zero: "elevation_min",
+        sentinel: 0xffffffff,
+        max_count: 65535,
+      },
+      reference: 900,
+      window_reference: 900,
+      labels: "degrees",
+      crop: "auto",
+      location: { latitude: 49.02, longitude: 8.39 },
+      timezone: "Europe/Berlin",
+      stats: { filled_cells: 1840, samples: 101065, last_sample: null },
+      sun_paths: {
+        today: path(0),
+        june: profile(64),
+        december: profile(18),
+      },
+    };
+
+    const hass = {
+      language: "de",
+      locale: { language: "de" },
+      entities: {},
+      states: {
+        "sensor.preview_status": { attributes: { entry_id: "preview" } },
+        "image.preview_heatmap": { state: "preview-token" },
+      },
+      callWS: async (message) => {
+        if (message.type === "spot_of_shade/sun") {
+          return {
+            azimuth: 230,
+            elevation: 12,
+            is_up: true,
+            at: new Date().toISOString(),
+          };
+        }
+        return payload;
+      },
+    };
+
+    const card = document.querySelector("spot-of-shade-card");
+    debug("module loaded");
+    try {
+      card.setConfig({ entity: "sensor.preview_status" });
+      card.hass = hass;
+    } catch (err) {
+      debug(`setup failed: ${err.stack || err}`);
+    }
+    setTimeout(() => {
+      debug(`shadow text: ${card.shadowRoot?.textContent || "(none)"}`);
+      const canvas = card.shadowRoot?.querySelector("canvas");
+      if (canvas) {
+        const context = canvas.getContext("2d");
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let opaque = 0;
+        for (let index = 3; index < pixels.length; index += 4) {
+          if (pixels[index] > 0) opaque += 1;
+        }
+        debug(`canvas ${canvas.width}x${canvas.height}, opaque ${opaque}`);
+      }
+    }, 2000);
+
+    document.querySelector("#theme").addEventListener("click", () => {
+      const root = document.documentElement.style;
+      const light = root.getPropertyValue("--card-background-color") === "#fff";
+      root.setProperty("--card-background-color", light ? "#1c1c1e" : "#fff");
+      root.setProperty("--primary-text-color", light ? "#f2f2f2" : "#111");
+      root.setProperty("--secondary-text-color", light ? "#9a9a9a" : "#666");
+      root.setProperty("--divider-color", light ? "#3a3a3c" : "#ddd");
+      document.body.style.background = light ? "#111" : "#f4f4f4";
+      document.body.style.color = light ? "#eee" : "#111";
+    });
+  </script>
+</body>
+</html>

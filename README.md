@@ -247,6 +247,39 @@ The meaning of the curve, its thresholds and the file format are in
 | `image.<name>_heatmap` | the heatmap |
 | `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
+## Card
+
+The integration serves an interactive Lovelace card. It reads the stored
+values through the integration's WebSocket API, so it can show the values
+behind a cell, the sun's path and its current position, and the range between
+the June and December solstices.
+
+1. *Settings → Dashboards → Resources → Add resource*:
+   URL `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript
+   module**. Increase the query after an update; the browser caches the file.
+2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
+
+```yaml
+type: custom:spot-of-shade-card
+entity: sensor.east_status
+title: East
+palette: solar          # solar | magma | viridis | gray
+scale: sqrt             # linear | sqrt
+crop: auto              # auto (the entry's window) | full
+labels: auto            # auto (the entry's setting) | none | degrees | bearings
+show_sun: true
+show_solstice: true
+show_legend: true
+show_stats: true
+```
+
+`entity` is the entry's **status** sensor; the card gets the entry ID from its
+`entry_id` attribute. The visual editor offers the same fields. Hover or tap a
+cell for its power, number of measurements and sun position. The card needs
+the card API version 1; an older integration shows a hint instead of an empty
+picture. It does not replace the heatmap image, which stays the picture for
+notifications, the app and the watch.
+
 ## Documentation
 
 | Topic | Document |
