@@ -12,6 +12,9 @@
 - the status sensor carries the configuration entry's `entry_id` as an attribute,
   so a card can find the right entry without guessing entity IDs
 
+- the brand folder has a wordmark logo again: `logo.png` and `logo@2x.png` put
+  "Spot of Shade" under the house motif
+
 - the texts and the README got a full review pass: the action examples put
   `response_variable` at the action level instead of inside `data`, Configure and
   Reconfigure are no longer mixed up, the crop help stops promising that an
