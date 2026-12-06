@@ -1,4 +1,4 @@
-# WattMap
+# Spot of Shade
 
 A heatmap of solar production over the position of the sun, for Home Assistant.
 
@@ -10,7 +10,7 @@ really delivers per patch of sky, including the shadow of that tree to the
 south-west, the shallow winter sun and the roof ridge that cuts the morning.
 
 <p align="center">
-  <img src="custom_components/wattmap/brand/logo.png" alt="WattMap logo" width="360">
+  <img src="custom_components/spot_of_shade/brand/logo.png" alt="Spot of Shade logo" width="360">
 </p>
 
 * one config entry per image: a sensor that sums the strings shows the whole array
@@ -44,9 +44,9 @@ you use the image entity as the card's `image`.
 The integration is not in the catalog, so add it as a custom repository:
 
 1. *Settings → Marketplace → Add from link* and enter
-   `github.com/knoepfchendruecker/ha-wattmap`.
+   `github.com/knoepfchendruecker/ha-spot-of-shade`.
 2. If the type is asked, choose **Integration**, then **Add**.
-3. Open **WattMap**, select **Install**, and restart Home Assistant.
+3. Open **Spot of Shade**, select **Install**, and restart Home Assistant.
 
 Installing from the catalog needs no account; a custom repository does — the
 Marketplace uses GitHub device sign-in (read-only public data). The Marketplace
@@ -55,23 +55,50 @@ supports (declared in `hacs.json`), so there is no HACS path for older versions.
 
 ### Manual
 
-Copy `custom_components/wattmap` into `/config/custom_components/wattmap` and
+Copy `custom_components/spot_of_shade` into `/config/custom_components/spot_of_shade` and
 restart Home Assistant. This needs Home Assistant 2026.11 or newer, like the
 Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 ### Removal
 
-1. *Settings → Devices & services → WattMap*, open the entry's three-dot menu and
+1. *Settings → Devices & services → Spot of Shade*, open the entry's three-dot menu and
    delete it. That also deletes the stored heatmap
-   (`.storage/wattmap.<entry_id>`); exported files under `/config/wattmap/`
+   (`.storage/spot_of_shade.<entry_id>`); exported files under `/config/spot_of_shade/`
    stay where they are.
-2. Remove the integration: in the Marketplace open **WattMap** and uninstall it,
-   or delete `custom_components/wattmap` from `/config`.
+2. Remove the integration: in the Marketplace open **Spot of Shade** and uninstall it,
+   or delete `custom_components/spot_of_shade` from `/config`.
 3. Restart Home Assistant.
+
+### Upgrading from WattMap 0.1.x
+
+0.2.0 renames the integration to **Spot of Shade**. The Home Assistant domain moves
+from `wattmap` to `spot_of_shade`, and configuration entries are **not migrated
+automatically**:
+
+* **Actions** are called `spot_of_shade.import_history`, `spot_of_shade.import_csv`,
+  `spot_of_shade.export_csv`, `spot_of_shade.export_horizon` and
+  `spot_of_shade.reset`; automations, scripts and templates that use a `wattmap.*`
+  action have to be edited.
+* **Entities** are registered again because the domain changes: `image.<entry>_heatmap`
+  and `sensor.<entry>_status` get new IDs. Point dashboards, the Energy dashboard and
+  any card at the new IDs, and reapply names, areas, icons and visibility overrides.
+* **Files** live under `/config/spot_of_shade/` (exports and imports) instead of
+  `/config/wattmap/`; the store is `.storage/spot_of_shade.<entry_id>`.
+* **Persistent notifications** from an import or a repair are not carried over.
+
+Take a full backup first. The complete way to keep the measured data is a **store
+copy**: note each old entry's settings and ID, remove the old entries, install 0.2.0,
+create the entries again with the same titles and settings, then copy each old
+`.storage/wattmap.<old_id>` file to `.storage/spot_of_shade.<new_id>` while the new
+entries are unloaded and reload them afterwards. That keeps the pixel maxima, the
+per-cell counts, `last_sample`, `last_import` and the cadence analysis. Re-importing
+a CSV export is only a degraded fallback: it restores the maxima per sun position,
+but no counts and no statistics. Keep the old folder and the old store files until
+the new entries record and look right.
 
 ## Configuration
 
-*Settings → Devices & services → Add integration → WattMap*, five steps:
+*Settings → Devices & services → Add integration → Spot of Shade*, five steps:
 
 1. **PV system** — name, the power sensor, an optional upper limit and how long
    the sensor may stay silent before a repair appears. The picker only offers
@@ -89,7 +116,7 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    compass letters — German or English) and whether the picture is cropped to the
    measured area. Both are presentation only and can be changed in the
    entry's options later.
-4. **Resolution** — the step first reports the measured cadence: WattMap reads
+4. **Resolution** — the step first reports the measured cadence: Spot of Shade reads
    the sensor's history from the recorder (seven days, or less when the recorder
    keeps less) and shows how many values it found, the median update interval and
    how far the sun travels between two values (a gap far beyond the typical
@@ -121,7 +148,7 @@ stored data: every occupied cell moves by its centre into one cell of the new
 grid — a finer grid leaves its neighbours empty until measurements fill them, a
 coarser one merges cells and loses detail (see [Notes and limits](#notes-and-limits)).
 Cells outside the new bounds are dropped. The export writes the file to
-`/config/wattmap/exports/` and offers a ten-minute download link, so no file
+`/config/spot_of_shade/exports/` and offers a ten-minute download link, so no file
 editor is needed to get the data out.
 
 ### Options
@@ -168,15 +195,15 @@ in the dialog itself.
     pointless for files without timestamps.
   * *Fill empty cells only* and *Delete existing data first*: as in the recorder
     import.
-* **Export CSV** — writes the current heatmap to `/config/wattmap/exports/` with a
+* **Export CSV** — writes the current heatmap to `/config/spot_of_shade/exports/` with a
   timestamped name and shows a download link valid for ten minutes. A fixed name
   for an automation comes from the action's optional `path`, which replaces that
   file instead.
 * **Export horizon** — writes the production-onset curve of this service to
-  `/config/wattmap/exports/<name>-horizon.txt`, replaces it and offers a
+  `/config/spot_of_shade/exports/<name>-horizon.txt`, replaces it and offers a
   ten-minute download link. The dialog names the thresholds it uses (band share
   25 %, peak floor 10 %); adjustable thresholds and an optional `compare` stay on
-  the `wattmap.export_horizon` action.
+  the `spot_of_shade.export_horizon` action.
 * **Reset data** — *Really delete* removes every measurement of this service; the
   image turns black and the counters start at zero again. Without an import a
   complete picture takes a year to grow back; the recorder and the long term
@@ -232,7 +259,7 @@ measurement, for Home Assistant's coordinates (or the location you configured).
 That is the same calculation the `sun` integration uses, but without its
 2–4 minute refresh interval — which would be too coarse for one-degree bins.
 Only latitude and longitude enter the angle. The observer's height above sea level
-would matter for sunrise and sunset times, which WattMap does not compute — the
+would matter for sunrise and sunset times, which Spot of Shade does not compute — the
 entry has no elevation field.
 
 ## History import
@@ -294,13 +321,13 @@ fell outside the grid (below the lower bound or outside a restricted arc), and
 how many exceeded the configured maximum. Long term statistics exist only for sensors with a
 `state_class`.
 
-Uploads are copied to `/config/wattmap/imports/` while the import runs (the file
+Uploads are copied to `/config/spot_of_shade/imports/` while the import runs (the file
 name carries a slice of the upload id, so two uploads never collide) and the copy
 is removed once it succeeded; a failed or cancelled import keeps it for
 diagnosis. Files
 you place in that folder yourself are never touched, so they can be imported with
 the action (below) and stay where they are. Exports accumulate in
-`/config/wattmap/exports/` under a generated name, kept deliberately; an export
+`/config/spot_of_shade/exports/` under a generated name, kept deliberately; an export
 with a fixed `path` replaces that file instead.
 
 ### Import a CSV
@@ -354,7 +381,7 @@ may brighten measured cells.
 
 The switches are a per-import choice, not a stored setting: they sit in the history
 step of the wizard, in *Configure → Import recorder history*, and as
-`spread_hours` and `fill_only` on the `wattmap.import_history` action. *Delete
+`spread_hours` and `fill_only` on the `spot_of_shade.import_history` action. *Delete
 existing data first* next to them is per import as well, and the CSV step has the
 same switches (plus `spread_gaps` and `reset_first` on both import actions): it
 empties the heatmap before merging, so a single file becomes the whole picture
@@ -407,25 +434,25 @@ from a CSV export.
 
 ```yaml
 # re-read the recorder history since a date
-action: wattmap.import_history
+action: spot_of_shade.import_history
 data:
   entry_id: 01JABCDEF...
   start: "2026-01-01"
   include_lts: true
 
 # merge a CSV file (path relative to the config directory)
-action: wattmap.import_csv
+action: spot_of_shade.import_csv
 data:
   entry_id: 01JABCDEF...
-  path: wattmap/imports/pv-2026.csv
+  path: spot_of_shade/imports/pv-2026.csv
 
 # write the current heatmap as CSV, returns {"path": ..., "url": ...}
 # (the url is absolute and carries a token valid for ten minutes).
 # Without `path` the file gets a timestamped name; with it, that file is replaced
-action: wattmap.export_csv
+action: spot_of_shade.export_csv
 data:
   entry_id: 01JABCDEF...
-  path: wattmap/exports/latest.csv
+  path: spot_of_shade/exports/latest.csv
 response_variable: result
 
 # estimate the production-onset curve from the measurements and write it as
@@ -433,16 +460,16 @@ response_variable: result
 # ten-minute download link like the CSV export. `path` is where a forecast reads
 # it, `compare` an existing horizon file in that same shape, `share` the band
 # share and `peak` the peak floor
-action: wattmap.export_horizon
+action: spot_of_shade.export_horizon
 data:
   entry_id: 01JABCDEF...
-  path: wattmap/exports/horizon-balkon.txt
+  path: spot_of_shade/exports/horizon-balkon.txt
   compare: custom_components/open_meteo_solar_forecast/horizon.txt
   # share: 25 (the default) follows direct sunlight; 3 is the onset curve
 response_variable: result
 
 # delete every measurement (needs confirm)
-action: wattmap.reset
+action: spot_of_shade.reset
 data:
   entry_id: 01JABCDEF...
   confirm: true
@@ -452,7 +479,7 @@ data:
 
 `export_horizon` writes a curve of **production onset** per 5° of azimuth: the
 lowest elevation at which the array produced enough to count. The action writes
-`/config/wattmap/exports/<name>-horizon.txt` unless you name a `path`, and the
+`/config/spot_of_shade/exports/<name>-horizon.txt` unless you name a `path`, and the
 entry's settings menu runs the same export without arguments. "Enough" has two
 components, and both are needed:
 
@@ -587,7 +614,7 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
   was renamed, deleted, or its integration was removed. Pick the new entity under
   *Reconfigure*, or the entry stays silent.
 * **The status sensor says `empty` — *Waiting for first data*.** The source sensor
-  is available, but WattMap records only values it sees *change*: the sample's time
+  is available, but Spot of Shade records only values it sees *change*: the sample's time
   is the state's own `last_changed`, so the value that is already sitting in the
   entity never becomes a measurement, and neither does a poll that repeats the same
   number (a plateau). After a reset, or with a sensor that rarely changes, the map
@@ -616,7 +643,7 @@ geometric horizon, but a negative horizon is nothing a forecast can use.
 
 ## Data
 
-The heatmap lives in `.storage/wattmap.<entry_id>` as deflated base64 (uint32
+The heatmap lives in `.storage/spot_of_shade.<entry_id>` as deflated base64 (uint32
 maximum plus uint16 count per cell; about 40–80 KiB for a one-degree grid).
 Deleting the entry deletes the file. The maxima are uint32 with `0xFFFFFFFF`
 reserved for "never measured", so a cell holds at most 4 294 967 294 W (about
@@ -630,7 +657,7 @@ overwriting each other, and the download link serves exactly that file, not a
 fresh snapshot. With `path`, the export writes to that file and replaces it — that
 is the form an automation wants.
 
-`export_horizon` writes `/config/wattmap/exports/<name>-horizon.txt` (the
+`export_horizon` writes `/config/spot_of_shade/exports/<name>-horizon.txt` (the
 service name, not the entry id) unless a `path` is given. The file is meant to sit at a fixed place that a forecast reads,
 so it is replaced in place on every run; the action and the settings menu both
 return a ten-minute download link for it. One link per entry is valid at a time -
@@ -671,7 +698,7 @@ step reads has to be declared in that step's schema, and every key an action han
 reads in its schema. Two dead toggles in this project's history would have failed
 there before anyone clicked them.
 
-The icon in `custom_components/wattmap/brand/` is AI-generated artwork: the
+The icon in `custom_components/spot_of_shade/brand/` is AI-generated artwork: the
 illustration came out of Google Gemini, was cut out and prepared in GIMP, and is
 shipped as `icon.png` (256²) and `icon@2x.png` (512²). `logo.png` (512×256) still
 carries the earlier motif; its wordmark belongs to the pending rename and lands with
