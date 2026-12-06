@@ -452,10 +452,12 @@ serve the same file once per device.
 ## Development
 
 ```bash
-uv venv --python 3.13 .venv && uv pip install pytest
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python pytest
 .venv/bin/python -m pytest                     # logic tests, no HA
 
-uv venv --python 3.14 .venv-ha && uv pip install -r requirements_test.txt
+uv venv --python 3.14 .venv-ha
+uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
 scripts/check.sh                # both suites, ruff, mypy and whitespace in one command
@@ -529,8 +531,9 @@ Everything a user reads inside Home Assistant is German: entity names,
 notifications, repair issues, translations. The product's own prose is English:
 code, comments, docstrings, tests, this file, README and CHANGELOG. GitHub prose is
 English too - pull request titles, bodies and review comments. German stays in the
-workspace notes around this repo (`WattMap/MEMORY.md`, `WattMap/marke/`, the root
-`AGENTS.md`), because those are the owner's working notes, not the product.
+workspace notes around this repo (`../MEMORY.md`, `../marke/`, and the `AGENTS.md`
+files in the folder above and at the workspace root), because those are the
+owner's working notes, not the product.
 
 ## Git
 
