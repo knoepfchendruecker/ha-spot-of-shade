@@ -74,10 +74,6 @@ looks the way it does.
   reload, otherwise it kills the running import.
 - Every service field must be declared in `services.yaml` (a test compares it
   with the voluptuous schemas), otherwise the UI form cannot set it.
-- Sampling tests freeze the clock at a fixed midday and give the entry a fixed
-  location: the harness home is San Diego, where the sun is below the elevation
-  window during most UTC hours, and two values set at the same frozen instant
-  share `last_updated` (the sampler then sees no new measurement).
 - Tests: `tests/conftest.py` registers the integration directory as the package
   `spot_of_shade` so the Home Assistant free modules stay importable without
   `homeassistant`. `tests/test_integration.py` and `tests/test_features.py` need

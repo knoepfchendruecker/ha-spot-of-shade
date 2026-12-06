@@ -1,0 +1,35 @@
+# Notes and limits
+
+* The maximum per cell is monotone by design — compare `1°` and `3°` images or
+  two entries rather than expecting a time series.
+* Cloud integrations report with a delay of minutes. The value is placed where
+  the sun stood when the update arrived — a little further along its path, i.e.
+  later in the day. In the afternoon that shifts the band westward; in the morning
+  it moves toward the meridian (south on the northern hemisphere, north on the
+  southern). Nothing compensates for it.
+* A sensor that publishes only every five minutes cannot fill one-degree bins
+  near the horizon, where the azimuth changes fast. The cadence analysis in the
+  resolution step measures exactly that.
+* The scaling factor only changes the rendered PNG, never the stored grid. It
+  keeps the image sharp when the card is wider than the native pixel count;
+  1× is fine for a small tile.
+* Recorder retention applies to the raw part of an import. Raising
+  `purge_keep_days` does not bring back values that were already purged, and a raw
+  state history grown to a year is expensive to keep and expensive to shrink
+  again. For a year of history, import the long term statistics (accuracy drops to
+  one value per hour) or a CSV from a time series database, if you have one.
+  Otherwise: have patience and wait a year for the image to fill.
+* A grid change does not resample the data. Every occupied cell moves by its
+  centre into exactly one cell of the new grid: a **finer** grid leaves the
+  neighbours empty, so the band turns dotted or checkered until new measurements
+  fill it — nothing is lost, and re-importing the long term statistics with
+  *spread hourly values along the sun path* refills it at once (`fill only` keeps
+  the measured cells). A **coarser** grid merges cells and keeps the maximum of
+  each, which loses detail by design. Cells outside changed bounds are dropped.
+* A device that reports `unknown` or `unavailable` while it sleeps (a battery
+  inverter at night, for example) makes the status sensor say
+  `sensor_unavailable` until the first value comes back. That is not a fault;
+  the repair issue only appears after the configured silence has passed (three
+  days by default), and it is a warning: a source that is quiet by nature can be
+  allowed a week or two, or no warning at all.
+

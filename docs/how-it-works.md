@@ -1,0 +1,58 @@
+# How the picture works
+
+Where a measurement is placed, how the sun position is computed, and why
+the picture looks the way it does.
+
+## How a value is placed
+
+* Each new value of the sensor is recorded at the sun position of that moment,
+  at most once per minute — faster values would land in the same cell and only
+  inflate its counter.
+* Azimuth and elevation are rounded to whole degrees and then binned; azimuth
+  `360°` is `0°`. Only positions inside the configured bounds are accepted.
+* A cell stores the **maximum** of all measurements that landed in it, plus the
+  number of measurements (shown on the status sensor).
+* Brightness is relative to the largest maximum in the image: the brightest cell
+  is white, everything else is scaled linearly. A measured `0 W` cell is drawn
+  with brightness 1 so it stays distinguishable from "never measured" — those
+  cells are pure black.
+* A **negative** value is stored as a measured `0 W` cell; nothing is inverted or
+  taken as an absolute value. A sensor that reports both directions in one signed
+  number therefore shows only the positive one.
+* Nothing decays. A single outlier keeps its cell bright until the data is reset
+  (or an import runs with "delete existing data first"), which is why the export
+  exists.
+
+A battery that reports charge and discharge in one signed value (charge
+positive, discharge negative) needs a template sensor in front of the entry. A
+helper of type *Template → Sensor* with the unit `W`, the device class `power`
+and the state class `measurement` gives one direction as a positive number.
+Create one helper per direction you want to map, and one entry per helper; this
+is the whole state template of the discharge helper:
+
+```jinja
+{{ max(0, -(states('sensor.battery_power') | float(0))) }}
+```
+
+and this the one of the charge helper:
+
+```jinja
+{{ max(0, states('sensor.battery_power') | float(0)) }}
+```
+
+The parentheses around the filtered value matter: `-states(...) | float(0)`
+tries to negate the string. The direction a helper does not measure reports
+`0 W`, so the discharge map shows measured `0 W` cells at the sun positions
+where the battery was charging - faint, and honest: the sun was there, nothing
+was discharged.
+
+## Sun position
+
+Azimuth and elevation are computed with `astral` at the moment of each
+measurement, for Home Assistant's coordinates (or the location you configured).
+That is the same calculation the `sun` integration uses, but without its
+2–4 minute refresh interval — which would be too coarse for one-degree bins.
+Only latitude and longitude enter the angle. The observer's height above sea level
+would matter for sunrise and sunset times, which Spot of Shade does not compute — the
+entry has no elevation field.
+
