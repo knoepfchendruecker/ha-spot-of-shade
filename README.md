@@ -69,35 +69,6 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    or delete `custom_components/spot_of_shade` from `/config`.
 3. Restart Home Assistant.
 
-### Upgrading from WattMap 0.1.x
-
-0.2.0 renames the integration to **Spot of Shade**. The Home Assistant domain moves
-from `wattmap` to `spot_of_shade`, and configuration entries are **not migrated
-automatically**:
-
-* **Actions** are called `spot_of_shade.import_history`, `spot_of_shade.import_csv`,
-  `spot_of_shade.export_csv`, `spot_of_shade.export_horizon` and
-  `spot_of_shade.reset`; automations, scripts and templates that use a `wattmap.*`
-  action have to be edited.
-* **Entities** get new registry rows because the domain and the unique IDs change.
-  With the same entry titles the entity IDs usually come back unchanged
-  (`image.<entry>_heatmap`, `sensor.<entry>_status`), but anything you set on the old
-  entities is gone: reapply names, areas, icons and visibility overrides, and check
-  the Energy dashboard and any card that names an entity.
-* **Files** live under `/config/spot_of_shade/` (exports and imports) instead of
-  `/config/wattmap/`; the store is `.storage/spot_of_shade.<entry_id>`.
-* **Persistent notifications** from an import or a repair are not carried over.
-
-Take a full backup first. The complete way to keep the measured data is a **store
-copy**: note each old entry's settings and ID, remove the old entries, install 0.2.0,
-create the entries again with the same titles and settings, then **disable** the new
-entries (Disable unloads them), copy each old `.storage/wattmap.<old_id>` file to
-`.storage/spot_of_shade.<new_id>` and **enable** them again. That keeps the pixel maxima, the
-per-cell counts, `last_sample`, `last_import` and the cadence analysis. Re-importing
-a CSV export is only a degraded fallback: it restores the maxima per sun position,
-but no counts and no statistics. Keep the old folder and the old store files until
-the new entries record and look right.
-
 ## Configuration
 
 *Settings → Devices & services → Add integration → Spot of Shade*, five steps:
