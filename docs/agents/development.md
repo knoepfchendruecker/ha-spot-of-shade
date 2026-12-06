@@ -1,0 +1,178 @@
+# Development reference
+
+Read this for setting up the environment, the architecture map, contract
+tests, brand assets, dependencies, API research or the pull-request checklist.
+Behavioral rules live in the root `AGENTS.md`; test-harness detail in
+`tests/AGENTS.md`.
+
+## Architecture map
+
+| File | Purpose |
+| --- | --- |
+| `heatmap.py` | `Grid` (azimuth arc with wrap, elevation bins anchored at the lower bound, bin width 1–5°) and `Heatmap` (maximum plus count per cell, brightness, regridding, export rows) |
+| `codec.py` | storage format: uint32 maxima (sentinel `0xFFFFFFFF`) plus uint16 counts, zlib and base64 |
+| `png.py` | the picture's arithmetic and encoding: `image_size`, `encodable_scale` (the largest factor the writer accepts) and the 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
+| `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
+| `sunpos.py` | `SunPositioner` (astral) |
+| `model.py` | `SpotOfShadeConfig` (validated, parses `entry.data`) |
+| `data.py` | `SpotOfShadeData`: store, load/regrid at startup |
+| `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
+| `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
+| `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
+| `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
+| `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered), `parse()`/`deviations()` for comparing a given horizon file |
+| `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, sunlit cells, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
+| `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
+| `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
+| `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
+| `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
+| `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
+| `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
+| `services.py` | the four services, their schemas, the entry lookup and the error translation |
+| `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
+| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries `version` from the manifest, the `suggestion`, and `window` - the crop in degrees and cells, so the picture can be checked without decoding the PNG) |
+| `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
+| `http.py` | signed CSV download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes) |
+| `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
+| `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
+| `values.py` | state → watts (W/kW), timestamps out of state objects |
+
+`__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
+registers the services once; `diagnostics.py` returns configuration, crop mode and
+bounds, counters, the last import, the cadence analysis, the measured box (`extent`), the
+bounds suggestion, the resulting window and the **effective location** with its
+source - but **not** the pixel matrix. The location comes from
+`model.effective_location`, the one rule the observer, the suggestion and the
+horizon export use as well. The crop, the suggestion and the location are there because they were the first
+questions this integration had to answer. The test walks the real download path
+(`/api/diagnostics/config_entry/<id>`, which also proves the payload survives HA's
+encoder) and pins the window as *cropped*, not merely present; a size cap guards
+against a leaked matrix under any key name. No `async_get_device_diagnostics`: it would
+serve the same file once per device.
+
+## Environment and commands
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python pytest
+.venv/bin/python -m pytest                     # logic tests, no HA
+
+uv venv --python 3.14 .venv-ha
+uv pip install --python .venv-ha/bin/python -r requirements_test.txt
+.venv-ha/bin/python -m pytest tests             # the whole suite with HA
+
+scripts/check.sh                # both suites, ruff, mypy and whitespace in one command
+
+```
+
+Tested against the current stable Home Assistant (the reference instance runs
+2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness
+pins Home Assistant 2026.10.4 through `pytest-homeassistant-custom-component`.
+Home Assistant 2026.3+ runs on Python 3.14, so the HA harness needs a 3.14
+virtualenv; the Home Assistant free modules also run on 3.13.
+
+Both virtualenvs are in `.gitignore`.
+
+The lint rule set lives in `pyproject.toml` (`[tool.ruff.lint]`), not in
+`scripts/check.sh`: pyflakes and syntax as the floor, plus line length, bugbear,
+simplifications, pyupgrade, stale `noqa`s, `int(round())`, and blocking path
+calls in async code. Tests may read fixture files inside an async test (per-file
+ignore for `ASYNC240`). A new rule family is enabled by cleaning its findings
+first, never with a blanket ignore. The same file carries the strict mypy
+settings; `scripts/check.sh` runs it from `.venv-ha`.
+
+## Contract tests
+
+`tests/test_contracts.py` parses the modules instead of importing them: every
+`CONF_*` a flow step reads from `user_input` must be declared in the schema that step
+shows, and every key a service handler reads from `call.data` must be in the schema
+the service was registered with. Both are AST scans, no Home Assistant needed.
+
+The same file checks the **translations**: every field of a form needs `data.<key>`
+and `data_description.<key>` in `strings.json`, `translations/en.json` and
+`translations/de.json`, and every service field needs `fields.<key>.name`.
+
+Why it is worth a test: a field without text renders as its raw key (`spread_gaps`),
+and no behavioural test can see that. Two things produce the same screen, and only one
+of them is in the file - the browser caches the integration's translation bundle, so a
+newly added field can still show its key until the frontend is hard-reloaded
+(Cmd/Ctrl+Shift+R). Check the reload before hunting for a missing string, and check
+`strings.json` before blaming the browser.
+
+That is not ceremony. Two of the two blockers this project ever had were exactly this
+shape - a schema whose key did not match what the handler asked for, and a default
+written down in two files - and neither was visible to a behavioural test, because
+the code ran and quietly read `None`. A scan catches the whole class; a test per case
+catches one instance.
+
+## Brand assets
+
+The brand images are **crafted assets**, not generated by this project: the
+illustration came out of Google Gemini, the artwork was cut out and prepared in GIMP.
+`brand/icon.png` (256²) and `brand/icon@2x.png` (512²) are that house motif, PNG with
+transparency; they replaced the PNG-writer motifs (`scripts/make_brand.py`, gone) -
+do not "regenerate" them, and keep the sizes: Home Assistant serves the brand folder
+for the integration since 2026.3 and the Marketplace reads it from the repository
+before an install. `logo.png` (512×256) and `logo@2x.png` (1024×512) put the
+wordmark **Spot of Shade** under the same motif; the wordmark was set for the rename
+(edge pixels un-premultiplied, otherwise a light fringe shows on a dark theme).
+
+## Dependencies
+
+Dependabot (`.github/dependabot.yml`) checks on Saturdays against
+`requirements_test.txt` (the repository's only pip manifest) and opens a pull
+request only when an update exists. The Home Assistant harness stays outside the
+`dev-tools` group: its version pins Home Assistant itself, so a bump is a
+deliberate upgrade - move the version named in the comment in
+`requirements_test.txt`, run `scripts/check.sh`, and review it like any other
+change. There is no CI, so a Dependabot pull request is a reminder, not a
+verified update.
+
+`requirements: []` in the manifest is deliberate: `astral` is a Core
+dependency and a pin of our own could make Home Assistant install a different
+version. Never add a pin for a package Home Assistant already ships; a new
+dependency needs a bounded range, a reason and a test against the `hacs.json`
+minimum as well as current stable. The `hacs.json` minimum is the oldest
+version that installs, not a supported version; support targets current
+stable, and older releases get no new fallbacks or tests.
+
+## External documentation and API research
+
+Prefer current primary sources over memory:
+
+| Resource | Use |
+| --- | --- |
+| [Home Assistant developer docs](https://developers.home-assistant.io/) | Integration, config-flow, entity and WebSocket APIs. |
+| [Home Assistant WebSocket API](https://developers.home-assistant.io/docs/api/websocket) | In-process commands such as the card data API. |
+| [Home Assistant Core](https://github.com/home-assistant/core) | Undocumented or version-specific behaviour. |
+| [astral](https://github.com/sffjunkie/astral) | Sun position and the observer model. |
+
+Search Core without cloning it; record the upstream revision when a conclusion
+is version-sensitive:
+
+```bash
+gh search code "use_blueprint" --repo home-assistant/core path:tests --json path --limit 10
+gh api /repos/home-assistant/core/contents/homeassistant/components/automation/config.py \
+  --jq '.content' | base64 -d
+```
+
+## Change checklist
+
+- edit code with the `edit` tool (it enforces a unique match) or with a script that
+  asserts `text.count(old) == 1`; then read `git diff` before committing
+- `scripts/check.sh` before every commit - the steps typed by hand are the ones that
+  get skipped
+- a behaviour change that does not move the test count is suspicious
+- when a text states a number that also exists as a constant, derive it with a
+  placeholder or drop it; do not write it twice
+
+## Pull request checklist
+
+- branch from `main`, keep the change scoped, and open a PR only when asked
+- `scripts/check.sh` before commit and again before merge; docs changes need
+  the structural checks (`tests/test_docs.py`), not a live run
+- the PR body names the scope, the verification (commands and, for runtime
+  behaviour, the live scenario) and any open risk
+- review findings are hypotheses: verify, then fix or explain; after changes,
+  rerun the affected checks on the new head
+- merge only on explicit instruction; GitHub deletes the head branch on merge
