@@ -72,6 +72,7 @@ const HELPERS = `
   }
   .legend { display: flex; align-items: center; gap: 8px; font-size: 0.72rem;
             color: var(--secondary-text-color, #888); }
+  .legend[hidden] { display: none; }
   .bar { flex: 1; height: 8px; border-radius: 4px; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
@@ -107,6 +108,13 @@ class SpotOfShadeCard extends HTMLElement {
     this._pinned = false;
     this._plot = null;
     this._luts = {};
+    this._generation = 0;
+    this._loading = false;
+    this._retryTimer = null;
+    this._retryAttempt = 0;
+    this._tipPoint = null;
+    this._formatter = null;
+    this._formatterLang = null;
 
     this.attachShadow({ mode: "open" }).innerHTML = `
       <style>${HELPERS}</style>
@@ -138,21 +146,66 @@ class SpotOfShadeCard extends HTMLElement {
       if (!this._pinned) this._tip.hidden = true;
     });
     this._canvas.addEventListener("pointerdown", (event) => {
-      this._pinned = true;
-      this._showTip(event);
+      this._pinned = !this._pinned;
+      if (this._pinned) this._showTip(event);
+      else this._tip.hidden = true;
     });
-    this._resize = new ResizeObserver(() => this._draw());
-    this._resize.observe(this._canvas);
-    this._onVisibility = () => {
-      if (document.visibilityState === "visible") this._sunTick();
+    this._resize = null;
+    this._onDocPointer = (event) => {
+      if (!this._pinned) return;
+      if (event.composedPath().includes(this._canvas)) return;
+      this._pinned = false;
+      this._tip.hidden = true;
     };
+    this._onKey = (event) => {
+      if (event.key === "Escape" && this._pinned) {
+        this._pinned = false;
+        this._tip.hidden = true;
+      }
+    };
+    this._onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      if (this._data) this._load(true);
+      this._sunTick();
+    };
+  }
+
+  connectedCallback() {
+    if (!this._resize) {
+      this._resize = new ResizeObserver(() => this._draw());
+      this._resize.observe(this._drawing);
+    }
+    document.addEventListener("pointerdown", this._onDocPointer, true);
+    document.addEventListener("keydown", this._onKey);
     document.addEventListener("visibilitychange", this._onVisibility);
+    if (this._config && this._hass) {
+      if (this._data) {
+        this._updateChrome();
+        this._draw();
+        this._startTimers();
+        this._sunTick();
+      } else if (!this._entryId) {
+        this._start();
+      } else if (!this._loading) {
+        this._load(true);
+      }
+    }
   }
 
   disconnectedCallback() {
+    this._generation += 1;
     this._stopTimers();
-    this._resize.disconnect();
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    if (this._resize) {
+      this._resize.disconnect();
+      this._resize = null;
+    }
+    document.removeEventListener("pointerdown", this._onDocPointer, true);
+    document.removeEventListener("keydown", this._onKey);
     document.removeEventListener("visibilitychange", this._onVisibility);
+    this._pinned = false;
+    this._tip.hidden = true;
   }
 
   setConfig(config) {
@@ -193,23 +246,47 @@ class SpotOfShadeCard extends HTMLElement {
     if (!this._hass || !this._config) return;
     const entryId = this._resolveEntry();
     if (!entryId) {
+      this._resetForEntry(null);
       this._showMessage(
         `Die Entität ${this._config.entity} trägt keine Spot-of-Shade-Kennung.`,
         true
       );
       return;
     }
-    if (entryId === this._entryId && this._data) {
+    if (entryId !== this._entryId) {
+      this._resetForEntry(entryId);
+    } else if (this._data) {
       this._updateChrome();
       this._draw();
       return;
     }
+    if (!this._loading) this._load();
+  }
+
+  _resetForEntry(entryId) {
+    this._generation += 1;
+    this._fetchSeq += 1;
+    this._stopTimers();
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._retryAttempt = 0;
+    this._loading = false;
     this._entryId = entryId;
     this._data = null;
     this._values = null;
     this._sun = null;
     this._error = null;
-    this._load();
+    this._imageEntity = null;
+    this._lastToken = null;
+    this._pinned = false;
+    this._tipPoint = null;
+    this._tip.hidden = true;
+    this._stats.textContent = "";
+    this._title.textContent = this._config?.title || "";
+    const context = this._canvas.getContext("2d");
+    if (context) {
+      context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+    }
   }
 
   _resolveEntry() {
@@ -218,15 +295,19 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   async _load(quiet = false) {
-    if (!this._entryId || !this._hass) return;
+    if (!this._entryId || !this._hass || this._loading) return;
+    const generation = this._generation;
+    const entryId = this._entryId;
     const seq = ++this._fetchSeq;
+    this._loading = true;
     if (!quiet) this._showMessage("Lade Heatmap …");
     try {
       const data = await this._hass.callWS({
         type: "spot_of_shade/heatmap",
-        entry_id: this._entryId,
+        entry_id: entryId,
       });
-      if (seq !== this._fetchSeq) return;
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
       if (!data || !data.api_version || data.api_version < API_VERSION) {
         this._showMessage(
           "Die Integration ist zu alt für diese Karte (Karten-API ≥ 1 nötig).",
@@ -240,22 +321,41 @@ class SpotOfShadeCard extends HTMLElement {
         ? this._hass.states[this._imageEntity]?.state
         : null;
       this._values = await this._decode(data);
-      if (seq !== this._fetchSeq) return;
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
       this._error = null;
+      this._retryAttempt = 0;
       this._hideMessage();
       this._updateChrome();
       this._draw();
       this._startTimers();
       this._sunTick();
     } catch (err) {
-      if (seq !== this._fetchSeq) return;
-      this._showMessage(this._errorText(err), true);
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      const code = this._errorCode(err);
+      if (code === "not_found" || code === "unauthorized") {
+        this._resetForEntry(null);
+        this._showMessage(this._errorText(err), true);
+        return;
+      }
+      if (!this._data) this._showMessage(this._errorText(err), true);
+      this._scheduleRetry();
+    } finally {
+      this._loading = false;
     }
   }
 
   async _decode(data) {
     if (!("DecompressionStream" in globalThis)) {
       throw new Error("Dieser Browser kann die Kompression nicht entpacken.");
+    }
+    if (data.values?.codec !== "u32u16-zlib-b64") {
+      throw new Error("Unbekanntes Kartenformat.");
+    }
+    const grid = data.grid;
+    const cells = data.values.cells;
+    if (cells !== grid.columns * grid.rows) {
+      throw new Error("Die Zellzahl passt nicht zum Raster.");
     }
     const raw = Uint8Array.from(atob(data.values.payload), (c) =>
       c.charCodeAt(0)
@@ -264,17 +364,40 @@ class SpotOfShadeCard extends HTMLElement {
       new DecompressionStream("deflate")
     );
     const buffer = await new Response(stream).arrayBuffer();
-    const cells = data.values.cells;
-    return {
-      maxima: new Uint32Array(buffer, 0, cells),
-      counts: new Uint16Array(buffer, cells * 4, cells),
-    };
+    if (buffer.byteLength !== cells * 6) {
+      throw new Error("Die Nutzlast hat die falsche Länge.");
+    }
+    const view = new DataView(buffer);
+    const maxima = new Uint32Array(cells);
+    const counts = new Uint16Array(cells);
+    for (let index = 0; index < cells; index += 1) {
+      maxima[index] = view.getUint32(index * 4, true);
+      counts[index] = view.getUint16(cells * 4 + index * 2, true);
+    }
+    return { maxima, counts };
+  }
+
+  _errorCode(error) {
+    return error?.code || error?.message || String(error);
+  }
+
+  _scheduleRetry() {
+    if (!this.isConnected || this._retryTimer) return;
+    this._retryAttempt += 1;
+    const delay = Math.min(60_000, 5_000 * this._retryAttempt);
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      if (this.isConnected) this._load(true);
+    }, delay);
   }
 
   _startTimers() {
+    if (!this.isConnected) return;
     this._stopTimers();
     this._sunTimer = setInterval(() => this._sunTick(), 60_000);
-    this._refreshTimer = setInterval(() => this._load(true), 300_000);
+    this._refreshTimer = setInterval(() => {
+      if (document.visibilityState === "visible") this._load(true);
+    }, 300_000);
   }
 
   _stopTimers() {
@@ -288,13 +411,14 @@ class SpotOfShadeCard extends HTMLElement {
 
   _onHass() {
     if (!this._data) {
-      if (!this._entryId) this._start();
+      if (!this._entryId && this._resolveEntry()) this._start();
       return;
     }
     if (!this._imageEntity) return;
     const token = this._hass.states[this._imageEntity]?.state;
     if (token && token !== this._lastToken) {
       this._lastToken = token;
+      if (document.visibilityState !== "visible") return;
       if (this._debounce) clearTimeout(this._debounce);
       this._debounce = setTimeout(() => this._load(true), 2000);
     }
@@ -303,11 +427,15 @@ class SpotOfShadeCard extends HTMLElement {
   async _sunTick() {
     if (!this._entryId || !this._hass) return;
     if (document.visibilityState !== "visible") return;
+    const generation = this._generation;
+    const entryId = this._entryId;
     try {
       const sun = await this._hass.callWS({
         type: "spot_of_shade/sun",
-        entry_id: this._entryId,
+        entry_id: entryId,
       });
+      if (generation !== this._generation || entryId !== this._entryId) return;
+      if (!this.isConnected) return;
       this._sun = sun;
       this._draw();
     } catch {
@@ -410,7 +538,11 @@ class SpotOfShadeCard extends HTMLElement {
     const view = this._window();
     if (!view) return;
 
-    const cssWidth = Math.max(260, Math.round(this.getBoundingClientRect().width - 24));
+    const containerWidth =
+      this._drawing.clientWidth ||
+      this.getBoundingClientRect().width ||
+      300;
+    const cssWidth = Math.max(1, Math.floor(containerWidth));
     const aspect = view.rows / view.columns;
     const cssHeight = Math.round(Math.min(620, Math.max(170, cssWidth * aspect + 40)));
     const dpr = globalThis.devicePixelRatio || 1;
@@ -451,15 +583,19 @@ class SpotOfShadeCard extends HTMLElement {
       data,
     };
 
+    this._paintHorizon(ctx, x0, y0, plotW, plotH, view, divider);
     this._paintCells(ctx, x0, y0, cell, view, values);
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
     this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintToday(ctx, x0, y0, plotW, plotH, view, text);
-    this._paintHorizon(ctx, x0, y0, plotW, plotH, view, divider);
     this._paintZeroDots(ctx, x0, y0, cell, view, values);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
-    this._tooltipHidden();
+    if (this._pinned && this._tipPoint) {
+      this._showTipAt(this._tipPoint.x, this._tipPoint.y);
+    } else {
+      this._tip.hidden = true;
+    }
   }
 
   _paintCells(ctx, x0, y0, cell, view, values) {
@@ -584,7 +720,7 @@ class SpotOfShadeCard extends HTMLElement {
     if (!paths) return;
     const june = paths.june;
     const december = paths.december;
-    const bin = this._data.grid.bin_size;
+    const grid = this._data.grid;
     let segment = [];
     const flush = () => {
       if (segment.length < 2) {
@@ -611,8 +747,12 @@ class SpotOfShadeCard extends HTMLElement {
     };
 
     for (let col = 0; col < view.columns; col += 1) {
+      const storageCol = view.column0 + col;
       const azimuth =
-        (view.azimuth_min + (col + 0.5) * bin) % 360;
+        (grid.azimuth_min +
+          storageCol * grid.bin_size +
+          (grid.bin_size - 1) / 2) %
+        360;
       const index = Math.round(azimuth) % 360;
       const high = Math.max(june[index] ?? -1, december[index] ?? -1);
       const low = Math.min(june[index] ?? 91, december[index] ?? 91);
@@ -698,21 +838,26 @@ class SpotOfShadeCard extends HTMLElement {
     ctx.textBaseline = "top";
     const span = this._span(view);
     const step = span <= 60 ? 10 : span <= 120 ? 15 : 30;
-    let previousX = -100;
-    for (let azimuth = Math.ceil(view.azimuth_min / step) * step;
-         azimuth <= view.azimuth_min + span; azimuth += step) {
-      const x = this._azimuthX(azimuth % 360, x0, plotW, view);
-      if (x === null || x - previousX < 24) continue;
-      previousX = x;
+    const names = BEARINGS[german ? "de" : "en"];
+    let drawn = 0;
+    const put = (azimuth) => {
       const value = ((azimuth % 360) + 360) % 360;
-      let label = `${value}°`;
-      if (labels === "bearings") {
-        const names = BEARINGS[german ? "de" : "en"];
-        label = names[Math.round(value / 45) % 8];
-      } else if (labels === "none") {
-        label = "";
+      const label =
+        labels === "bearings" ? names[Math.round(value / 45) % 8] : `${value}°`;
+      const x = this._azimuthX(value, x0, plotW, view);
+      if (x === null) return;
+      const width = ctx.measureText(label).width;
+      if (x - width / 2 < x0 || x + width / 2 > x0 + plotW) return;
+      ctx.fillText(label, x, y0 + plotH + 8);
+      drawn += 1;
+    };
+    if (labels !== "none") {
+      for (let azimuth = Math.ceil(view.azimuth_min / step) * step;
+           azimuth <= view.azimuth_min + span; azimuth += step) {
+        if (labels === "bearings" && Math.abs(azimuth % 45) > 0.001) continue;
+        put(azimuth);
       }
-      if (label && labels !== "none") ctx.fillText(label, x, y0 + plotH + 8);
+      if (drawn === 0) put(view.azimuth_min + span / 2);
     }
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
@@ -729,15 +874,17 @@ class SpotOfShadeCard extends HTMLElement {
     ctx.restore();
   }
 
-  _tooltipHidden() {
-    this._tip.hidden = true;
+  _showTip(event) {
+    const rect = this._canvas.getBoundingClientRect();
+    this._tipPoint = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+    this._showTipAt(this._tipPoint.x, this._tipPoint.y);
   }
 
-  _showTip(event) {
+  _showTipAt(px, py) {
     if (!this._plot || !this._data || !this._values) return;
-    const rect = this._canvas.getBoundingClientRect();
-    const px = event.clientX - rect.left;
-    const py = event.clientY - rect.top;
     const plot = this._plot;
     if (
       px < plot.x ||
@@ -748,8 +895,14 @@ class SpotOfShadeCard extends HTMLElement {
       this._tip.hidden = true;
       return;
     }
-    const col = Math.min(plot.window.columns - 1, Math.floor((px - plot.x) / plot.cell));
-    const displayRow = Math.min(plot.window.rows - 1, Math.floor((py - plot.y) / plot.cell));
+    const col = Math.min(
+      plot.window.columns - 1,
+      Math.floor((px - plot.x) / plot.cell)
+    );
+    const displayRow = Math.min(
+      plot.window.rows - 1,
+      Math.floor((py - plot.y) / plot.cell)
+    );
     const storageRow =
       plot.window.row0 + (plot.window.rows - 1 - displayRow);
     const grid = this._data.grid;
@@ -758,27 +911,40 @@ class SpotOfShadeCard extends HTMLElement {
     const maximum = this._values.maxima[index];
     const count = this._values.counts[index];
     const language = this._hass?.locale?.language;
-    const number = new Intl.NumberFormat(language);
+    if (this._formatterLang !== language) {
+      this._formatter = new Intl.NumberFormat(language);
+      this._formatterLang = language;
+    }
     let body;
     if (maximum === SENTINEL || count === 0) {
       body = "keine Messung";
     } else {
+      const offset = (grid.bin_size - 1) / 2;
       const azimuth =
-        (grid.azimuth_min + (plot.window.column0 + col + 0.5) * grid.bin_size) %
+        (grid.azimuth_min +
+          (plot.window.column0 + col) * grid.bin_size +
+          offset) %
         360;
       const elevation =
-        grid.elevation_min + (storageRow + 0.5) * grid.bin_size;
+        grid.elevation_min + storageRow * grid.bin_size + offset;
       body =
-        `${number.format(maximum)} W · ${number.format(count)} Messungen · ` +
+        `${this._formatter.format(maximum)} W · ` +
+        `${this._formatter.format(count)} Messungen · ` +
         `${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`;
     }
     this._tip.textContent = body;
     this._tip.hidden = false;
+    const rect = this._canvas.getBoundingClientRect();
+    const width = this._tip.offsetWidth;
+    const height = this._tip.offsetHeight;
     const left = Math.min(
-      rect.width - 8,
-      Math.max(8, px)
+      rect.width - width / 2 - 4,
+      Math.max(width / 2 + 4, px)
     );
-    const top = Math.max(this._tip.offsetHeight + 4, py);
+    const top = Math.min(
+      rect.height - 4,
+      Math.max(height * 1.2 + 4, py)
+    );
     this._tip.style.left = `${left}px`;
     this._tip.style.top = `${top}px`;
   }
@@ -820,31 +986,30 @@ class SpotOfShadeCardEditor extends HTMLElement {
         .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
         .checks label { display: flex; gap: 4px; align-items: center; color: inherit; }
       </style>
-      <div class="row"><label>Status sensor</label><select name="entity"></select></div>
-      <div class="row"><label>Title (optional)</label><input type="text" name="title"></div>
+      <div class="row"><label>Status-Sensor</label><select name="entity"></select></div>
+      <div class="row"><label>Titel (optional)</label><input type="text" name="title"></div>
       <div class="row"><label>Palette</label>
         <select name="palette">
           <option value="solar">Solar</option><option value="magma">Magma</option>
           <option value="viridis">Viridis</option><option value="gray">Greyscale</option>
         </select></div>
-      <div class="row"><label>Brightness</label>
-        <select name="scale"><option value="sqrt">Square root</option>
+      <div class="row"><label>Helligkeit</label>
+        <select name="scale"><option value="sqrt">Quadratwurzel</option>
           <option value="linear">Linear</option></select></div>
-      <div class="row"><label>Crop</label>
-        <select name="crop"><option value="auto">Follow the entry</option>
-          <option value="full">Whole grid</option></select></div>
-      <div class="row"><label>Azimuth labels</label>
-        <select name="labels"><option value="auto">Entry setting</option>
-          <option value="none">None</option><option value="degrees">Degrees</option>
-          <option value="bearings">Compass</option></select></div>
+      <div class="row"><label>Zuschnitt</label>
+        <select name="crop"><option value="auto">Wie der Eintrag</option>
+          <option value="full">Ganzes Raster</option></select></div>
+      <div class="row"><label>Azimut-Beschriftung</label>
+        <select name="labels"><option value="auto">Wie der Eintrag</option>
+          <option value="none">Keine</option><option value="degrees">Gradzahlen</option>
+          <option value="bearings">Himmelsrichtungen</option></select></div>
       <div class="checks">
-        <label><input type="checkbox" name="show_sun"> Sun path</label>
-        <label><input type="checkbox" name="show_solstice"> Solstice band</label>
-        <label><input type="checkbox" name="show_legend"> Legend</label>
-        <label><input type="checkbox" name="show_stats"> Statistics</label>
+        <label><input type="checkbox" name="show_sun"> Sonnenbahn</label>
+        <label><input type="checkbox" name="show_solstice"> Sonnenwenden-Band</label>
+        <label><input type="checkbox" name="show_legend"> Legende</label>
+        <label><input type="checkbox" name="show_stats"> Statistik</label>
       </div>`;
     this.shadowRoot.addEventListener("change", () => this._changed());
-    this.shadowRoot.addEventListener("input", () => this._changed());
   }
 
   set hass(hass) {
@@ -920,6 +1085,7 @@ class SpotOfShadeCardEditor extends HTMLElement {
       show_legend: checked("show_legend"),
       show_stats: checked("show_stats"),
     };
+    this._config = config;
     this.dispatchEvent(
       new CustomEvent("config-changed", {
         detail: { config },
@@ -951,7 +1117,7 @@ globalThis.customCards = globalThis.customCards || [];
 globalThis.customCards.push({
   type: "spot-of-shade-card",
   name: "Spot of Shade",
-  description: "A PV heatmap over the sun's position, with sun path and hover.",
+  description: "PV-Heatmap über dem Sonnenstand, mit Sonnenbahn und Werten je Zelle.",
   preview: true,
 });
 

@@ -5657,3 +5657,4 @@ async def test_the_card_resource_is_served_by_the_integration(
         ("text/javascript", "application/javascript")
     )
     assert b"SpotOfShadeCard" in await response.read()
+    assert "max-age" in response.headers.get("Cache-Control", "")
