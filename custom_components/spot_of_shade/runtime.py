@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import functools
 import logging
 from collections.abc import Callable
@@ -162,8 +161,7 @@ class SpotOfShadeRuntime:
             # that after the final save below (the old map would overwrite a
             # copied store, and a removed entry would resurrect its file)
             self._analysis_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._analysis_task
+            await asyncio.gather(self._analysis_task, return_exceptions=True)
             self._analysis_task = None
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
