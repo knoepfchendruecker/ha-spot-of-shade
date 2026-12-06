@@ -5454,3 +5454,103 @@ async def test_unload_cancels_the_analysis_before_the_final_save(
 
     await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_card_heatmap_payload(hass: HomeAssistant, hass_ws_client) -> None:
+    """The card reads the store, window and sun paths over one WebSocket call."""
+    import json
+
+    from custom_components.spot_of_shade.codec import decode
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.data.add_sample(
+        180, 30, 500, at=dt_util.utcnow(), schedule_save=False
+    )
+
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+    result = message["result"]
+
+    assert result["api_version"] == 1
+    assert result["entry_id"] == entry.entry_id
+    assert result["title"] == "Ost"
+    assert result["status_entity"] and result["status_entity"].endswith("_status")
+    assert result["image_entity"] and result["image_entity"].endswith("_heatmap")
+    assert result["values"]["codec"] == "u32u16-zlib-b64"
+    assert result["values"]["cells"] == (
+        result["grid"]["columns"] * result["grid"]["rows"]
+    )
+    assert result["grid"]["bin_size"] == 1
+    assert result["window"]["columns"] == result["grid"]["columns"]
+    assert result["window"]["rows"] == result["grid"]["rows"]
+    assert result["window_reference"] == 500
+    assert result["stats"]["samples"] == 1
+    assert result["timezone"] == hass.config.time_zone
+    assert result["location"]["latitude"] == pytest.approx(52.46, abs=0.01)
+
+    maxima, counts = decode(
+        result["values"]["payload"], result["values"]["cells"]
+    )
+    index = runtime.data.grid.cell(180, 30)
+    assert index is not None
+    assert maxima[index] == 500
+    assert counts[index] == 1
+
+    solstices = (result["sun_paths"]["june"], result["sun_paths"]["december"])
+    assert {len(part) for part in solstices} == {360}
+    assert 280 <= len(result["sun_paths"]["today"]) <= 290
+    assert any(value is not None for value in result["sun_paths"]["june"])
+    assert len(json.dumps(result)) < 1_000_000
+
+    # A second call with no new sample reuses the cached payload.
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    again = await client.receive_json()
+    assert again["result"]["values"]["payload"] == result["values"]["payload"]
+
+
+async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/sun", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+    result = message["result"]
+
+    assert 0 <= result["azimuth"] < 360
+    assert -90 <= result["elevation"] <= 90
+    assert result["is_up"] == (result["elevation"] > 0)
+    azimuth, elevation = runtime.sun.at(dt_util.utcnow())
+    assert result["azimuth"] == pytest.approx(azimuth, abs=1.0)
+    assert result["elevation"] == pytest.approx(elevation, abs=1.0)
+
+
+async def test_card_api_unknown_and_unloaded_entries(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    entry = await _setup_entry(hass)
+    client = await hass_ws_client(hass)
+
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": "does-not-exist"}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_found"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_loaded"

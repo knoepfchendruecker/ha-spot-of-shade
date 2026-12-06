@@ -10,7 +10,7 @@ place historical samples.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import astral
 import astral.sun
@@ -45,3 +45,45 @@ class SunPositioner:
             astral.sun.azimuth(self._observer, point),
             astral.sun.elevation(self._observer, point),
         )
+
+    def path(
+        self, start: datetime, end: datetime, step_minutes: int = 5
+    ) -> list[list[float]]:
+        """The sun's azimuth/elevation over a period, one point per step.
+
+        The card draws the day's arc from this. Points below the horizon stay
+        in the list; the card clips them to its own window.
+        """
+        step = timedelta(minutes=step_minutes)
+        point = start
+        points: list[list[float]] = []
+        while point < end:
+            azimuth, elevation = self.at(point)
+            points.append([round(azimuth, 1), round(elevation, 1)])
+            point += step
+        return points
+
+    def azimuth_profile(
+        self, start: datetime, end: datetime, step_minutes: int = 1
+    ) -> list[float | None]:
+        """Elevation of the sun above the horizon for each whole azimuth.
+
+        Index 0 is north, index 359 is one degree west of it. A slot stays
+        ``None`` when the sun never reaches that azimuth above the horizon on
+        that day, which is the honest answer in a polar night and outside the
+        arc at mid-latitudes. Two samples in the same slot keep the higher
+        elevation; one-minute steps fill every slot of the arc.
+        """
+        step = timedelta(minutes=step_minutes)
+        point = start
+        profile: list[float | None] = [None] * 360
+        while point < end:
+            azimuth, elevation = self.at(point)
+            if elevation >= 0:
+                slot = round(azimuth) % 360
+                value = round(elevation, 1)
+                current = profile[slot]
+                if current is None or value > current:
+                    profile[slot] = value
+            point += step
+        return profile

@@ -8,6 +8,10 @@ from typing import Final
 DOMAIN: Final = "spot_of_shade"
 MANUFACTURER: Final = "Spot of Shade"
 
+#: contract version of the WebSocket payload the Lovelace card reads; bump only
+#: for a breaking change, never for an additive field
+CARD_API_VERSION: Final = 1
+
 # --- config entry keys -------------------------------------------------------
 CONF_NAME: Final = "name"
 CONF_POWER_SENSOR: Final = "power_sensor"

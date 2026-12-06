@@ -6,7 +6,7 @@ import asyncio
 import functools
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -78,6 +78,10 @@ class SpotOfShadeRuntime:
         self._unsubscribers: list[CALLBACK_TYPE] = []
         #: the one-shot cadence analysis; cancelled before the final store save
         self._analysis_task: asyncio.Task[None] | None = None
+        #: the card payload cache; keyed by (api version, data version, local day)
+        self._card_payload: tuple[tuple[int, int, date], dict[str, Any]] | None = None
+        #: the sun paths for one local day, shared by all card payloads of the day
+        self._sun_paths: tuple[date, dict[str, Any]] | None = None
         #: the one-shot listener that waits for the end of the bootstrap
         self._start_unsub: CALLBACK_TYPE | None = None
         self._issues: set[str] = set()
