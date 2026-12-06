@@ -5,9 +5,7 @@
 - **breaking:** the integration is now **Spot of Shade**. The domain changes from
   `wattmap` to `spot_of_shade`, so the actions, the entity and device registry
   entries, the HTTP export URL, the store file and the `/config` data folder all
-  move with it; configuration entries are not migrated. The README's "Upgrading
-  from WattMap 0.1.x" names the affected pieces and the store copy that keeps the
-  counts and statistics
+  move with it; configuration entries are not migrated
 
 - the status sensor carries the configuration entry's `entry_id` as an attribute,
   so a card can find the right entry without guessing entity IDs
