@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- the integration now serves an interactive Lovelace card from
+  `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
+  hover/tap details, the day's sun path and current position, the
+  June/December solstice band, and a visual editor. It reads the arrays over
+  the new read-only WebSocket API (`CARD_API_VERSION = 1`) and enforces the
+  user's entity read permission; the PNG keeps its role for notifications,
+  the app and the watch
+
 ## 0.2.0 (2026-12-06)
 
 - **breaking:** the integration is now **Spot of Shade**. The domain changes from

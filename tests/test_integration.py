@@ -5644,3 +5644,17 @@ async def test_card_payload_size_for_a_one_degree_full_sky(
 
     assert result["values"]["cells"] == 360 * 181
     assert len(json.dumps(result)) < 1_000_000
+
+
+async def test_the_card_resource_is_served_by_the_integration(
+    hass: HomeAssistant, hass_client
+) -> None:
+    await _setup_entry(hass)
+    client = await hass_client()
+    response = await client.get("/spot_of_shade/spot-of-shade-card.js?v=test")
+    assert response.status == 200
+    assert response.content_type.startswith(
+        ("text/javascript", "application/javascript")
+    )
+    assert b"SpotOfShadeCard" in await response.read()
+    assert "max-age" in response.headers.get("Cache-Control", "")
