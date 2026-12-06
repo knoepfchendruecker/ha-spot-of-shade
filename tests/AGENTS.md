@@ -4,20 +4,10 @@ Read this for any change under `tests/` or when adding a regression test.
 
 ## Two environments
 
-```bash
-uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python pytest
-.venv/bin/python -m pytest                     # logic tests, no HA
-
-uv venv --python 3.14 .venv-ha
-uv pip install --python .venv-ha/bin/python -r requirements_test.txt
-.venv-ha/bin/python -m pytest tests             # the whole suite with HA
-
-scripts/check.sh                # both suites, ruff, mypy, whitespace
-```
-
+The commands are canonical in
+[`docs/agents/development.md`](../docs/agents/development.md#environment-and-commands).
 The Home Assistant harness only exists in `.venv-ha`
-(`pytest-homeassistant-custom-component` pins Home Assistant itself). The logic
+(`pytest-homeassistant-custom-component` pins Home Assistant itself); the logic
 tests run without Home Assistant.
 
 ## Harness facts that cost time
@@ -42,12 +32,8 @@ tests run without Home Assistant.
 
 ## Rules
 
-- A bug fix starts with a test that fails for the reported reason, then the
-  minimal fix. A behaviour change that does not move the test count is
-  suspicious; say why when it does not.
-- "Green" only counts from a fresh run of the relevant suite on the current
-  head; a focused file is partial evidence. Run `scripts/check.sh` before a
-  commit and again before merge.
-- Fixtures belong next to the test that uses them; a shared fixture belongs in
-  `conftest.py` only when more than one module needs it.
-- Tests are English, like the rest of the product prose.
+The behavioural rules (regression test first, fresh run on the current head,
+review findings are hypotheses) are in the root `AGENTS.md`; this file owns the
+harness facts. Fixtures belong next to the test that uses them; a shared
+fixture belongs in `conftest.py` only when more than one module needs it. Tests
+are English, like the rest of the product prose.

@@ -14,17 +14,45 @@ ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "AGENTS.md"
 README = ROOT / "README.md"
 TEST_AGENTS = ROOT / "tests" / "AGENTS.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
 AGENTS_MAX_LINES = 200
 AGENTS_MAX_CHARS = 16_000
 README_MAX_LINES = 350
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+HEADING = re.compile(r"^#{1,6}\s+(.*)$")
 
 
 def _markdown_files() -> list[Path]:
-    files = [AGENTS, README, TEST_AGENTS]
+    files = [AGENTS, README, TEST_AGENTS, CHANGELOG]
     files.extend(sorted((ROOT / "docs").rglob("*.md")))
     return [path for path in files if path.is_file()]
+
+
+def _without_fences(text: str) -> str:
+    """Drop fenced blocks: example links inside them are not real links."""
+    kept: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _slugs(text: str) -> set[str]:
+    """The anchors GitHub derives from a document's headings (enough for ours)."""
+    anchors: set[str] = set()
+    for line in _without_fences(text).splitlines():
+        match = HEADING.match(line)
+        if not match:
+            continue
+        heading = match.group(1).replace("`", "")
+        heading = re.sub(r"[^\w\s-]", "", heading.strip().lower())
+        anchors.add(re.sub(r"\s+", "-", heading))
+    return anchors
 
 
 def test_the_root_agent_notes_stay_an_index() -> None:
@@ -47,25 +75,37 @@ def test_markdown_code_fences_are_balanced() -> None:
         assert fences % 2 == 0, f"{path.relative_to(ROOT)} has an unclosed fence"
 
 
-def test_relative_markdown_links_resolve() -> None:
+def test_relative_markdown_links_and_anchors_resolve() -> None:
     for path in _markdown_files():
-        for target in LINK.findall(path.read_text(encoding="utf-8")):
+        text = _without_fences(path.read_text(encoding="utf-8"))
+        for target in LINK.findall(text):
             target = target.strip().strip("<>").split(" ")[0]
-            if target.startswith(("http://", "https://", "mailto:", "#", "/")):
+            if target.startswith(("http://", "https://", "mailto:")):
                 continue
-            relative = target.split("#", 1)[0]
-            if not relative:
-                continue
-            resolved = (path.parent / relative).resolve()
+            if target.startswith("#"):
+                relative, fragment = "", target[1:]
+            else:
+                relative, _, fragment = target.partition("#")
+                if not relative or relative.startswith("/"):
+                    continue
+            resolved = (
+                (path.parent / relative).resolve() if relative else path.resolve()
+            )
             assert resolved.exists(), (
                 f"{path.relative_to(ROOT)} links to missing {target}"
             )
+            if fragment:
+                assert fragment in _slugs(resolved.read_text(encoding="utf-8")), (
+                    f"{path.relative_to(ROOT)} links to missing anchor {target}"
+                )
 
 
 def test_no_renamed_local_paths_in_agent_notes() -> None:
     """The workspace folder is SpotOfShade/ha-spot-of-shade; old local paths confuse."""
     stale = ("WattMap/", "ha-wattmap")
     for path in _markdown_files():
+        if path is CHANGELOG:
+            continue  # release history keeps the old product and domain names
         text = path.read_text(encoding="utf-8")
         for needle in stale:
             assert needle not in text, f"{path.relative_to(ROOT)} still names {needle}"

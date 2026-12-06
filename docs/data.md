@@ -15,12 +15,12 @@ fresh snapshot. With `path`, the export writes to that file and replaces it — 
 is the form an automation wants.
 
 `export_horizon` writes `/config/spot_of_shade/exports/<name>-horizon.txt` (the
-service name, not the entry id) unless a `path` is given. The file is meant to sit at a fixed place that a forecast reads,
+entry's name, not the entry id) unless a `path` is given. The file is meant to sit at a fixed place that a forecast reads,
 so it is replaced in place on every run; the action and the settings menu both
 return a ten-minute download link for it. One link per entry is valid at a time -
 the next export replaces it.
 
-### Download diagnostics
+## Download diagnostics
 
 The entry's three-dot menu in *Settings → Devices & services* offers **Download
 diagnostics**: one JSON with the configuration, the grid and its counters, the

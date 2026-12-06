@@ -98,6 +98,7 @@ ones a reviewer checks first:
 | Test harness, fixtures, regression rules | `tests/AGENTS.md` |
 | Installation, configuration, actions, user-facing limits | `README.md` |
 | How the picture works, imports, horizon, data, troubleshooting, limits | `README.md` → `docs/` |
+| Release preparation (version, changelog, tag) | `CHANGELOG.md`, `docs/agents/development.md` |
 
 ## Language and terminology
 

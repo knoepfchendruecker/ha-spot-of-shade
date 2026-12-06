@@ -71,7 +71,7 @@ the action (below) and stay where they are. Exports accumulate in
 `/config/spot_of_shade/exports/` under a generated name, kept deliberately; an export
 with a fixed `path` replaces that file instead.
 
-### Import a CSV
+## Import a CSV
 
 The file needs three values per line — azimuth, elevation and watt — or only
 **a timestamp and a watt value**, in which case the sun position is computed from
@@ -129,7 +129,7 @@ empties the heatmap before merging, so a single file becomes the whole picture
 instead of mixing with old values. Validation runs before the reset, so a missing
 file or a refused start leaves the data alone.
 
-### CSV format
+## CSV format
 
 A header line is skipped, `,`, `;` and tab work as delimiter, a decimal comma is
 understood, and UTF-8 with or without BOM and CRLF line endings are fine.

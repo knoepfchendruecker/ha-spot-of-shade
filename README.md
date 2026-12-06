@@ -104,8 +104,8 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    cost in memory.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back by default. The step shows how far the recorder
-   actually reaches.
-   Can be skipped and repeated later from the entry's options.
+   actually reaches. Can be skipped and repeated later from the entry's options;
+   the sources and options are in [Importing history](docs/import.md).
 
 Later changes go through the entry's menu: **Reconfigure** re-runs the sensor,
 location, bounds and resolution steps, and its *Bounds* step is where the grid
@@ -172,12 +172,12 @@ in the dialog itself.
   timestamped name and shows a download link valid for ten minutes. A fixed name
   for an automation comes from the action's optional `path`, which replaces that
   file instead.
-* **Export horizon** — writes the production-onset curve of this service to
+* **Export horizon** — writes the production-onset curve of this entry to
   `/config/spot_of_shade/exports/<name>-horizon.txt`, replaces it and offers a
   ten-minute download link. The dialog names the thresholds it uses (band share
   25 %, peak floor 10 %); adjustable thresholds and an optional `compare` stay on
   the `spot_of_shade.export_horizon` action.
-* **Reset data** — *Really delete* removes every measurement of this service; the
+* **Reset data** — *Really delete* removes every measurement of this entry; the
   image turns black and the counters start at zero again. Without an import a
   complete picture takes a year to grow back; the recorder and the long term
   statistics can refill it (see [Notes and limits](docs/notes-and-limits.md)).
@@ -225,7 +225,7 @@ response_variable: result
 action: spot_of_shade.export_horizon
 data:
   entry_id: 01JABCDEF...
-  path: spot_of_shade/exports/horizon-balkon.txt
+  path: spot_of_shade/exports/horizon-example.txt
   compare: custom_components/open_meteo_solar_forecast/horizon.txt
   # share: 25 (the default) follows direct sunlight; 3 is the onset curve
 response_variable: result
@@ -245,7 +245,7 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Documentation
 

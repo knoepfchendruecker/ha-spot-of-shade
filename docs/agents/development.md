@@ -28,7 +28,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
 | `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
 | `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
-| `services.py` | the four services, their schemas, the entry lookup and the error translation |
+| `services.py` | the five actions, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries `version` from the manifest, the `suggestion`, and `window` - the crop in degrees and cells, so the picture can be checked without decoding the PNG) |
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
@@ -171,8 +171,14 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 - branch from `main`, keep the change scoped, and open a PR only when asked
 - `scripts/check.sh` before commit and again before merge; docs changes need
   the structural checks (`tests/test_docs.py`), not a live run
-- the PR body names the scope, the verification (commands and, for runtime
+- the PR body names the scope and the verification (commands and, for runtime
   behaviour, the live scenario) and any open risk
-- review findings are hypotheses: verify, then fix or explain; after changes,
-  rerun the affected checks on the new head
 - merge only on explicit instruction; GitHub deletes the head branch on merge
+
+## Release
+
+The version lives only in `manifest.json`; `hacs.json` names the install floor,
+not a supported version. A release is an explicit action: bump the manifest,
+turn the CHANGELOG's `## Unreleased` section into the version section, then tag
+`vX.Y.Z` and create the GitHub release in the same step. Do not change the
+version outside a release, and do not treat a merge as a release.
