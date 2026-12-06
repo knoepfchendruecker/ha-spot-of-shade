@@ -1,4 +1,4 @@
-"""Grid, binning and grey-scale rendering for WattMap.
+"""Grid, binning and grey-scale rendering for Spot of Shade.
 
 Deliberately free of Home Assistant imports: everything in here is unit
 tested without Home Assistant being installed.

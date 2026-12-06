@@ -25,13 +25,13 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.wattmap import backfill, messages
-from custom_components.wattmap.config_flow import (
+from custom_components.spot_of_shade import backfill, messages
+from custom_components.spot_of_shade.config_flow import (
     _bin_options,
     _retention_placeholders,
     recommended_scale,
 )
-from custom_components.wattmap.const import (
+from custom_components.spot_of_shade.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
@@ -44,8 +44,8 @@ from custom_components.wattmap.const import (
     DEFAULT_ELEVATION_MIN,
     DOMAIN,
 )
-from custom_components.wattmap.heatmap import Grid
-from custom_components.wattmap.png import image_size
+from custom_components.spot_of_shade.heatmap import Grid
+from custom_components.spot_of_shade.png import image_size
 
 ENTRY_DATA = {
     CONF_NAME: "Ost",
@@ -168,7 +168,7 @@ def test_selector_labels_carry_size_and_memory() -> None:
 
 
 def test_retention_placeholders(monkeypatch) -> None:
-    from custom_components.wattmap import config_flow
+    from custom_components.spot_of_shade import config_flow
 
     monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: 10)
     placeholders = _retention_placeholders(None)
@@ -200,7 +200,7 @@ def test_classify_measurement() -> None:
 
 
 def test_hours_are_spread_along_the_arc() -> None:
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     added: list[tuple[float, float, float]] = []
 
@@ -225,7 +225,7 @@ def test_hours_are_spread_along_the_arc() -> None:
 
 
 def test_a_moment_can_fill_the_arc_up_to_the_next_sample() -> None:
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     added: list[tuple[float, float, object]] = []
 
@@ -256,7 +256,7 @@ def test_a_moment_can_fill_the_arc_up_to_the_next_sample() -> None:
 
 def test_the_filled_arc_stops_at_the_horizon() -> None:
     """A value spread into the twilight would stay there forever."""
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     added: list[tuple[float, float, object]] = []
 
@@ -283,8 +283,8 @@ def test_an_estimate_fills_only_empty_cells() -> None:
     of hourly statistics made it look stepped.  The statistics were not lowering
     anything - maxima win - they were raising cells a finer measurement had set.
     """
-    from custom_components.wattmap.heatmap import Heatmap
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.heatmap import Heatmap
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     sun = SunPositioner(52.46, 13.32, 40)
     grid = Grid()
@@ -317,7 +317,7 @@ def test_an_estimate_fills_only_empty_cells() -> None:
 
 def test_a_spread_arc_leaves_occupied_cells_alone() -> None:
     """The same for the CSV arc: a timestamp value fills gaps, not measurements."""
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     sun = SunPositioner(52.46, 13.32, 40)
     grid = Grid()
@@ -372,7 +372,7 @@ def test_a_row_that_only_reaches_occupied_cells_is_not_outside() -> None:
 
 def test_an_out_of_order_moment_gets_no_arc() -> None:
     """Timestamps that do not ascend cannot bound an arc."""
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     added: list[float] = []
 
@@ -502,7 +502,7 @@ async def test_notifications_follow_the_instance_language(
     assert "lines read" in english
     assert (
         await messages.title(hass, "import_finished_csv", name="Charge")
-        == "WattMap CSV import finished for Charge"
+        == "Spot of Shade CSV import finished for Charge"
     )
 
 
@@ -511,7 +511,7 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
     import json
     import pathlib
 
-    base = pathlib.Path("custom_components/wattmap")
+    base = pathlib.Path("custom_components/spot_of_shade")
     files = ["strings.json", "translations/en.json", "translations/de.json"]
     loaded = {
         name: json.loads((base / name).read_text(encoding="utf-8")) for name in files
@@ -555,8 +555,8 @@ def test_services_yaml_matches_the_service_schemas() -> None:
     import voluptuous as vol
     import yaml
 
-    from custom_components.wattmap import services
-    from custom_components.wattmap.const import (
+    from custom_components.spot_of_shade import services
+    from custom_components.spot_of_shade.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
         SERVICE_IMPORT_CSV,
@@ -565,7 +565,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
     )
 
     schema = yaml.safe_load(
-        (pathlib.Path("custom_components/wattmap") / "services.yaml").read_text(
+        (pathlib.Path("custom_components/spot_of_shade") / "services.yaml").read_text(
             encoding="utf-8"
         )
     )
@@ -616,7 +616,7 @@ def test_config_step_placeholders_match_the_code() -> None:
     import pathlib
     import string
 
-    base = pathlib.Path("custom_components/wattmap")
+    base = pathlib.Path("custom_components/spot_of_shade")
     languages = ["strings.json", "translations/en.json", "translations/de.json"]
     loaded = {
         name: json.loads((base / name).read_text(encoding="utf-8"))["config"]["step"]
@@ -677,7 +677,7 @@ def test_every_field_has_a_description() -> None:
     import json
     import pathlib
 
-    base = pathlib.Path("custom_components/wattmap")
+    base = pathlib.Path("custom_components/spot_of_shade")
     loaded = {
         name: json.loads((base / name).read_text(encoding="utf-8"))
         for name in ("strings.json", "translations/en.json", "translations/de.json")
@@ -697,8 +697,8 @@ async def test_sampler_uses_its_own_clock_and_the_state_timestamp(
 ) -> None:
     from datetime import UTC, datetime, timedelta
 
-    from custom_components.wattmap.sampler import Sampler
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
     added: list[tuple[float, float, float, object]] = []
@@ -749,8 +749,8 @@ async def test_sampler_counts_a_plateau_as_alive(hass: HomeAssistant) -> None:
     """A repeated value keeps the sensor alive, it just is not a measurement."""
     from datetime import UTC, datetime, timedelta
 
-    from custom_components.wattmap.sampler import Sampler
-    from custom_components.wattmap.sunpos import SunPositioner
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
 
     now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
     sampler = Sampler(
@@ -782,7 +782,7 @@ async def test_store_writes_the_scheduled_snapshot(hass: HomeAssistant) -> None:
     callable in ``_data["data_func"]`` and the flag in ``_serialize_in_event_loop``.
     A Store refactor that renames them fails here, not on the instance.
     """
-    from custom_components.wattmap.codec import decode
+    from custom_components.spot_of_shade.codec import decode
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -802,7 +802,7 @@ async def test_store_writes_the_scheduled_snapshot(hass: HomeAssistant) -> None:
 
 
 async def test_sensor_health_is_an_enum(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import SensorHealth
+    from custom_components.spot_of_shade.const import SensorHealth
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -817,7 +817,7 @@ async def test_sensor_health_is_an_enum(hass: HomeAssistant) -> None:
 
 async def test_translation_cache_lives_on_the_instance(hass: HomeAssistant) -> None:
     """No module globals: a second HomeAssistant must not see the first cache."""
-    from custom_components.wattmap import messages
+    from custom_components.spot_of_shade import messages
 
     assert messages._DATA_KEY not in hass.data
     text = await messages.title(hass, "import_failed", name="X")
@@ -835,7 +835,7 @@ async def test_notification_failure_logs_once(
     """A broken notification is a warning, and repeating it adds no lines."""
     import logging
 
-    from custom_components.wattmap import messages
+    from custom_components.spot_of_shade import messages
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -844,14 +844,16 @@ async def test_notification_failure_logs_once(
         raise RuntimeError("no notification for you")
 
     monkeypatch.setattr(messages, "message", boom)
-    with caplog.at_level(logging.WARNING, logger="custom_components.wattmap.importer"):
+    with caplog.at_level(
+        logging.WARNING, logger="custom_components.spot_of_shade.importer"
+    ):
         await runtime.imports.async_notify_user("import_failed", error="x")
         await runtime.imports.async_notify_user("import_failed", error="x")
 
     lines = [
         record
         for record in caplog.records
-        if "Could not create the WattMap notification" in record.message
+        if "Could not create the Spot of Shade notification" in record.message
     ]
     assert len(lines) == 1
     assert lines[0].levelname == "WARNING"
@@ -861,7 +863,7 @@ async def test_stats_serialize_to_the_stored_shape() -> None:
     """to_dict() must reproduce the dict the store and the sensor published."""
     from datetime import UTC, datetime
 
-    from custom_components.wattmap.stats import ImportRecord, SampleRecord, Stats
+    from custom_components.spot_of_shade.stats import ImportRecord, SampleRecord, Stats
 
     at = datetime(2026, 6, 21, 10, 30, tzinfo=UTC)
     stats = Stats(
@@ -939,7 +941,7 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
     """A counter from another version must never keep the heatmap from loading."""
     from datetime import UTC, datetime
 
-    from custom_components.wattmap.stats import (
+    from custom_components.spot_of_shade.stats import (
         ImportRecord,
         SampleRecord,
         Stats,
@@ -1024,7 +1026,7 @@ async def test_store_loads_a_payload_written_by_the_dict_version(
     hass: HomeAssistant,
 ) -> None:
     """The 0.1.1 file shape (plain stats dict) still loads."""
-    from custom_components.wattmap.stats import SampleRecord, Stats
+    from custom_components.spot_of_shade.stats import SampleRecord, Stats
 
     entry = await _setup_entry(hass)
     data = entry.runtime_data.data
@@ -1067,7 +1069,7 @@ async def test_store_loads_a_payload_written_by_the_dict_version(
 
 async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
     """An import that filled no cell still leaves state that reset must drop."""
-    from custom_components.wattmap.stats import ImportRecord
+    from custom_components.spot_of_shade.stats import ImportRecord
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1084,7 +1086,7 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
     """The ticket is the whole rule: ten minutes, one token, one file."""
     from datetime import UTC, datetime, timedelta
 
-    from custom_components.wattmap.export import DOWNLOAD_LIFETIME, DownloadTicket
+    from custom_components.spot_of_shade.export import DOWNLOAD_LIFETIME, DownloadTicket
 
     now = datetime(2026, 6, 21, 12, 0, tzinfo=UTC)
     ticket = DownloadTicket.issue(b"a,b\n1,2\n", "a.csv", now=now)
@@ -1093,7 +1095,7 @@ async def test_download_ticket_expires_and_binds_one_token() -> None:
     assert ticket.filename == "a.csv"
     assert ticket.read() == (b"a,b\n1,2\n", "a.csv")
     assert ticket.url("entry1") == (
-        f"/api/wattmap/export/entry1?token={ticket.token}"
+        f"/api/spot_of_shade/export/entry1?token={ticket.token}"
     )
     assert ticket.is_valid(ticket.token, now=now + timedelta(minutes=9))
     # valid *at* the expiry instant, refused one second later
@@ -1111,7 +1113,7 @@ def test_a_recorded_state_keeps_the_unit_it_was_recorded_with() -> None:
     """The rows the recorder hands back are States, not dictionaries."""
     from homeassistant.core import State
 
-    from custom_components.wattmap.recorder import state_watts
+    from custom_components.spot_of_shade.recorder import state_watts
 
     row = State("sensor.pv", "500", {"unit_of_measurement": "W"})
     assert state_watts(row, 1000.0) == 500.0
@@ -1121,7 +1123,7 @@ def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
     """A sensor switching to MW must not store 1.2 MW as 1.2 W forever."""
     from homeassistant.core import State
 
-    from custom_components.wattmap.values import power_to_watts
+    from custom_components.spot_of_shade.values import power_to_watts
 
     megawatt = State("sensor.pv", "1.2", {"unit_of_measurement": "MW"})
     assert power_to_watts(megawatt) is None
@@ -1135,7 +1137,7 @@ def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
 
 def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
     """The past keeps its unit: a sensor that switched to kW must not repay it."""
-    from custom_components.wattmap.recorder import state_watts
+    from custom_components.spot_of_shade.recorder import state_watts
 
     old = {"state": "500", "attributes": {"unit_of_measurement": "W"}}
     new = {"state": "0.5", "attributes": {"unit_of_measurement": "kW"}}
@@ -1148,20 +1150,20 @@ def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
     assert state_watts(bare, 1000.0) == 700_000.0  # no unit: the fallback applies
 
 
-def test_actions_offer_the_wattmap_entries() -> None:
+def test_actions_offer_the_spot_of_shade_entries() -> None:
     """A dropdown of the entries beats a text field that expects an entry id."""
     import pathlib
 
     import yaml
 
     schema = yaml.safe_load(
-        (pathlib.Path("custom_components/wattmap") / "services.yaml").read_text(
+        (pathlib.Path("custom_components/spot_of_shade") / "services.yaml").read_text(
             encoding="utf-8"
         )
     )
     for name, spec in schema.items():
         selector = spec["fields"]["entry_id"]["selector"]
-        assert selector == {"config_entry": {"integration": "wattmap"}}, name
+        assert selector == {"config_entry": {"integration": "spot_of_shade"}}, name
 
 
 def test_translations_carry_no_markup() -> None:
@@ -1176,7 +1178,7 @@ def test_translations_carry_no_markup() -> None:
             for item in value.values():
                 yield from strings(item)
 
-    base = pathlib.Path("custom_components/wattmap")
+    base = pathlib.Path("custom_components/spot_of_shade")
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((base / name).read_text(encoding="utf-8"))
         for section in ("config", "options", "services"):
@@ -1186,37 +1188,37 @@ def test_translations_carry_no_markup() -> None:
 
 def test_the_attachment_name_is_safe_for_the_header() -> None:
     """The header gets a cleaned name; the file on disk keeps its own."""
-    from custom_components.wattmap.http import attachment_name
+    from custom_components.spot_of_shade.http import attachment_name
 
     assert attachment_name("ost-2026-11-29.csv") == "ost-2026-11-29.csv"
     assert attachment_name("küste.csv") == "küste.csv"
     assert attachment_name('a"b.csv') == "ab.csv"
     assert attachment_name("a\nb.csv") == "ab.csv"
     assert attachment_name("a\\b.csv") == "ab.csv"
-    assert attachment_name('"\n') == "wattmap-export"
+    assert attachment_name('"\n') == "spot_of_shade-export"
 
 
 def test_the_download_link_opts_out_of_the_frontend_router(monkeypatch) -> None:
     """Same-origin links are routed in-app unless the anchor has a target."""
-    from custom_components.wattmap import http as http_module
+    from custom_components.spot_of_shade import http as http_module
 
     monkeypatch.setattr(
         http_module,
         "absolute_url",
-        lambda hass, url: "https://haus.example/api/wattmap/export/x?token=a&b=1",
+        lambda hass, url: "https://haus.example/api/spot_of_shade/export/x?token=a&b=1",
     )
     link = http_module.download_link(
-        None, "/config/wattmap/exports/a&b.csv", "/api/wattmap/export/x"
+        None, "/config/spot_of_shade/exports/a&b.csv", "/api/spot_of_shade/export/x"
     )
     assert link == (
-        '<a href="https://haus.example/api/wattmap/export/x?token=a&amp;b=1"'
+        '<a href="https://haus.example/api/spot_of_shade/export/x?token=a&amp;b=1"'
         ' target="_blank">a&amp;b.csv</a>'
     )
 
 
 def test_markdown_text_leaves_no_styling_characters() -> None:
     """A file name is text, not markup: marked would italicise the underscores."""
-    from custom_components.wattmap.http import markdown_text
+    from custom_components.spot_of_shade.http import markdown_text
 
     assert markdown_text("ost-2026.csv") == "ost-2026.csv"
     assert markdown_text("day_1*csv") == "day&#95;1&#42;csv"
@@ -1228,7 +1230,7 @@ def test_both_exports_offer_a_download_placeholder() -> None:
     import json
     import pathlib
 
-    base = pathlib.Path("custom_components/wattmap")
+    base = pathlib.Path("custom_components/spot_of_shade")
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((base / name).read_text(encoding="utf-8"))
         for reason in ("csv_exported", "horizon_exported"):

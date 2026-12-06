@@ -46,7 +46,7 @@ from .stats import ImportRecord
 from .values import state_timestamp, state_value
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
-    from .runtime import WattMapRuntime
+    from .runtime import SpotOfShadeRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ def slugify(value: str) -> str:
     slug = "".join(characters).strip("-")
     while "--" in slug:
         slug = slug.replace("--", "-")
-    return slug or "wattmap"
+    return slug or "spot-of-shade"
 
 
 @dataclass(frozen=True)
@@ -272,7 +272,7 @@ class _Progress:
             self._report(dict(self.payload))
 
 
-def _filled(runtime: WattMapRuntime) -> Callable[[int], bool]:
+def _filled(runtime: SpotOfShadeRuntime) -> Callable[[int], bool]:
     """Whether a cell already holds data.
 
     Reads the live arrays: a reset replaces them, and the import that resets
@@ -282,7 +282,7 @@ def _filled(runtime: WattMapRuntime) -> Callable[[int], bool]:
 
 
 async def async_import_history(
-    runtime: WattMapRuntime,
+    runtime: SpotOfShadeRuntime,
     *,
     start: datetime,
     end: datetime | None = None,
@@ -412,7 +412,7 @@ async def async_import_history(
 
 
 async def async_import_csv(
-    runtime: WattMapRuntime,
+    runtime: SpotOfShadeRuntime,
     path: Path,
     *,
     progress: Callable[[dict[str, Any]], None] | None = None,

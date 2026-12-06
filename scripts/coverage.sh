@@ -4,12 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-COVERAGE_FILE="${TMPDIR:-/tmp}/wattmap-coverage"
+COVERAGE_FILE="${TMPDIR:-/tmp}/spot_of_shade-coverage"
 export COVERAGE_FILE PYTHONDONTWRITEBYTECODE=1
 rm -f "$COVERAGE_FILE"
 
 # `.venv-ha` runs every test file: the logic files only skip when the harness is
 # missing, so one interpreter is enough
 .venv-ha/bin/python -m pytest tests -q -p no:cacheprovider \
-  --cov=custom_components/wattmap --cov-report=
+  --cov=custom_components/spot_of_shade --cov-report=
 .venv-ha/bin/python -m coverage report -m

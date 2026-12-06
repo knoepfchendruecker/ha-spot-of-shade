@@ -1,6 +1,6 @@
 {
   "config": {
-    "flow_title": "WattMap – PV-Heatmap",
+    "flow_title": "Spot of Shade – PV-Heatmap",
     "step": {
       "user": {
         "title": "PV-System",
@@ -107,7 +107,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "WattMap-Einstellungen",
+        "title": "Spot-of-Shade-Einstellungen",
         "description": "Daten importieren, exportieren oder löschen und das Bild einstellen.",
         "menu_options": {
           "import_history": "Recorder-Historie importieren",
@@ -154,7 +154,7 @@
       },
       "export_horizon": {
         "title": "Horizont exportieren",
-        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Dieser Export nutzt einen Bandanteil von **{share} %** und eine Spitzengrenze von **{peak} %**. Die Aktion `wattmap.export_horizon` bietet für Automatisierungen einen optionalen Vergleich und einstellbare Schwellen - siehe [Aktionen](https://github.com/knoepfchendruecker/ha-wattmap#actions)."
+        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Dieser Export nutzt einen Bandanteil von **{share} %** und eine Spitzengrenze von **{peak} %**. Die Aktion `spot_of_shade.export_horizon` bietet für Automatisierungen einen optionalen Vergleich und einstellbare Schwellen - siehe [Aktionen](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
       },
       "reset": {
         "title": "Daten zurücksetzen",
@@ -238,10 +238,10 @@
       "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
     },
     "unknown_entry": {
-      "message": "Es gibt keinen WattMap-Dienst mit der ID {entry_id}."
+      "message": "Es gibt keinen Spot-of-Shade-Dienst mit der ID {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "Der WattMap-Dienst {entry_id} ist nicht geladen."
+      "message": "Der Spot-of-Shade-Dienst {entry_id} ist nicht geladen."
     },
     "confirm_required": {
       "message": "Zum Löschen muss confirm auf true gesetzt sein."
@@ -292,15 +292,15 @@
   "issues": {
     "sensor_missing": {
       "title": "Leistungssensor von {name} fehlt",
-      "description": "Der Sensor {entity} existiert nicht mehr. WattMap {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder in den Einstellungen ein anderer Sensor gewählt wird."
+      "description": "Der Sensor {entity} existiert nicht mehr. Spot of Shade {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder in den Einstellungen ein anderer Sensor gewählt wird."
     },
     "sensor_stale": {
       "title": "Keine Meldungen für {name}",
-      "description": "Der Sensor {entity} hat sich seit mehr als {hours} Stunden nicht gemeldet. WattMap {name} behält den letzten Stand; bitte den Sensor prüfen."
+      "description": "Der Sensor {entity} hat sich seit mehr als {hours} Stunden nicht gemeldet. Spot of Shade {name} behält den letzten Stand; bitte den Sensor prüfen."
     },
     "unsupported_unit": {
       "title": "Einheit von {entity} kann nicht umgerechnet werden",
-      "description": "Der Sensor {entity} meldet die Einheit {unit}, die WattMap nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder Watt oder Kilowatt liefert. WattMap {name} behält den letzten Stand."
+      "description": "Der Sensor {entity} meldet die Einheit {unit}, die Spot of Shade nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder Watt oder Kilowatt liefert. Spot of Shade {name} behält den letzten Stand."
     }
   },
   "services": {
@@ -309,7 +309,7 @@
       "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Stundenstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
       "fields": {
         "entry_id": {
-          "name": "WattMap-Dienst",
+          "name": "Spot-of-Shade-Dienst",
           "description": "Der Eintrag, für den die Aktion gilt."
         },
         "start": {
@@ -339,12 +339,12 @@
       "description": "CSV-Datei per Maximum zusammenführen. Drei Formen: Zeitstempel und Watt, Zeitstempel und Positions-Tripel oder nur das Tripel; Werte sind Watt ohne Einheit.",
       "fields": {
         "entry_id": {
-          "name": "WattMap-Dienst",
+          "name": "Spot-of-Shade-Dienst",
           "description": "Der Eintrag, für den die Aktion gilt."
         },
         "path": {
           "name": "Datei",
-          "description": "Pfad relativ zum HA-Konfigurationsverzeichnis, z. B. wattmap/imports/daten.csv"
+          "description": "Pfad relativ zum HA-Konfigurationsverzeichnis, z. B. spot_of_shade/imports/daten.csv"
         },
         "reset_first": {
           "name": "Vorhandene Daten löschen",
@@ -362,15 +362,15 @@
     },
     "export_csv": {
       "name": "CSV exportieren",
-      "description": "Aktuelle Heatmap als CSV schreiben und Pfad plus Download-Link zurückgeben. Ohne Pfad bekommt die Datei einen Zeitstempel-Namen in /config/wattmap/exports/; mit Pfad wird genau diese Datei ersetzt.",
+      "description": "Aktuelle Heatmap als CSV schreiben und Pfad plus Download-Link zurückgeben. Ohne Pfad bekommt die Datei einen Zeitstempel-Namen in /config/spot_of_shade/exports/; mit Pfad wird genau diese Datei ersetzt.",
       "fields": {
         "entry_id": {
-          "name": "WattMap-Dienst",
+          "name": "Spot-of-Shade-Dienst",
           "description": "Der Eintrag, für den die Aktion gilt."
         },
         "path": {
           "name": "Pfad",
-          "description": "Optionale Datei im HA-Konfigurationsverzeichnis, z. B. wattmap/exports/latest.csv. Leer: ein Zeitstempel-Name im Exportordner."
+          "description": "Optionale Datei im HA-Konfigurationsverzeichnis, z. B. spot_of_shade/exports/latest.csv. Leer: ein Zeitstempel-Name im Exportordner."
         }
       }
     },
@@ -379,7 +379,7 @@
       "description": "Alle Messwerte dieses Dienstes löschen.",
       "fields": {
         "entry_id": {
-          "name": "WattMap-Dienst",
+          "name": "Spot-of-Shade-Dienst",
           "description": "Der Eintrag, für den die Aktion gilt."
         },
         "confirm": {
@@ -393,7 +393,7 @@
       "description": "Den Produktionsbeginn der Anlage schätzen, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil an der hellsten Zelle im eigenen Höhenband, was die Höhe aus der Frage nimmt, und muss zusätzlich einen Anteil an der Spitze der Anlage erreichen, was die schwächsten Zellen abschneidet: bei 25 % und 10 % folgt die Kurve der Direktsonne. Auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne, deshalb liegt die Kurve dort bewusst unter der geometrischen Silhouette. Atomar an den angegebenen Pfad geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
-          "name": "WattMap-Dienst",
+          "name": "Spot-of-Shade-Dienst",
           "description": "Der Eintrag, für den die Aktion gilt."
         },
         "compare": {
@@ -402,7 +402,7 @@
         },
         "path": {
           "name": "Pfad",
-          "description": "Wohin die Datei geschrieben wird, relativ zum Konfigurationsordner. Standard: wattmap/exports/NAME-horizon.txt"
+          "description": "Wohin die Datei geschrieben wird, relativ zum Konfigurationsordner. Standard: spot_of_shade/exports/NAME-horizon.txt"
         },
         "share": {
           "name": "Bandanteil",
@@ -417,15 +417,15 @@
   },
   "notifications": {
     "import_finished_history": {
-      "title": "WattMap-Import für {name} abgeschlossen",
+      "title": "Spot-of-Shade-Import für {name} abgeschlossen",
       "message": "{raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_finished_csv": {
-      "title": "WattMap-CSV-Import für {name} abgeschlossen",
+      "title": "Spot-of-Shade-CSV-Import für {name} abgeschlossen",
       "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
     },
     "import_failed": {
-      "title": "WattMap-Import für {name} fehlgeschlagen"
+      "title": "Spot-of-Shade-Import für {name} fehlgeschlagen"
     }
   },
   "selector": {

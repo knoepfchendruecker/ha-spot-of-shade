@@ -30,7 +30,7 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.wattmap.const import (
+from custom_components.spot_of_shade.const import (
     ATTR_ENTRY_ID,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
@@ -54,7 +54,7 @@ from custom_components.wattmap.const import (
     CONF_STALE_AFTER,
     DOMAIN,
 )
-from custom_components.wattmap.stats import ImportRecord
+from custom_components.spot_of_shade.stats import ImportRecord
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
 
@@ -213,7 +213,7 @@ async def test_kilowatt_sensor_is_converted(
 
 
 async def test_image_renders_png(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.image import _render
+    from custom_components.spot_of_shade.image import _render
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -507,7 +507,7 @@ async def test_csv_import_derives_the_position_from_a_timestamp(
     runtime = entry.runtime_data
 
     start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
     source = import_dir / "moments.csv"
     source.write_text(
@@ -543,7 +543,7 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
 
     # daylight, so the arc has cells to fill
     start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
-    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
     source = import_dir / "hourly.csv"
     source.write_text(
@@ -587,7 +587,7 @@ async def test_the_import_never_paints_below_the_horizon(
 
     # sunset at this latitude and date is around 19:25 UTC
     start = datetime(2026, 6, 21, 19, 0, tzinfo=dt_util.UTC)
-    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
     source = import_dir / "sunset.csv"
     source.write_text(
@@ -616,7 +616,7 @@ async def test_spread_gaps_does_nothing_without_timestamps(
     """The help says it is pointless there; prove it instead of assuming."""
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
     source = import_dir / "places.csv"
     source.write_text("180,30,420\n181,31,410\n", encoding="utf-8")
@@ -638,7 +638,7 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
     source = import_dir / "test.csv"
     source.write_text(
@@ -663,7 +663,7 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
     assert isinstance(response, tuple) and len(response) == 2
     target, url = response
     exported = Path(target)
-    assert url.startswith("/api/wattmap/export/")
+    assert url.startswith("/api/spot_of_shade/export/")
     assert "token=" in url
     assert exported.exists()
     lines = exported.read_text(encoding="utf-8").splitlines()
@@ -932,7 +932,7 @@ async def test_the_export_message_links_the_file_by_name(
 ) -> None:
     """A relative /api link is caught by the frontend router: the click has to go
     to an absolute url, and the link text says which file it is."""
-    from custom_components.wattmap import http as http_module
+    from custom_components.spot_of_shade import http as http_module
 
     monkeypatch.setattr(http_module, "get_url", lambda hass_: "https://haus.example")
     freezer.move_to(NOON)
@@ -945,7 +945,7 @@ async def test_the_export_message_links_the_file_by_name(
     assert exported["reason"] == "csv_exported"
     download = exported["description_placeholders"]["download"]
     name = Path(exported["description_placeholders"]["path"]).name
-    assert download.startswith('<a href="https://haus.example/api/wattmap/export/')
+    assert download.startswith('<a href="https://haus.example/api/spot_of_shade/export/')
     assert 'target="_blank"' in download
     assert f">{name}</a>" in download
     assert "?token=" in download
@@ -1004,9 +1004,21 @@ async def test_initial_import_marker_is_consumed(hass: HomeAssistant) -> None:
 
 
 async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) -> None:
+    import asyncio
     import struct
 
-    await _setup_entry(hass)
+    # Put the entry where it is local solar noon now: the wall clock is not
+    # frozen (the proxy needs a live auth token), so the sun must be up
+    # regardless of when the suite runs.
+    data = dict(ENTRY_DATA)
+    now = dt_util.utcnow()
+    utc_hours = now.hour + now.minute / 60 + now.second / 3600
+    longitude = ((13.0 - utc_hours) * 15.0 + 180.0) % 360.0 - 180.0
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": longitude}
+    await _setup_entry(hass, data)
+    # a real pause keeps the auth token valid and gives the state a new
+    # last_changed, so the change is a measurement (not the seeded standing value)
+    await asyncio.sleep(0.01)
     hass.states.async_set("sensor.pv", "820", _power(820))
     await hass.async_block_till_done()
 
@@ -1111,7 +1123,7 @@ async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -
 async def test_backfill_fills_only_the_hours_without_raw_data(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill, recorder
+    from custom_components.spot_of_shade import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -1165,7 +1177,7 @@ async def test_failed_csv_import_persists_what_was_merged(hass: HomeAssistant) -
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    path = Path(hass.config.path("wattmap", "imports", "partial.csv"))
+    path = Path(hass.config.path("spot_of_shade", "imports", "partial.csv"))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("180,30,100\n190,20,200\n200,10,300\n", encoding="utf-8")
 
@@ -1199,14 +1211,14 @@ async def test_corrupt_storage_starts_with_an_empty_heatmap(
 ) -> None:
     import json
 
-    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
     store_file.parent.mkdir(parents=True, exist_ok=True)
     store_file.write_text(
         json.dumps(
             {
                 "version": 1,
                 "minor_version": 1,
-                "key": "wattmap.testentry",
+                "key": "spot_of_shade.testentry",
                 "data": {
                     "data": {
                         "codec": "u32u16-zlib-b64",
@@ -1250,7 +1262,7 @@ async def test_progress_does_not_rotate_the_image_token(hass: HomeAssistant) -> 
 
 
 def test_backfill_hour_helpers() -> None:
-    from custom_components.wattmap.backfill import (
+    from custom_components.spot_of_shade.backfill import (
         _hour_bucket,
         _intersecting_hours,
     )
@@ -1385,7 +1397,7 @@ async def test_image_throttle_publishes_the_final_state(
 ) -> None:
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-    from custom_components.wattmap.const import IMAGE_THROTTLE
+    from custom_components.spot_of_shade.const import IMAGE_THROTTLE
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1426,7 +1438,7 @@ async def test_an_import_shows_its_result_without_waiting_for_the_throttle(
     first = hass.states.get(image_id).attributes["entity_picture"]
 
     # the import runs inside the throttle window the first sample opened
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "bkw-20261124-220000.csv"
     path.write_text("130,45,150\n", encoding="utf-8")
@@ -1453,7 +1465,7 @@ async def test_a_spread_import_leaves_measured_cells_alone(
     assert index is not None
     runtime.add_measurement(*measured, 100, at=start + timedelta(minutes=20))
 
-    source = Path(hass.config.path("wattmap", "imports", "arc.csv"))
+    source = Path(hass.config.path("spot_of_shade", "imports", "arc.csv"))
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text(
         f"{start.isoformat()},500\n{end.isoformat()},500\n", encoding="utf-8"
@@ -1499,7 +1511,7 @@ async def test_download_token_expiry_and_rotation(
 async def test_lts_spread_uses_the_hour_midpoint(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill, recorder
+    from custom_components.spot_of_shade import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -1585,7 +1597,7 @@ async def test_upload_copy_is_removed_after_a_successful_import(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     ours = directory / "bkw-20261122-210000.csv"
     ours.write_text("180,30,100\n", encoding="utf-8")
@@ -1615,7 +1627,7 @@ async def test_failed_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     ours = directory / "bkw-20261122-211500-abcd1234.csv"
     ours.write_text("180,30,100\n190,20,200\n", encoding="utf-8")
@@ -1645,7 +1657,7 @@ async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> No
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     ours = directory / "bkw-20261122-211600-abcd5678.csv"
     rows = "\n".join(f"{170 + i % 30},30,100" for i in range(20_000))
@@ -1665,9 +1677,9 @@ async def test_options_upload_is_cleaned_up(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     entry = await _setup_entry(hass)
-    from custom_components.wattmap import config_flow
+    from custom_components.spot_of_shade import config_flow
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     copy = directory / "bkw-20261122-211700-abcd9999.csv"
     copy.write_text("180,30,100\n", encoding="utf-8")
@@ -1697,7 +1709,7 @@ async def test_options_upload_is_cleaned_up(
 
 async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
     """A refused start must not clear anything, not even with reset_first."""
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1715,7 +1727,7 @@ async def test_refused_import_keeps_the_data(hass: HomeAssistant) -> None:
 async def test_reset_first_clears_when_the_import_really_starts(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill, recorder
+    from custom_components.spot_of_shade import backfill, recorder
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1748,8 +1760,8 @@ async def test_reconfigure_reports_the_measured_recommendation(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """The stored grid must not be presented as the measured recommendation."""
-    from custom_components.wattmap import config_flow
-    from custom_components.wattmap.sampling import SamplingAnalysis
+    from custom_components.spot_of_shade import config_flow
+    from custom_components.spot_of_shade.sampling import SamplingAnalysis
 
     data = dict(ENTRY_DATA)
     data[CONF_BIN_SIZE] = 3
@@ -1789,7 +1801,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
     import asyncio
 
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1812,7 +1824,7 @@ async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> Non
 async def test_options_reset_reports_a_running_import(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1851,7 +1863,7 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
 async def test_analysis_window_follows_the_recorder(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import analysis, config_flow, recorder
+    from custom_components.spot_of_shade import analysis, config_flow, recorder
 
     monkeypatch.setattr(config_flow, "analysis_days", lambda _hass: 3)
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
@@ -1937,8 +1949,8 @@ async def test_export_paths_are_unique_per_entry(
 
 
 async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) -> None:
-    from custom_components.wattmap import backfill, recorder
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import backfill, recorder
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -1963,7 +1975,7 @@ async def test_import_refuses_an_unknown_unit(hass: HomeAssistant, monkeypatch) 
 async def test_history_rows_before_the_chunk_are_ignored(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import backfill, recorder
+    from custom_components.spot_of_shade import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -2073,7 +2085,7 @@ async def test_removing_the_entry_removes_its_storage(hass: HomeAssistant) -> No
     entry = await _setup_entry(hass)
     await entry.runtime_data.data.async_save()
 
-    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
     assert store_file.exists()
 
     assert await hass.config_entries.async_remove(entry.entry_id)
@@ -2084,14 +2096,14 @@ async def test_removing_the_entry_removes_its_storage(hass: HomeAssistant) -> No
 async def test_wrongly_typed_storage_is_ignored(hass: HomeAssistant) -> None:
     import json
 
-    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
     store_file.parent.mkdir(parents=True, exist_ok=True)
     store_file.write_text(
         json.dumps(
             {
                 "version": 1,
                 "minor_version": 1,
-                "key": "wattmap.testentry",
+                "key": "spot_of_shade.testentry",
                 "data": {
                     "data": {"codec": "u32u16-zlib-b64", "grid": [], "payload": 5}
                 },
@@ -2109,11 +2121,11 @@ async def test_failed_start_discards_the_upload_copy(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A copy that never became an import must not be left behind."""
-    from custom_components.wattmap import config_flow
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import config_flow
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     copy = directory / "bkw-20261122-220000-abcd1234.csv"
     copy.write_text("180,30,100\n", encoding="utf-8")
@@ -2242,7 +2254,7 @@ async def test_import_republishes_the_image_without_new_maxima(
     await hass.async_block_till_done()
     before = hass.states.get(image_id).attributes["entity_picture"]
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     source = directory / "lower.csv"
     source.write_text("180,30,100\n180,30,50\n", encoding="utf-8")
@@ -2267,7 +2279,7 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
     # exactly the ordering that broke on the real instance
     import time as time_module
 
-    from custom_components.wattmap import backfill
+    from custom_components.spot_of_shade import backfill
 
     original_read = backfill._read_text
 
@@ -2281,7 +2293,7 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
     runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
     assert runtime.data.heatmap.reference == 900
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     source = directory / "clean.csv"
     source.write_text("180,30,400\n", encoding="utf-8")
@@ -2303,7 +2315,7 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
 async def test_csv_import_with_a_missing_file_keeps_the_data(
     hass: HomeAssistant,
 ) -> None:
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -2311,7 +2323,7 @@ async def test_csv_import_with_a_missing_file_keeps_the_data(
 
     with pytest.raises(BackfillError) as caught:
         await runtime.start_import_csv(
-            Path(hass.config.path("wattmap", "nope.csv")), reset_first=True
+            Path(hass.config.path("spot_of_shade", "nope.csv")), reset_first=True
         )
 
     assert caught.value.translation_key == "file_missing"
@@ -2331,7 +2343,7 @@ async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
         await hass.services.async_call(
             DOMAIN,
             "import_csv",
-            {"entry_id": "testentry", "path": "wattmap/imports/x.csv"},
+            {"entry_id": "testentry", "path": "spot_of_shade/imports/x.csv"},
             blocking=True,
             context=Context(user_id=user.id),
         )
@@ -2340,14 +2352,14 @@ async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
 async def test_two_csv_starts_cannot_share_the_import_slot(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
     """The stat await must not open the slot for a second start."""
     import asyncio
     import threading
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    path = Path(hass.config.path("wattmap", "imports", "twice.csv"))
+    path = Path(hass.config.path("spot_of_shade", "imports", "twice.csv"))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
@@ -2388,14 +2400,14 @@ async def test_two_csv_starts_cannot_share_the_import_slot(
 async def test_a_cancel_during_the_csv_stat_starts_nothing(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
     """A start that is still statting must not create a task after unload."""
     import asyncio
     import threading
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    path = Path(hass.config.path("wattmap", "imports", "cancelled.csv"))
+    path = Path(hass.config.path("spot_of_shade", "imports", "cancelled.csv"))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
@@ -2429,7 +2441,7 @@ async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
     runtime = entry.runtime_data
     runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     broken = directory / "header_only.csv"
     broken.write_text("azimuth,elevation,watt\n", encoding="utf-8")
@@ -2446,7 +2458,7 @@ async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
     assert runtime.data.heatmap.filled_cells == 1
 
     # the notification body is the exception sentence itself, not a placeholder
-    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    note = hass.data.get("persistent_notification", {}).get("spot_of_shade_testentry")
     assert note is not None
     assert "usable line" in note["message"]
 
@@ -2461,7 +2473,7 @@ async def test_a_german_import_notification_uses_a_decimal_comma(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    path = Path(hass.config.path("wattmap", "imports", "german.csv"))
+    path = Path(hass.config.path("spot_of_shade", "imports", "german.csv"))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
@@ -2473,7 +2485,7 @@ async def test_a_german_import_notification_uses_a_decimal_comma(
         if not runtime.import_running:
             break
 
-    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    note = hass.data.get("persistent_notification", {}).get("spot_of_shade_testentry")
     assert note is not None
     assert re.search(r"\d,\d s", note["message"])
 
@@ -2481,13 +2493,13 @@ async def test_a_german_import_notification_uses_a_decimal_comma(
 async def test_csv_import_via_the_options_flow_can_reset_first(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import config_flow
+    from custom_components.spot_of_shade import config_flow
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     copy = directory / "bkw-20261123-010000-abcdef12.csv"
     copy.write_text("180,30,300\n", encoding="utf-8")
@@ -2517,7 +2529,7 @@ async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None
     runtime = entry.runtime_data
     runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "service.csv").write_text("180,30,200\n", encoding="utf-8")
 
@@ -2526,7 +2538,7 @@ async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None
         "import_csv",
         {
             "entry_id": entry.entry_id,
-            "path": "wattmap/imports/service.csv",
+            "path": "spot_of_shade/imports/service.csv",
             "reset_first": True,
         },
         blocking=True,
@@ -2545,7 +2557,7 @@ async def test_notification_text_does_not_block_the_loop(
     """Reading the translation file and its existence check stay off the loop."""
     import asyncio
 
-    from custom_components.wattmap import messages
+    from custom_components.spot_of_shade import messages
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -2632,9 +2644,9 @@ def _decode_gray(payload: bytes) -> tuple[int, int, bytes]:
 
 async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None:
     """The frame is what keeps a bright maximum visible on a white dashboard."""
-    from custom_components.wattmap import font
-    from custom_components.wattmap.const import IMAGE_MARGIN
-    from custom_components.wattmap.image import (
+    from custom_components.spot_of_shade import font
+    from custom_components.spot_of_shade.const import IMAGE_MARGIN
+    from custom_components.spot_of_shade.image import (
         FRAME_GREY,
         HORIZON_GREY,
         TICK_GREY,
@@ -2706,8 +2718,8 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
 
 async def test_image_labels_change_with_the_mode(hass: HomeAssistant) -> None:
     """No labels saves the line, degrees and compass letters render differently."""
-    from custom_components.wattmap import font
-    from custom_components.wattmap.image import _render
+    from custom_components.spot_of_shade import font
+    from custom_components.spot_of_shade.image import _render
 
     berlin = dict(ENTRY_DATA)
     berlin[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -2749,9 +2761,9 @@ async def test_suggestion_uses_the_home_location_when_the_entry_has_none(
 
 async def test_image_honours_the_crop_window(hass: HomeAssistant) -> None:
     """A cropped render is smaller, and its ticks move with the window."""
-    from custom_components.wattmap import bounds, font
-    from custom_components.wattmap.const import IMAGE_MARGIN
-    from custom_components.wattmap.image import (
+    from custom_components.spot_of_shade import bounds, font
+    from custom_components.spot_of_shade.const import IMAGE_MARGIN
+    from custom_components.spot_of_shade.image import (
         FRAME_GREY,
         TICK_GREY,
         _render,
@@ -2797,9 +2809,9 @@ async def test_image_labels_both_sides_of_a_wrapping_window(
     hass: HomeAssistant,
 ) -> None:
     """A window over the seam puts 270 degrees left of 0; both need a label."""
-    from custom_components.wattmap import bounds, font
-    from custom_components.wattmap.const import IMAGE_MARGIN
-    from custom_components.wattmap.image import TICK_GREY, _render, view_for
+    from custom_components.spot_of_shade import bounds, font
+    from custom_components.spot_of_shade.const import IMAGE_MARGIN
+    from custom_components.spot_of_shade.image import TICK_GREY, _render, view_for
 
     # a southern entry anchors the grid at south, so 242..112 is one straight run
     entry = await _setup_entry(
@@ -2880,8 +2892,8 @@ async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
 
 async def test_cropped_view_uses_its_own_white_point(hass: HomeAssistant) -> None:
     """A bright cell outside the window must not wash out the visible data."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.image import _render
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.image import _render
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -2905,9 +2917,9 @@ async def test_window_without_any_tick_still_shows_the_axis(
     hass: HomeAssistant,
 ) -> None:
     """A crop that avoids every 30 degree mark would otherwise lose its scale."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.const import IMAGE_MARGIN
-    from custom_components.wattmap.image import TICK_GREY, _render, view_for
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.const import IMAGE_MARGIN
+    from custom_components.spot_of_shade.image import TICK_GREY, _render, view_for
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -2997,7 +3009,7 @@ async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None
 
 async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
     """The service turns the measurements into a horizon file and reports the shape."""
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3021,7 +3033,7 @@ async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
         "notched_buckets",
         "notched_azimuths",
     }
-    assert "/api/wattmap/export/" in result["url"]
+    assert "/api/spot_of_shade/export/" in result["url"]
     assert result["measured_buckets"] == 1
     assert result["empty_buckets"] == 71
 
@@ -3035,7 +3047,7 @@ async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
 
 async def test_export_horizon_compares_with_a_given_file(hass: HomeAssistant) -> None:
     """A panorama horizon can be passed in; the answer names the differences."""
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3073,7 +3085,7 @@ async def test_export_horizon_default_share_is_the_band_share(
     get the onset curve - the one whose onset sits 10-20 degrees below the
     geometric horizon.
     """
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3128,7 +3140,7 @@ async def test_a_broken_comparison_does_not_replace_the_file(
     The compare file used to be parsed after the target had already been
     replaced, so a typo in the panorama path cost the working file.
     """
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3159,7 +3171,7 @@ async def test_a_comparison_without_shared_azimuths_is_an_error(
     hass: HomeAssistant,
 ) -> None:
     """A 1-degree panorama would otherwise look like perfect agreement."""
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3198,7 +3210,7 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
     """
     import json
 
-    from custom_components.wattmap.diagnostics import (
+    from custom_components.spot_of_shade.diagnostics import (
         async_get_config_entry_diagnostics,
     )
 
@@ -3243,17 +3255,17 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
     response = await client.get(f"/api/diagnostics/config_entry/{entry.entry_id}")
     assert response.status == 200
     body = await response.json()
-    assert body["data"]["domain"] == "wattmap"  # the entry payload, wrapped by HA
+    assert body["data"]["domain"] == "spot_of_shade"  # the entry payload, wrapped by HA
     assert body["data"]["window"]["cropped"] is True
 
     # and no device handler: per device it would serve the same file again
-    platform = hass.data["diagnostics"].platforms["wattmap"]
+    platform = hass.data["diagnostics"].platforms["spot_of_shade"]
     assert platform.device_diagnostics is None
 
 
 async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> None:
     """An entry without its own coordinates still gets a suggestion - from HA's."""
-    from custom_components.wattmap.diagnostics import (
+    from custom_components.spot_of_shade.diagnostics import (
         async_get_config_entry_diagnostics,
     )
 
@@ -3274,7 +3286,7 @@ async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> N
     # the label has to match the maths: with an empty map the proposal is the pure
     # sun arc of the *effective* latitude, so a suggestion computed from the entry
     # location would show here
-    from custom_components.wattmap import bounds
+    from custom_components.spot_of_shade import bounds
 
     arc = bounds.sun_arc(hass.config.latitude)
     assert arc is not None
@@ -3283,7 +3295,7 @@ async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> N
 
 
 async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     with pytest.raises(ServiceValidationError):
@@ -3298,7 +3310,7 @@ async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
 
 async def test_export_horizon_writes_where_it_is_told(hass: HomeAssistant) -> None:
     """A forecast reads a fixed path, so the service must write exactly there."""
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3325,7 +3337,7 @@ async def test_export_horizon_writes_where_it_is_told(hass: HomeAssistant) -> No
 
 
 async def test_export_horizon_refuses_a_directory(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3335,7 +3347,7 @@ async def test_export_horizon_refuses_a_directory(hass: HomeAssistant) -> None:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap"},
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade"},
             blocking=True,
             return_response=True,
         )
@@ -3345,7 +3357,7 @@ async def test_export_horizon_is_admin_only(hass: HomeAssistant) -> None:
     """It writes a file the caller names, so it gets the same gate as the imports."""
     from homeassistant.exceptions import Unauthorized
 
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     await _setup_entry(hass)
     user = await hass.auth.async_create_user("guest", group_ids=[])
@@ -3372,7 +3384,7 @@ async def test_horizon_comparison_skips_directions_out_of_the_suns_reach(
     both are above the sun at this latitude, so it is not a deviation. The only
     pair that really differs sits at 180 degrees.
     """
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3404,8 +3416,8 @@ async def test_a_second_import_is_refused_while_the_unit_is_checked(
     """
     import asyncio
 
-    from custom_components.wattmap import backfill, recorder
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import backfill, recorder
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3432,7 +3444,7 @@ async def test_a_second_import_is_refused_while_the_unit_is_checked(
         await runtime.start_import_history(dt_util.utcnow() - timedelta(days=1))
     assert caught.value.translation_key == "already_running"
 
-    source = Path(hass.config.path("wattmap", "imports", "while-starting.csv"))
+    source = Path(hass.config.path("spot_of_shade", "imports", "while-starting.csv"))
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text("180,30,100\n", encoding="utf-8")
     with pytest.raises(BackfillError) as caught:
@@ -3453,8 +3465,8 @@ async def test_the_statistics_metadata_unit_is_validated(
     """The fallback unit comes from the statistics and is checked like any other."""
     from homeassistant.components import recorder as recorder_module
 
-    from custom_components.wattmap import recorder
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import recorder
+    from custom_components.spot_of_shade.errors import BackfillError
 
     await _setup_entry(hass)
     hass.states.async_remove("sensor.pv")
@@ -3485,14 +3497,14 @@ async def test_a_malformed_store_payload_starts_empty(
     """A shape the codec does not expect must not abort the whole setup."""
     import json
 
-    store_file = Path(hass.config.path(".storage", "wattmap.testentry"))
+    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
     store_file.parent.mkdir(parents=True, exist_ok=True)
     store_file.write_text(
         json.dumps(
             {
                 "version": 1,
                 "minor_version": 1,
-                "key": "wattmap.testentry",
+                "key": "spot_of_shade.testentry",
                 "data": {"data": payload, "stats": {"samples": 1e309}},
             }
         ),
@@ -3554,7 +3566,7 @@ async def test_a_csv_reset_does_not_reread_the_standing_value(
     await hass.async_block_till_done()
 
     start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-    import_dir = Path(hass.config.path("wattmap", "imports"))
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
     source = import_dir / "reset.csv"
     source.write_text(f"{start.isoformat()},420\n", encoding="utf-8")
@@ -3600,7 +3612,7 @@ async def test_a_fixed_path_export_keeps_its_bytes(hass: HomeAssistant) -> None:
     """A second export to the same path must not change an old link's content."""
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    target = Path(hass.config.path("wattmap/exports/latest.csv"))
+    target = Path(hass.config.path("spot_of_shade/exports/latest.csv"))
 
     _, first_url = await runtime.async_export_csv(destination=target)
     first = runtime.export_ticket(first_url.split("token=")[1])
@@ -3625,7 +3637,7 @@ async def test_a_failed_upload_copy_leaves_no_half_file(
     hass: HomeAssistant, monkeypatch, tmp_path
 ) -> None:
     """A copy that dies after creating the target must not leave it behind."""
-    from custom_components.wattmap import backfill
+    from custom_components.spot_of_shade import backfill
 
     source = tmp_path / "in.csv"
     source.write_text("a,b\n", encoding="utf-8")
@@ -3638,7 +3650,7 @@ async def test_a_failed_upload_copy_leaves_no_half_file(
     with pytest.raises(OSError):
         backfill._copy_upload(hass, source, "x", "00000000-0000-0000-0000-000000000000")
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     assert list(directory.glob("x-*.csv")) == []
 
 
@@ -3650,7 +3662,7 @@ async def test_raw_data_keeps_the_statistics_out_of_its_hour(
     Otherwise the hourly statistics fill the same hour a second time, and a 0 W
     value can be painted into the twilight the raw data never reached.
     """
-    from custom_components.wattmap import backfill, recorder
+    from custom_components.spot_of_shade import backfill, recorder
 
     data = dict(ENTRY_DATA)
     data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
@@ -3692,7 +3704,7 @@ async def test_raw_data_keeps_the_statistics_out_of_its_hour(
 
 async def test_an_ancient_start_is_clamped(hass: HomeAssistant, monkeypatch) -> None:
     """A typo like 1900 would queue tens of thousands of recorder queries."""
-    from custom_components.wattmap import recorder
+    from custom_components.spot_of_shade import recorder
 
     monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
     start, _end = recorder.validate_import_window(
@@ -3705,8 +3717,8 @@ async def test_a_measurement_outside_the_window_widens_the_crop(
     hass: HomeAssistant, freezer
 ) -> None:
     """crop: auto derives its window from the data, so it must follow the data."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.const import CROP_AUTO
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.const import CROP_AUTO
 
     freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
@@ -3742,8 +3754,8 @@ async def test_a_dim_sample_outside_the_window_is_not_refreshed(
     hass: HomeAssistant, freezer
 ) -> None:
     """measure() ignores dim cells, so a refresh would repeat the same no-op."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.const import CROP_AUTO
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.const import CROP_AUTO
 
     freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
@@ -3768,8 +3780,8 @@ async def test_auto_crop_follows_a_fresh_live_entry(
     hass: HomeAssistant, freezer
 ) -> None:
     """A new entry starts on the full grid; the first real sample crops it."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.const import CROP_AUTO
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.const import CROP_AUTO
 
     freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
@@ -3790,8 +3802,8 @@ async def test_a_sample_inside_the_extent_does_not_refresh_a_full_window(
     hass: HomeAssistant, freezer
 ) -> None:
     """While the window is full, only a sample outside the extent can move it."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.const import CROP_AUTO
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.const import CROP_AUTO
 
     freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
@@ -3814,7 +3826,7 @@ async def test_zero_watt_samples_do_not_refresh_the_crop(
     hass: HomeAssistant, freezer
 ) -> None:
     """0 W is a measurement, but it gives measure() no extent to crop to."""
-    from custom_components.wattmap.const import CROP_AUTO
+    from custom_components.spot_of_shade.const import CROP_AUTO
 
     freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
@@ -3843,8 +3855,8 @@ async def test_unloading_while_the_unit_is_resolved_starts_nothing(
     """No reset, no task and no store write may follow an unload."""
     import asyncio
 
-    from custom_components.wattmap import recorder
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import recorder
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3898,7 +3910,7 @@ async def test_an_unsupported_unit_is_reported_as_a_repair_issue(
 
 async def test_a_closed_importer_reports_the_entry_id(hass: HomeAssistant) -> None:
     """The service error's translation needs the entry, not a bare key."""
-    from custom_components.wattmap.const import (
+    from custom_components.spot_of_shade.const import (
         SERVICE_IMPORT_HISTORY,
     )
 
@@ -3924,7 +3936,7 @@ async def test_an_import_step_aborts_when_the_entry_disappears(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A form error cannot be shown for an entry that is no longer loaded."""
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -3982,8 +3994,8 @@ async def test_a_rounded_sample_at_the_threshold_is_shown(
     hass: HomeAssistant, freezer
 ) -> None:
     """The crop gate has to use the rounded maximum measure() sees."""
-    from custom_components.wattmap import bounds
-    from custom_components.wattmap.const import CROP_AUTO
+    from custom_components.spot_of_shade import bounds
+    from custom_components.spot_of_shade.const import CROP_AUTO
 
     freezer.move_to(NOON)
     data = dict(ENTRY_DATA)
@@ -4010,7 +4022,7 @@ async def test_only_the_import_query_asks_for_attributes(
     from homeassistant.components import recorder as recorder_module
     from homeassistant.components.recorder import history as history_module
 
-    from custom_components.wattmap import recorder
+    from custom_components.spot_of_shade import recorder
 
     seen: list[bool] = []
 
@@ -4044,7 +4056,7 @@ async def test_a_service_path_stays_inside_the_config_folder(
     """Both import paths are checked, and a directory is refused as one."""
     from homeassistant.exceptions import ServiceValidationError
 
-    from custom_components.wattmap.const import SERVICE_IMPORT_CSV
+    from custom_components.spot_of_shade.const import SERVICE_IMPORT_CSV
 
     entry = await _setup_entry(hass)
 
@@ -4057,13 +4069,13 @@ async def test_a_service_path_stays_inside_the_config_folder(
         )
     assert caught.value.translation_key == "path_outside_config"
 
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
     with pytest.raises(ServiceValidationError) as caught:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_IMPORT_CSV,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/imports"},
+            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/imports"},
             blocking=True,
         )
     assert caught.value.translation_key == "path_is_directory"
@@ -4073,7 +4085,7 @@ async def test_the_horizon_paths_are_checked_too(hass: HomeAssistant) -> None:
     """The horizon service resolves its optional paths the same way."""
     from homeassistant.exceptions import ServiceValidationError
 
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
     with pytest.raises(ServiceValidationError) as caught:
@@ -4091,8 +4103,8 @@ async def test_the_export_service_returns_an_absolute_url(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A script that uses the response should not have to know the base url."""
-    from custom_components.wattmap import http as http_module
-    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade import http as http_module
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     monkeypatch.setattr(http_module, "get_url", lambda hass_: "https://haus.example/")
     entry = await _setup_entry(hass)
@@ -4104,7 +4116,7 @@ async def test_the_export_service_returns_an_absolute_url(
         blocking=True,
         return_response=True,
     )
-    assert result["url"].startswith("https://haus.example/api/wattmap/export/")
+    assert result["url"].startswith("https://haus.example/api/spot_of_shade/export/")
     assert "?token=" in result["url"]
     assert result["path"].endswith(".csv")
 
@@ -4127,7 +4139,7 @@ async def test_services_exist_before_any_entry_is_loaded(hass: HomeAssistant) ->
     Registering them per entry made them disappear with the entry; the handlers
     validate the entry they are given instead.
     """
-    from custom_components.wattmap.const import (
+    from custom_components.spot_of_shade.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
         SERVICE_IMPORT_CSV,
@@ -4152,7 +4164,7 @@ async def test_invalid_stored_config_raises_a_setup_error(
     """A broken entry must be reported as a setup error, not as a quiet False."""
     from homeassistant.exceptions import ConfigEntryError
 
-    from custom_components.wattmap import async_setup_entry
+    from custom_components.spot_of_shade import async_setup_entry
 
     entry = MockConfigEntry(
         domain=DOMAIN, data={CONF_NAME: "Ost"}, title="Ost", entry_id="broken"
@@ -4176,7 +4188,7 @@ async def test_log_says_when_the_sensor_is_lost_and_comes_back(
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
     entry = await _setup_entry(hass)
-    logger = "custom_components.wattmap.runtime"
+    logger = "custom_components.spot_of_shade.runtime"
 
     def lines() -> list[str]:
         return [r.getMessage() for r in caplog.records if r.name == logger]
@@ -4211,7 +4223,7 @@ async def test_diagnostics_round_the_location(hass: HomeAssistant) -> None:
     """Both copies of the coordinates are rounded: the address is diagnostic only."""
     import json
 
-    from custom_components.wattmap.diagnostics import (
+    from custom_components.spot_of_shade.diagnostics import (
         async_get_config_entry_diagnostics,
     )
 
@@ -4239,7 +4251,7 @@ async def test_non_finite_bin_size_is_a_setup_error(hass: HomeAssistant) -> None
     """JSON can carry Infinity; the conversion must not escape as OverflowError."""
     from homeassistant.exceptions import ConfigEntryError
 
-    from custom_components.wattmap import async_setup_entry
+    from custom_components.spot_of_shade import async_setup_entry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -4256,14 +4268,14 @@ async def test_a_service_is_refused_while_the_entry_failed_to_set_up(
     hass: HomeAssistant,
 ) -> None:
     """runtime_data survives a failed setup; the service must not use it."""
-    from custom_components.wattmap.const import SERVICE_RESET
+    from custom_components.spot_of_shade.const import SERVICE_RESET
 
     entry = MockConfigEntry(
         domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="broken-setup"
     )
     entry.add_to_hass(hass)
     with patch(
-        "custom_components.wattmap.runtime.WattMapRuntime.async_setup",
+        "custom_components.spot_of_shade.runtime.SpotOfShadeRuntime.async_setup",
         side_effect=RuntimeError("boom"),
     ):
         assert not await hass.config_entries.async_setup(entry.entry_id)
@@ -4302,7 +4314,7 @@ async def test_export_csv_writes_a_fixed_path(
     """An automation names the file it reads instead of chasing a timestamp."""
     from urllib.parse import urlparse
 
-    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     entry = await _setup_entry(hass)
     entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
@@ -4310,14 +4322,14 @@ async def test_export_csv_writes_a_fixed_path(
     first = await hass.services.async_call(
         DOMAIN,
         SERVICE_EXPORT_CSV,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest.csv"},
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/exports/latest.csv"},
         blocking=True,
         return_response=True,
     )
     target = Path(first["path"])
     assert target.name == "latest.csv"
     assert target.parent.name == "exports"
-    assert "/api/wattmap/export/" in first["url"]
+    assert "/api/spot_of_shade/export/" in first["url"]
     text = target.read_text()
     assert text.startswith("azimuth,elevation,watt,count\n")
     assert "180,30,500" in text
@@ -4333,7 +4345,7 @@ async def test_export_csv_writes_a_fixed_path(
     await hass.services.async_call(
         DOMAIN,
         SERVICE_EXPORT_CSV,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest.csv"},
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/exports/latest.csv"},
         blocking=True,
         return_response=True,
     )
@@ -4391,7 +4403,7 @@ async def test_export_csv_is_admin_only(hass: HomeAssistant) -> None:
     """It can now replace a file the caller names, so it gets the same gate."""
     from homeassistant.exceptions import Unauthorized
 
-    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     await _setup_entry(hass)
     user = await hass.auth.async_create_user("guest", group_ids=[])
@@ -4413,8 +4425,8 @@ async def test_export_csv_reports_a_write_failure(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A full disk must be a translated error, not a traceback."""
-    from custom_components.wattmap import export as export_module
-    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade import export as export_module
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     entry = await _setup_entry(hass)
 
@@ -4437,8 +4449,8 @@ async def test_export_horizon_returns_an_absolute_url(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """The action promises a link a notification can carry, like the CSV export."""
-    from custom_components.wattmap import http as http_module
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade import http as http_module
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     monkeypatch.setattr(http_module, "get_url", lambda hass_: "https://haus.example/")
     entry = await _setup_entry(hass)
@@ -4452,7 +4464,7 @@ async def test_export_horizon_returns_an_absolute_url(
         blocking=True,
         return_response=True,
     )
-    assert result["url"].startswith("https://haus.example/api/wattmap/export/")
+    assert result["url"].startswith("https://haus.example/api/spot_of_shade/export/")
     assert "?token=" in result["url"]
 
 
@@ -4462,7 +4474,7 @@ async def test_a_new_export_retires_the_previous_link(
     """One link per entry: a horizon export invalidates an earlier CSV link."""
     from urllib.parse import urlparse
 
-    from custom_components.wattmap.const import (
+    from custom_components.spot_of_shade.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
     )
@@ -4503,12 +4515,12 @@ async def test_the_download_name_survives_quotes_and_newlines(
     """A caller-named file must not break the Content-Disposition header."""
     from urllib.parse import urlparse
 
-    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     entry = await _setup_entry(hass)
     entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
 
-    for path in ('wattmap/exports/a"b.csv', "wattmap/exports/a\nb.csv"):
+    for path in ('spot_of_shade/exports/a"b.csv', "spot_of_shade/exports/a\nb.csv"):
         result = await hass.services.async_call(
             DOMAIN,
             SERVICE_EXPORT_CSV,
@@ -4531,14 +4543,14 @@ async def test_the_download_type_is_not_guessed_from_the_name(
     """An extension-less CSV is still a CSV; the ticket knows what it serves."""
     from urllib.parse import urlparse
 
-    from custom_components.wattmap.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     entry = await _setup_entry(hass)
     entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
     result = await hass.services.async_call(
         DOMAIN,
         SERVICE_EXPORT_CSV,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/exports/latest"},
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/exports/latest"},
         blocking=True,
         return_response=True,
     )
@@ -4569,7 +4581,7 @@ async def test_a_missing_sensor_is_only_reported_after_home_assistant_started(
     )
     entry.add_to_hass(hass)
 
-    logger = "custom_components.wattmap.runtime"
+    logger = "custom_components.spot_of_shade.runtime"
     with caplog.at_level(logging.INFO, logger=logger):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -4594,7 +4606,7 @@ async def test_the_version_lookup_failure_is_ignored(
     async def boom(hass_, domain):
         raise RuntimeError("registry down")
 
-    monkeypatch.setattr("custom_components.wattmap.async_get_integration", boom)
+    monkeypatch.setattr("custom_components.spot_of_shade.async_get_integration", boom)
     entry = await _setup_entry(hass)
     assert entry.runtime_data.version == "unknown"
 
@@ -4602,11 +4614,11 @@ async def test_the_version_lookup_failure_is_ignored(
 async def test_an_invalid_initial_import_is_dropped(
     hass: HomeAssistant, caplog
 ) -> None:
-    from custom_components.wattmap.const import CONF_INITIAL_IMPORT
+    from custom_components.spot_of_shade.const import CONF_INITIAL_IMPORT
 
     data = dict(ENTRY_DATA)
     data[CONF_INITIAL_IMPORT] = {"start": "not a date"}
-    with caplog.at_level("WARNING", logger="custom_components.wattmap"):
+    with caplog.at_level("WARNING", logger="custom_components.spot_of_shade"):
         entry = await _setup_entry(hass, data)
     assert CONF_INITIAL_IMPORT not in entry.data
     assert "Ignoring invalid initial import" in caplog.text
@@ -4614,7 +4626,7 @@ async def test_an_invalid_initial_import_is_dropped(
 
 
 async def test_removing_an_entry_removes_its_store(hass: HomeAssistant) -> None:
-    from custom_components.wattmap import async_remove_entry
+    from custom_components.spot_of_shade import async_remove_entry
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -4622,7 +4634,7 @@ async def test_removing_an_entry_removes_its_store(hass: HomeAssistant) -> None:
     assert runtime.removing is True
     from pathlib import Path as P
 
-    assert not P(hass.config.path(".storage", "wattmap.testentry")).exists()
+    assert not P(hass.config.path(".storage", "spot_of_shade.testentry")).exists()
 
 
 async def test_a_broken_update_reloads_the_entry(hass: HomeAssistant) -> None:
@@ -4653,8 +4665,8 @@ async def test_the_analysis_republishes_a_changed_window(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A crop that only the analysis changes must rotate the image token."""
-    from custom_components.wattmap import analysis
-    from custom_components.wattmap.sampling import SamplingAnalysis
+    from custom_components.spot_of_shade import analysis
+    from custom_components.spot_of_shade.sampling import SamplingAnalysis
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -4675,7 +4687,7 @@ async def test_the_analysis_republishes_a_changed_window(
 async def test_a_failing_analysis_is_only_logged(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import analysis
+    from custom_components.spot_of_shade import analysis
 
     async def boom(hass_, config):
         raise RuntimeError("recorder down")
@@ -4688,7 +4700,7 @@ async def test_a_failing_analysis_is_only_logged(
 async def test_an_unreadable_compare_file_is_refused(hass: HomeAssistant) -> None:
     from pathlib import Path as P
 
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     entry.runtime_data.add_measurement(180, 30, 500)
@@ -4700,7 +4712,7 @@ async def test_an_unreadable_compare_file_is_refused(hass: HomeAssistant) -> Non
 async def test_services_reject_a_bad_start_and_a_missing_csv(
     hass: HomeAssistant
 ) -> None:
-    from custom_components.wattmap.const import (
+    from custom_components.spot_of_shade.const import (
         CONF_START,
         SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,
@@ -4720,7 +4732,10 @@ async def test_services_reject_a_bad_start_and_a_missing_csv(
         await hass.services.async_call(
             DOMAIN,
             SERVICE_IMPORT_CSV,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "wattmap/imports/nope.csv"},
+            {
+                ATTR_ENTRY_ID: entry.entry_id,
+                CONF_PATH: "spot_of_shade/imports/nope.csv",
+            },
             blocking=True,
         )
     assert caught.value.translation_key == "file_missing"
@@ -4729,7 +4744,7 @@ async def test_services_reject_a_bad_start_and_a_missing_csv(
 async def test_the_export_reports_a_write_error(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap.const import SERVICE_EXPORT_HORIZON
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
 
@@ -4748,7 +4763,7 @@ async def test_the_export_reports_a_write_error(
 
 
 async def test_the_reset_service_needs_confirmation(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import SERVICE_RESET
+    from custom_components.spot_of_shade.const import SERVICE_RESET
 
     entry = await _setup_entry(hass)
     entry.runtime_data.add_measurement(180, 30, 500)
@@ -4772,8 +4787,8 @@ async def test_the_reset_service_needs_confirmation(hass: HomeAssistant) -> None
 
 
 def test_registering_the_services_twice_is_a_no_op(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import SERVICE_IMPORT_HISTORY
-    from custom_components.wattmap.services import async_register_services
+    from custom_components.spot_of_shade.const import SERVICE_IMPORT_HISTORY
+    from custom_components.spot_of_shade.services import async_register_services
 
     async_register_services(hass)
     handler = hass.services.async_services()[DOMAIN][SERVICE_IMPORT_HISTORY]
@@ -4785,7 +4800,7 @@ def test_registering_the_services_twice_is_a_no_op(hass: HomeAssistant) -> None:
 
 
 async def test_a_closed_importer_refuses_to_start(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     entry.runtime_data.imports._closed = True
@@ -4826,7 +4841,7 @@ async def test_cancelling_an_import_waits_for_the_task(
 
     imports.task = asyncio.get_running_loop().create_task(stubborn())
     await asyncio.sleep(0)
-    with caplog.at_level("DEBUG", logger="custom_components.wattmap.importer"):
+    with caplog.at_level("DEBUG", logger="custom_components.spot_of_shade.importer"):
         await imports.async_cancel()
     assert "Import task failed during unload" in caplog.text
 
@@ -4836,7 +4851,7 @@ async def test_a_failing_cleanup_does_not_fail_the_import(
 ) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    source = Path(hass.config.path("wattmap", "imports")) / "cleanup.csv"
+    source = Path(hass.config.path("spot_of_shade", "imports")) / "cleanup.csv"
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text("180,30,500", encoding="utf-8")
 
@@ -4857,9 +4872,9 @@ async def test_removing_a_directory_as_a_file_is_logged(
     hass: HomeAssistant, caplog
 ) -> None:
     entry = await _setup_entry(hass)
-    directory = Path(hass.config.path("wattmap", "imports"))
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
     directory.mkdir(parents=True, exist_ok=True)
-    with caplog.at_level("DEBUG", logger="custom_components.wattmap.importer"):
+    with caplog.at_level("DEBUG", logger="custom_components.spot_of_shade.importer"):
         await entry.runtime_data.imports._async_remove_file(directory)
     assert "Could not remove" in caplog.text
 
@@ -4873,16 +4888,16 @@ async def test_a_failing_partial_save_is_logged(
         raise OSError("disk full")
 
     monkeypatch.setattr(entry.runtime_data.data, "async_save", boom)
-    with caplog.at_level("ERROR", logger="custom_components.wattmap.importer"):
+    with caplog.at_level("ERROR", logger="custom_components.spot_of_shade.importer"):
         await entry.runtime_data.imports._async_flush_partial()
-    assert "Could not save the WattMap data" in caplog.text
+    assert "Could not save the Spot of Shade data" in caplog.text
 
 
 def test_view_for_ignores_an_inverted_window() -> None:
     from types import SimpleNamespace
 
-    from custom_components.wattmap.heatmap import Grid
-    from custom_components.wattmap.image import view_for
+    from custom_components.spot_of_shade.heatmap import Grid
+    from custom_components.spot_of_shade.image import view_for
 
     view = view_for(Grid(), SimpleNamespace(columns=(5, 1), rows=(3, 2)))
     assert view.column0 == 0
@@ -4890,10 +4905,10 @@ def test_view_for_ignores_an_inverted_window() -> None:
 
 
 async def test_the_image_is_cached(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.image import WattMapHeatmapImage
+    from custom_components.spot_of_shade.image import SpotOfShadeHeatmapImage
 
     entry = await _setup_entry(hass)
-    entity = WattMapHeatmapImage(entry.runtime_data)
+    entity = SpotOfShadeHeatmapImage(entry.runtime_data)
     entity.hass = hass
     first = await entity.async_image()
     second = await entity.async_image()
@@ -4902,10 +4917,10 @@ async def test_the_image_is_cached(hass: HomeAssistant) -> None:
 
 
 def test_a_crop_without_a_tick_gets_an_axis_mark() -> None:
-    from custom_components.wattmap.bounds import Window
-    from custom_components.wattmap.const import LABELS_DEGREES
-    from custom_components.wattmap.heatmap import Grid, Heatmap
-    from custom_components.wattmap.image import _render
+    from custom_components.spot_of_shade.bounds import Window
+    from custom_components.spot_of_shade.const import LABELS_DEGREES
+    from custom_components.spot_of_shade.heatmap import Grid, Heatmap
+    from custom_components.spot_of_shade.image import _render
 
     grid = Grid()
     payload = _render(
@@ -4915,10 +4930,10 @@ def test_a_crop_without_a_tick_gets_an_axis_mark() -> None:
 
 
 def test_narrow_labels_are_skipped() -> None:
-    from custom_components.wattmap.bounds import Window
-    from custom_components.wattmap.const import LABELS_DEGREES
-    from custom_components.wattmap.heatmap import Grid, Heatmap
-    from custom_components.wattmap.image import _render
+    from custom_components.spot_of_shade.bounds import Window
+    from custom_components.spot_of_shade.const import LABELS_DEGREES
+    from custom_components.spot_of_shade.heatmap import Grid, Heatmap
+    from custom_components.spot_of_shade.image import _render
 
     payload = _render(
         Heatmap.empty(Grid()),
@@ -4934,7 +4949,7 @@ def test_narrow_labels_are_skipped() -> None:
 def test_config_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:
     from datetime import date
 
-    from custom_components.wattmap import config_flow
+    from custom_components.spot_of_shade import config_flow
 
     assert config_flow._as_int("x", 7) == 7
     assert config_flow._iso_date(None) is None
@@ -4943,7 +4958,7 @@ def test_config_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:
     assert config_flow._iso_date("  ") is None
     assert config_flow._iso_date("2026-11-29") == "2026-11-29"
 
-    flow = config_flow.WattMapConfigFlow()
+    flow = config_flow.SpotOfShadeConfigFlow()
     flow.hass = hass
     hass.states.async_set(
         "sensor.pv", "1", {"friendly_name": "Balkon PV", "unit_of_measurement": "W"}
@@ -4957,7 +4972,7 @@ def test_config_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:
 async def test_the_analysis_failure_falls_back_to_one_degree(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap import config_flow
+    from custom_components.spot_of_shade import config_flow
 
     async def boom(hass_, config, days=None):
         raise RuntimeError("recorder down")
@@ -4980,7 +4995,7 @@ async def test_the_analysis_failure_falls_back_to_one_degree(
 
 
 async def test_the_history_step_can_request_an_import(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import CONF_INITIAL_IMPORT, CONF_START
+    from custom_components.spot_of_shade.const import CONF_INITIAL_IMPORT, CONF_START
 
     hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
     result = await hass.config_entries.flow.async_init(
@@ -5006,7 +5021,7 @@ async def test_the_history_step_can_request_an_import(hass: HomeAssistant) -> No
 
 
 async def test_invalid_stored_labels_and_crop_fall_back(hass: HomeAssistant) -> None:
-    from custom_components.wattmap.const import CONF_LABELS
+    from custom_components.spot_of_shade.const import CONF_LABELS
 
     data = dict(ENTRY_DATA)
     data[CONF_LABELS] = "weird"
@@ -5029,7 +5044,7 @@ async def test_invalid_stored_labels_and_crop_fall_back(hass: HomeAssistant) -> 
 async def test_options_exports_report_write_errors(
     hass: HomeAssistant, monkeypatch
 ) -> None:
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
 
@@ -5117,7 +5132,7 @@ async def test_the_options_flow_translates_a_stat_error(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     """A stat failure while starting the CSV must show its text, not the key."""
-    from custom_components.wattmap import config_flow
+    from custom_components.spot_of_shade import config_flow
 
     entry = await _setup_entry(hass)
     flow = await hass.config_entries.options.async_init(entry.entry_id)
@@ -5127,7 +5142,7 @@ async def test_the_options_flow_translates_a_stat_error(
     monkeypatch.setattr(
         config_flow,
         "store_uploaded_file",
-        lambda *args: Path(hass.config.path("wattmap", "imports", "x.csv")),
+        lambda *args: Path(hass.config.path("spot_of_shade", "imports", "x.csv")),
     )
 
     original = Path.exists
@@ -5147,7 +5162,7 @@ async def test_the_options_flow_translates_a_stat_error(
 async def test_options_image_rejects_an_inverted_elevation_crop(
     hass: HomeAssistant,
 ) -> None:
-    from custom_components.wattmap.const import CROP_MANUAL, LABELS_DEGREES
+    from custom_components.spot_of_shade.const import CROP_MANUAL, LABELS_DEGREES
 
     entry = await _setup_entry(hass)
     flow = await hass.config_entries.options.async_init(entry.entry_id)
@@ -5181,7 +5196,7 @@ async def test_a_pending_import_that_cannot_start_notifies(
     await _setup_entry(hass, data)
     await hass.async_block_till_done()
 
-    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    note = hass.data.get("persistent_notification", {}).get("spot_of_shade_testentry")
     assert note is not None
     # without a recorder the import stops before the date is even checked; the
     # point is that the wizard user is told instead of the log alone
@@ -5197,7 +5212,7 @@ async def test_a_pending_import_with_a_bad_start_notifies(
     await _setup_entry(hass, data)
     await hass.async_block_till_done()
 
-    note = hass.data.get("persistent_notification", {}).get("wattmap_testentry")
+    note = hass.data.get("persistent_notification", {}).get("spot_of_shade_testentry")
     assert note is not None
     assert "date" in note["message"].lower()
 
@@ -5208,9 +5223,9 @@ async def test_option_handlers_guard_direct_input(
     """The selectors validate first; the handlers still refuse bad direct input."""
     from types import SimpleNamespace
 
-    from custom_components.wattmap import config_flow as flow_module
-    from custom_components.wattmap.config_flow import WattMapOptionsFlow
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import config_flow as flow_module
+    from custom_components.spot_of_shade.config_flow import SpotOfShadeOptionsFlow
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     fake = SimpleNamespace(
@@ -5222,12 +5237,12 @@ async def test_option_handlers_guard_direct_input(
     fake.async_show_form = lambda **kwargs: {"type": "form", **kwargs}
     fake.async_abort = lambda **kwargs: {"type": "abort", **kwargs}
 
-    result = await WattMapOptionsFlow.async_step_import_history(
+    result = await SpotOfShadeOptionsFlow.async_step_import_history(
         fake, {"start": "not a date"}
     )
     assert result["errors"] == {"base": "invalid_start"}
 
-    result = await WattMapOptionsFlow.async_step_import_csv(fake, {})
+    result = await SpotOfShadeOptionsFlow.async_step_import_csv(fake, {})
     assert result["errors"] == {"base": "csv_failed"}
 
     monkeypatch.setattr(
@@ -5238,7 +5253,7 @@ async def test_option_handlers_guard_direct_input(
         raise BackfillError("already_running")
 
     monkeypatch.setattr(entry.runtime_data, "start_import_csv", running)
-    result = await WattMapOptionsFlow.async_step_import_csv(fake, {"file": "id"})
+    result = await SpotOfShadeOptionsFlow.async_step_import_csv(fake, {"file": "id"})
     assert result["errors"] == {"base": "already_running"}
 
 
@@ -5248,11 +5263,11 @@ async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> No
 
     from homeassistant.config_entries import SOURCE_RECONFIGURE
 
-    from custom_components.wattmap import config_flow
-    from custom_components.wattmap.sampling import SamplingAnalysis
+    from custom_components.spot_of_shade import config_flow
+    from custom_components.spot_of_shade.sampling import SamplingAnalysis
 
     entry = await _setup_entry(hass)
-    flow = config_flow.WattMapConfigFlow()
+    flow = config_flow.SpotOfShadeConfigFlow()
     flow.hass = hass
     flow._collected = {
         CONF_NAME: "Ost",
@@ -5328,9 +5343,9 @@ async def test_the_option_handlers_abort_on_import_errors(
 ) -> None:
     from types import SimpleNamespace
 
-    from custom_components.wattmap import config_flow as flow_module
-    from custom_components.wattmap.config_flow import WattMapOptionsFlow
-    from custom_components.wattmap.errors import BackfillError
+    from custom_components.spot_of_shade import config_flow as flow_module
+    from custom_components.spot_of_shade.config_flow import SpotOfShadeOptionsFlow
+    from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     fake = SimpleNamespace(
@@ -5346,7 +5361,7 @@ async def test_the_option_handlers_abort_on_import_errors(
         return None
 
     monkeypatch.setattr(entry.runtime_data, "start_import_history", started)
-    result = await WattMapOptionsFlow.async_step_import_history(
+    result = await SpotOfShadeOptionsFlow.async_step_import_history(
         fake, {"start": "2026-01-01"}
     )
     assert result["reason"] == "import_started"
@@ -5359,7 +5374,7 @@ async def test_the_option_handlers_abort_on_import_errors(
         raise BackfillError("entry_not_loaded")
 
     monkeypatch.setattr(entry.runtime_data, "start_import_csv", gone)
-    result = await WattMapOptionsFlow.async_step_import_csv(fake, {"file": "id"})
+    result = await SpotOfShadeOptionsFlow.async_step_import_csv(fake, {"file": "id"})
     assert result["reason"] == "entry_not_loaded"
 
 
@@ -5373,3 +5388,69 @@ async def test_the_options_reset_can_be_cancelled(hass: HomeAssistant) -> None:
         reset["flow_id"], {CONF_CONFIRM: False}
     )
     assert reset["reason"] == "reset_cancelled"
+
+
+async def test_the_status_sensor_carries_the_entry_id(hass: HomeAssistant) -> None:
+    """The card finds the entry through the status sensor."""
+    entry = await _setup_entry(hass)
+    status_id = _entity_id(hass, "sensor", "testentry_status")
+    assert status_id is not None
+    status = hass.states.get(status_id)
+    assert status is not None
+    assert status.attributes["entry_id"] == entry.entry_id
+
+
+async def test_unload_cancels_the_analysis_before_the_final_save(
+    hass: HomeAssistant, monkeypatch, hass_storage
+) -> None:
+    """A late analysis save must not overwrite the store after unload."""
+    import asyncio
+    import copy
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.spot_of_shade import analysis
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    class LateAnalysis:
+        def summary(self) -> dict[str, object]:
+            return {"sample_count": 7}
+
+    async def slow(hass_, config):
+        started.set()
+        try:
+            await release.wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return LateAnalysis()
+
+    monkeypatch.setattr(analysis, "async_analyze", slow)
+    entry = await _setup_entry(hass)
+    await started.wait()
+
+    # unload the runtime directly: the config entry cancels its background
+    # tasks only after the integration's unload callback returned, so the race
+    # is the runtime's to close
+    runtime = entry.runtime_data
+    await runtime.async_unload()
+    assert cancelled.is_set()
+
+    key = "spot_of_shade.testentry"
+    assert hass_storage[key]["data"]["stats"]["analysis"] is None
+    before = copy.deepcopy(hass_storage[key])
+
+    # without the cancel the analysis would now record its result and schedule
+    # a save 60 s later, overwriting the store after the final save
+    release.set()
+    for _ in range(5):
+        await asyncio.sleep(0)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=120))
+    await hass.async_block_till_done()
+    assert hass_storage[key] == before
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert entry.state is ConfigEntryState.NOT_LOADED

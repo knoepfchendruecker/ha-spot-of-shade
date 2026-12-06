@@ -29,7 +29,7 @@ _REPORTED_UNITS: set[str] = set()
 
 
 def unit_is_supported(unit: str | None) -> bool:
-    """True for units WattMap converts on its own."""
+    """True for units Spot of Shade converts on its own."""
     return unit is None or unit in ACCEPTED_POWER_UNITS or unit in _UNIT_FACTORS
 
 
@@ -58,7 +58,7 @@ def power_to_watts(state: State | None) -> float | None:
         if unit is not None and unit not in _REPORTED_UNITS:
             _REPORTED_UNITS.add(unit)
             _LOGGER.warning(
-                "Ignoring %s: %r is not a power unit WattMap can convert",
+                "Ignoring %s: %r is not a power unit Spot of Shade can convert",
                 state.entity_id,
                 unit,
             )

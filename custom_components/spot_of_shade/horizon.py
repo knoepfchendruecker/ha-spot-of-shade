@@ -1,7 +1,7 @@
 """A horizon estimated from what the panels actually produced.
 
 A horizon file says, per azimuth, how high an obstacle stands: below that
-elevation the sun is shaded.  WattMap has the data to estimate it - but only in
+elevation the sun is shaded.  Spot of Shade has the data to estimate it - but only in
 the form the measurements happen to have, so the result is an *apparent* horizon,
 not a survey:
 

@@ -1,4 +1,4 @@
-"""Config, reconfigure and options flow for WattMap."""
+"""Config, reconfigure and options flow for Spot of Shade."""
 
 from __future__ import annotations
 
@@ -101,10 +101,10 @@ from .errors import BackfillError
 from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
 from .http import download_link, markdown_text
 from .image import view_for
-from .model import WattMapConfig, stale_after_hours
+from .model import SpotOfShadeConfig, stale_after_hours
 from .png import image_size
 from .recorder import purge_keep_days
-from .runtime import WattMapRuntime
+from .runtime import SpotOfShadeRuntime
 from .sampling import (
     MIN_SAMPLES,
     SamplingAnalysis,
@@ -227,7 +227,7 @@ def _retention_placeholders(hass: Any) -> dict[str, str]:
     }
 
 
-class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
+class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
     """Ask for one PV system in five steps."""
 
     VERSION = 1
@@ -261,8 +261,8 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         latitude = location.get("latitude") if isinstance(location, dict) else None
         return self.hass.config.latitude if latitude is None else float(latitude)
 
-    def _partial_config(self) -> WattMapConfig:
-        return WattMapConfig.from_dict(self._merged())
+    def _partial_config(self) -> SpotOfShadeConfig:
+        return SpotOfShadeConfig.from_dict(self._merged())
 
     def _default_name(self, sensor: str) -> str:
         state = self.hass.states.get(sensor)
@@ -314,7 +314,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
         return measured
 
     def _grid_for(self, defaults: dict[str, Any], bin_size: int) -> Grid:
-        return WattMapConfig.from_dict(
+        return SpotOfShadeConfig.from_dict(
             {**defaults, **self._collected, CONF_BIN_SIZE: bin_size}
         ).grid
 
@@ -333,9 +333,9 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 bounds.full_circle_bounds(self._latitude(data))
             )
         try:
-            config = WattMapConfig.from_dict(data)
+            config = SpotOfShadeConfig.from_dict(data)
         except (KeyError, TypeError, ValueError) as err:
-            _LOGGER.debug("Rejecting invalid WattMap data %s: %s", data, err)
+            _LOGGER.debug("Rejecting invalid Spot of Shade data %s: %s", data, err)
             return self.async_abort(reason="invalid_config")
         if self._reconfiguring:
             entry = self._get_reconfigure_entry()
@@ -668,7 +668,7 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _stored_bin_size(self) -> int:
         """Bin width the stored data was recorded with."""
-        runtime: WattMapRuntime | None = getattr(
+        runtime: SpotOfShadeRuntime | None = getattr(
             self._get_reconfigure_entry(), "runtime_data", None
         )
         if runtime is not None:
@@ -789,11 +789,11 @@ class WattMapConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(
         config_entry: ConfigEntry,
-    ) -> WattMapOptionsFlow:
-        return WattMapOptionsFlow()
+    ) -> SpotOfShadeOptionsFlow:
+        return SpotOfShadeOptionsFlow()
 
 
-class WattMapOptionsFlow(OptionsFlow):
+class SpotOfShadeOptionsFlow(OptionsFlow):
     """Settings panel actions: import and export."""
 
     async def async_step_init(
@@ -879,7 +879,7 @@ class WattMapOptionsFlow(OptionsFlow):
         labels: str,
         crop: str,
         degrees: tuple[int, int, int, int],
-        runtime: WattMapRuntime,
+        runtime: SpotOfShadeRuntime,
         errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """The options form, also used to show a rejected submission."""
@@ -948,13 +948,13 @@ class WattMapOptionsFlow(OptionsFlow):
         )
 
     @property
-    def _loaded_runtime(self) -> WattMapRuntime | None:
+    def _loaded_runtime(self) -> SpotOfShadeRuntime | None:
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return None
         return getattr(self.config_entry, "runtime_data", None)
 
     @property
-    def _runtime(self) -> WattMapRuntime:
+    def _runtime(self) -> SpotOfShadeRuntime:
         runtime = self._loaded_runtime
         if runtime is None:  # pragma: no cover - guarded by async_step_init
             raise BackfillError("entry_not_loaded")
@@ -1102,7 +1102,7 @@ class WattMapOptionsFlow(OptionsFlow):
         try:
             path, url = await self._runtime.async_export_csv()
         except OSError:
-            _LOGGER.exception("WattMap export failed")
+            _LOGGER.exception("Spot of Shade export failed")
             return self.async_abort(reason="export_failed")
         return self.async_abort(
             reason="csv_exported",

@@ -107,7 +107,7 @@ async def title(hass: HomeAssistant, key: str, **placeholders: Any) -> str:
     entry = (await _translations(hass)).get("notifications", {}).get(key)
     text = entry.get("title") if isinstance(entry, dict) else None
     if not isinstance(text, str):
-        return "WattMap"
+        return "Spot of Shade"
     return _format(text, f"notifications.{key}.title", placeholders)
 
 

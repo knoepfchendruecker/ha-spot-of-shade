@@ -1,7 +1,8 @@
-"""Runtime object of one WattMap config entry."""
+"""Runtime object of one Spot of Shade config entry."""
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import logging
 from collections.abc import Callable
@@ -39,12 +40,12 @@ from .const import (
     SAMPLE_MIN_SPACING,
     SensorHealth,
 )
-from .data import WattMapData
+from .data import SpotOfShadeData
 from .errors import BackfillError
 from .export import Exporter
 from .heatmap import Grid
 from .importer import Importer
-from .model import WattMapConfig, effective_location
+from .model import SpotOfShadeConfig, effective_location
 from .sampler import Sampler
 from .sunpos import SunPositioner
 
@@ -55,26 +56,28 @@ def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
-class WattMapRuntime:
+class SpotOfShadeRuntime:
     """Sampling, storage, imports and listeners of one PV system."""
 
     def __init__(
         self,
         hass: HomeAssistant,
         entry: ConfigEntry,
-        config: WattMapConfig,
+        config: SpotOfShadeConfig,
         sun: SunPositioner,
     ) -> None:
         self.hass = hass
         self.entry = entry
         self.config = config
         self.sun = sun
-        self.data = WattMapData(hass, entry.entry_id, config.grid)
+        self.data = SpotOfShadeData(hass, entry.entry_id, config.grid)
         self.version = "unknown"
         self.imports = Importer(self)
         self._listeners: list[Callable[[], None]] = []
         self._publishers: list[Callable[[], None]] = []
         self._unsubscribers: list[CALLBACK_TYPE] = []
+        #: the one-shot cadence analysis; cancelled before the final store save
+        self._analysis_task: asyncio.Task[None] | None = None
         #: the one-shot listener that waits for the end of the bootstrap
         self._start_unsub: CALLBACK_TYPE | None = None
         self._issues: set[str] = set()
@@ -141,7 +144,7 @@ class WattMapRuntime:
             self._start_unsub = self.hass.bus.async_listen_once(
                 EVENT_HOMEASSISTANT_STARTED, self._handle_started
             )
-        self.entry.async_create_background_task(
+        self._analysis_task = self.entry.async_create_background_task(
             self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
         )
 
@@ -153,6 +156,13 @@ class WattMapRuntime:
             unsubscriber()
         self._unsubscribers.clear()
         await self.imports.async_cancel()
+        if self._analysis_task is not None:
+            # the analysis schedules its own 60 s delayed save; it must not do
+            # that after the final save below (the old map would overwrite a
+            # copied store, and a removed entry would resurrect its file)
+            self._analysis_task.cancel()
+            await asyncio.gather(self._analysis_task, return_exceptions=True)
+            self._analysis_task = None
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._issues.clear()

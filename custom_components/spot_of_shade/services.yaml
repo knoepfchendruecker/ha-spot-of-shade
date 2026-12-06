@@ -4,7 +4,7 @@ import_history:
       required: true
       selector:
         config_entry:
-          integration: wattmap
+          integration: spot_of_shade
     start:
       required: true
       selector:
@@ -35,7 +35,7 @@ import_csv:
       required: true
       selector:
         config_entry:
-          integration: wattmap
+          integration: spot_of_shade
     path:
       required: true
       selector:
@@ -61,7 +61,7 @@ export_csv:
       required: true
       selector:
         config_entry:
-          integration: wattmap
+          integration: spot_of_shade
     path:
       required: false
       selector:
@@ -72,7 +72,7 @@ export_horizon:
       required: true
       selector:
         config_entry:
-          integration: wattmap
+          integration: spot_of_shade
     compare:
       required: false
       selector:
@@ -105,7 +105,7 @@ reset:
       required: true
       selector:
         config_entry:
-          integration: wattmap
+          integration: spot_of_shade
     confirm:
       required: true
       default: false

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from wattmap import font
+from spot_of_shade import font
 
 
 def test_every_glyph_is_five_by_seven() -> None:

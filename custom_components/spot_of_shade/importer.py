@@ -22,7 +22,7 @@ from .errors import BackfillError
 from .sampling import format_decimal
 
 if TYPE_CHECKING:
-    from .runtime import WattMapRuntime
+    from .runtime import SpotOfShadeRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 class Importer:
     """The single import slot of one config entry."""
 
-    def __init__(self, runtime: WattMapRuntime) -> None:
+    def __init__(self, runtime: SpotOfShadeRuntime) -> None:
         self._runtime = runtime
         self.task: asyncio.Task[Any] | None = None
         self.progress: dict[str, Any] | None = None
@@ -212,7 +212,7 @@ class Importer:
             runtime.async_publish_image()
             raise
         except Exception as err:
-            _LOGGER.exception("WattMap import failed")
+            _LOGGER.exception("Spot of Shade import failed")
             key = getattr(err, "translation_key", None) or "unknown_error"
             self.progress = {"phase": "failed", "error": key}
             runtime.async_notify()
@@ -280,7 +280,7 @@ class Importer:
         try:
             await self._runtime.data.async_save()
         except Exception:
-            _LOGGER.exception("Could not save the WattMap data")
+            _LOGGER.exception("Could not save the Spot of Shade data")
 
     async def async_notify_user(
         self, key: str, *, body: str | None = None, **placeholders: Any
@@ -307,7 +307,7 @@ class Importer:
             if not runtime.notify_failure_logged:
                 runtime.notify_failure_logged = True
                 _LOGGER.warning(
-                    "Could not create the WattMap notification for %s",
+                    "Could not create the Spot of Shade notification for %s",
                     runtime.config.name,
                     exc_info=True,
                 )

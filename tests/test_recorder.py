@@ -19,9 +19,9 @@ pytest.importorskip(
 )
 
 
-from custom_components.wattmap import recorder
-from custom_components.wattmap.const import RECORDER_DOMAIN
-from custom_components.wattmap.errors import BackfillError
+from custom_components.spot_of_shade import recorder
+from custom_components.spot_of_shade.const import RECORDER_DOMAIN
+from custom_components.spot_of_shade.errors import BackfillError
 
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 

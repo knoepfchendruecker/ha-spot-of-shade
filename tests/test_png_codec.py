@@ -6,9 +6,9 @@ import struct
 import zlib
 
 import pytest
-from wattmap.codec import decode, encode
-from wattmap.heatmap import Grid
-from wattmap.png import encode_gray
+from spot_of_shade.codec import decode, encode
+from spot_of_shade.heatmap import Grid
+from spot_of_shade.png import encode_gray
 
 
 def read_png(payload: bytes) -> tuple[int, int, bytes]:
@@ -124,7 +124,7 @@ def test_decode_rejects_a_truncated_stream() -> None:
 
 def test_decode_tells_zlib_how_much_output_it_may_produce(monkeypatch) -> None:
     """The bound has to reach zlib, not only the length check afterwards."""
-    from wattmap import codec
+    from spot_of_shade import codec
 
     real = codec.zlib.decompressobj
     seen: dict[str, int] = {}
@@ -179,7 +179,7 @@ def test_codec_reports_corruption_as_value_error(payload: str) -> None:
 
 
 def test_encode_refuses_bad_arrays() -> None:
-    from wattmap import codec
+    from spot_of_shade import codec
 
     with pytest.raises(ValueError):
         encode([1], [1, 2])
@@ -189,7 +189,7 @@ def test_encode_refuses_bad_arrays() -> None:
 
 
 def test_png_refuses_the_size_limits() -> None:
-    from wattmap.png import MAX_DIMENSION, MAX_PIXELS
+    from spot_of_shade.png import MAX_DIMENSION, MAX_PIXELS
 
     with pytest.raises(ValueError):
         encode_gray(MAX_DIMENSION, 1, b"\x00" * MAX_DIMENSION, scale=2)

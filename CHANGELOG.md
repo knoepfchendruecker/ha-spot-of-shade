@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **breaking:** the integration is now **Spot of Shade**. The domain changes from
+  `wattmap` to `spot_of_shade`, so the actions, the entity and device registry
+  entries, the HTTP export URL, the store file and the `/config` data folder all
+  move with it; configuration entries are not migrated. The README's "Upgrading
+  from WattMap 0.1.x" names the affected pieces and the store copy that keeps the
+  counts and statistics
+
+- the status sensor carries the configuration entry's `entry_id` as an attribute,
+  so a card can find the right entry without guessing entity IDs
+
+- the brand folder has a wordmark logo again: `logo.png` and `logo@2x.png` put
+  "Spot of Shade" under the house motif
+
 - the texts and the README got a full review pass: the action examples put
   `response_variable` at the action level instead of inside `data`, Configure and
   Reconfigure are no longer mixed up, the crop help stops promising that an

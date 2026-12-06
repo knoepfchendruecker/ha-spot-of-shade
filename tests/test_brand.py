@@ -16,7 +16,7 @@ import pytest
 BRAND = (
     Path(__file__).resolve().parent.parent
     / "custom_components"
-    / "wattmap"
+    / "spot_of_shade"
     / "brand"
 )
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"

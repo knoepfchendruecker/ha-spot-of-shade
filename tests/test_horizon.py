@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from wattmap import horizon
-from wattmap.heatmap import NO_VALUE, Grid, Heatmap
+from spot_of_shade import horizon
+from spot_of_shade.heatmap import NO_VALUE, Grid, Heatmap
 
 GRID = Grid(
     azimuth_min=0, azimuth_span=360, elevation_min=0, elevation_max=90, bin_size=1

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from wattmap.const import (
+from spot_of_shade.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_BIN_SIZE,
@@ -14,12 +14,12 @@ from wattmap.const import (
     CONF_POWER_SENSOR,
     CONF_SCALE,
 )
-from wattmap.model import WattMapConfig
+from spot_of_shade.model import SpotOfShadeConfig
 
 
 def test_defaults() -> None:
-    config = WattMapConfig.from_dict({CONF_POWER_SENSOR: "sensor.pv"})
-    assert config.name == "WattMap"
+    config = SpotOfShadeConfig.from_dict({CONF_POWER_SENSOR: "sensor.pv"})
+    assert config.name == "Spot of Shade"
     assert config.grid.azimuth_min == 0
     assert config.grid.azimuth_span == 360
     # a new service starts with the full range: a battery reports at night
@@ -43,13 +43,13 @@ def test_round_trip() -> None:
         CONF_SCALE: 2,
         CONF_LOCATION: {"latitude": 52.5, "longitude": 13.4, "radius": 100},
     }
-    config = WattMapConfig.from_dict(data)
+    config = SpotOfShadeConfig.from_dict(data)
     assert config.grid.azimuth_span == 160
     assert config.grid.columns == 54
     assert config.latitude == 52.5
     assert config.longitude == 13.4
 
-    again = WattMapConfig.from_dict(config.as_dict())
+    again = SpotOfShadeConfig.from_dict(config.as_dict())
     assert again == config
     assert again.as_dict()[CONF_LOCATION] == {
         "latitude": 52.5,
@@ -58,7 +58,7 @@ def test_round_trip() -> None:
 
 
 def test_wrapping_bounds() -> None:
-    config = WattMapConfig.from_dict(
+    config = SpotOfShadeConfig.from_dict(
         {
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_AZIMUTH_MIN: 300,
@@ -70,7 +70,7 @@ def test_wrapping_bounds() -> None:
 
 
 def test_values_are_clamped() -> None:
-    config = WattMapConfig.from_dict(
+    config = SpotOfShadeConfig.from_dict(
         {
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_SCALE: 42,
@@ -82,7 +82,7 @@ def test_values_are_clamped() -> None:
     assert config.max_power == 0
 
     # a coarse grid may use the full cap
-    coarse = WattMapConfig.from_dict(
+    coarse = SpotOfShadeConfig.from_dict(
         {
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_SCALE: 42,
@@ -94,14 +94,14 @@ def test_values_are_clamped() -> None:
 
 def test_invalid_bounds_raise() -> None:
     with pytest.raises(ValueError):
-        WattMapConfig.from_dict(
+        SpotOfShadeConfig.from_dict(
             {
                 CONF_POWER_SENSOR: "sensor.pv",
                 CONF_AZIMUTH_MIN: 400,
             }
         )
     with pytest.raises(ValueError):
-        WattMapConfig.from_dict(
+        SpotOfShadeConfig.from_dict(
             {
                 CONF_POWER_SENSOR: "sensor.pv",
                 CONF_BIN_SIZE: 7,
@@ -111,15 +111,15 @@ def test_invalid_bounds_raise() -> None:
 
 def test_from_dict_refuses_a_location_that_is_not_a_mapping() -> None:
     with pytest.raises(ValueError):
-        WattMapConfig.from_dict(
+        SpotOfShadeConfig.from_dict(
             {CONF_POWER_SENSOR: "sensor.pv", CONF_LOCATION: "here"}
         )
 
 
 def test_unknown_crop_and_labels_fall_back() -> None:
-    from wattmap.const import CONF_CROP, CONF_LABELS, DEFAULT_CROP, DEFAULT_LABELS
+    from spot_of_shade.const import CONF_CROP, CONF_LABELS, DEFAULT_CROP, DEFAULT_LABELS
 
-    config = WattMapConfig.from_dict(
+    config = SpotOfShadeConfig.from_dict(
         {
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_CROP: "weird",
@@ -131,9 +131,9 @@ def test_unknown_crop_and_labels_fall_back() -> None:
 
 
 def test_validate_bin_size_checks_the_range() -> None:
-    from wattmap.heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE
+    from spot_of_shade.heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE
 
-    assert WattMapConfig.validate_bin_size(MIN_BIN_SIZE) == MIN_BIN_SIZE
-    assert WattMapConfig.validate_bin_size(MAX_BIN_SIZE) == MAX_BIN_SIZE
+    assert SpotOfShadeConfig.validate_bin_size(MIN_BIN_SIZE) == MIN_BIN_SIZE
+    assert SpotOfShadeConfig.validate_bin_size(MAX_BIN_SIZE) == MAX_BIN_SIZE
     with pytest.raises(ValueError):
-        WattMapConfig.validate_bin_size(MIN_BIN_SIZE - 1)
+        SpotOfShadeConfig.validate_bin_size(MIN_BIN_SIZE - 1)

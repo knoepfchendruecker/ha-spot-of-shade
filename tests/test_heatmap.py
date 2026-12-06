@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from wattmap.heatmap import NO_VALUE, Grid, Heatmap, round_degrees
+from spot_of_shade.heatmap import NO_VALUE, Grid, Heatmap, round_degrees
 
 
 def test_a_value_above_the_catalogued_maximum_is_clamped_at_ingestion() -> None:
     """In memory and on disk must agree; the codec clamps, so admission does."""
-    from wattmap.heatmap import MAX_VALUE
+    from spot_of_shade.heatmap import MAX_VALUE
 
     grid = Grid(
         azimuth_min=0,

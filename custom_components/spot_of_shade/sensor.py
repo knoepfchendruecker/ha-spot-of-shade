@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import SAMPLE_MIN_SPACING, SensorHealth
 from .entity import device_info, unique_id
-from .runtime import WattMapRuntime
+from .runtime import SpotOfShadeRuntime
 
 PARALLEL_UPDATES = 0
 
@@ -24,13 +24,13 @@ def _as_dict(record: Any) -> dict[str, Any] | None:
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry[WattMapRuntime],
+    entry: ConfigEntry[SpotOfShadeRuntime],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([WattMapStatusSensor(entry.runtime_data)])
+    async_add_entities([SpotOfShadeStatusSensor(entry.runtime_data)])
 
 
-class WattMapStatusSensor(SensorEntity):
+class SpotOfShadeStatusSensor(SensorEntity):
     """Number of filled cells plus the details behind it."""
 
     _attr_has_entity_name = True
@@ -38,7 +38,7 @@ class WattMapStatusSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.ENUM
 
-    def __init__(self, runtime: WattMapRuntime) -> None:
+    def __init__(self, runtime: SpotOfShadeRuntime) -> None:
         self._runtime = runtime
         self._attr_options = [
             "empty",
@@ -86,6 +86,7 @@ class WattMapStatusSensor(SensorEntity):
         grid = data.grid
         attributes: dict[str, Any] = {
             "version": self._runtime.version,
+            "entry_id": self._runtime.entry.entry_id,
             "source_sensor": self._runtime.config.power_sensor,
             "grid": {
                 "azimuth_min": grid.azimuth_min,

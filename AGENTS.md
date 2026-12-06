@@ -1,6 +1,6 @@
-# ha-wattmap — developer notes
+# ha-spot-of-shade — developer notes
 
-Custom integration **WattMap** for Home Assistant: a grey-scale heatmap of PV
+Custom integration **Spot of Shade** for Home Assistant: a grey-scale heatmap of PV
 power over the sun's position (x = azimuth, y = elevation, cell = maximum).
 
 These notes are for people changing the code. Installation and usage live in
@@ -21,8 +21,8 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `png.py` | the picture's arithmetic and encoding: `image_size`, `encodable_scale` (the largest factor the writer accepts) and the 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
 | `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
 | `sunpos.py` | `SunPositioner` (astral) |
-| `model.py` | `WattMapConfig` (validated, parses `entry.data`) |
-| `data.py` | `WattMapData`: store, load/regrid at startup |
+| `model.py` | `SpotOfShadeConfig` (validated, parses `entry.data`) |
+| `data.py` | `SpotOfShadeData`: store, load/regrid at startup |
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
@@ -32,14 +32,14 @@ version carrying HA 2026.10.4); the Home Assistant free modules also run on 3.13
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
-| `runtime.py` | `WattMapRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
+| `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
 | `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
 | `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
 | `services.py` | the four services, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries `version` from the manifest, the `suggestion`, and `window` - the crop in degrees and cells, so the picture can be checked without decoding the PNG) |
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
-| `http.py` | signed CSV download (`/api/wattmap/export/<entry_id>?token=…`, valid for ten minutes) |
+| `http.py` | signed CSV download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes) |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (W/kW), timestamps out of state objects |
@@ -286,7 +286,7 @@ serve the same file once per device.
   (`compare_empty`, `compare_no_overlap`): a comparison that cannot be answered
   must not cost a forecast the file it is reading.
 - The horizon file is written **atomically** to a path the caller names (default
-  `wattmap/exports/<slug>-horizon.txt`, deliberately without the entry id: the
+  `spot_of_shade/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,
   `flush` + `fsync`, `os.replace`; a reader never sees half a horizon. The path
   must stay inside the config folder and must not be a directory; the service is
@@ -385,7 +385,7 @@ serve the same file once per device.
 
 - `FileSelector` returns the **UUID of an upload**, not a path;
   `process_uploaded_file(self.hass, upload_id)` yields a temporary `Path` that
-  disappears after the context → copy it to `/config/wattmap/imports/` first.
+  disappears after the context → copy it to `/config/spot_of_shade/imports/` first.
   The upload flow passes `cleanup=True` so the copy is removed after a
   successful import; a path handed in by the user must never be deleted.
 - Recorder queries **must** run through
@@ -435,7 +435,7 @@ serve the same file once per device.
   instance). The parsed document is cached per language, missing languages and
   files that are not a translation object are remembered so the fallback probes
   only once.
-- The update listener reloads only when `WattMapConfig` really changed —
+- The update listener reloads only when `SpotOfShadeConfig` really changed —
   bookkeeping writes (clearing the initial-import marker) must not trigger a
   reload, otherwise it kills the running import.
 - Every service field must be declared in `services.yaml` (a test compares it
@@ -445,7 +445,7 @@ serve the same file once per device.
   window during most UTC hours, and two values set at the same frozen instant
   share `last_updated` (the sampler then sees no new measurement).
 - Tests: `tests/conftest.py` registers the integration directory as the package
-  `wattmap` so the Home Assistant free modules stay importable without
+  `spot_of_shade` so the Home Assistant free modules stay importable without
   `homeassistant`. `tests/test_integration.py` and `tests/test_features.py` need
   `pytest-homeassistant-custom-component`.
 
@@ -479,11 +479,9 @@ illustration came out of Google Gemini, the owner cut it out and prepared it in 
 transparency; they replaced the PNG-writer motifs (`scripts/make_brand.py`, gone) -
 do not "regenerate" them, and keep the sizes: Home Assistant serves the brand folder
 for the integration since 2026.3 and the Marketplace reads it from the repository
-before an install. `logo.png` (512×256) still carries the earlier motif, and
-`logo@2x.png` (1024×512) is missing until the wordmark exists: the name is pending, and
-an asset with a name that is about to change must not ship. The wordmark artwork is
-ready (edge pixels un-premultiplied, otherwise the JPEG's light fringe shows on a dark
-theme) and lands with the rename.
+before an install. `logo.png` (512×256) and `logo@2x.png` (1024×512) put the
+wordmark **Spot of Shade** under the same motif; the wordmark was set for the rename
+(edge pixels un-premultiplied, otherwise a light fringe shows on a dark theme).
 
 ## Glue code is tested by reading it
 

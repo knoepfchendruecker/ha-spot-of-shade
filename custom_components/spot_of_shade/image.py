@@ -25,7 +25,7 @@ from .const import (
 from .entity import device_info, unique_id
 from .heatmap import NO_VALUE, Grid, Heatmap
 from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray, image_size
-from .runtime import WattMapRuntime
+from .runtime import SpotOfShadeRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,23 +81,23 @@ def view_for(grid: Grid, window: object | None) -> View:
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry[WattMapRuntime],
+    entry: ConfigEntry[SpotOfShadeRuntime],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([WattMapHeatmapImage(entry.runtime_data)])
+    async_add_entities([SpotOfShadeHeatmapImage(entry.runtime_data)])
 
 
 
 
 
-class WattMapHeatmapImage(ImageEntity):
+class SpotOfShadeHeatmapImage(ImageEntity):
     """Grey-scale heatmap of power over sun position."""
 
     _attr_content_type = "image/png"
     _attr_has_entity_name = True
     _attr_translation_key = "heatmap"
 
-    def __init__(self, runtime: WattMapRuntime) -> None:
+    def __init__(self, runtime: SpotOfShadeRuntime) -> None:
         super().__init__(runtime.hass)
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.entry.entry_id, "heatmap")

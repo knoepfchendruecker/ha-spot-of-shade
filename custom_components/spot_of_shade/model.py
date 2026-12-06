@@ -1,4 +1,4 @@
-"""The user facing configuration of one WattMap instance."""
+"""The user facing configuration of one Spot of Shade instance."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 
 
 def effective_location(
-    hass: HomeAssistant, config: WattMapConfig
+    hass: HomeAssistant, config: SpotOfShadeConfig
 ) -> tuple[float, float, str]:
     """The coordinates the sun path is computed for, and where they came from.
 
@@ -82,7 +82,7 @@ def stale_after_hours(value: Any) -> int:
 
 
 @dataclass(frozen=True)
-class WattMapConfig:
+class SpotOfShadeConfig:
     """Everything the runtime needs, parsed and validated once."""
 
     name: str
@@ -101,7 +101,7 @@ class WattMapConfig:
     crop_elevation_max: int
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> WattMapConfig:
+    def from_dict(cls, data: Mapping[str, Any]) -> SpotOfShadeConfig:
         location = data.get(CONF_LOCATION) or {}
         if location and not isinstance(location, Mapping):
             raise ValueError("location must be a mapping")
@@ -125,7 +125,7 @@ class WattMapConfig:
         # the offered thresholds, everything else falls back instead of failing
         stale_after = stale_after_hours(data.get(CONF_STALE_AFTER))
         return cls(
-            name=str(data.get(CONF_NAME) or "WattMap"),
+            name=str(data.get(CONF_NAME) or "Spot of Shade"),
             labels=labels,
             crop=crop,
             stale_after=stale_after,
