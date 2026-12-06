@@ -48,7 +48,7 @@ from .const import (
 )
 from .errors import BackfillError
 from .http import absolute_url
-from .runtime import WattMapRuntime
+from .runtime import SpotOfShadeRuntime
 
 SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
     {
@@ -153,7 +153,7 @@ def _service_error(err: BackfillError) -> ServiceValidationError:
     )
 
 
-def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> WattMapRuntime:
+def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> SpotOfShadeRuntime:
     """The runtime of the entry a service call names, or a translated error."""
     entry_id = call.data[ATTR_ENTRY_ID]
     entry = hass.config_entries.async_get_entry(entry_id)
@@ -165,7 +165,7 @@ def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> WattMapRuntime
         )
     # runtime_data is assigned before the entry finishes setup and survives a
     # failed setup, so it alone does not say the runtime is usable
-    runtime: WattMapRuntime | None = (
+    runtime: SpotOfShadeRuntime | None = (
         getattr(entry, "runtime_data", None)
         if entry.state is ConfigEntryState.LOADED
         else None

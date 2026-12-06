@@ -13,7 +13,7 @@ import ast
 import json
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parent.parent / "custom_components" / "wattmap"
+PACKAGE = Path(__file__).resolve().parent.parent / "custom_components" / "spot_of_shade"
 CONFIG_FLOW = PACKAGE / "config_flow.py"
 SERVICES = PACKAGE / "services.py"
 TRANSLATIONS = ("strings.json", "translations/en.json", "translations/de.json")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from wattmap.csvimport import encode_rows, moment, parse_rows
+from spot_of_shade.csvimport import encode_rows, moment, parse_rows
 
 
 def _places(text: str) -> list[tuple[float, float, float]]:

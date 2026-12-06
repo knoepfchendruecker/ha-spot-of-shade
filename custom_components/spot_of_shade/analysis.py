@@ -8,7 +8,7 @@ import logging
 from homeassistant.core import HomeAssistant
 
 from .const import ANALYSIS_DAYS, ANALYSIS_MAX_CHUNK
-from .model import WattMapConfig, effective_location
+from .model import SpotOfShadeConfig, effective_location
 from .recorder import async_collect_timestamps
 from .sampling import SamplingAnalysis, analyze
 from .sunpos import SunPositioner
@@ -31,7 +31,7 @@ def analysis_days(hass: HomeAssistant) -> int:
 
 
 def build_sun_positioner(
-    hass: HomeAssistant, config: WattMapConfig
+    hass: HomeAssistant, config: SpotOfShadeConfig
 ) -> SunPositioner:
     """Observer for the configured GPS position, else Home Assistant's."""
     latitude, longitude, _source = effective_location(hass, config)
@@ -39,7 +39,7 @@ def build_sun_positioner(
 
 
 async def async_analyze(
-    hass: HomeAssistant, config: WattMapConfig, days: int | None = None
+    hass: HomeAssistant, config: SpotOfShadeConfig, days: int | None = None
 ) -> SamplingAnalysis | None:
     """Measure the sensor cadence and recommend a bin size.
 

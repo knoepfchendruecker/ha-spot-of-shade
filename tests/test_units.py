@@ -12,12 +12,12 @@ pytest.importorskip(
     reason="install pytest-homeassistant-custom-component (see README)",
 )
 
-from custom_components.wattmap import data as data_module
-from custom_components.wattmap import messages, values
-from custom_components.wattmap.codec import encode
-from custom_components.wattmap.data import WattMapData
-from custom_components.wattmap.heatmap import Grid
-from custom_components.wattmap.sunpos import SunPositioner
+from custom_components.spot_of_shade import data as data_module
+from custom_components.spot_of_shade import messages, values
+from custom_components.spot_of_shade.codec import encode
+from custom_components.spot_of_shade.data import SpotOfShadeData
+from custom_components.spot_of_shade.heatmap import Grid
+from custom_components.spot_of_shade.sunpos import SunPositioner
 
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 
@@ -25,7 +25,7 @@ NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 @pytest.fixture(autouse=True)
 def _restore_reported_units():
     """`values` remembers refused units process-wide; do not leak them."""
-    from custom_components.wattmap import values as values_module
+    from custom_components.spot_of_shade import values as values_module
 
     before = set(values_module._REPORTED_UNITS)
     yield
@@ -39,7 +39,7 @@ def _restore_reported_units():
 async def test_messages_fall_back_to_english(hass) -> None:
     hass.config.language = "zz"
     title = await messages.title(hass, "import_finished_history", name="Ost")
-    assert title == "WattMap import finished for Ost"
+    assert title == "Spot of Shade import finished for Ost"
     # the missing language is remembered instead of probing the file again
     _, missing = messages._cache(hass)
     assert "zz" in missing
@@ -55,7 +55,7 @@ async def test_messages_without_any_translation(hass, tmp_path, monkeypatch) -> 
     monkeypatch.setattr(messages, "TRANSLATION_DIR", tmp_path)
     hass.config.language = "zz"
     assert await messages.message(hass, "import_finished_history") == ""
-    assert await messages.title(hass, "import_finished_history") == "WattMap"
+    assert await messages.title(hass, "import_finished_history") == "Spot of Shade"
     assert await messages.exception(hass, "unit_unknown") == "unit_unknown"
 
 
@@ -70,7 +70,7 @@ async def test_messages_ignore_a_damaged_file(hass, tmp_path, monkeypatch) -> No
 
 
 def test_format_keeps_a_text_with_wrong_placeholders(caplog) -> None:
-    with caplog.at_level("WARNING", logger="custom_components.wattmap.messages"):
+    with caplog.at_level("WARNING", logger="custom_components.spot_of_shade.messages"):
         assert messages._format("hi {name}", "k", {}) == "hi {name}"
     assert "Placeholders" in caplog.text
 
@@ -130,7 +130,7 @@ class _Store:
 
 async def _loaded(hass, stored, grid=None):
     store = _Store(stored)
-    model = WattMapData(hass, "entry", grid or Grid())
+    model = SpotOfShadeData(hass, "entry", grid or Grid())
     model._store = store
     await model.async_load(grid or Grid())
     return model, store
@@ -173,7 +173,7 @@ async def test_the_store_remaps_and_restores_stats(hass) -> None:
 
 
 async def test_regrid_reset_and_analysis(hass) -> None:
-    model = WattMapData(hass, "entry", Grid())
+    model = SpotOfShadeData(hass, "entry", Grid())
     store = _Store()
     model._store = store
     assert model.regrid(Grid()) is False
@@ -196,24 +196,26 @@ def test_the_observer_is_exposed() -> None:
 
 
 def test_the_stale_threshold_takes_only_the_offered_values() -> None:
-    from custom_components.wattmap.model import WattMapConfig
+    from custom_components.spot_of_shade.model import SpotOfShadeConfig
 
     base = {"power_sensor": "sensor.pv"}
-    assert WattMapConfig.from_dict(base).stale_after == 72
-    assert WattMapConfig.from_dict({**base, "stale_after": 72}).stale_after == 72
-    assert WattMapConfig.from_dict({**base, "stale_after": 336}).stale_after == 336
-    assert WattMapConfig.from_dict({**base, "stale_after": "168"}).stale_after == 168
-    assert WattMapConfig.from_dict({**base, "stale_after": 0}).stale_after == 0
+    assert SpotOfShadeConfig.from_dict(base).stale_after == 72
+    assert SpotOfShadeConfig.from_dict({**base, "stale_after": 72}).stale_after == 72
+    assert SpotOfShadeConfig.from_dict({**base, "stale_after": 336}).stale_after == 336
+    config = SpotOfShadeConfig.from_dict({**base, "stale_after": "168"})
+    assert config.stale_after == 168
+    assert SpotOfShadeConfig.from_dict({**base, "stale_after": 0}).stale_after == 0
     # a stored value the form never offered falls back instead of failing setup
-    assert WattMapConfig.from_dict({**base, "stale_after": 5}).stale_after == 72
-    assert WattMapConfig.from_dict({**base, "stale_after": "weekly"}).stale_after == 72
+    assert SpotOfShadeConfig.from_dict({**base, "stale_after": 5}).stale_after == 72
+    config = SpotOfShadeConfig.from_dict({**base, "stale_after": "weekly"})
+    assert config.stale_after == 72
 
 
 async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
-    from custom_components.wattmap import analysis
-    from custom_components.wattmap.model import WattMapConfig
+    from custom_components.spot_of_shade import analysis
+    from custom_components.spot_of_shade.model import SpotOfShadeConfig
 
-    config = WattMapConfig.from_dict({"power_sensor": "sensor.pv"})
+    config = SpotOfShadeConfig.from_dict({"power_sensor": "sensor.pv"})
 
     async def stamps(*args, **kwargs):
         return [NOW - timedelta(minutes=1), NOW]
@@ -233,7 +235,7 @@ async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
 def test_parse_start_takes_every_shape() -> None:
     from datetime import date as date_type
 
-    from custom_components.wattmap.backfill import parse_start
+    from custom_components.spot_of_shade.backfill import parse_start
 
     assert parse_start(NOW) == NOW
     assert parse_start(date_type(2026, 11, 29)) == datetime(
@@ -248,15 +250,15 @@ def test_parse_start_takes_every_shape() -> None:
 
 
 def test_slugify_collapses_and_falls_back() -> None:
-    from custom_components.wattmap.backfill import slugify
+    from custom_components.spot_of_shade.backfill import slugify
 
     assert slugify("Ost  Dach!") == "ost-dach"
-    assert slugify("--") == "wattmap"
+    assert slugify("--") == "spot-of-shade"
 
 
 def _ingest(**kwargs):
-    from custom_components.wattmap.backfill import Ingest
-    from custom_components.wattmap.heatmap import Grid
+    from custom_components.spot_of_shade.backfill import Ingest
+    from custom_components.spot_of_shade.heatmap import Grid
 
     writes = []
 
@@ -300,8 +302,8 @@ def test_ingest_merge_span_stops_at_the_gap() -> None:
     assert (written, arc, verdict) == (1, 0, "ok")
 
     # below the horizon: the arc writes nothing
-    from custom_components.wattmap.backfill import Ingest
-    from custom_components.wattmap.heatmap import Grid
+    from custom_components.spot_of_shade.backfill import Ingest
+    from custom_components.spot_of_shade.heatmap import Grid
 
     below = Ingest(Grid(), sun=lambda at: (180, -50), add=lambda *a, **k: True)
     written, arc, verdict = below.merge_span(
@@ -311,7 +313,7 @@ def test_ingest_merge_span_stops_at_the_gap() -> None:
 
 
 def test_copying_an_upload_gets_a_unique_name(hass, tmp_path) -> None:
-    from custom_components.wattmap.backfill import _copy_upload
+    from custom_components.spot_of_shade.backfill import _copy_upload
 
     source = tmp_path / "upload.csv"
     source.write_text("180,30,500\n", encoding="utf-8")
@@ -325,9 +327,9 @@ def test_copying_an_upload_gets_a_unique_name(hass, tmp_path) -> None:
 async def test_import_csv_refuses_a_missing_or_unreadable_file(
     hass, tmp_path
 ) -> None:
-    from custom_components.wattmap.backfill import async_import_csv
-    from custom_components.wattmap.errors import BackfillError
-    from custom_components.wattmap.heatmap import Grid
+    from custom_components.spot_of_shade.backfill import async_import_csv
+    from custom_components.spot_of_shade.errors import BackfillError
+    from custom_components.spot_of_shade.heatmap import Grid
 
     runtime = SimpleNamespace(
         hass=hass,
@@ -349,8 +351,8 @@ async def test_import_csv_refuses_a_missing_or_unreadable_file(
 
 
 async def test_import_csv_counts_outside_and_over_limit(hass, tmp_path) -> None:
-    from custom_components.wattmap.backfill import async_import_csv
-    from custom_components.wattmap.heatmap import Grid
+    from custom_components.spot_of_shade.backfill import async_import_csv
+    from custom_components.spot_of_shade.heatmap import Grid
 
     runtime = SimpleNamespace(
         hass=hass,

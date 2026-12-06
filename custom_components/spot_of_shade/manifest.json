@@ -1,6 +1,6 @@
 {
-  "domain": "wattmap",
-  "name": "WattMap",
+  "domain": "spot_of_shade",
+  "name": "Spot of Shade",
   "codeowners": [
     "@knoepfchendruecker"
   ],
@@ -9,10 +9,10 @@
     "file_upload",
     "http"
   ],
-  "documentation": "https://github.com/knoepfchendruecker/ha-wattmap",
+  "documentation": "https://github.com/knoepfchendruecker/ha-spot-of-shade",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/knoepfchendruecker/ha-wattmap/issues",
+  "issue_tracker": "https://github.com/knoepfchendruecker/ha-spot-of-shade/issues",
   "requirements": [],
   "version": "0.1.26"
 }

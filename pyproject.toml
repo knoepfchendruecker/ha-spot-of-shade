@@ -1,6 +1,6 @@
 # No [project] table on purpose: this is a Home Assistant custom integration, not a
 # package. Nothing installs it - the tests import it through `pythonpath` - and Home
-# Assistant and HACS read `custom_components/wattmap/manifest.json`, which is the
+# Assistant and HACS read `custom_components/spot_of_shade/manifest.json`, which is the
 # only place the version is written. A `[project] version` here would be a second
 # truth that nobody reads until it is wrong (it sat at 0.1.0 for fourteen releases).
 
@@ -34,7 +34,7 @@ select = [
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["custom_components/wattmap"]
+files = ["custom_components/spot_of_shade"]
 # astral ships without a py.typed marker
 [[tool.mypy.overrides]]
 module = ["astral", "astral.*"]

@@ -1,4 +1,4 @@
-"""Diagnostics download for a WattMap config entry."""
+"""Diagnostics download for a Spot of Shade config entry."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_LOCATION, DOMAIN
-from .model import WattMapConfig, effective_location
-from .runtime import WattMapRuntime
+from .model import SpotOfShadeConfig, effective_location
+from .runtime import SpotOfShadeRuntime
 
 #: two decimals are about a kilometre - enough to reproduce a sun path, and far
 #: less of an address than five
@@ -25,7 +25,7 @@ def _rounded_location(latitude: float, longitude: float) -> dict[str, float]:
     }
 
 
-def _config_with_rounded_location(config: WattMapConfig) -> dict[str, Any]:
+def _config_with_rounded_location(config: SpotOfShadeConfig) -> dict[str, Any]:
     """The stored config, with its own copy of the location rounded as well."""
     data = config.as_dict()
     location = data.get(CONF_LOCATION)
@@ -38,7 +38,7 @@ def _config_with_rounded_location(config: WattMapConfig) -> dict[str, Any]:
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry[WattMapRuntime]
+    hass: HomeAssistant, entry: ConfigEntry[SpotOfShadeRuntime]
 ) -> dict[str, Any]:
     """Config, counters, the import history and the crop - not the pixel matrix.
 

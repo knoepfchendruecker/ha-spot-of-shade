@@ -1,6 +1,6 @@
 """The counters that live next to the heatmap in the storage file.
 
-``WattMapData.stats`` used to be a plain dict, and every reader had to know the
+``SpotOfShadeData.stats`` used to be a plain dict, and every reader had to know the
 key names and the value shapes (``last_sample["at"]`` is an ISO string,
 ``last_import["kind"]`` decides which other keys exist).  These classes give the
 same JSON a typed surface: ``to_dict()`` produces exactly the shape the store,

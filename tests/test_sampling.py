@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from wattmap.heatmap import Grid
-from wattmap.sampling import (
+from spot_of_shade.heatmap import Grid
+from spot_of_shade.sampling import (
     SamplingAnalysis,
     analyze,
     azimuth_gap_for,
@@ -227,7 +227,7 @@ def test_coverage_helpers() -> None:
 
 def test_percentile_and_azimuth_jump() -> None:
     import pytest
-    from wattmap import sampling
+    from spot_of_shade import sampling
 
     with pytest.raises(ValueError):
         sampling._percentile([], 0.5)
@@ -237,7 +237,7 @@ def test_percentile_and_azimuth_jump() -> None:
 
 def test_the_percentile_uses_the_nearest_rank():
     """Ties-to-even picked one rank too low at 30, 70, 110 ... values."""
-    from wattmap.sampling import _percentile
+    from spot_of_shade.sampling import _percentile
 
     values = [float(index) for index in range(30)]
     # 0.95 * 30 = 28.5 -> the 29th value (index 28), not the 28th
@@ -247,7 +247,7 @@ def test_the_percentile_uses_the_nearest_rank():
 
 
 def test_decimal_format_follows_the_language():
-    from wattmap.sampling import format_decimal
+    from spot_of_shade.sampling import format_decimal
 
     assert format_decimal(4.25, "en") == "4.2"
     assert format_decimal(4.25, "de") == "4,2"

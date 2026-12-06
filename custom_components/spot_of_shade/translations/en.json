@@ -1,6 +1,6 @@
 {
   "config": {
-    "flow_title": "WattMap – PV heatmap",
+    "flow_title": "Spot of Shade – PV heatmap",
     "step": {
       "user": {
         "title": "PV system",
@@ -107,7 +107,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "WattMap settings",
+        "title": "Spot of Shade settings",
         "description": "Import, export or reset data, and adjust how the image is drawn.",
         "menu_options": {
           "import_history": "Import recorder history",
@@ -154,7 +154,7 @@
       },
       "export_horizon": {
         "title": "Export horizon",
-        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. This export uses a band share of **{share} %** and a peak floor of **{peak} %**. The `wattmap.export_horizon` action offers an optional `compare` and adjustable thresholds for automations - see [Actions](https://github.com/knoepfchendruecker/ha-wattmap#actions)."
+        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. This export uses a band share of **{share} %** and a peak floor of **{peak} %**. The `spot_of_shade.export_horizon` action offers an optional `compare` and adjustable thresholds for automations - see [Actions](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
       },
       "reset": {
         "title": "Reset data",
@@ -238,10 +238,10 @@
       "message": "The stored configuration is incomplete or invalid: {error}"
     },
     "unknown_entry": {
-      "message": "There is no WattMap service with the id {entry_id}."
+      "message": "There is no Spot of Shade service with the id {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "The WattMap service {entry_id} is not loaded."
+      "message": "The Spot of Shade service {entry_id} is not loaded."
     },
     "confirm_required": {
       "message": "Set confirm to true to delete the data."
@@ -292,15 +292,15 @@
   "issues": {
     "sensor_missing": {
       "title": "Power sensor of {name} is missing",
-      "description": "The sensor {entity} no longer exists. WattMap {name} cannot record measurements until it is available again or a different sensor is selected in the settings."
+      "description": "The sensor {entity} no longer exists. Spot of Shade {name} cannot record measurements until it is available again or a different sensor is selected in the settings."
     },
     "sensor_stale": {
       "title": "No reports for {name}",
-      "description": "The sensor {entity} has not reported for more than {hours} hours. WattMap {name} keeps the last state; check the sensor."
+      "description": "The sensor {entity} has not reported for more than {hours} hours. Spot of Shade {name} keeps the last state; check the sensor."
     },
     "unsupported_unit": {
       "title": "Unit of {entity} cannot be used",
-      "description": "The sensor {entity} reports the unit {unit}, which WattMap cannot convert to watts. No measurements are recorded until it reports watts or kilowatts again. WattMap {name} keeps its last state."
+      "description": "The sensor {entity} reports the unit {unit}, which Spot of Shade cannot convert to watts. No measurements are recorded until it reports watts or kilowatts again. Spot of Shade {name} keeps its last state."
     }
   },
   "services": {
@@ -309,7 +309,7 @@
       "description": "Reads recorder states, and hourly statistics where raw states are missing, from a start date and merges them by maximum.",
       "fields": {
         "entry_id": {
-          "name": "WattMap service",
+          "name": "Spot of Shade service",
           "description": "The entry this action applies to."
         },
         "start": {
@@ -339,12 +339,12 @@
       "description": "Merges a CSV file by maximum. Three shapes are understood: timestamp and watt, timestamp and a position triple, or the position triple alone; values are watts, without a unit suffix.",
       "fields": {
         "entry_id": {
-          "name": "WattMap service",
+          "name": "Spot of Shade service",
           "description": "The entry this action applies to."
         },
         "path": {
           "name": "File",
-          "description": "Path relative to the Home Assistant config directory, e.g. wattmap/imports/data.csv"
+          "description": "Path relative to the Home Assistant config directory, e.g. spot_of_shade/imports/data.csv"
         },
         "reset_first": {
           "name": "Delete existing data",
@@ -362,15 +362,15 @@
     },
     "export_csv": {
       "name": "Export CSV",
-      "description": "Writes the current heatmap as CSV and returns its path and a download link. Without path the file gets a timestamped name in /config/wattmap/exports/; with path it replaces that file.",
+      "description": "Writes the current heatmap as CSV and returns its path and a download link. Without path the file gets a timestamped name in /config/spot_of_shade/exports/; with path it replaces that file.",
       "fields": {
         "entry_id": {
-          "name": "WattMap service",
+          "name": "Spot of Shade service",
           "description": "The entry this action applies to."
         },
         "path": {
           "name": "Path",
-          "description": "Optional file inside the Home Assistant config directory, e.g. wattmap/exports/latest.csv. Empty: a timestamped name in the export folder."
+          "description": "Optional file inside the Home Assistant config directory, e.g. spot_of_shade/exports/latest.csv. Empty: a timestamped name in the export folder."
         }
       }
     },
@@ -379,7 +379,7 @@
       "description": "Delete every measurement of this service.",
       "fields": {
         "entry_id": {
-          "name": "WattMap service",
+          "name": "Spot of Shade service",
           "description": "The entry this action applies to."
         },
         "confirm": {
@@ -393,7 +393,7 @@
       "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question, and must also clear a share of the array's own peak, which trims the faintest cells: at 25 % and 10 % the curve follows direct sunlight. On a bifacial array the rear side produces at low sun, so the curve sits below the geometric silhouette there on purpose. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
-          "name": "WattMap service",
+          "name": "Spot of Shade service",
           "description": "The entry this action applies to."
         },
         "compare": {
@@ -402,7 +402,7 @@
         },
         "path": {
           "name": "Path",
-          "description": "Where to write the file, relative to the config folder. Default: wattmap/exports/NAME-horizon.txt"
+          "description": "Where to write the file, relative to the config folder. Default: spot_of_shade/exports/NAME-horizon.txt"
         },
         "share": {
           "name": "Band share",
@@ -417,15 +417,15 @@
   },
   "notifications": {
     "import_finished_history": {
-      "title": "WattMap import finished for {name}",
+      "title": "Spot of Shade import finished for {name}",
       "message": "{raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
     },
     "import_finished_csv": {
-      "title": "WattMap CSV import finished for {name}",
+      "title": "Spot of Shade CSV import finished for {name}",
       "message": "{rows} lines read, {raw} values merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
     },
     "import_failed": {
-      "title": "WattMap import failed for {name}"
+      "title": "Spot of Shade import failed for {name}"
     }
   },
   "selector": {

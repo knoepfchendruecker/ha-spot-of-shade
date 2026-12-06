@@ -13,7 +13,7 @@ echo "== integration tests (Home Assistant harness)"
 
 echo "== ruff"
 # the rule set lives in pyproject.toml ([tool.ruff.lint]), not here
-uvx ruff check custom_components/wattmap tests scripts
+uvx ruff check custom_components/spot_of_shade tests scripts
 
 echo "== mypy (strict)"
 # the settings live in pyproject.toml ([tool.mypy]); the HA environment is needed

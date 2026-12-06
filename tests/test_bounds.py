@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from wattmap import bounds
-from wattmap.heatmap import NO_VALUE, Grid, Heatmap
+from spot_of_shade import bounds
+from spot_of_shade.heatmap import NO_VALUE, Grid, Heatmap
 
 BERLIN = 52.46
 

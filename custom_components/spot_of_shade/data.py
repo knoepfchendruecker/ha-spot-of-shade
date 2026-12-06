@@ -1,4 +1,4 @@
-"""Persistent heatmap data of one WattMap instance."""
+"""Persistent heatmap data of one Spot of Shade instance."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from .stats import ImportRecord, SampleRecord, Stats
 _LOGGER = logging.getLogger(__name__)
 
 
-class WattMapData:
+class SpotOfShadeData:
     """Bundles the heatmap with its storage file and runtime statistics."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str, grid: Grid) -> None:
@@ -64,7 +64,7 @@ class WattMapData:
             maxima, counts = decode(encoded, stored_grid.size)
             heatmap = Heatmap.from_arrays(stored_grid, maxima, counts)
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as err:
-            _LOGGER.warning("Ignoring unreadable WattMap data: %s", err)
+            _LOGGER.warning("Ignoring unreadable Spot of Shade data: %s", err)
             return
 
         if stored_grid != grid:

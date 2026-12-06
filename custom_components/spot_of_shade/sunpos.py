@@ -3,7 +3,7 @@
 The ``sun`` integration computes its azimuth/elevation attributes with exactly
 these two astral functions, but only refreshes them every 2-4 minutes during
 the day (``_PHASE_UPDATES`` in ``homeassistant/components/sun/entity.py``).
-WattMap therefore computes the position itself at the moment of a measurement,
+Spot of Shade therefore computes the position itself at the moment of a measurement,
 which is the same number with an exact timestamp - and it is the only way to
 place historical samples.
 """

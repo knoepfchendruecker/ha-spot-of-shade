@@ -33,7 +33,7 @@ from .heatmap import Heatmap
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-    from .runtime import WattMapRuntime
+    from .runtime import SpotOfShadeRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -223,7 +223,7 @@ class DownloadTicket:
 class Exporter:
     """Exports the heatmap of one entry and holds its outstanding ticket."""
 
-    def __init__(self, runtime: WattMapRuntime) -> None:
+    def __init__(self, runtime: SpotOfShadeRuntime) -> None:
         self._runtime = runtime
         self._ticket: DownloadTicket | None = None
 

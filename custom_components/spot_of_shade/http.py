@@ -1,4 +1,4 @@
-"""Signed, short-lived CSV download for WattMap.
+"""Signed, short-lived CSV download for Spot of Shade.
 
 Home Assistant's own file downloads work through authenticated fetch calls; a
 plain link in a notification or a config flow message cannot carry a bearer
@@ -82,10 +82,10 @@ def absolute_url(hass: HomeAssistant, url: str) -> str:
         return url
 
 
-class WattMapExportView(HomeAssistantView):
+class SpotOfShadeExportView(HomeAssistantView):
     """Serve the current heatmap as a CSV attachment."""
 
-    name = "api:wattmap:export"
+    name = "api:spot_of_shade:export"
     url = f"/api/{DOMAIN}/export/{{entry_id}}"
     requires_auth = False
 

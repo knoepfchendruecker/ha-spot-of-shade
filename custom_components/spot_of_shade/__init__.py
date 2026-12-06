@@ -1,4 +1,4 @@
-"""The WattMap integration: heatmap of PV power over sun position.
+"""The Spot of Shade integration: heatmap of PV power over sun position.
 
 This module owns the lifecycle of a config entry (setup, unload, remove, the
 reload trigger).  What a user can *call* lives in ``services.py``, the sampling
@@ -32,9 +32,9 @@ from .const import (
     DOMAIN,
 )
 from .errors import BackfillError
-from .http import WattMapExportView
-from .model import WattMapConfig
-from .runtime import WattMapRuntime
+from .http import SpotOfShadeExportView
+from .model import SpotOfShadeConfig
+from .runtime import SpotOfShadeRuntime
 from .services import async_register_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ PLATFORMS: list[Platform] = [Platform.IMAGE, Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-type WattMapConfigEntry = ConfigEntry[WattMapRuntime]
+type SpotOfShadeConfigEntry = ConfigEntry[SpotOfShadeRuntime]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -52,17 +52,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     The services are registered here, not per entry, so a call is answered even
     while no entry is loaded; every handler validates the entry it is given.
     """
-    hass.http.register_view(WattMapExportView(hass))
+    hass.http.register_view(SpotOfShadeExportView(hass))
     async_register_services(hass)
     return True
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: WattMapConfigEntry
+    hass: HomeAssistant, entry: SpotOfShadeConfigEntry
 ) -> bool:
     """Set up one PV system."""
     try:
-        config = WattMapConfig.from_dict(entry.data)
+        config = SpotOfShadeConfig.from_dict(entry.data)
     except (KeyError, TypeError, ValueError, OverflowError) as err:
         raise ConfigEntryError(
             translation_domain=DOMAIN,
@@ -70,14 +70,14 @@ async def async_setup_entry(
             translation_placeholders={"error": str(err)},
         ) from err
 
-    runtime = WattMapRuntime(
+    runtime = SpotOfShadeRuntime(
         hass, entry, config, build_sun_positioner(hass, config)
     )
     try:
         integration = await async_get_integration(hass, DOMAIN)
         runtime.version = integration.version or "unknown"
     except Exception:
-        _LOGGER.debug("Could not read the WattMap version", exc_info=True)
+        _LOGGER.debug("Could not read the Spot of Shade version", exc_info=True)
     entry.runtime_data = runtime
     await runtime.async_setup()
 
@@ -91,7 +91,7 @@ async def async_setup_entry(
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, entry: WattMapConfigEntry
+    hass: HomeAssistant, entry: SpotOfShadeConfigEntry
 ) -> bool:
     """Unload one PV system."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -101,7 +101,7 @@ async def async_unload_entry(
 
 
 async def async_remove_entry(
-    hass: HomeAssistant, entry: WattMapConfigEntry
+    hass: HomeAssistant, entry: SpotOfShadeConfigEntry
 ) -> None:
     """Delete the stored heatmap together with the entry."""
     runtime = getattr(entry, "runtime_data", None)
@@ -117,7 +117,7 @@ async def async_remove_entry(
 
 
 async def _async_start_pending_import(
-    hass: HomeAssistant, entry: WattMapConfigEntry, pending: dict[str, Any]
+    hass: HomeAssistant, entry: SpotOfShadeConfigEntry, pending: dict[str, Any]
 ) -> None:
     """Run the history import requested during the initial setup."""
     runtime = entry.runtime_data
@@ -153,7 +153,7 @@ async def _async_start_pending_import(
 
 
 async def _async_notify_import_failure(
-    hass: HomeAssistant, entry: WattMapConfigEntry, key: str, **placeholders: Any
+    hass: HomeAssistant, entry: SpotOfShadeConfigEntry, key: str, **placeholders: Any
 ) -> None:
     """Tell the wizard user that the import they asked for never started."""
     from . import messages
@@ -167,12 +167,12 @@ async def _async_notify_import_failure(
 
 
 async def _async_update_listener(
-    hass: HomeAssistant, entry: WattMapConfigEntry
+    hass: HomeAssistant, entry: SpotOfShadeConfigEntry
 ) -> None:
     """Reload when the configuration changed, not for bookkeeping writes."""
     runtime = entry.runtime_data
     try:
-        config = WattMapConfig.from_dict(entry.data)
+        config = SpotOfShadeConfig.from_dict(entry.data)
     except (KeyError, TypeError, ValueError):
         config = None
     if runtime is not None and config is not None and config == runtime.config:

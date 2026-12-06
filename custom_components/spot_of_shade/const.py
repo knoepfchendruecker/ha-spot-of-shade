@@ -1,13 +1,12 @@
-"""Constants for the WattMap integration."""
+"""Constants for the Spot of Shade integration."""
 
 from __future__ import annotations
 
 from enum import StrEnum
 from typing import Final
 
-DOMAIN: Final = "wattmap"
-NAME: Final = "WattMap"
-MANUFACTURER: Final = "WattMap"
+DOMAIN: Final = "spot_of_shade"
+MANUFACTURER: Final = "Spot of Shade"
 
 # --- config entry keys -------------------------------------------------------
 CONF_NAME: Final = "name"
@@ -101,9 +100,8 @@ TARGET_IMAGE_SIDE: Final = 720  # px, scale recommendation
 ANALYSIS_MAX_CHUNK: Final = 50_000  # downsample above this many history rows
 
 # --- files ------------------------------------------------------------------
-SUBDIR: Final = "wattmap"
-EXPORT_SUBDIR: Final = ("wattmap", "exports")
-IMPORT_SUBDIR: Final = ("wattmap", "imports")
+EXPORT_SUBDIR: Final = ("spot_of_shade", "exports")
+IMPORT_SUBDIR: Final = ("spot_of_shade", "imports")
 
 # --- entities ---------------------------------------------------------------
 
