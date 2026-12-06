@@ -16,6 +16,7 @@ README = ROOT / "README.md"
 TEST_AGENTS = ROOT / "tests" / "AGENTS.md"
 AGENTS_MAX_LINES = 200
 AGENTS_MAX_CHARS = 16_000
+README_MAX_LINES = 350
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
@@ -30,6 +31,10 @@ def test_the_root_agent_notes_stay_an_index() -> None:
     text = AGENTS.read_text(encoding="utf-8")
     assert text.count("\n") <= AGENTS_MAX_LINES
     assert len(text) <= AGENTS_MAX_CHARS
+
+
+def test_the_readme_stays_a_user_entry_point() -> None:
+    assert README.read_text(encoding="utf-8").count("\n") <= README_MAX_LINES
 
 
 def test_markdown_code_fences_are_balanced() -> None:

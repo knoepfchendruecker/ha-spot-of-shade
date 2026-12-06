@@ -97,6 +97,7 @@ ones a reviewer checks first:
 | Environment, architecture map, contract tests, brand assets, dependencies, API research, change and PR checklists | `docs/agents/development.md` |
 | Test harness, fixtures, regression rules | `tests/AGENTS.md` |
 | Installation, configuration, actions, user-facing limits | `README.md` |
+| How the picture works, imports, horizon, data, troubleshooting, limits | `README.md` → `docs/` |
 
 ## Language and terminology
 
