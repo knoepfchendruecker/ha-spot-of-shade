@@ -647,3 +647,19 @@ def test_the_classification_is_reproducible_from_the_published_counts() -> None:
     assert published["night_share"] == 0.05  # the rounding, not the truth
     assert published["is_pv"] is True
     assert (published["night_cells"] / published["used_cells"]) < bounds.NIGHT_SHARE
+
+
+def test_window_details_clamps_a_narrow_final_column_to_the_grid_arc() -> None:
+    """A span that is not divisible by the bin has a narrower last column."""
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=10,
+        elevation_min=0,
+        elevation_max=90,
+        bin_size=3,
+    )
+    details = bounds.window_details(grid, bounds.Window(columns=(3, 3)))
+
+    assert details["azimuth_min"] == 9
+    assert details["azimuth_max"] == 10
+    assert details["columns"] == 1

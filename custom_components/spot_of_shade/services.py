@@ -1,6 +1,6 @@
 """The service surface of the integration.
 
-Everything an automation or a script can trigger lives here: the four services,
+Everything an automation or a script can trigger lives here: the five actions,
 their schemas and the translation of an import error into a service error.  The
 lifecycle in ``__init__.py`` only registers this module once per domain.
 """

@@ -36,6 +36,7 @@ from .http import SpotOfShadeExportView
 from .model import SpotOfShadeConfig
 from .runtime import SpotOfShadeRuntime
 from .services import async_register_services
+from .ws import async_register_card_api
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """
     hass.http.register_view(SpotOfShadeExportView(hass))
     async_register_services(hass)
+    async_register_card_api(hass)
     return True
 
 

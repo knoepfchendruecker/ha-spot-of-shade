@@ -6,7 +6,7 @@ import asyncio
 import functools
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,11 @@ def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
+type CardKey = tuple[
+    int, int, int, date, tuple[int, int] | None, tuple[int, int] | None
+]
+
+
 class SpotOfShadeRuntime:
     """Sampling, storage, imports and listeners of one PV system."""
 
@@ -78,6 +83,11 @@ class SpotOfShadeRuntime:
         self._unsubscribers: list[CALLBACK_TYPE] = []
         #: the one-shot cadence analysis; cancelled before the final store save
         self._analysis_task: asyncio.Task[None] | None = None
+        #: the card payload cache and the lock that builds it once
+        self.card_lock = asyncio.Lock()
+        self.card_payload: tuple[CardKey, dict[str, Any]] | None = None
+        #: the sun paths for one local day, shared by all card payloads of the day
+        self.sun_paths: tuple[date, dict[str, Any]] | None = None
         #: the one-shot listener that waits for the end of the bootstrap
         self._start_unsub: CALLBACK_TYPE | None = None
         self._issues: set[str] = set()

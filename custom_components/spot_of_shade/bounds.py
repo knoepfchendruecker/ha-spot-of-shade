@@ -430,7 +430,10 @@ def window_details(grid: Grid, window: Window) -> dict[str, int | bool]:
     if window.columns:
         first, last = window.columns
         azimuth_min = (grid.azimuth_min + first * grid.bin_size) % 360
-        azimuth_max = (grid.azimuth_min + (last + 1) * grid.bin_size) % 360 or 360
+        # a span not divisible by the bin leaves a narrower final column; never
+        # report degrees beyond the grid's own arc
+        end = min((last + 1) * grid.bin_size, grid.azimuth_span)
+        azimuth_max = (grid.azimuth_min + end) % 360 or 360
         columns = last - first + 1
     else:
         # no crop: the grid's own range. Only the default grid spans the full
