@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-06)
 
 - **breaking:** the integration is now **Spot of Shade**. The domain changes from
   `wattmap` to `spot_of_shade`, so the actions, the entity and device registry
