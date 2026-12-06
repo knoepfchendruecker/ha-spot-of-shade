@@ -686,11 +686,11 @@ without a look.
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install pytest                 # pure logic tests, no Home Assistant
+uv pip install --python .venv/bin/python pytest   # pure logic tests, no Home Assistant
 
 # integration tests: Home Assistant 2026.x runs on Python 3.14
 uv venv --python 3.14 .venv-ha
-uv pip install -r requirements_test.txt
+uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 
 scripts/check.sh                      # both suites, ruff, mypy --strict, whitespace
 ```
