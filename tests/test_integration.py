@@ -28,6 +28,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    MockUser,
 )
 
 from custom_components.spot_of_shade.const import (
@@ -5456,12 +5457,23 @@ async def test_unload_cancels_the_analysis_before_the_final_save(
     assert entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_card_heatmap_payload(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_card_heatmap_payload(
+    hass: HomeAssistant, hass_ws_client, monkeypatch
+) -> None:
     """The card reads the store, window and sun paths over one WebSocket call."""
     import json
 
+    from custom_components.spot_of_shade import codec
     from custom_components.spot_of_shade.codec import decode
 
+    calls: list[int] = []
+    original = codec.encode
+
+    def counting_encode(maxima, counts):
+        calls.append(1)
+        return original(maxima, counts)
+
+    monkeypatch.setattr(codec, "encode", counting_encode)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     assert runtime.data.add_sample(
@@ -5513,6 +5525,19 @@ async def test_card_heatmap_payload(hass: HomeAssistant, hass_ws_client) -> None
     )
     again = await client.receive_json()
     assert again["result"]["values"]["payload"] == result["values"]["payload"]
+    assert len(calls) == 1
+
+    # A new sample invalidates the cache and appears in the next payload.
+    assert runtime.data.add_sample(
+        181, 31, 0, at=dt_util.utcnow(), schedule_save=False
+    )
+    await client.send_json(
+        {"id": 3, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    changed = await client.receive_json()
+    assert changed["result"]["stats"]["samples"] == 2
+    assert changed["result"]["values"]["payload"] != result["values"]["payload"]
+    assert len(calls) == 2
 
 
 async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:
@@ -5529,6 +5554,10 @@ async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:
     assert 0 <= result["azimuth"] < 360
     assert -90 <= result["elevation"] <= 90
     assert result["is_up"] == (result["elevation"] > 0)
+    from datetime import datetime
+
+    at = datetime.fromisoformat(result["at"])
+    assert abs((dt_util.utcnow() - at).total_seconds()) < 10
     azimuth, elevation = runtime.sun.at(dt_util.utcnow())
     assert result["azimuth"] == pytest.approx(azimuth, abs=1.0)
     assert result["elevation"] == pytest.approx(elevation, abs=1.0)
@@ -5554,3 +5583,64 @@ async def test_card_api_unknown_and_unloaded_entries(
     message = await client.receive_json()
     assert not message["success"]
     assert message["error"]["code"] == "not_loaded"
+
+
+async def test_card_api_allows_a_read_only_user(
+    hass: HomeAssistant, hass_ws_client, hass_read_only_access_token
+) -> None:
+    entry = await _setup_entry(hass)
+    client = await hass_ws_client(hass, access_token=hass_read_only_access_token)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+
+
+async def test_card_api_rejects_a_user_without_entity_read(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    entry = await _setup_entry(hass)
+    user = MockUser(name="restricted")
+    user.mock_policy(
+        {"entities": {"entity_ids": {"sensor.ost_status": True}}}
+    )
+    user.add_to_hass(hass)
+    refresh = await hass.auth.async_create_refresh_token(user, client_id="test")
+    token = hass.auth.async_create_access_token(refresh)
+    client = await hass_ws_client(hass, access_token=token)
+
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
+
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/sun", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
+
+
+async def test_card_payload_size_for_a_one_degree_full_sky(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """The worst-case grid (65 160 cells) stays well below a megabyte."""
+    import json
+
+    data = dict(ENTRY_DATA)
+    data[CONF_ELEVATION_MIN] = -90
+    entry = await _setup_entry(hass, data)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+    result = message["result"]
+
+    assert result["values"]["cells"] == 360 * 181
+    assert len(json.dumps(result)) < 1_000_000

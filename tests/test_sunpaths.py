@@ -16,7 +16,7 @@ def _start(day: date) -> datetime:
 
 
 def _profile(sun: SunPositioner, day: date) -> list[float | None]:
-    return sun.azimuth_profile(_start(day), _start(day) + timedelta(days=1))
+    return sun.azimuth_profile(day)
 
 
 def test_the_day_path_has_a_point_every_five_minutes() -> None:
@@ -27,6 +27,24 @@ def test_the_day_path_has_a_point_every_five_minutes() -> None:
     assert len(points) == 288
     assert all(0 <= azimuth < 360 for azimuth, _ in points)
     assert all(-90 <= elevation <= 90 for _, elevation in points)
+
+
+@pytest.mark.parametrize(
+    ("day", "points"),
+    [(date(2026, 3, 29), 276), (date(2026, 10, 25), 300)],
+)
+def test_the_path_follows_utc_across_a_dst_transition(
+    day: date, points: int
+) -> None:
+    """Local midnight boundaries, but five real minutes per step."""
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Europe/Berlin")
+    start = datetime(day.year, day.month, day.day, tzinfo=zone)
+    end = datetime(day.year, day.month, day.day, tzinfo=zone) + timedelta(days=1)
+    path = SunPositioner(52.46, 13.32).path(start, end, 5)
+
+    assert len(path) == points
 
 
 def test_the_june_profile_is_higher_than_december_at_mid_latitude() -> None:
@@ -52,6 +70,24 @@ def test_the_southern_hemisphere_has_its_high_sun_in_december() -> None:
 
     assert max(december) > 70
     assert max(june) < 40
+
+
+def test_a_tropical_profile_has_no_false_holes_near_the_zenith() -> None:
+    """The declination formula fills slots a sampling series would skip."""
+    profile = _profile(SunPositioner(20.0, 8.39), date(2026, 6, 21))
+    reached = [index for index, value in enumerate(profile) if value is not None]
+
+    # The arc crosses north, so it wraps around index 0. Inside it there must
+    # be no gap; the one gap in the sorted slots is the sky the sun never
+    # reaches above the horizon.
+    assert reached
+    gaps = [
+        (a, b)
+        for a, b in zip(reached, reached[1:], strict=False)
+        if b - a > 1
+    ]
+    assert len(gaps) == 1
+    assert max(value for value in profile if value is not None) > 85
 
 
 @pytest.mark.parametrize("latitude", [70.0, 80.0])

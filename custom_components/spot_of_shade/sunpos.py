@@ -10,7 +10,8 @@ place historical samples.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from math import asin, atan2, cos, degrees, hypot, pi, radians, sin
 
 import astral
 import astral.sun
@@ -55,35 +56,54 @@ class SunPositioner:
         in the list; the card clips them to its own window.
         """
         step = timedelta(minutes=step_minutes)
-        point = start
+        # iterate in UTC: adding to an aware local datetime walks wall-clock
+        # readings, which invents an hour at the spring transition and drops one
+        # in autumn
+        point = start.astimezone(UTC)
+        finish = end.astimezone(UTC)
         points: list[list[float]] = []
-        while point < end:
+        while point < finish:
             azimuth, elevation = self.at(point)
             points.append([round(azimuth, 1), round(elevation, 1)])
             point += step
         return points
 
-    def azimuth_profile(
-        self, start: datetime, end: datetime, step_minutes: int = 1
-    ) -> list[float | None]:
+    def azimuth_profile(self, day: date) -> list[float | None]:
         """Elevation of the sun above the horizon for each whole azimuth.
 
-        Index 0 is north, index 359 is one degree west of it. A slot stays
-        ``None`` when the sun never reaches that azimuth above the horizon on
-        that day, which is the honest answer in a polar night and outside the
-        arc at mid-latitudes. Two samples in the same slot keep the higher
-        elevation; one-minute steps fill every slot of the arc.
+        Index 0 is north, index 359 is one degree west of it. The value comes
+        from the solar declination and the observer's latitude, not from
+        sampling: a one-minute series can skip whole azimuth slots near the
+        zenith, and a slot the sun did reach must not look like "never".
+
+        A slot stays ``None`` when the sun never reaches that azimuth above the
+        horizon on that day: the honest answer in a polar night and outside the
+        arc at mid-latitudes. Near a zenith transit the azimuth is undefined;
+        the formula still gives the elevation of the two transits for the slots
+        it reaches.
         """
-        step = timedelta(minutes=step_minutes)
-        point = start
+        declination = radians(
+            astral.sun.sun_declination(
+                (astral.sun.julianday(day) - 2451545.0) / 36525.0
+            )
+        )
+        latitude = radians(self._observer.latitude)
+        sin_latitude = sin(latitude)
+        cos_latitude = cos(latitude)
+        sin_declination = sin(declination)
         profile: list[float | None] = [None] * 360
-        while point < end:
-            azimuth, elevation = self.at(point)
-            if elevation >= 0:
-                slot = round(azimuth) % 360
-                value = round(elevation, 1)
-                current = profile[slot]
-                if current is None or value > current:
-                    profile[slot] = value
-            point += step
+        for azimuth in range(360):
+            a = sin_latitude
+            b = cos_latitude * cos(radians(azimuth))
+            radius = hypot(a, b)
+            if radius == 0 or abs(sin_declination) > radius:
+                continue
+            base = asin(sin_declination / radius)
+            for elevation in (base - atan2(b, a), pi - base - atan2(b, a)):
+                if not -pi / 2 <= elevation <= pi / 2:
+                    continue
+                value = degrees(elevation)
+                current = profile[azimuth]
+                if value >= 0 and (current is None or value > current):
+                    profile[azimuth] = round(value, 1)
         return profile
