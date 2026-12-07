@@ -692,60 +692,45 @@ class SpotOfShadeCard extends HTMLElement {
     if (!this._config.show_solstice) return;
     const paths = this._data.sun_paths;
     if (!paths) return;
-    const june = paths.june;
-    const december = paths.december;
     const grid = this._data.grid;
-    let segment = [];
-    const flush = () => {
-      if (segment.length < 2) {
-        segment = [];
-        return;
-      }
-      ctx.save();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, plotW, plotH);
+    ctx.clip();
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 0.8;
+    // Two curves, not a filled band: the December profile only exists between
+    // its sunrise and sunset azimuths, so a filled polygon would close with a
+    // vertical edge there and wash out the cells in between.
+    for (const profile of [paths.june, paths.december]) {
+      if (!profile) continue;
       ctx.beginPath();
-      segment.forEach((point, index) => {
-        if (index === 0) ctx.moveTo(point.x, point.high);
-        else ctx.lineTo(point.x, point.high);
-      });
-      [...segment].reverse().forEach((point) => ctx.lineTo(point.x, point.low));
-      ctx.closePath();
-      ctx.fillStyle = muted;
-      ctx.globalAlpha = 0.1;
-      ctx.fill();
-      ctx.globalAlpha = 0.28;
-      ctx.strokeStyle = muted;
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
-      ctx.restore();
-      segment = [];
-    };
-
-    for (let col = 0; col < view.columns; col += 1) {
-      const storageCol = view.column0 + col;
-      const azimuth =
-        (grid.azimuth_min +
-          storageCol * grid.bin_size +
-          (grid.bin_size - 1) / 2) %
-        360;
-      const index = Math.round(azimuth) % 360;
-      const high = Math.max(june[index] ?? -1, december[index] ?? -1);
-      const low = Math.min(june[index] ?? 91, december[index] ?? 91);
-      if (
-        june[index] === null ||
-        december[index] === null ||
-        high <= low
-      ) {
-        flush();
-        continue;
+      let open = false;
+      for (let col = 0; col < view.columns; col += 1) {
+        const storageCol = view.column0 + col;
+        const azimuth =
+          (grid.azimuth_min +
+            storageCol * grid.bin_size +
+            (grid.bin_size - 1) / 2) %
+          360;
+        const elevation = profile[Math.round(azimuth) % 360];
+        if (elevation === null || elevation === undefined) {
+          open = false;
+          continue;
+        }
+        const x = x0 + (col + 0.5) * (plotW / view.columns);
+        const y = this._elevationY(elevation, y0, plotH, view);
+        if (open) {
+          ctx.lineTo(x, y);
+        } else {
+          ctx.moveTo(x, y);
+          open = true;
+        }
       }
-      const x = x0 + (col + 0.5) * (plotW / view.columns);
-      segment.push({
-        x,
-        high: this._elevationY(high, y0, plotH, view),
-        low: this._elevationY(low, y0, plotH, view),
-      });
+      ctx.stroke();
     }
-    flush();
+    ctx.restore();
   }
 
   _paintToday(ctx, x0, y0, plotW, plotH, view, text) {
@@ -979,7 +964,7 @@ class SpotOfShadeCardEditor extends HTMLElement {
           <option value="bearings">Himmelsrichtungen</option></select></div>
       <div class="checks">
         <label><input type="checkbox" name="show_sun"> Sonnenbahn</label>
-        <label><input type="checkbox" name="show_solstice"> Sonnenwenden-Band</label>
+        <label><input type="checkbox" name="show_solstice"> Sonnenwenden-Bahnen</label>
         <label><input type="checkbox" name="show_legend"> Legende</label>
         <label><input type="checkbox" name="show_stats"> Statistik</label>
       </div>`;
