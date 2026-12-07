@@ -588,7 +588,6 @@ class SpotOfShadeCard extends HTMLElement {
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
     this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintToday(ctx, x0, y0, plotW, plotH, view, text);
-    this._paintZeroDots(ctx, x0, y0, cell, view, values);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
     if (this._pinned && this._tipPoint) {
@@ -621,6 +620,8 @@ class SpotOfShadeCard extends HTMLElement {
         const maximum = values.maxima[index];
         const count = values.counts[index];
         if (maximum === SENTINEL || count === 0) continue;
+        // A measured 0 W cell stays as dark as "never measured", like the image
+        // renderer (brightness 1); the tooltip still reports it.
         if (maximum === 0) continue;
         const share = reference > 0 ? Math.min(1, maximum / reference) : 0;
         const t = this._config.scale === "linear" ? share : Math.sqrt(share);
@@ -657,33 +658,6 @@ class SpotOfShadeCard extends HTMLElement {
       ctx.moveTo(x0, y);
       ctx.lineTo(x0 + view.columns * cell, y);
       ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  _paintZeroDots(ctx, x0, y0, cell, view, values) {
-    const data = this._data;
-    if (!data) return;
-    const grid = data.grid;
-    ctx.save();
-    ctx.fillStyle = "rgba(143,179,201,.85)";
-    for (let row = 0; row < view.rows; row += 1) {
-      const storageRow = view.row0 + (view.rows - 1 - row);
-      for (let col = 0; col < view.columns; col += 1) {
-        const index =
-          storageRow * grid.columns + view.column0 + col;
-        if (values.maxima[index] === 0 && values.counts[index] > 0) {
-          ctx.beginPath();
-          ctx.arc(
-            x0 + (col + 0.5) * cell,
-            y0 + (row + 0.5) * cell,
-            Math.max(1, Math.min(2.2, cell * 0.18)),
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
-        }
-      }
     }
     ctx.restore();
   }
