@@ -680,8 +680,8 @@ class SpotOfShadeCard extends HTMLElement {
       data,
     };
 
-    this._paintHorizon(ctx, x0, y0, plotW, plotH, view, divider);
     this._paintCells(ctx, x0, y0, cell, view, values);
+    this._paintHorizon(ctx, x0, y0, cell, view, values, muted);
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
     this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintToday(ctx, x0, y0, plotW, plotH, view, text);
@@ -771,16 +771,44 @@ class SpotOfShadeCard extends HTMLElement {
     return x0 + (delta / span) * width;
   }
 
-  _paintHorizon(ctx, x0, y0, plotW, plotH, view, divider) {
+  _paintHorizon(ctx, x0, y0, cell, view, values, muted) {
+    const grid = this._data.grid;
     if (view.elevation_min > 0 || view.elevation_max < 0) return;
-    const y = this._elevationY(0, y0, plotH, view);
+    // The line sits in the middle of the row that holds 0°, like the image: on
+    // a bin edge it would vanish between the two neighbouring rows.
+    const row = Math.floor((0 - view.elevation_min) / grid.bin_size);
+    if (row < 0 || row >= view.rows) return;
+    const y = Math.round(y0 + (view.rows - 1 - row + 0.5) * cell) + 0.5;
+    const plotW = cell * view.columns;
+    const period = 9;
+    const dash = 4;
     ctx.save();
-    ctx.strokeStyle = divider;
-    ctx.globalAlpha = 0.55;
-    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.lineTo(x0 + plotW, y);
+    let start = -1;
+    for (let px = 0; px <= plotW; px += 1) {
+      const column =
+        px < plotW ? Math.min(view.columns - 1, Math.floor(px / cell)) : -1;
+      let free = false;
+      if (column >= 0) {
+        const index =
+          (view.row0 + row) * grid.columns + view.column0 + column;
+        const maximum = values.maxima[index];
+        free =
+          maximum === SENTINEL ||
+          values.counts[index] === 0 ||
+          maximum === 0;
+      }
+      const on = free && px % period < dash;
+      if (on && start < 0) start = px;
+      if (!on && start >= 0) {
+        ctx.moveTo(x0 + start, y);
+        ctx.lineTo(x0 + px - 1, y);
+        start = -1;
+      }
+    }
     ctx.stroke();
     ctx.restore();
   }
