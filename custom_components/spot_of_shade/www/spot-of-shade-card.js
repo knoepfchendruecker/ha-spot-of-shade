@@ -55,6 +55,105 @@ const BEARINGS = {
   en: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
 };
 
+const STRINGS = {
+  en: {
+    loading: "Loading heatmap …",
+    noMarker: (entity) =>
+      `The entity ${entity} carries no Spot of Shade marker.`,
+    apiTooOld:
+      "The integration is too old for this card (card API ≥ 1 required).",
+    uncompressable: "This browser cannot decompress the payload.",
+    unknownFormat: "Unknown card format.",
+    cellCount: "The cell count does not match the grid.",
+    payloadLength: "The payload has the wrong length.",
+    noMeasurement: "no measurement",
+    samples: (count) => `${count} samples`,
+    stats: (cells, samples) => `${cells} cells · ${samples} samples`,
+    aria: (title, cells, samples) =>
+      `${title}: ${cells} filled cells, ${samples} measurements`,
+    notLoaded: "The entry is unloaded.",
+    notFound: "The entry no longer exists.",
+    unauthorized: "No read permission for this entry.",
+    loadFailed: (code) => `The heatmap could not be loaded: ${code}`,
+    description:
+      "PV heatmap over the sun position, with the sun path and a value " +
+      "per cell.",
+    editor: {
+      entity: "Status sensor",
+      title: "Title (optional)",
+      palette: "Palette",
+      brightness: "Brightness",
+      sqrt: "Square root",
+      linear: "Linear",
+      crop: "Crop",
+      auto: "Like the entry",
+      full: "Full grid",
+      labels: "Azimuth labels",
+      none: "None",
+      degrees: "Degrees",
+      bearings: "Bearings",
+      showSun: "Sun path",
+      showSolstice: "Solstice paths",
+      showLegend: "Legend",
+      showStats: "Statistics",
+      gray: "Greyscale",
+    },
+  },
+  de: {
+    loading: "Lade Heatmap …",
+    noMarker: (entity) =>
+      `Die Entität ${entity} trägt keine Spot-of-Shade-Kennung.`,
+    apiTooOld:
+      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 1 nötig).",
+    uncompressable: "Dieser Browser kann die Kompression nicht entpacken.",
+    unknownFormat: "Unbekanntes Kartenformat.",
+    cellCount: "Die Zellzahl passt nicht zum Raster.",
+    payloadLength: "Die Nutzlast hat die falsche Länge.",
+    noMeasurement: "keine Messung",
+    samples: (count) => `${count} Messungen`,
+    stats: (cells, samples) => `${cells} Zellen · ${samples} Messungen`,
+    aria: (title, cells, samples) =>
+      `${title}: ${cells} belegte Zellen, ${samples} Messungen`,
+    notLoaded: "Der Eintrag ist entladen.",
+    notFound: "Der Eintrag existiert nicht mehr.",
+    unauthorized: "Keine Leseberechtigung für diesen Eintrag.",
+    loadFailed: (code) => `Die Heatmap konnte nicht geladen werden: ${code}`,
+    description:
+      "PV-Heatmap über dem Sonnenstand, mit Sonnenbahn und Werten je Zelle.",
+    editor: {
+      entity: "Status-Sensor",
+      title: "Titel (optional)",
+      palette: "Palette",
+      brightness: "Helligkeit",
+      sqrt: "Quadratwurzel",
+      linear: "Linear",
+      crop: "Zuschnitt",
+      auto: "Wie der Eintrag",
+      full: "Ganzes Raster",
+      labels: "Azimut-Beschriftung",
+      none: "Keine",
+      degrees: "Gradzahlen",
+      bearings: "Himmelsrichtungen",
+      showSun: "Sonnenbahn",
+      showSolstice: "Sonnenwenden-Bahnen",
+      showLegend: "Legende",
+      showStats: "Statistik",
+      gray: "Graustufen",
+    },
+  },
+};
+
+/** de or en for the card's own texts, from the Home Assistant UI language. */
+function uiLanguage(hass) {
+  return String(hass?.language || "en").toLowerCase().startsWith("de")
+    ? "de"
+    : "en";
+}
+
+function strings(hass) {
+  return STRINGS[uiLanguage(hass)];
+}
+
 const HELPERS = `
   :host { display: block; }
   .card { display: flex; flex-direction: column; gap: 6px; }
@@ -248,7 +347,7 @@ class SpotOfShadeCard extends HTMLElement {
     if (!entryId) {
       this._resetForEntry(null);
       this._showMessage(
-        `Die Entität ${this._config.entity} trägt keine Spot-of-Shade-Kennung.`,
+        strings(this._hass).noMarker(this._config.entity),
         true
       );
       return;
@@ -300,7 +399,7 @@ class SpotOfShadeCard extends HTMLElement {
     const entryId = this._entryId;
     const seq = ++this._fetchSeq;
     this._loading = true;
-    if (!quiet) this._showMessage("Lade Heatmap …");
+    if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
       const data = await this._hass.callWS({
         type: "spot_of_shade/heatmap",
@@ -309,10 +408,7 @@ class SpotOfShadeCard extends HTMLElement {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
       if (!data || !data.api_version || data.api_version < API_VERSION) {
-        this._showMessage(
-          "Die Integration ist zu alt für diese Karte (Karten-API ≥ 1 nötig).",
-          true
-        );
+        this._showMessage(strings(this._hass).apiTooOld, true);
         return;
       }
       this._data = data;
@@ -346,16 +442,17 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   async _decode(data) {
+    const s = strings(this._hass);
     if (!("DecompressionStream" in globalThis)) {
-      throw new Error("Dieser Browser kann die Kompression nicht entpacken.");
+      throw new Error(s.uncompressable);
     }
     if (data.values?.codec !== "u32u16-zlib-b64") {
-      throw new Error("Unbekanntes Kartenformat.");
+      throw new Error(s.unknownFormat);
     }
     const grid = data.grid;
     const cells = data.values.cells;
     if (cells !== grid.columns * grid.rows) {
-      throw new Error("Die Zellzahl passt nicht zum Raster.");
+      throw new Error(s.cellCount);
     }
     const raw = Uint8Array.from(atob(data.values.payload), (c) =>
       c.charCodeAt(0)
@@ -365,7 +462,7 @@ class SpotOfShadeCard extends HTMLElement {
     );
     const buffer = await new Response(stream).arrayBuffer();
     if (buffer.byteLength !== cells * 6) {
-      throw new Error("Die Nutzlast hat die falsche Länge.");
+      throw new Error(s.payloadLength);
     }
     const view = new DataView(buffer);
     const maxima = new Uint32Array(cells);
@@ -446,6 +543,7 @@ class SpotOfShadeCard extends HTMLElement {
   _updateChrome() {
     const data = this._data;
     if (!data) return;
+    const s = strings(this._hass);
     this._title.textContent = this._config.title || data.title;
     if (!this._config.show_stats) {
       this._stats.textContent = "";
@@ -456,7 +554,7 @@ class SpotOfShadeCard extends HTMLElement {
       const cells = new Intl.NumberFormat(this._hass?.locale?.language).format(
         data.stats.filled_cells
       );
-      this._baseStats = `${cells} Zellen · ${samples} Messungen`;
+      this._baseStats = s.stats(cells, samples);
       this._stats.textContent = this._baseStats;
     }
     const reference = data.window_reference >= 0
@@ -473,8 +571,7 @@ class SpotOfShadeCard extends HTMLElement {
     }
     this._canvas.setAttribute(
       "aria-label",
-      `${data.title}: ${data.stats.filled_cells} belegte Zellen, ` +
-        `${data.stats.samples} Messungen`
+      s.aria(data.title, data.stats.filled_cells, data.stats.samples)
     );
   }
 
@@ -588,7 +685,6 @@ class SpotOfShadeCard extends HTMLElement {
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
     this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintToday(ctx, x0, y0, plotW, plotH, view, text);
-    this._paintZeroDots(ctx, x0, y0, cell, view, values);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
     if (this._pinned && this._tipPoint) {
@@ -621,6 +717,8 @@ class SpotOfShadeCard extends HTMLElement {
         const maximum = values.maxima[index];
         const count = values.counts[index];
         if (maximum === SENTINEL || count === 0) continue;
+        // A measured 0 W cell stays as dark as "never measured", like the image
+        // renderer (brightness 1); the tooltip still reports it.
         if (maximum === 0) continue;
         const share = reference > 0 ? Math.min(1, maximum / reference) : 0;
         const t = this._config.scale === "linear" ? share : Math.sqrt(share);
@@ -661,33 +759,6 @@ class SpotOfShadeCard extends HTMLElement {
     ctx.restore();
   }
 
-  _paintZeroDots(ctx, x0, y0, cell, view, values) {
-    const data = this._data;
-    if (!data) return;
-    const grid = data.grid;
-    ctx.save();
-    ctx.fillStyle = "rgba(143,179,201,.85)";
-    for (let row = 0; row < view.rows; row += 1) {
-      const storageRow = view.row0 + (view.rows - 1 - row);
-      for (let col = 0; col < view.columns; col += 1) {
-        const index =
-          storageRow * grid.columns + view.column0 + col;
-        if (values.maxima[index] === 0 && values.counts[index] > 0) {
-          ctx.beginPath();
-          ctx.arc(
-            x0 + (col + 0.5) * cell,
-            y0 + (row + 0.5) * cell,
-            Math.max(1, Math.min(2.2, cell * 0.18)),
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
-        }
-      }
-    }
-    ctx.restore();
-  }
-
   _elevationY(elevation, y0, height, view) {
     const span = view.elevation_max - view.elevation_min || 1;
     return y0 + ((view.elevation_max - elevation) / span) * height;
@@ -718,60 +789,45 @@ class SpotOfShadeCard extends HTMLElement {
     if (!this._config.show_solstice) return;
     const paths = this._data.sun_paths;
     if (!paths) return;
-    const june = paths.june;
-    const december = paths.december;
     const grid = this._data.grid;
-    let segment = [];
-    const flush = () => {
-      if (segment.length < 2) {
-        segment = [];
-        return;
-      }
-      ctx.save();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, plotW, plotH);
+    ctx.clip();
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 0.8;
+    // Two curves, not a filled band: the December profile only exists between
+    // its sunrise and sunset azimuths, so a filled polygon would close with a
+    // vertical edge there and wash out the cells in between.
+    for (const profile of [paths.june, paths.december]) {
+      if (!profile) continue;
       ctx.beginPath();
-      segment.forEach((point, index) => {
-        if (index === 0) ctx.moveTo(point.x, point.high);
-        else ctx.lineTo(point.x, point.high);
-      });
-      [...segment].reverse().forEach((point) => ctx.lineTo(point.x, point.low));
-      ctx.closePath();
-      ctx.fillStyle = muted;
-      ctx.globalAlpha = 0.1;
-      ctx.fill();
-      ctx.globalAlpha = 0.28;
-      ctx.strokeStyle = muted;
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
-      ctx.restore();
-      segment = [];
-    };
-
-    for (let col = 0; col < view.columns; col += 1) {
-      const storageCol = view.column0 + col;
-      const azimuth =
-        (grid.azimuth_min +
-          storageCol * grid.bin_size +
-          (grid.bin_size - 1) / 2) %
-        360;
-      const index = Math.round(azimuth) % 360;
-      const high = Math.max(june[index] ?? -1, december[index] ?? -1);
-      const low = Math.min(june[index] ?? 91, december[index] ?? 91);
-      if (
-        june[index] === null ||
-        december[index] === null ||
-        high <= low
-      ) {
-        flush();
-        continue;
+      let open = false;
+      for (let col = 0; col < view.columns; col += 1) {
+        const storageCol = view.column0 + col;
+        const azimuth =
+          (grid.azimuth_min +
+            storageCol * grid.bin_size +
+            (grid.bin_size - 1) / 2) %
+          360;
+        const elevation = profile[Math.round(azimuth) % 360];
+        if (elevation === null || elevation === undefined) {
+          open = false;
+          continue;
+        }
+        const x = x0 + (col + 0.5) * (plotW / view.columns);
+        const y = this._elevationY(elevation, y0, plotH, view);
+        if (open) {
+          ctx.lineTo(x, y);
+        } else {
+          ctx.moveTo(x, y);
+          open = true;
+        }
       }
-      const x = x0 + (col + 0.5) * (plotW / view.columns);
-      segment.push({
-        x,
-        high: this._elevationY(high, y0, plotH, view),
-        low: this._elevationY(low, y0, plotH, view),
-      });
+      ctx.stroke();
     }
-    flush();
+    ctx.restore();
   }
 
   _paintToday(ctx, x0, y0, plotW, plotH, view, text) {
@@ -782,6 +838,9 @@ class SpotOfShadeCard extends HTMLElement {
     ctx.beginPath();
     ctx.rect(x0, y0, plotW, plotH);
     ctx.clip();
+    // the clip path stays active, but the rectangle must leave the current
+    // path - otherwise the stroke below draws it as a frame around the plot
+    ctx.beginPath();
     ctx.strokeStyle = text;
     ctx.globalAlpha = 0.5;
     ctx.lineWidth = 1.1;
@@ -910,6 +969,7 @@ class SpotOfShadeCard extends HTMLElement {
       storageRow * grid.columns + plot.window.column0 + col;
     const maximum = this._values.maxima[index];
     const count = this._values.counts[index];
+    const s = strings(this._hass);
     const language = this._hass?.locale?.language;
     if (this._formatterLang !== language) {
       this._formatter = new Intl.NumberFormat(language);
@@ -917,7 +977,7 @@ class SpotOfShadeCard extends HTMLElement {
     }
     let body;
     if (maximum === SENTINEL || count === 0) {
-      body = "keine Messung";
+      body = s.noMeasurement;
     } else {
       const offset = (grid.bin_size - 1) / 2;
       const azimuth =
@@ -929,7 +989,7 @@ class SpotOfShadeCard extends HTMLElement {
         grid.elevation_min + storageRow * grid.bin_size + offset;
       body =
         `${this._formatter.format(maximum)} W · ` +
-        `${this._formatter.format(count)} Messungen · ` +
+        `${s.samples(this._formatter.format(count))} · ` +
         `${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`;
     }
     this._tip.textContent = body;
@@ -961,11 +1021,12 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   _errorText(error) {
+    const s = strings(this._hass);
     const code = error?.code || error?.message || String(error);
-    if (code === "not_loaded") return "Der Eintrag ist entladen.";
-    if (code === "not_found") return "Der Eintrag existiert nicht mehr.";
-    if (code === "unauthorized") return "Keine Leseberechtigung für diesen Eintrag.";
-    return `Die Heatmap konnte nicht geladen werden: ${code}`;
+    if (code === "not_loaded") return s.notLoaded;
+    if (code === "not_found") return s.notFound;
+    if (code === "unauthorized") return s.unauthorized;
+    return s.loadFailed(code);
   }
 }
 
@@ -976,7 +1037,15 @@ class SpotOfShadeCardEditor extends HTMLElement {
     super();
     this._hass = null;
     this._config = null;
-    this.attachShadow({ mode: "open" }).innerHTML = `
+    this._lang = "en";
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = this._template("en");
+    this.shadowRoot.addEventListener("change", () => this._changed());
+  }
+
+  _template(lang) {
+    const s = STRINGS[lang].editor;
+    return `
       <style>
         .row { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
         label { font-size: .8rem; color: var(--secondary-text-color, #888); }
@@ -986,34 +1055,45 @@ class SpotOfShadeCardEditor extends HTMLElement {
         .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
         .checks label { display: flex; gap: 4px; align-items: center; color: inherit; }
       </style>
-      <div class="row"><label>Status-Sensor</label><select name="entity"></select></div>
-      <div class="row"><label>Titel (optional)</label><input type="text" name="title"></div>
-      <div class="row"><label>Palette</label>
+      <div class="row"><label>${s.entity}</label>
+        <select name="entity"></select></div>
+      <div class="row"><label>${s.title}</label>
+        <input type="text" name="title"></div>
+      <div class="row"><label>${s.palette}</label>
         <select name="palette">
-          <option value="solar">Solar</option><option value="magma">Magma</option>
-          <option value="viridis">Viridis</option><option value="gray">Greyscale</option>
+          <option value="solar">Solar</option>
+          <option value="magma">Magma</option>
+          <option value="viridis">Viridis</option>
+          <option value="gray">${s.gray}</option>
         </select></div>
-      <div class="row"><label>Helligkeit</label>
-        <select name="scale"><option value="sqrt">Quadratwurzel</option>
-          <option value="linear">Linear</option></select></div>
-      <div class="row"><label>Zuschnitt</label>
-        <select name="crop"><option value="auto">Wie der Eintrag</option>
-          <option value="full">Ganzes Raster</option></select></div>
-      <div class="row"><label>Azimut-Beschriftung</label>
-        <select name="labels"><option value="auto">Wie der Eintrag</option>
-          <option value="none">Keine</option><option value="degrees">Gradzahlen</option>
-          <option value="bearings">Himmelsrichtungen</option></select></div>
+      <div class="row"><label>${s.brightness}</label>
+        <select name="scale"><option value="sqrt">${s.sqrt}</option>
+          <option value="linear">${s.linear}</option></select></div>
+      <div class="row"><label>${s.crop}</label>
+        <select name="crop"><option value="auto">${s.auto}</option>
+          <option value="full">${s.full}</option></select></div>
+      <div class="row"><label>${s.labels}</label>
+        <select name="labels"><option value="auto">${s.auto}</option>
+          <option value="none">${s.none}</option>
+          <option value="degrees">${s.degrees}</option>
+          <option value="bearings">${s.bearings}</option></select></div>
       <div class="checks">
-        <label><input type="checkbox" name="show_sun"> Sonnenbahn</label>
-        <label><input type="checkbox" name="show_solstice"> Sonnenwenden-Band</label>
-        <label><input type="checkbox" name="show_legend"> Legende</label>
-        <label><input type="checkbox" name="show_stats"> Statistik</label>
+        <label><input type="checkbox" name="show_sun"> ${s.showSun}</label>
+        <label><input type="checkbox" name="show_solstice">
+          ${s.showSolstice}</label>
+        <label><input type="checkbox" name="show_legend"> ${s.showLegend}</label>
+        <label><input type="checkbox" name="show_stats"> ${s.showStats}</label>
       </div>`;
-    this.shadowRoot.addEventListener("change", () => this._changed());
   }
 
   set hass(hass) {
     this._hass = hass;
+    const lang = uiLanguage(hass);
+    if (lang !== this._lang) {
+      this._lang = lang;
+      this.shadowRoot.innerHTML = this._template(lang);
+      this._render();
+    }
     this._renderEntities();
   }
 
@@ -1117,7 +1197,7 @@ globalThis.customCards = globalThis.customCards || [];
 globalThis.customCards.push({
   type: "spot-of-shade-card",
   name: "Spot of Shade",
-  description: "PV-Heatmap über dem Sonnenstand, mit Sonnenbahn und Werten je Zelle.",
+  description: STRINGS.en.description,
   preview: true,
 });
 
