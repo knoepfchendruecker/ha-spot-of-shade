@@ -54,8 +54,6 @@ DEFAULT_STALE_AFTER: Final = 72
 STALE_AFTER_CHOICES: Final = (24, 72, 168, 336, 0)
 
 IMAGE_MARGIN: Final = 3  # pixels of frame band around the scaled heatmap
-#: what the azimuth ticks say: nothing, degrees, or compass letters in the
-#: instance language (German names east "Ost", so its letter is O, not E)
 CONF_CROP: Final = "crop"
 CONF_CROP_AZIMUTH_MIN: Final = "crop_azimuth_min"
 CONF_CROP_AZIMUTH_MAX: Final = "crop_azimuth_max"
@@ -71,6 +69,8 @@ DEFAULT_CROP_AZIMUTH_MAX: Final = 360
 CONF_COMPARE: Final = "compare"
 CONF_PEAK: Final = "peak"
 CONF_SHARE: Final = "share"
+#: what the azimuth ticks say: nothing, degrees, or compass letters in the
+#: instance language (German names east "Ost", so its letter is O, not E)
 CONF_LABELS: Final = "labels"
 LABELS_NONE: Final = "none"
 LABELS_DEGREES: Final = "degrees"

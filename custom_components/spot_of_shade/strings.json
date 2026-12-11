@@ -90,7 +90,7 @@
           "crop": "Crop"
         },
         "data_description": {
-          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters.",
+          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language).",
           "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
         }
       }
@@ -433,7 +433,7 @@
       "options": {
         "none": "No labels",
         "degrees": "Degrees (90°)",
-        "bearings": "Compass letters (E, SE, S, …)"
+        "bearings": "Compass letters"
       }
     },
     "crop_mode": {

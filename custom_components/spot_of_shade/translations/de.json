@@ -90,7 +90,7 @@
           "crop": "Zuschnitt"
         },
         "data_description": {
-          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen.",
+          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache).",
           "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
         }
       }
@@ -433,7 +433,7 @@
       "options": {
         "none": "Keine Beschriftung (nur Ticks)",
         "degrees": "Gradzahlen (90°)",
-        "bearings": "Himmelsrichtungen (O, SO, S, …)"
+        "bearings": "Himmelsrichtungen"
       }
     },
     "crop_mode": {
