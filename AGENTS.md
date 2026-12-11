@@ -24,9 +24,10 @@ uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 scripts/check.sh                # both suites, ruff, mypy, whitespace
 ```
 
-Tested against current stable Home Assistant; `hacs.json` names the install
-floor. Environment detail, the architecture map and the dependency policy are
-in `docs/agents/development.md`.
+The automated suite runs against the harness pinned in `requirements_test.txt`;
+current stable is checked on the reference instance, and `hacs.json` names the
+install floor. Environment detail, the architecture map and the dependency
+policy are in `docs/agents/development.md`.
 
 ## Workflow
 
@@ -102,12 +103,35 @@ ones a reviewer checks first:
 
 ## Language and terminology
 
-Everything a user reads inside Home Assistant is German: entity names,
-notifications, repair issues, translations. Product prose is English: code,
-comments, docstrings, tests, `README.md`, `docs/`, CHANGELOG and GitHub. German
-stays in the maintainer's working notes outside this repository.
+The integration ships English and German: `strings.json` and
+`translations/en.json` are the English source, `translations/de.json` the
+German one. Which language a surface shows depends on the surface, not on this
+file:
 
-Home Assistant renamed services to **actions**; user-facing text says
-"action", while code identifiers keep `service` where Home Assistant does.
-German UI text keeps established English terms (Glue-Code, Boilerplate,
-Default, Payload, Schema) and describes a metaphor instead of translating it.
+- forms, options, selectors, entity state labels and repair issues follow the
+  **user's** language (frontend);
+- persistent notifications, import-failure messages and the PNG's compass
+  letters follow the **instance** language (`hass.config.language`,
+  `messages.py`, `image.py`);
+- entity names are created **once at setup** in the instance language and
+  stored in the registry; a later language change does not rename them;
+- a service call raised with a `translation_key` stringifies in English
+  backend-side, and the frontend re-renders it per user;
+- the Lovelace card has its own `STRINGS` table and follows the **user's**
+  language (`uiLanguage()`).
+
+One corner: the numbers inside flow texts are formatted with
+`hass.config.language` (`format_decimal`), not the user's language, so an
+English instance shows dot decimals to a German user.
+
+Product prose is English: code, comments, docstrings, tests, `README.md`,
+`docs/`, CHANGELOG and GitHub. The repository carries no German prose outside
+`translations/de.json`.
+
+Home Assistant renamed services to **actions**: the *call* is an action
+(English "action", German "Aktion"), while the configured *entry* stays
+"service" (Home Assistant lists service-type entries as services, `entity.py`
+sets `DeviceEntryType.SERVICE`). Code identifiers keep `service` where Home
+Assistant does. `de.json` keeps established English terms where the UI uses
+them (Bins, Device Class, Recorder, Azimut-Buckets, Download, Limit) and
+describes a metaphor instead of translating it.

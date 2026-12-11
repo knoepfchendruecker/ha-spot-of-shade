@@ -284,7 +284,7 @@ notifications, the app and the watch.
 
 | Topic | Document |
 | --- | --- |
-| How the picture is placed, the sun position, cropping and scaling | [How the picture works](docs/how-it-works.md) |
+| How the picture is placed and the sun position | [How the picture works](docs/how-it-works.md) |
 | Recorder history, long-term statistics and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
 | Data, storage and diagnostics | [Data](docs/data.md) |

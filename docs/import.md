@@ -19,7 +19,7 @@ hourly values* it is 9–20 s, because the recorder is asked one day at a time, 
 the spread adds roughly half a millisecond per written cell — over a year that is
 30–60 s. A CSV is cheaper per row when it carries positions (about 160,000 rows
 take 15 s) and costs a sun position per row when it carries only timestamps:
-17,000 rows take 4 s, 25–35 s with the hourly spread. The result notification
+17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on. The result notification
 ends with the seconds the import really took, and the status sensor keeps it in
 `last_import.duration`. A slower machine takes longer mainly in the spread, which
 is arithmetic; the recorder part is disk-bound.
@@ -122,12 +122,12 @@ may brighten measured cells.
 
 The switches are a per-import choice, not a stored setting: they sit in the history
 step of the wizard, in *Configure → Import recorder history*, and as
-`spread_hours` and `fill_only` on the `spot_of_shade.import_history` action. *Delete
-existing data first* next to them is per import as well, and the CSV step has the
-same switches (plus `spread_gaps` and `reset_first` on both import actions): it
-empties the heatmap before merging, so a single file becomes the whole picture
-instead of mixing with old values. Validation runs before the reset, so a missing
-file or a refused start leaves the data alone.
+`spread_hours` and `fill_only` on the `spot_of_shade.import_history` action. For CSV
+they sit in *Configure → Import CSV*; the CSV action has `fill_only` too and adds
+`spread_gaps`, while *Delete existing data first* (`reset_first`) exists on both
+actions. It empties the heatmap before merging, so a single file becomes the whole
+picture instead of mixing with old values. Validation runs before the reset, so a
+missing file or a refused start leaves the data alone.
 
 ## CSV format
 
