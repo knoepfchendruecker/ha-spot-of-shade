@@ -108,14 +108,15 @@ the code ran and quietly read `None`. A scan catches the whole class; a test per
 catches one instance.
 
 **The card is outside these scans.** Its options live in these places, and a
-missing one shows up only in a browser: the defaults in `setConfig()`, the editor
-markup in `SpotOfShadeCardEditor._template()`, `_render()` (current values),
-`_changed()` (read back), the `STRINGS` table for `en` and `de` (selected by the
-**user's** language, `uiLanguage()`; editor labels, select options, the stats
-line, the tooltip and the error texts - never inline German or English), the
-card section of `README.md`, and the paint method when the option changes the
-picture. No test ties these together; `deno lint` and `deno check` only parse
-the module, so look at the card in a browser after touching it.
+missing one shows up only in a browser: the defaults in the card's `setConfig()`,
+the editor markup in `SpotOfShadeCardEditor._template()`, `_render()` (current
+values), `_changed()` (read back), the `STRINGS` and `BEARINGS` tables for `en`
+and `de` (selected by the **user's** language, `uiLanguage()`; editor labels,
+select options, the stats line, the tooltip, the error texts and the compass
+letters - never inline German or English), the card section of `README.md`, and
+the `_paint*` methods when the option changes the picture. `scripts/check.sh`
+does not run anything against the file and no test executes it, so look at the
+card in a browser after touching it.
 
 ## Brand assets
 

@@ -108,8 +108,8 @@ The integration ships English and German: `strings.json` and
 German one. Which language a surface shows depends on the surface, not on this
 file:
 
-- forms, options, selectors and repair issues follow the **user's** language
-  (frontend);
+- forms, options, selectors, entity state labels and repair issues follow the
+  **user's** language (frontend);
 - persistent notifications, import-failure messages and the PNG's compass
   letters follow the **instance** language (`hass.config.language`,
   `messages.py`, `image.py`);
@@ -119,6 +119,10 @@ file:
   backend-side, and the frontend re-renders it per user;
 - the Lovelace card has its own `STRINGS` table and follows the **user's**
   language (`uiLanguage()`).
+
+One corner: the numbers inside flow texts are formatted with
+`hass.config.language` (`format_decimal`), not the user's language, so an
+English instance shows dot decimals to a German user.
 
 Product prose is English: code, comments, docstrings, tests, `README.md`,
 `docs/`, CHANGELOG and GitHub. The repository carries no German prose outside

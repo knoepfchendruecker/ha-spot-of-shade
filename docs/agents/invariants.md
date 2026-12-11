@@ -117,14 +117,15 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
 - **Entity and store identity hang on the entry id.** `entity.unique_id()` is
   `<entry_id>_<suffix>`, the device is `(spot_of_shade, <entry_id>)` and the
   store file is `spot_of_shade.<entry_id>`. Renaming an entity (the registry
-  name) is safe; changing a unique id or a suffix is not: Home Assistant then
-  creates new entities, and the old registry rows and their history are
-  orphaned - the store itself is keyed by the entry id (`data.py`) and
-  survives. A **domain** change also moves the store file
+  name) is safe; changing a unique id or a suffix is not: Home Assistant
+  creates the entities again under new rows, the old rows keep their entity
+  ids and their history, and every dashboard or automation that references
+  those ids follows the orphaned row - the store itself is keyed by the entry
+  id (`data.py`) and survives. A **domain** change also moves the store file
   (`wattmap.<entry_id>` → `spot_of_shade.<entry_id>`); that is the migration
-  0.2.0 was (new entries, copied stores), never a small edit. The card finds
-  its entry through the status sensor's `entry_id` attribute, so that attribute
-  is part of the same contract.
+  0.2.0 was (new entries, copied stores, entity ids renamed back), never a
+  small edit. The card finds its entry through the status sensor's `entry_id`
+  attribute, so that attribute is part of the same contract.
 - `runtime.sensor_health()` returns a `SensorHealth` enum and is the single source
   for the status sensor and the missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.

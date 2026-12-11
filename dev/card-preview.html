@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Spot of Shade — card preview</title>
@@ -23,13 +23,12 @@
 </head>
 <body>
   <div class="bar">
-    <strong>Spot of Shade — Kartenvorschau</strong>
-    <button id="theme">hell / dunkel</button>
+    <strong>Spot of Shade — card preview</strong>
+    <button id="theme">light / dark</button>
   </div>
-  <p>Diese Seite lädt die Karte ohne Home Assistant und füttert sie mit einem
-     synthetischen Payload. Starten mit
-     <code>python3 -m http.server</code> im Repository und
-     <code>/dev/card-preview.html</code> öffnen.</p>
+  <p>This page loads the card without Home Assistant and feeds it a synthetic
+     payload. Start <code>python3 -m http.server</code> in the repository and
+     open <code>/dev/card-preview.html</code>.</p>
   <div class="frame"><spot-of-shade-card></spot-of-shade-card></div>
   <pre id="debug" style="color:#ff8b8b;white-space:pre-wrap"></pre>
 
@@ -123,7 +122,7 @@
     const payload = {
       api_version: 1,
       entry_id: "preview",
-      title: "BKW Solar Input (Vorschau)",
+      title: "BKW Solar Input (preview)",
       status_entity: "sensor.preview_status",
       image_entity: "image.preview_heatmap",
       grid: {
@@ -169,8 +168,9 @@
     };
 
     const hass = {
-      language: "de",
-      locale: { language: "de" },
+      // switch both to "de" to see the German tables instead
+      language: "en",
+      locale: { language: "en" },
       entities: {},
       states: {
         "sensor.preview_status": { attributes: { entry_id: "preview" } },
