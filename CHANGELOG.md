@@ -10,6 +10,10 @@
   user's entity read permission; the PNG keeps its role for notifications,
   the app and the watch
 
+- the *labels* option now says that the compass letters follow the installation's
+  language, not the profile's, and the selector no longer shows the letters of the
+  profile language
+
 ## 0.2.0 (2026-12-06)
 
 - **breaking:** the integration is now **Spot of Shade**. The domain changes from

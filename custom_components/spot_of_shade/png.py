@@ -83,8 +83,8 @@ def encode_gray(
 
     if scale == 1:
         scanlines = [
-        b"\x00" + pixels[y * width : (y + 1) * width] for y in range(height)
-    ]
+            b"\x00" + pixels[y * width : (y + 1) * width] for y in range(height)
+        ]
         raw = b"".join(scanlines)
     else:
         rows: list[bytes] = []

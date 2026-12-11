@@ -26,7 +26,8 @@ tests run without Home Assistant.
   every key a service handler reads must be in its registered schema, and every
   form/service field needs `data.<key>`/`data_description.<key>`/
   `fields.<key>.name` in `strings.json`, `translations/en.json` and
-  `translations/de.json`.
+  `translations/de.json`; `translations/en.json` must also equal
+  `strings.json`.
 - `tests/test_docs.py` keeps the agent and user documentation honest: size
   budgets, resolvable relative links, balanced code fences, no stale local paths.
 

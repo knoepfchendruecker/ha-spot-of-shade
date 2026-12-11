@@ -90,7 +90,7 @@
           "crop": "Crop"
         },
         "data_description": {
-          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters.",
+          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language).",
           "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
         }
       }
@@ -178,7 +178,7 @@
           "crop_elevation_max": "Crop to (elevation)"
         },
         "data_description": {
-          "labels": "Degrees are language neutral. The compass letters follow German (O for east) when the language is German; every other language gets the English ones (E, NE, ...).",
+          "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): German shows O for east, every other language the English letters (E, NE, ...).",
           "crop": "Auto follows the measurements; with too little data it falls back to the sun's arc for a PV sensor and keeps the full azimuth otherwise. Sun uses that arc alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would cross the grid's seam (north on a 0–360 grid, south on one that starts at 180) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
@@ -433,7 +433,7 @@
       "options": {
         "none": "No labels",
         "degrees": "Degrees (90°)",
-        "bearings": "Compass letters (E, SE, S, …)"
+        "bearings": "Compass letters"
       }
     },
     "crop_mode": {

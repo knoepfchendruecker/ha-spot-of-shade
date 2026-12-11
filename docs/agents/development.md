@@ -92,7 +92,9 @@ the service was registered with. Both are AST scans, no Home Assistant needed.
 
 The same file checks the **translations**: every field of a form needs `data.<key>`
 and `data_description.<key>` in `strings.json`, `translations/en.json` and
-`translations/de.json`, and every service field needs `fields.<key>.name`.
+`translations/de.json`, and every service field needs `fields.<key>.name`. It also
+requires `translations/en.json` to equal `strings.json`, so the file Home Assistant
+loads cannot drift from the source.
 
 Why it is worth a test: a field without text renders as its raw key (`spread_gaps`),
 and no behavioural test can see that. Two things produce the same screen, and only one
