@@ -1,9 +1,9 @@
 """Compact storage codec for the heatmap arrays.
 
-The heatmap of a one-degree grid holds 34 560 cells.  Storing that as JSON
-numbers would bloat ``.storage``; instead the maxima (uint32, ``0xFFFFFFFF``
-marks "no data") and the counts (uint16) are packed, deflated and base64
-encoded into a single string.
+The heatmap of a one-degree grid over the full circle holds 65 160 cells.
+Storing that as JSON numbers would bloat ``.storage``; instead the maxima
+(uint32, ``0xFFFFFFFF`` marks "no data") and the counts (uint16) are packed,
+deflated and base64 encoded into a single string.
 
 Free of Home Assistant imports so it can be unit tested standalone.
 """

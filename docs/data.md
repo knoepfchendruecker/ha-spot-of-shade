@@ -1,7 +1,8 @@
 # Data
 
 The heatmap lives in `.storage/spot_of_shade.<entry_id>` as deflated base64 (uint32
-maximum plus uint16 count per cell; about 40–80 KiB for a one-degree grid).
+maximum plus uint16 count per cell; a one-degree grid over the full circle is
+65 160 cells, 6 bytes each before the deflate).
 Deleting the entry deletes the file. The maxima are uint32 with `0xFFFFFFFF`
 reserved for "never measured", so a cell holds at most 4 294 967 294 W (about
 4.3 GW); anything above is clamped on arrival. The sample counter saturates at

@@ -178,7 +178,7 @@
           "crop_elevation_max": "Zuschnitt bis (Elevation)"
         },
         "data_description": {
-          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen dem Deutschen (O für Osten), wenn die Sprache Deutsch ist; jede andere Sprache bekommt die englischen Buchstaben (E, NE, ...).",
+          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): Deutsch zeigt O für Osten, jede andere Sprache die englischen Buchstaben (E, NE, ...).",
           "crop": "Automatisch folgt den Messwerten; bei zu wenig Daten fällt es bei einem PV-Sensor auf die Sonnenbahn zurück und behält sonst den vollen Azimut. Sonnenbahn nutzt allein diese Bahn: den astronomischen Tag vom Horizont bis zur höchsten Sonne. Manuell nutzt die vier Felder unten. Ein Rahmen, der über die Naht des Rasters läuft (Norden bei 0–360, Süden bei einem Raster, das bei 180 beginnt), wird im Azimut nicht zugeschnitten; die Elevation wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis. Wirkt mit Zuschnitt = Manuell.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",

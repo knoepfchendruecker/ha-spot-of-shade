@@ -461,7 +461,7 @@ class SpotOfShadeRuntime:
         Coarse on purpose: it runs at setup, after an import/reset, and for a
         live sample that must move the auto window (a full window only follows a
         sample outside the stored extent).  Measuring walks the maxima twice with
-        plain arithmetic and no await - 34 560 cells at bin 1, a few milliseconds
+        plain arithmetic and no await - 65 160 cells at bin 1, a few milliseconds
         - so it stays on the event loop; the expensive part (rendering the PNG)
         snapshots into an executor already.
         """

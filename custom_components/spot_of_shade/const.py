@@ -53,10 +53,6 @@ DEFAULT_STALE_AFTER: Final = 72
 #: fired on ordinary winter days (22-25 times in 17 months, all on quiet sensors).
 STALE_AFTER_CHOICES: Final = (24, 72, 168, 336, 0)
 
-# One sample per minute is the finest cadence the sun geometry can use:
-# at 1 degree it needs roughly one to four minutes per cell, so anything
-# faster only repeats the same cell. Doubles as the heartbeat that catches
-# a plateau after a restart and runs the repair checks.
 IMAGE_MARGIN: Final = 3  # pixels of frame band around the scaled heatmap
 #: what the azimuth ticks say: nothing, degrees, or compass letters in the
 #: instance language (German names east "Ost", so its letter is O, not E)
@@ -80,6 +76,10 @@ LABELS_NONE: Final = "none"
 LABELS_DEGREES: Final = "degrees"
 LABELS_BEARINGS: Final = "bearings"
 DEFAULT_LABELS: Final = LABELS_DEGREES
+# One sample per minute is the finest cadence the sun geometry can use:
+# at 1 degree it needs roughly one to four minutes per cell, so anything
+# faster only repeats the same cell. Doubles as the heartbeat that catches
+# a plateau after a restart and runs the repair checks.
 SAMPLE_MIN_SPACING: Final = 60
 IMAGE_THROTTLE: Final = 30  # seconds between image re-renders
 

@@ -347,6 +347,20 @@ def test_every_service_field_has_a_name_in_every_language() -> None:
     assert not problems, "\n".join(problems)
 
 
+def test_the_english_translation_matches_strings_json() -> None:
+    """`strings.json` is the source; `translations/en.json` is what HA loads.
+
+    The two checks above only look for the presence of a key, so a reworded or
+    newly added sentence in one file passes them while English users get the
+    stale copy. Parsed, not byte-wise: JSON formatting is not the contract.
+    """
+    source = json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
+    english = json.loads(
+        (PACKAGE / "translations" / "en.json").read_text(encoding="utf-8")
+    )
+    assert english == source
+
+
 def test_icon_translations_cover_the_status_icon() -> None:
     """The icon lives in icons.json now, so the file must not drift from the key."""
     icons = json.loads((PACKAGE / "icons.json").read_text())
