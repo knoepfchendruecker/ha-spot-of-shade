@@ -23,7 +23,7 @@
   centre into exactly one cell of the new grid: a **finer** grid leaves the
   neighbours empty, so the band turns dotted or checkered until new measurements
   fill it — nothing is lost, and re-importing the long term statistics with
-  *spread hourly values along the sun path* refills it at once (`fill only` keeps
+  *spread hourly values along the sun path* refills it at once (`fill_only` keeps
   the measured cells). A **coarser** grid merges cells and keeps the maximum of
   each, which loses detail by design. Cells outside changed bounds are dropped.
 * A device that reports `unknown` or `unavailable` while it sleeps (a battery

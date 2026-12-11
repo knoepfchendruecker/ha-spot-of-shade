@@ -31,7 +31,7 @@ looks the way it does.
   retention text in the wizard).
 - Long term statistics only exist for sensors with a `state_class`; an hourly
   value is placed at the bucket midpoint (±7.5° azimuth blur) and counted as such.
-- The sampler deduplicates via `state.last_updated` **and** keeps
+- The sampler deduplicates via `state.last_changed` **and** keeps
   `SAMPLE_MIN_SPACING` (60 s): the sun cannot change a cell more than once a
   minute, further values would only inflate the counter. There is deliberately no
   user setting for this.

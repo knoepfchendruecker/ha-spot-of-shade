@@ -44,7 +44,7 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   would otherwise lift a finer measurement and make the picture look stepped (the
   measured on the reference installation exactly that: a 15-minute CSV gradient turned coarse after an
   hourly import). A real measurement is always written, whichever switch is on.
-  All five services are admin-only: the imports because `reset_first` can erase
+  All five actions are admin-only: the imports because `reset_first` can erase
   data, `export_csv` and `export_horizon` because the caller names the file it
   writes, and `reset` by nature.
   `spread_hours`, `spread_gaps`, `fill_only` and `reset_first` are import options
@@ -117,13 +117,14 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
 - **Entity and store identity hang on the entry id.** `entity.unique_id()` is
   `<entry_id>_<suffix>`, the device is `(spot_of_shade, <entry_id>)` and the
   store file is `spot_of_shade.<entry_id>`. Renaming an entity (the registry
-  name) is safe; changing a unique id, a suffix or the domain is not: Home
-  Assistant then creates new entities, the old registry rows and their history
-  are orphaned, and the entry starts on an empty store. That is a migration
-  (new entries, copied stores), the way 0.2.0 moved `wattmap` to
-  `spot_of_shade`, never a small edit. The card finds its entry through the
-  status sensor's `entry_id` attribute, so that attribute is part of the same
-  contract.
+  name) is safe; changing a unique id or a suffix is not: Home Assistant then
+  creates new entities, and the old registry rows and their history are
+  orphaned - the store itself is keyed by the entry id (`data.py`) and
+  survives. A **domain** change also moves the store file
+  (`wattmap.<entry_id>` → `spot_of_shade.<entry_id>`); that is the migration
+  0.2.0 was (new entries, copied stores), never a small edit. The card finds
+  its entry through the status sensor's `entry_id` attribute, so that attribute
+  is part of the same contract.
 - `runtime.sensor_health()` returns a `SensorHealth` enum and is the single source
   for the status sensor and the missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.
@@ -163,7 +164,7 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   negative width. The white point of a cropped picture is the window's own
   brightest cell (`_window_reference`), otherwise cropping the noon away washes
   the evening out to grey.
-- A **new service starts with the full grid** (0–360°, −90…90°): the bounds are
+- A **new entry** starts with the full grid (0–360°, −90…90°): the bounds are
   storage, not display, and a default that silently drops everything below −5°
   is a trap for a battery sensor. They are set in reconfigure only. The circle is
   anchored at the seam opposite the noon sun (`bounds.azimuth_anchor`): 0 north of
@@ -179,7 +180,7 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   default `degrees`), set in the options flow step "image". A server-rendered
   PNG cannot know the language of the user opening it - `image_proxy`
   authenticates the token, not the user, and `hass.config.language` is one
-  value - so compass letters follow the **system** language and digits are the
+  value - so compass letters follow the **instance** language and digits are the
   neutral default. Ticks and labels share one step (`font.label_step()`), chosen
   so the labels fit the spacing; a window without any tick gets one anchored at
   its edge, or it would lose its azimuth scale. The ticks are drawn in **view
@@ -246,7 +247,7 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   `spot_of_shade/exports/<slug>-horizon.txt`, deliberately without the entry id: the
   point is a fixed path a forecast reads). Temporary file in the same directory,
   `flush` + `fsync`, `os.replace`; a reader never sees half a horizon. The path
-  must stay inside the config folder and must not be a directory; the service is
+  must stay inside the config folder and must not be a directory; the action is
   **admin-only** for that reason (a non-admin could otherwise replace
   `configuration.yaml` or an integration's source inside `/config`).
 - The bounds suggestion is a **union**, never an intersection: the annual sun
@@ -349,7 +350,7 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   made the dialog recommend 1°, the opposite of the rule of thumb - while a few
   outage hours cannot drag the percentile towards the cap. Fewer than three
   usable pairs fall back to the static rule of thumb on the median, which one
-  interval still supports.
+  interval still supports (`sampling.static_recommendation`).
 - The recommendation shown in the flow is the *measured* one
   (`_measured_bin_size`); the stored bin size only preselects the selector
   (`_preselected_bin_size`). Never let stored config masquerade as a measurement -
@@ -360,7 +361,6 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   where nothing is stored yet, keeps the recommendation.
 - `reset()` refuses while an import runs (the import would refill the grid) and
   clears the counters together with the pixels.
-  (`sampling.static_recommendation`).
 - Coverage is evidence density, not quality. A grid below the recommendation gives
   a finer picture where the sensor measured and more black pixels where it did not;
   both are correct for what is known. After a year, gaps that still bother are
