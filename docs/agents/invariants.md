@@ -114,6 +114,16 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   image entity does. The file name carries the entry id (two entries may share
   a name); the download ticket carries the rendered bytes, so the view never
   re-reads a file a newer export could have replaced.
+- **Entity and store identity hang on the entry id.** `entity.unique_id()` is
+  `<entry_id>_<suffix>`, the device is `(spot_of_shade, <entry_id>)` and the
+  store file is `spot_of_shade.<entry_id>`. Renaming an entity (the registry
+  name) is safe; changing a unique id, a suffix or the domain is not: Home
+  Assistant then creates new entities, the old registry rows and their history
+  are orphaned, and the entry starts on an empty store. That is a migration
+  (new entries, copied stores), the way 0.2.0 moved `wattmap` to
+  `spot_of_shade`, never a small edit. The card finds its entry through the
+  status sensor's `entry_id` attribute, so that attribute is part of the same
+  contract.
 - `runtime.sensor_health()` returns a `SensorHealth` enum and is the single source
   for the status sensor and the missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.
