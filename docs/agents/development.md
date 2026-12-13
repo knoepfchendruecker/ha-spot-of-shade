@@ -63,13 +63,12 @@ uv venv --python 3.14 .venv-ha
 uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
-scripts/check.sh                # both suites, ruff, mypy and whitespace in one command
+scripts/check.sh                # both suites, the card tests, ruff, mypy and whitespace
+```
 
 The card's logic tests need [Deno](https://deno.com/):
-`deno test --no-lock tests/js`. `scripts/check.sh` runs them when `deno` is on
-the PATH and names the skip when it is not.
-
-```
+`deno test --no-lock tests/js`. `scripts/check.sh` runs them, and `deno lint` on
+the card, when `deno` is on the PATH; without it the step prints the skip.
 
 Tested against the current stable Home Assistant (the reference instance runs
 2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness

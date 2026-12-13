@@ -9,10 +9,20 @@ import {
   sourceAge,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
 
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => deepEqual(a[key], b[key]));
+}
+
 function equal(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(`${message}: expected ${e}, got ${a}`);
+  if (!deepEqual(actual, expected)) {
+    throw new Error(
+      `${message}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+    );
+  }
 }
 
 const GRID = {
@@ -21,7 +31,7 @@ const GRID = {
   bin_size: 2,
   elevation_min: -10,
   elevation_max: 90,
-  rows: 50,
+  rows: 51,
   columns: 180,
 };
 
@@ -36,7 +46,7 @@ Deno.test("cellAt wraps an arc that runs over north", () => {
     azimuth_min: 300,
     azimuth_span: 120,
     columns: 60,
-    rows: 45,
+    rows: 46,
     elevation_min: 0,
   };
   equal(cellAt(grid, 350, 20), 10 * 60 + 25, "350° is 50° into the arc");
@@ -53,6 +63,8 @@ Deno.test("cellAt refuses what the grid does not cover", () => {
   equal(cellAt(GRID, 0, -11), null, "below the bottom");
   const arc = { ...GRID, azimuth_span: 90 };
   equal(cellAt(arc, 100, 10), null, "outside the azimuth arc");
+  equal(cellAt(GRID, 0, 90), 50 * 180, "the top elevation is the last row");
+  // a truncated row count cannot come from the backend; the guard is defensive
   equal(cellAt({ ...GRID, rows: 50 }, 0, 90), null, "row past the stored rows");
   equal(cellAt(GRID, Number.NaN, 10), null, "no azimuth");
   equal(cellAt(GRID, 0, Number.POSITIVE_INFINITY), null, "no elevation");
@@ -73,6 +85,22 @@ Deno.test("readingFromState converts watts and kilowatts", () => {
     readingFromState({ state: "500", attributes: {} }, null),
     { watt: 500, age: null, stale: false },
     "no unit means watts",
+  );
+  equal(
+    readingFromState(
+      { state: "1.2", attributes: { unit_of_measurement: "kilowatt" } },
+      null,
+    ),
+    { watt: 1200, age: null, stale: false },
+    "kilowatt in words",
+  );
+  equal(
+    readingFromState(
+      { state: "500", attributes: { unit_of_measurement: "watt" } },
+      null,
+    ),
+    { watt: 500, age: null, stale: false },
+    "watt in words",
   );
 });
 
@@ -107,6 +135,11 @@ Deno.test("readingFromState hides a value the source stopped reporting", () => {
   equal(readingFromState(state, 1800), { watt: 312, age: 1800, stale: false }, "at the limit");
   equal(readingFromState(state, 1801), { watt: null, age: 1801, stale: true }, "past the limit");
   equal(readingFromState(state, null), { watt: 312, age: null, stale: false }, "no age known");
+  equal(
+    readingFromState({ state: "unavailable", attributes: {} }, 1801),
+    { watt: null, age: 1801, stale: false },
+    "an unusable state keeps the age and is not called stale",
+  );
 });
 
 Deno.test("labelsMode follows the entry unless the card overrides it", () => {

@@ -13,6 +13,7 @@ echo "== integration tests (Home Assistant harness)"
 
 echo "== card logic tests (deno)"
 if command -v deno >/dev/null 2>&1; then
+  deno lint tests/js custom_components/spot_of_shade/www/spot-of-shade-card.js
   deno test --no-lock tests/js
 else
   echo "deno not on PATH - skipped (see docs/agents/development.md)"

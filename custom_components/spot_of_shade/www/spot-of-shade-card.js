@@ -1643,20 +1643,20 @@ function _statusEntities(hass) {
 if (typeof customElements !== "undefined") {
   customElements.define("spot-of-shade-card", SpotOfShadeCard);
   customElements.define("spot-of-shade-card-editor", SpotOfShadeCardEditor);
+
+  globalThis.customCards = globalThis.customCards || [];
+  globalThis.customCards.push({
+    type: "spot-of-shade-card",
+    name: "Spot of Shade",
+    description: STRINGS.en.description,
+    preview: true,
+  });
+
+  console.info(
+    `%c SPOT-OF-SHADE-CARD %c ${CARD_VERSION} `,
+    "color: #fff; background: #596f80; font-weight: 700;",
+    "color: #596f80; background: #fff; font-weight: 700;"
+  );
 }
-
-globalThis.customCards = globalThis.customCards || [];
-globalThis.customCards.push({
-  type: "spot-of-shade-card",
-  name: "Spot of Shade",
-  description: STRINGS.en.description,
-  preview: true,
-});
-
-console.info(
-  `%c SPOT-OF-SHADE-CARD %c ${CARD_VERSION} `,
-  "color: #fff; background: #596f80; font-weight: 700;",
-  "color: #596f80; background: #fff; font-weight: 700;"
-);
 
 export { cellAt, labelsMode, readingFromState, sourceAge };
