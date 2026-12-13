@@ -260,6 +260,9 @@ async def ws_sun(
         return
     now = dt_util.utcnow()
     azimuth, elevation = runtime.sun.at(now)
+    # the frontend never receives `last_reported` (the compressed state carries
+    # only last_changed/last_updated), so the card's freshness gate reads it here
+    source_state = hass.states.get(runtime.config.power_sensor)
     connection.send_result(
         msg["id"],
         {
@@ -267,5 +270,8 @@ async def ws_sun(
             "elevation": round(elevation, 1),
             "is_up": elevation > 0,
             "at": now.isoformat(),
+            "source_reported": (
+                None if source_state is None else source_state.last_reported.isoformat()
+            ),
         },
     )

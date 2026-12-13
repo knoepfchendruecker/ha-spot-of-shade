@@ -5567,6 +5567,8 @@ async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:
 
     at = datetime.fromisoformat(result["at"])
     assert abs((dt_util.utcnow() - at).total_seconds()) < 10
+    reported = datetime.fromisoformat(result["source_reported"])
+    assert abs((dt_util.utcnow() - reported).total_seconds()) < 10
     azimuth, elevation = runtime.sun.at(dt_util.utcnow())
     assert result["azimuth"] == pytest.approx(azimuth, abs=1.0)
     assert result["elevation"] == pytest.approx(elevation, abs=1.0)

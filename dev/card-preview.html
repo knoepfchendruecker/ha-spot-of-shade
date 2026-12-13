@@ -119,6 +119,7 @@
     }
 
     const { maxima, counts } = build();
+    const reference = maxima.reduce((best, value) => Math.max(best, value), 0);
     const payload = {
       api_version: 1,
       entry_id: "preview",
@@ -153,8 +154,8 @@
         sentinel: 0xffffffff,
         max_count: 65535,
       },
-      reference: 900,
-      window_reference: 900,
+      reference: reference,
+      window_reference: reference,
       labels: "degrees",
       crop: "auto",
       location: { latitude: 49.02, longitude: 8.39 },
@@ -183,7 +184,6 @@
         "sensor.preview_power": {
           state: "312",
           attributes: { unit_of_measurement: "W" },
-          last_reported: new Date().toISOString(),
         },
         "image.preview_heatmap": { state: "preview-token" },
       },
@@ -194,6 +194,7 @@
             elevation: 40,
             is_up: true,
             at: new Date().toISOString(),
+            source_reported: new Date().toISOString(),
           };
         }
         return payload;

@@ -198,7 +198,7 @@ const HELPERS = `
   .legend[hidden] { display: none; }
   .bar { position: relative; flex: 1; height: 8px; border-radius: 4px; }
   .mk { position: absolute; width: 10px; height: 8px; display: none;
-        transform: translateX(-50%); pointer-events: none; }
+        transform: translateX(-50%); }
   .mk.max { top: -8px; }
   .mk.max polygon { fill: none; stroke: var(--secondary-text-color, #888);
                     stroke-width: 1.4; }
@@ -231,6 +231,7 @@ class SpotOfShadeCard extends HTMLElement {
     this._data = null;
     this._values = null;
     this._sun = null;
+    this._sourceReported = null;
     this._error = null;
     this._imageEntity = null;
     this._lastToken = null;
@@ -418,6 +419,7 @@ class SpotOfShadeCard extends HTMLElement {
     this._data = null;
     this._values = null;
     this._sun = null;
+    this._sourceReported = null;
     this._error = null;
     this._imageEntity = null;
     this._lastToken = null;
@@ -426,6 +428,10 @@ class SpotOfShadeCard extends HTMLElement {
     this._tip.hidden = true;
     this._stats.textContent = "";
     this._title.textContent = this._config?.title || "";
+    this._legend.hidden = true;
+    this._legend.classList.remove("has-marker");
+    this._hi.textContent = "";
+    this._bar.style.background = "";
     this._cap.hidden = true;
     this._cap.textContent = "";
     this._mkMax.style.display = "none";
@@ -583,6 +589,7 @@ class SpotOfShadeCard extends HTMLElement {
       if (generation !== this._generation || entryId !== this._entryId) return;
       if (!this.isConnected) return;
       this._sun = sun;
+      this._sourceReported = sun.source_reported ?? null;
       this._draw();
       this._updateMarker();
     } catch {
@@ -726,7 +733,7 @@ class SpotOfShadeCard extends HTMLElement {
     if (!source) return { watt: null, age: null, stale: false };
     const state = this._hass?.states?.[source];
     if (!state) return { watt: null, age: null, stale: false };
-    const age = this._stateAge(state);
+    const age = this._sourceAge();
     const raw =
       state.state === "unavailable" || state.state === "unknown"
         ? NaN
@@ -734,8 +741,8 @@ class SpotOfShadeCard extends HTMLElement {
     if (!Number.isFinite(raw)) return { watt: null, age, stale: false };
     const unit = state.attributes?.unit_of_measurement;
     let watt;
-    if (unit === "kW") watt = raw * 1000;
-    else if (!unit || unit === "W") watt = raw;
+    if (unit === "kW" || unit === "kilowatt") watt = raw * 1000;
+    else if (!unit || unit === "W" || unit === "watt") watt = raw;
     else return { watt: null, age, stale: false };
     if (age !== null && age > MARKER_MAX_AGE) {
       return { watt: null, age, stale: true };
@@ -743,10 +750,11 @@ class SpotOfShadeCard extends HTMLElement {
     return { watt: Math.max(0, watt), age, stale: false };
   }
 
-  _stateAge(state) {
-    const reported = state?.last_reported;
-    if (!reported) return null;
-    const at = Date.parse(reported);
+  _sourceAge() {
+    // the frontend state has no `last_reported`; the sun call carries it from
+    // the backend (see ws_sun), so this is the report age at the last tick
+    if (!this._sourceReported) return null;
+    const at = Date.parse(this._sourceReported);
     if (!Number.isFinite(at)) return null;
     return Math.max(0, (Date.now() - at) / 1000);
   }
@@ -814,15 +822,31 @@ class SpotOfShadeCard extends HTMLElement {
 
   _place(element, share) {
     const clamped = Math.max(0, Math.min(1, share));
-    element.style.left = `${(clamped * 100).toFixed(2)}%`;
+    const left = `${(clamped * 100).toFixed(2)}%`;
+    if (element.style.left !== left) element.style.left = left;
   }
 
   _gradient(name) {
     const stops = PALETTES[name] || PALETTES.solar;
-    const parts = stops.map((color, index) => {
-      const at = Math.round((index / (stops.length - 1)) * 100);
-      return `rgb(${color[0]},${color[1]},${color[2]}) ${at}%`;
-    });
+    // the bar has to show the same mapping the cells use: a value at x of the
+    // scale is painted at x (linear) or sqrt(x) (the default)
+    const steps = 12;
+    const parts = [];
+    for (let step = 0; step <= steps; step += 1) {
+      const share = step / steps;
+      const scaled =
+        (this._config.scale === "linear" ? share : Math.sqrt(share)) *
+        (stops.length - 1);
+      const index = Math.min(stops.length - 2, Math.floor(scaled));
+      const fraction = scaled - index;
+      const rgb = [0, 1, 2].map((channel) =>
+        Math.round(
+          stops[index][channel] * (1 - fraction) +
+            stops[index + 1][channel] * fraction
+        )
+      );
+      parts.push(`rgb(${rgb.join(",")}) ${Math.round(share * 100)}%`);
+    }
     return `linear-gradient(to right, ${parts.join(",")})`;
   }
 
