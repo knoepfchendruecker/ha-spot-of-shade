@@ -179,7 +179,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): diese Instanz zeigt {bearings}.",
-          "crop": "Automatisch folgt den Messwerten; bei zu wenig Daten fällt es bei einem PV-Sensor auf die Sonnenbahn zurück und behält sonst den vollen Azimut. Sonnenbahn nutzt allein diese Bahn: den astronomischen Tag vom Horizont bis zur höchsten Sonne. Manuell nutzt die vier Felder unten. Ein Rahmen, der über die Naht des Rasters läuft (Norden bei 0–360, Süden bei einem Raster, das bei 180 beginnt), wird im Azimut nicht zugeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis. Wirkt mit Zuschnitt = Manuell.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
