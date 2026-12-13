@@ -188,6 +188,10 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
   the structural checks (`tests/test_docs.py`), not a live run
 - the PR body names the scope and the verification (commands and, for runtime
   behaviour, the live scenario) and any open risk
+- the PR body describes the change as a whole (what and why), not the rounds of
+  review it went through - the commits and the review threads carry that
+  history; if the work grew beyond its scope, split it into its own PR instead
+  of explaining the growth
 - merge only on explicit instruction; GitHub deletes the head branch on merge
 
 ## Release
