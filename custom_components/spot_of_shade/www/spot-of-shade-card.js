@@ -458,6 +458,10 @@ class SpotOfShadeCard extends HTMLElement {
     return 6;
   }
 
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
+  }
+
   _start() {
     if (!this._hass || !this._config) return;
     const entryId = this._resolveEntry();
