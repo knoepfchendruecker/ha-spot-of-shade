@@ -180,7 +180,7 @@
         "data_description": {
           "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): this instance shows {bearings}.",
           "crop": "Automatic follows the measurements; with too little data a PV sensor falls back to the sun path and everything else keeps the full azimuth. Sun path shows only that arc: from the horizon to its highest point. Manual uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
-          "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle. Takes effect with crop = manual.",
+          "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle. Applies only to a manual crop.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
           "crop_elevation_max": "Highest elevation the image shows; above the sun's own maximum there is nothing to see."
