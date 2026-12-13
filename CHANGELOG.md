@@ -21,14 +21,14 @@
 
 ## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 
-These builds only ever ran on this instance, so this is one block rather than a
+These builds only ever ran on my own instance, so this is one block rather than a
 section per build; the tags and the git history keep the detail.
 
 - **breaking:** renamed from WattMap to Spot of Shade in 0.2.0. The domain
   `wattmap` became `spot_of_shade`, so the actions, the entity and device registry
   entries, the HTTP export URL, the store file and the `/config` data folder moved
   with it. Home Assistant migrates nothing: an existing entry has to be re-created
-  and its store copied by hand, which is what this instance did.
+  and its store copied by hand.
 
 - the picture: a grey-scale heatmap of one power sensor over the sun's azimuth and
   elevation, one entry per PV system, drawn by a dependency-free PNG writer
