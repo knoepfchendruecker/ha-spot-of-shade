@@ -19,61 +19,81 @@
   default), with a numbers line that also shows when the legend is hidden; a live
   value above the entry's `max_power` is drawn hollow
 
-## Pre-release (2026-11-22 … 2026-12-06)
+## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 
 These builds only ever ran on this instance, so this is one block rather than a
-section per build; the tags and their release pages keep the detail. It was
-renamed from WattMap to Spot of Shade in 0.2.0: the domain `wattmap` became
-`spot_of_shade`, and the actions, the entity and device registry entries, the
-HTTP export URL, the store file and the `/config` data folder moved with it -
-nothing was migrated, because nothing was public.
+section per build; the tags and the git history keep the detail.
+
+- **breaking:** renamed from WattMap to Spot of Shade in 0.2.0. The domain
+  `wattmap` became `spot_of_shade`, so the actions, the entity and device registry
+  entries, the HTTP export URL, the store file and the `/config` data folder moved
+  with it. Home Assistant migrates nothing: an existing entry has to be re-created
+  and its store copied by hand, which is what this instance did.
 
 - the picture: a grey-scale heatmap of one power sensor over the sun's azimuth and
   elevation, one entry per PV system, drawn by a dependency-free PNG writer
+
 - the grid: 1–5° bins with a recommendation from the sensor's real update cadence
   (median interval and the nearest-rank p95 sun jump, so a slow source is not
   offered a finer grid than its data), an image scaled to 720 px across its longer
   side (cap 20×), and a suggestion for the azimuth arc and the lowest elevation; a
-  new entry starts with the full grid - at south below the equator - and the
+  new entry starts with the full grid – at south below the equator – and the
   bounds live in reconfigure because they decide what is stored
+
 - the frame: labels as none, degrees or compass letters on both sides of a window
   that crosses the seam, a 3 px border with azimuth ticks and a dashed horizon at
   0°
+
 - the crop: `auto` follows the measurements, also from the full window that a new
   entry starts with, and republishes the picture when the frame moves; `sun` shows
   the astronomical day, `off` keeps the whole grid, `manual` takes four numbers;
   presentation only
+
 - the imports: recorder states, hourly statistics and CSV merged by maximum;
-  `fill_only` keeps estimates out of measured cells, `spread_gaps` spreads hourly
-  values along the hour's arc, and an import that cannot start says so instead of
-  leaving a log line
+  `fill_only` keeps estimates out of measured cells, `spread_hours` spreads hourly
+  statistics along the hour's arc, `spread_gaps` fills the arc between timestamped
+  CSV samples, and an import that cannot start says so instead of leaving a log
+  line, while a failed one carries the error text
+
 - CSV in: `azimuth,elevation,watt`, the triple with a timestamp, or
   `timestamp,watt` with the position derived from the moment; a truncated or
   impossible row is dropped instead of guessed
+
 - CSV out: a ten-minute download link, an optional `path` for a stable name, an
   absolute URL the frontend does not intercept, no two exports in one second
   overwriting each other, and a link that keeps the file it was issued for
+
 - the horizon export: `azimuth<TAB>elevation` per 5°, a production onset from two
   thresholds (25 % of the band, a 10 % peak floor), `compare` naming `thin`,
   `below` or `above` per bucket, and a menu entry with a download link
+
 - the status sensor: `recording`, `importing`, `empty` (**Waiting for first
   data**), `sensor_missing`, `sensor_unavailable`, plus the window the picture
   shows, the bounds suggestion and the entry id a card needs
+
 - the diagnostics download carries the crop window, the bounds suggestion, the
   measured box and the location the sun path was computed for
-- the repairs: a missing sensor and a silent one - the latter as a warning after
+
+- the repairs: a missing sensor and a silent one – the latter as a warning after
   three days by default, adjustable to one day, one week, two weeks or never, and
   only reported once Home Assistant has started
+
 - only a changed value becomes a measurement: a value that already sits in the
   sensor at setup, after a reset or after a restart is not placed at the current
   sun
+
 - units are never guessed: an unsupported unit is refused and reported instead of
   stored as watts, and a negative value becomes a measured 0 W
-- the actions: one per job, all admin-only, the entry picked from a dropdown; the
-  entry is registered as a service, and the wizard walks sensor, location, image,
-  resolution, history and how long a source may stay silent; the options form
-  rejects an inverted elevation crop instead of silently showing the full height
+
+- the actions: one per job – imports, CSV export, horizon export and `reset` with
+  its confirm flag – all admin-only, the entry picked from a dropdown; the entry is
+  registered as a service, and the wizard walks sensor, location, image, resolution
+  and history, with the sensor step asking how long a source may stay silent; the
+  options form rejects an inverted elevation crop instead of silently showing the
+  full height
+
 - hardening around the imports, the store and the download ticket, so a damaged
   payload or two parallel imports cannot corrupt a map
-- brand icon and wordmark, German and English UI, German numbers with a decimal
-  comma
+
+- brand icon and wordmark, German and English UI, and German instances format
+  numbers with a decimal comma
