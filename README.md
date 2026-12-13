@@ -14,7 +14,7 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
 </p>
 
 * one service per image: a sensor that sums the strings shows the whole array
-  in one service, and two services may share one sensor when you want two different
+  in one picture, and two services may share one sensor when you want two different
   pictures of it (another grid or crop)
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
@@ -245,7 +245,7 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration service's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Card
 

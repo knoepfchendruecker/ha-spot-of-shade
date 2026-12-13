@@ -53,7 +53,7 @@ policy are in `docs/agents/development.md`.
   evidence.
 - A bug fix starts with a test that fails for the reported reason.
 - Changes that only become observable on a running Home Assistant — entity
-  states and attributes, rendered images, service behaviour, config or options
+  states and attributes, rendered images, action behaviour, config or options
   flows — need a check on a live instance: deploy the changed revision,
   exercise the affected path and its failure cases, and record environment,
   Home Assistant version, scenario and observed result in the pull request.
@@ -115,7 +115,7 @@ file:
   `messages.py`, `image.py`);
 - entity names are created **once at setup** in the instance language and
   stored in the registry; a later language change does not rename them;
-- a service call raised with a `translation_key` stringifies in English
+- an action raised with a `translation_key` stringifies in English
   backend-side, and the frontend re-renders it per user;
 - the Lovelace card has its own `STRINGS` table and follows the **user's**
   language (`uiLanguage()`).
@@ -130,10 +130,10 @@ Product prose is English: code, comments, docstrings, tests, `README.md`,
 
 Home Assistant renamed services to **actions**: the *call* is an action
 (English "action", German "Aktion"), while the configured instance is a
-**service** (English "service", German "Dienst"). Home Assistant derives that
-word from `integration_type: service` in `manifest.json` and
-`DeviceEntryType.SERVICE` in `entity.py`, and labels the integrations page and
-its add button with it, so the texts the frontend renders use it too. Code
-identifiers keep `service` where Home Assistant does. `de.json` keeps established English terms where the UI uses
+**service** (English "service", German "Dienst"). Home Assistant takes that
+word from `integration_type: service` in `manifest.json` - the label the
+integrations page and its add button show - and `DeviceEntryType.SERVICE` in
+`entity.py`, the type badge of the device; the texts the frontend renders use
+it too. Code identifiers keep `service` where Home Assistant does. `de.json` keeps established English terms where the UI uses
 them (Bins, Device Class, Recorder, Azimut-Buckets, Download, Limit) and
 describes a metaphor instead of translating it.

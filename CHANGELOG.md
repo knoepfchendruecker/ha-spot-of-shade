@@ -17,7 +17,7 @@
 - the card annotates the current sun position with the latest value of the source
   sensor and the stored maximum there (`readings: none | latest | max | both`, on by
   default), with a numbers line that also shows when the legend is hidden; a live
-  value above the entry's `max_power` is drawn hollow
+  value above the service's `max_power` is drawn hollow
 
 - the card's editor rebuilds its entity list only when the list, a name or the
   selection changes, so the open dropdown no longer closes while the user
