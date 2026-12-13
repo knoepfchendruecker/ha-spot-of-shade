@@ -690,7 +690,7 @@ class SpotOfShadeCard extends HTMLElement {
       if (value !== null && scalable) {
         this._place(this._mkNow, reading.watt / reference);
         this._mkNow.classList.toggle("over", over);
-        this._mkNow.style.display = "";
+        this._mkNow.style.display = "block";
         const ago = reading.age === null ? null : this._ago(reading.age);
         this._mkNowTitle.textContent =
           ago === null ? `${s.latest} ${value}` : s.nowTitle(value, ago);
@@ -712,7 +712,7 @@ class SpotOfShadeCard extends HTMLElement {
         text += value;
         if (scalable) {
           this._place(this._mkMax, cell.watt / reference);
-          this._mkMax.style.display = "";
+          this._mkMax.style.display = "block";
           this._mkMaxTitle.textContent = s.maxTitle(
             value,
             s.samples(formatter.format(cell.count))
