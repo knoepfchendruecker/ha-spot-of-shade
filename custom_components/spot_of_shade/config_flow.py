@@ -443,7 +443,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 self._collected.pop(CONF_LOCATION, None)
             if self._reconfiguring:
-                # a grid change belongs to reconfigure; a new service starts with
+                # a grid change belongs to reconfigure; a new entry starts with
                 # the full range and crops only the picture
                 return await self.async_step_bounds()
             return await self.async_step_image()
@@ -456,11 +456,11 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                 "longitude": existing["longitude"],
             }
         elif self._reconfiguring:
-            # an old service that follows the home location must keep doing so:
+            # an old entry that follows the home location must keep doing so:
             # prefilling would pin coordinates nobody asked for
             suggested = vol.UNDEFINED
         else:
-            # a new service gets its own copy: what the form shows is what it
+            # a new entry gets its own copy: what the form shows is what it
             # stores, and a later move of the home location cannot drag its sun
             # positions along
             suggested = {

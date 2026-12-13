@@ -60,7 +60,9 @@ def test_draw_text_scales_every_pixel() -> None:
         (0, "de", "N"),
         (90, "de", "O"),
         (90, "en", "E"),
+        (135, "de", "SO"),
         (225, "de", "SW"),
+        (135, "en", "SE"),
         (315, "en", "NW"),
         (90, "de-DE", "O"),
         (90, "fr", "E"),  # unknown language falls back to the English table

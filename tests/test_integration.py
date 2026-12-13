@@ -31,6 +31,7 @@ from pytest_homeassistant_custom_component.common import (
     MockUser,
 )
 
+from custom_components.spot_of_shade import font
 from custom_components.spot_of_shade.const import (
     ATTR_ENTRY_ID,
     CONF_AZIMUTH_MAX,
@@ -2873,6 +2874,11 @@ async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
         flow["flow_id"], {"next_step_id": "image"}
     )
     assert form["step_id"] == "image"
+    placeholders = form["description_placeholders"]
+    assert placeholders["size"]
+    assert placeholders["bearings"] == ", ".join(
+        font.bearings(hass.config.language)
+    )
     assert set(form["data_schema"].schema) >= {
         CONF_CROP,
         CONF_CROP_AZIMUTH_MIN,

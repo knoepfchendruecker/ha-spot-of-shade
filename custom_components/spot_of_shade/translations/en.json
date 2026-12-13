@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Import history",
-        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the hourly long term statistics when enabled.\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification. You can repeat it later from this entry's options.",
+        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the long-term statistics when enabled.\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification. You can repeat it later from this entry's options.",
         "data": {
           "import_now": "Import now",
           "start": "Start date",
@@ -77,16 +77,16 @@
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago.",
           "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
-          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
           "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
       "image": {
         "title": "Image",
-        "description": "How the heatmap will look. The labels take effect immediately. Sun shows the astronomical day from the start; auto and off keep the whole grid until measurements arrive, then auto follows them. Both can be changed later under Configure - Adjust image.",
+        "description": "How the heatmap will look. The labels take effect immediately. Sun path shows the astronomical day from the start; Automatic and Off keep the whole grid until measurements arrive, then Automatic follows them. Both can be changed later under Configure - Adjust image.",
         "data": {
-          "labels": "Azimuth ticks",
+          "labels": "Azimuth labels",
           "crop": "Crop"
         },
         "data_description": {
@@ -131,7 +131,7 @@
         "data_description": {
           "start": "Day the import starts; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
-          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
           "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
@@ -170,7 +170,7 @@
         "title": "Image",
         "description": "How the heatmap is drawn. The crop only affects the image, never the stored data: enlarging the window again brings back what it trimmed.\n\nCurrent size: {size} px.",
         "data": {
-          "labels": "Azimuth ticks",
+          "labels": "Azimuth labels",
           "crop": "Crop",
           "crop_azimuth_min": "Crop from (azimuth)",
           "crop_azimuth_max": "Crop to (azimuth)",
@@ -318,11 +318,11 @@
         },
         "include_lts": {
           "name": "Use long-term statistics",
-          "description": "Fill periods without raw data from the long-term statistics (coarser, one hour per value)."
+          "description": "Fill periods without raw data from the long-term statistics (coarser, one value per hour)."
         },
         "spread_hours": {
           "name": "Spread hourly values",
-          "description": "Spreads each hourly value over the arc the sun covered in that hour. Only applies to values from long term statistics."
+          "description": "Spreads each hourly value over the arc the sun covered in that hour. Only applies to values from long-term statistics."
         },
         "fill_only": {
           "name": "Fill empty cells only",
@@ -431,7 +431,7 @@
   "selector": {
     "labels_mode": {
       "options": {
-        "none": "No labels",
+        "none": "No labels (ticks only)",
         "degrees": "Degrees (90°)",
         "bearings": "Compass letters"
       }

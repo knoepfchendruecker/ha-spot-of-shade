@@ -100,7 +100,7 @@ const STRINGS = {
       labels: "Azimuth labels",
       none: "None",
       degrees: "Degrees",
-      bearings: "Bearings",
+      bearings: "Compass letters",
       showSun: "Sun path",
       showSolstice: "Solstice paths",
       showLegend: "Legend",
