@@ -30,7 +30,7 @@
       },
       "bounds": {
         "title": "Grenzen",
-        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Einträge starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Die Elevation endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
+        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Die Elevation endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",

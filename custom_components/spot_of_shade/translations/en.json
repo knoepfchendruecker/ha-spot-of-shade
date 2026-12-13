@@ -30,7 +30,7 @@
       },
       "bounds": {
         "title": "Bounds",
-        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New entries start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
+        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
         "data": {
           "azimuth_min": "Azimuth from",
           "azimuth_max": "Azimuth to",

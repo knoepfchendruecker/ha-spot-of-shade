@@ -375,14 +375,20 @@ def _placeholders(text: str) -> set[str]:
 
 
 def test_every_message_renders_with_its_placeholders() -> None:
-    """A message must not name a placeholder that nobody fills.
+    """A message renders without an error and leaves no brace behind.
 
-    Rendering with any value raises when the text has an unknown or malformed
-    field, and a leftover brace means the field was escaped by accident.
+    This catches malformed fields (``{a b}``, an unclosed brace) and a field
+    that was escaped by accident. Whether the *code* fills every field is the
+    other direction: the placeholder lock in ``test_features.py`` pins the step
+    texts, and ``test_every_language_names_the_same_placeholders`` catches a
+    field that exists in one language only.
     """
     for name, data in _languages().items():
         for path, text in _leaves(data).items():
-            rendered = text.format(**dict.fromkeys(_placeholders(text), "1"))
+            try:
+                rendered = text.format(**dict.fromkeys(_placeholders(text), "1"))
+            except (KeyError, IndexError, ValueError) as err:
+                raise AssertionError(f"{name}: {'/'.join(path)}: {err}") from err
             assert "{" not in rendered, f"{name}: {'/'.join(path)}"
             assert "}" not in rendered, f"{name}: {'/'.join(path)}"
 

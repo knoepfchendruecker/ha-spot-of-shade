@@ -27,7 +27,9 @@ tests run without Home Assistant.
   form/service field needs `data.<key>`/`data_description.<key>`/
   `fields.<key>.name` in `strings.json`, `translations/en.json` and
   `translations/de.json`; `translations/en.json` must also equal
-  `strings.json`.
+  `strings.json`. The same file renders every message with sample placeholders,
+  requires identical placeholder sets across the three files, and rejects a
+  German string that is still English unless `SAME_IN_BOTH` lists it.
 - `tests/test_docs.py` keeps the agent and user documentation honest: size
   budgets, resolvable relative links, balanced code fences, no stale local paths.
 - `tests/js/` holds the Lovelace card's logic tests (`deno test --no-lock

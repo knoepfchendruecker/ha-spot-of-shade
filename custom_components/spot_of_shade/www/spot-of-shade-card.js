@@ -76,8 +76,8 @@ const STRINGS = {
     aria: (title, cells, samples) =>
       `${title}: ${cells} filled cells, ${samples} measurements`,
     notLoaded: "The service is not loaded.",
-    notFound: "The entry no longer exists.",
-    unauthorized: "No read permission for this entry.",
+    notFound: "The service no longer exists.",
+    unauthorized: "No read permission for this service.",
     loadFailed: (code) => `The heatmap could not be loaded: ${code}`,
     latest: "Latest",
     maxHere: "cell max",
@@ -129,8 +129,8 @@ const STRINGS = {
     aria: (title, cells, samples) =>
       `${title}: ${cells} belegte Zellen, ${samples} Messungen`,
     notLoaded: "Der Dienst ist nicht geladen.",
-    notFound: "Der Eintrag existiert nicht mehr.",
-    unauthorized: "Keine Leseberechtigung für diesen Eintrag.",
+    notFound: "Der Dienst existiert nicht mehr.",
+    unauthorized: "Keine Leseberechtigung für diesen Dienst.",
     loadFailed: (code) => `Die Heatmap konnte nicht geladen werden: ${code}`,
     latest: "Zuletzt",
     maxHere: "Maximum hier",

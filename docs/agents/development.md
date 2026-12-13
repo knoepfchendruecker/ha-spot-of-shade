@@ -97,7 +97,10 @@ The same file checks the **translations**: every field of a form needs `data.<ke
 and `data_description.<key>` in `strings.json`, `translations/en.json` and
 `translations/de.json`, and every service field needs `fields.<key>.name`. It also
 requires `translations/en.json` to equal `strings.json`, so the file Home Assistant
-loads cannot drift from the source.
+loads cannot drift from the source. Every message is rendered with sample
+placeholders (a malformed or escaped field fails), all three files must name the
+same placeholders per key, and a German string that is still the English one fails
+unless it is listed in the test's `SAME_IN_BOTH`.
 
 Why it is worth a test: a field without text renders as its raw key (`spread_gaps`),
 and no behavioural test can see that. Two things produce the same screen, and only one
