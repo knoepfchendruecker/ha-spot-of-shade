@@ -30,6 +30,9 @@ tests run without Home Assistant.
   `strings.json`.
 - `tests/test_docs.py` keeps the agent and user documentation honest: size
   budgets, resolvable relative links, balanced code fences, no stale local paths.
+- `tests/js/` holds the Lovelace card's logic tests (`deno test --no-lock
+  tests/js`). They import the card module, which defines its elements only
+  when `customElements` exists, so the arithmetic runs without a DOM.
 
 ## Rules
 
