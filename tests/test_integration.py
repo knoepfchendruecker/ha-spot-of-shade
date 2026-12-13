@@ -397,6 +397,7 @@ async def test_reconfigure_keeps_a_stored_anchor(hass: HomeAssistant) -> None:
         result["flow_id"], {CONF_BIN_SIZE: "1"}
     )
     assert result["reason"] == "reconfigure_successful"
+    assert result["description_placeholders"] == {"name": "Ost"}
     await hass.async_block_till_done()
     assert entry.data[CONF_AZIMUTH_MIN] == 0
     assert entry.data[CONF_AZIMUTH_MAX] == 360

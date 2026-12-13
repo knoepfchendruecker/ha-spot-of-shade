@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Eintrag pro Bild, ein Sensor pro Eintrag. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Einträge an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Einträgen verwenden, etwa für unterschiedliche Raster oder Ausschnitte.",
+        "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Historie importieren",
-        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Eintrags lässt er sich später wiederholen.",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Dienstes lässt er sich später wiederholen.",
         "data": {
           "import_now": "Jetzt importieren",
           "start": "Startzeitpunkt",
@@ -101,7 +101,7 @@
     },
     "abort": {
       "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
-      "reconfigure_successful": "Der Eintrag {name} wurde aktualisiert."
+      "reconfigure_successful": "Der Dienst {name} wurde aktualisiert."
     }
   },
   "options": {
@@ -154,16 +154,16 @@
       },
       "export_horizon": {
         "title": "Horizont exportieren",
-        "description": "Den Produktionsbeginn dieses Eintrags nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Dieser Export nutzt einen Bandanteil von **{share} %** und eine Spitzengrenze von **{peak} %**. Die Aktion `spot_of_shade.export_horizon` bietet für Automatisierungen einen optionalen Vergleich und einstellbare Schwellen - siehe [Aktionen](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
+        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Dieser Export nutzt einen Bandanteil von **{share} %** und eine Spitzengrenze von **{peak} %**. Die Aktion `spot_of_shade.export_horizon` bietet für Automatisierungen einen optionalen Vergleich und einstellbare Schwellen - siehe [Aktionen](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
       },
       "reset": {
         "title": "Daten zurücksetzen",
-        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieses Eintrags (das Bild wird schwarz).",
+        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieses Dienstes (das Bild wird schwarz).",
         "data": {
           "confirm": "Wirklich löschen"
         },
         "data_description": {
-          "confirm": "Alle Messwerte dieses Eintrags löschen."
+          "confirm": "Alle Messwerte dieses Dienstes löschen."
         }
       },
       "image": {
@@ -180,7 +180,7 @@
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): diese Instanz zeigt {bearings}.",
           "crop": "Automatisch folgt den Messwerten; gibt es zu wenige Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
-          "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis. Gilt nur für manuellen Zuschnitt.",
+          "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
           "crop_elevation_max": "Höchste Elevation im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
@@ -208,7 +208,7 @@
       "data_reset": "Alle Messwerte wurden gelöscht. Die Karte beginnt wieder mit dem nächsten Wert des Sensors.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
       "reset_cancelled": "Es wurde nichts gelöscht.",
-      "entry_not_loaded": "Der Eintrag ist nicht geladen."
+      "entry_not_loaded": "Der Dienst ist nicht geladen."
     }
   },
   "entity": {
@@ -238,10 +238,10 @@
       "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
     },
     "unknown_entry": {
-      "message": "Es gibt keinen Spot-of-Shade-Eintrag mit der ID {entry_id}."
+      "message": "Es gibt keinen Spot-of-Shade-Dienst mit der ID {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "Der Spot-of-Shade-Eintrag {entry_id} ist nicht geladen."
+      "message": "Der Spot-of-Shade-Dienst {entry_id} ist nicht geladen."
     },
     "confirm_required": {
       "message": "Zum Löschen muss confirm auf true gesetzt sein."
@@ -309,8 +309,8 @@
       "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Langzeitstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
       "fields": {
         "entry_id": {
-          "name": "Spot-of-Shade-Eintrag",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "name": "Spot-of-Shade-Dienst",
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "start": {
           "name": "Startzeitpunkt",
@@ -339,8 +339,8 @@
       "description": "CSV-Datei per Maximum zusammenführen. Drei Formen: Zeitstempel und Watt, Zeitstempel und Positions-Tripel oder nur das Tripel; Werte sind Watt ohne Einheit.",
       "fields": {
         "entry_id": {
-          "name": "Spot-of-Shade-Eintrag",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "name": "Spot-of-Shade-Dienst",
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "path": {
           "name": "Datei",
@@ -365,8 +365,8 @@
       "description": "Aktuelle Heatmap als CSV schreiben und Pfad plus Download-Link zurückgeben. Ohne Pfad bekommt die Datei einen Zeitstempel-Namen in /config/spot_of_shade/exports/; mit Pfad wird genau diese Datei ersetzt.",
       "fields": {
         "entry_id": {
-          "name": "Spot-of-Shade-Eintrag",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "name": "Spot-of-Shade-Dienst",
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "path": {
           "name": "Pfad",
@@ -376,11 +376,11 @@
     },
     "reset": {
       "name": "Daten zurücksetzen",
-      "description": "Alle Messwerte dieses Eintrags löschen.",
+      "description": "Alle Messwerte dieses Dienstes löschen.",
       "fields": {
         "entry_id": {
-          "name": "Spot-of-Shade-Eintrag",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "name": "Spot-of-Shade-Dienst",
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "confirm": {
           "name": "Wirklich löschen",
@@ -393,8 +393,8 @@
       "description": "Den Produktionsbeginn der Anlage schätzen, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil an der hellsten Zelle im eigenen Höhenband, was die Höhe aus der Frage nimmt, und muss zusätzlich einen Anteil an der Spitze der Anlage erreichen, was die schwächsten Zellen abschneidet: bei 25 % und 10 % folgt die Kurve der Direktsonne. Auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne, deshalb liegt die Kurve dort bewusst unter der geometrischen Silhouette. Atomar an den angegebenen Pfad geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
       "fields": {
         "entry_id": {
-          "name": "Spot-of-Shade-Eintrag",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "name": "Spot-of-Shade-Dienst",
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "compare": {
           "name": "Vergleichsdatei",
