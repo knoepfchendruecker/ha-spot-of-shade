@@ -9,6 +9,10 @@
 const CARD_VERSION = "0.1.0";
 const API_VERSION = 1;
 const SENTINEL = 0xffffffff;
+/** a "latest" reading older than this no longer claims to be current */
+const READING_MAX_AGE = 30 * 60;
+const READING_MODES = ["none", "latest", "max", "both"];
+const LABEL_MODES = ["auto", "none", "degrees", "bearings"];
 
 const PALETTES = {
   solar: [
@@ -75,6 +79,11 @@ const STRINGS = {
     notFound: "The entry no longer exists.",
     unauthorized: "No read permission for this entry.",
     loadFailed: (code) => `The heatmap could not be loaded: ${code}`,
+    latest: "Latest",
+    maxHere: "max here",
+    overLimit: (limit) => `(over the limit ${limit} W)`,
+    nowTitle: (value, ago) => `Latest ${value} · reported ${ago}`,
+    maxTitle: (value, samples) => `Maximum here ${value} · ${samples}`,
     description:
       "PV heatmap over the sun position, with the sun path and a value " +
       "per cell.",
@@ -96,6 +105,11 @@ const STRINGS = {
       showSolstice: "Solstice paths",
       showLegend: "Legend",
       showStats: "Statistics",
+      readings: "Readings at the sun position",
+      readingsNone: "None",
+      readingsLatest: "Latest value",
+      readingsMax: "Maximum here",
+      readingsBoth: "Both",
       gray: "Greyscale",
     },
   },
@@ -118,6 +132,11 @@ const STRINGS = {
     notFound: "Der Eintrag existiert nicht mehr.",
     unauthorized: "Keine Leseberechtigung für diesen Eintrag.",
     loadFailed: (code) => `Die Heatmap konnte nicht geladen werden: ${code}`,
+    latest: "Zuletzt",
+    maxHere: "hier max",
+    overLimit: (limit) => `(über der Grenze ${limit} W)`,
+    nowTitle: (value, ago) => `Zuletzt ${value} · gemeldet ${ago}`,
+    maxTitle: (value, samples) => `Maximum hier ${value} · ${samples}`,
     description:
       "PV-Heatmap über dem Sonnenstand, mit Sonnenbahn und Werten je Zelle.",
     editor: {
@@ -138,6 +157,11 @@ const STRINGS = {
       showSolstice: "Sonnenwenden-Bahnen",
       showLegend: "Legende",
       showStats: "Statistik",
+      readings: "Messwerte an der Sonnenposition",
+      readingsNone: "Keine",
+      readingsLatest: "Zuletzt-Wert",
+      readingsMax: "Maximum hier",
+      readingsBoth: "Beides",
       gray: "Graustufen",
     },
   },
@@ -169,10 +193,33 @@ const HELPERS = `
     padding: 4px 7px; font-size: 0.78rem; white-space: nowrap;
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
+  .legend-block { position: relative; display: flex; flex-direction: column; gap: 2px; }
+  .legend-block[hidden] { display: none; }
   .legend { display: flex; align-items: center; gap: 8px; font-size: 0.72rem;
             color: var(--secondary-text-color, #888); }
+  .legend.has-max { padding-top: 9px; }
+  .legend.has-latest { padding-bottom: 10px; }
   .legend[hidden] { display: none; }
-  .bar { flex: 1; height: 8px; border-radius: 4px; }
+  .bar { position: relative; flex: 1; height: 8px; border-radius: 4px; }
+  .mk { position: absolute; width: 10px; height: 8px; display: none;
+        transform: translateX(-50%); cursor: help; }
+  .mk polygon { pointer-events: all; }
+  .mk.max { top: -8px; }
+  .mk.max polygon { fill: none; stroke: var(--secondary-text-color, #888);
+                    stroke-width: 1.4; }
+  .mk.now { bottom: -8px; }
+  .mk.now polygon { fill: #ffd35a; }
+  .mk.now.over polygon { fill: none; stroke: #ffd35a; stroke-width: 1.4; }
+  .cap { font-size: 0.72rem; color: var(--secondary-text-color, #888); }
+  .cap[hidden] { display: none; }
+  .mtip {
+    position: absolute; z-index: 3; pointer-events: none;
+    background: var(--card-background-color, #fff); color: var(--primary-text-color, #111);
+    border: 1px solid var(--divider-color, #ccc); border-radius: 6px;
+    padding: 4px 7px; font-size: 0.78rem; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
+  }
+  .mtip[hidden] { display: none; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -197,6 +244,7 @@ class SpotOfShadeCard extends HTMLElement {
     this._data = null;
     this._values = null;
     this._sun = null;
+    this._sourceReported = null;
     this._error = null;
     this._imageEntity = null;
     this._lastToken = null;
@@ -212,8 +260,12 @@ class SpotOfShadeCard extends HTMLElement {
     this._retryTimer = null;
     this._retryAttempt = 0;
     this._tipPoint = null;
+    this._mtipPinned = false;
+    this._mtipFor = null;
     this._formatter = null;
     this._formatterLang = null;
+    this._relative = null;
+    this._relativeLang = null;
 
     this.attachShadow({ mode: "open" }).innerHTML = `
       <style>${HELPERS}</style>
@@ -223,7 +275,11 @@ class SpotOfShadeCard extends HTMLElement {
           <canvas role="img"></canvas>
           <div class="tip" hidden></div>
         </div>
-        <div class="legend" hidden><span class="lo">0</span><div class="bar"></div><span class="hi"></span></div>
+        <div class="legend-block" hidden>
+          <div class="cap" hidden></div>
+          <div class="legend" hidden><span class="lo">0</span><div class="bar"><svg class="mk max" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="0,0 10,0 5,8"/></svg><svg class="mk now" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="5,0 10,8 0,8"/></svg></div><span class="hi"></span></div>
+          <div class="mtip" hidden></div>
+        </div>
         <div class="msg" hidden></div>
       </div>`;
     this._title = this.shadowRoot.querySelector(".title");
@@ -236,7 +292,44 @@ class SpotOfShadeCard extends HTMLElement {
     this._legend = this.shadowRoot.querySelector(".legend");
     this._bar = this.shadowRoot.querySelector(".bar");
     this._hi = this.shadowRoot.querySelector(".hi");
+    this._mkMax = this.shadowRoot.querySelector(".mk.max");
+    this._mkNow = this.shadowRoot.querySelector(".mk.now");
+    this._mkMaxTitle = this._mkMax.querySelector("title");
+    this._mkNowTitle = this._mkNow.querySelector("title");
+    this._cap = this.shadowRoot.querySelector(".cap");
+    this._legendBlock = this.shadowRoot.querySelector(".legend-block");
+    this._mtip = this.shadowRoot.querySelector(".mtip");
     this._msg = this.shadowRoot.querySelector(".msg");
+
+    for (const [marker, title] of [
+      [this._mkMax, this._mkMaxTitle],
+      [this._mkNow, this._mkNowTitle],
+    ]) {
+      marker.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch" && !this._mtipPinned) {
+          this._showMarkerTip(marker, title);
+        }
+      });
+      marker.addEventListener("pointerleave", () => {
+        if (this._mtipPinned) return;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+      marker.addEventListener("pointerdown", () => {
+        this._mtipPinned = !this._mtipPinned;
+        if (!this._mtipPinned) {
+          this._mtip.hidden = true;
+          this._mtipFor = null;
+          return;
+        }
+        this._showMarkerTip(marker, title);
+      });
+      marker.addEventListener("pointercancel", () => {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+    }
 
     this._canvas.addEventListener("pointermove", (event) => {
       if (event.pointerType !== "touch" && !this._pinned) this._showTip(event);
@@ -251,15 +344,31 @@ class SpotOfShadeCard extends HTMLElement {
     });
     this._resize = null;
     this._onDocPointer = (event) => {
-      if (!this._pinned) return;
-      if (event.composedPath().includes(this._canvas)) return;
-      this._pinned = false;
-      this._tip.hidden = true;
-    };
-    this._onKey = (event) => {
-      if (event.key === "Escape" && this._pinned) {
+      const path = event.composedPath();
+      if (this._pinned && !path.includes(this._canvas)) {
         this._pinned = false;
         this._tip.hidden = true;
+      }
+      if (
+        this._mtipPinned &&
+        !path.includes(this._mkMax) &&
+        !path.includes(this._mkNow)
+      ) {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    };
+    this._onKey = (event) => {
+      if (event.key !== "Escape") return;
+      if (this._pinned) {
+        this._pinned = false;
+        this._tip.hidden = true;
+      }
+      if (this._mtipPinned) {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
       }
     };
     this._onVisibility = () => {
@@ -305,6 +414,9 @@ class SpotOfShadeCard extends HTMLElement {
     document.removeEventListener("visibilitychange", this._onVisibility);
     this._pinned = false;
     this._tip.hidden = true;
+    this._mtipPinned = false;
+    this._mtip.hidden = true;
+    this._mtipFor = null;
   }
 
   setConfig(config) {
@@ -320,9 +432,14 @@ class SpotOfShadeCard extends HTMLElement {
       show_solstice: true,
       show_legend: true,
       show_stats: true,
+      readings: "both",
       ...config,
     };
     if (!PALETTES[this._config.palette]) this._config.palette = "solar";
+    if (!LABEL_MODES.includes(this._config.labels)) this._config.labels = "auto";
+    if (!READING_MODES.includes(this._config.readings)) {
+      this._config.readings = "both";
+    }
     this._start();
   }
 
@@ -339,6 +456,10 @@ class SpotOfShadeCard extends HTMLElement {
 
   getCardSize() {
     return 6;
+  }
+
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
   }
 
   _start() {
@@ -374,6 +495,7 @@ class SpotOfShadeCard extends HTMLElement {
     this._data = null;
     this._values = null;
     this._sun = null;
+    this._sourceReported = null;
     this._error = null;
     this._imageEntity = null;
     this._lastToken = null;
@@ -382,6 +504,18 @@ class SpotOfShadeCard extends HTMLElement {
     this._tip.hidden = true;
     this._stats.textContent = "";
     this._title.textContent = this._config?.title || "";
+    this._legend.hidden = true;
+    this._legend.classList.remove("has-max", "has-latest");
+    this._hi.textContent = "";
+    this._bar.style.background = "";
+    this._cap.hidden = true;
+    this._cap.textContent = "";
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
+    this._syncLegendBlock();
     const context = this._canvas.getContext("2d");
     if (context) {
       context.clearRect(0, 0, this._canvas.width, this._canvas.height);
@@ -511,6 +645,7 @@ class SpotOfShadeCard extends HTMLElement {
       if (!this._entryId && this._resolveEntry()) this._start();
       return;
     }
+    this._updateReadings();
     if (!this._imageEntity) return;
     const token = this._hass.states[this._imageEntity]?.state;
     if (token && token !== this._lastToken) {
@@ -534,7 +669,9 @@ class SpotOfShadeCard extends HTMLElement {
       if (generation !== this._generation || entryId !== this._entryId) return;
       if (!this.isConnected) return;
       this._sun = sun;
+      this._sourceReported = sun.source_reported ?? null;
       this._draw();
+      this._updateReadings();
     } catch {
       /* the path and the stored data remain usable without the marker */
     }
@@ -557,9 +694,7 @@ class SpotOfShadeCard extends HTMLElement {
       this._baseStats = s.stats(cells, samples);
       this._stats.textContent = this._baseStats;
     }
-    const reference = data.window_reference >= 0
-      ? data.window_reference
-      : data.reference;
+    const reference = this._scaleReference();
     if (!this._config.show_legend || reference < 0) {
       this._legend.hidden = true;
     } else {
@@ -573,14 +708,280 @@ class SpotOfShadeCard extends HTMLElement {
       "aria-label",
       s.aria(data.title, data.stats.filled_cells, data.stats.samples)
     );
+    this._updateReadings();
+  }
+
+  _scaleReference() {
+    const data = this._data;
+    if (!data) return -1;
+    if (this._config.crop === "full" || data.window_reference < 0) {
+      return data.reference;
+    }
+    return data.window_reference;
+  }
+
+  _labelsMode() {
+    return this._config.labels === "auto"
+      ? this._data?.labels ?? "none"
+      : this._config.labels;
+  }
+
+  _readingsMode() {
+    return READING_MODES.includes(this._config?.readings)
+      ? this._config.readings
+      : "both";
+  }
+
+  _updateReadings() {
+    const data = this._data;
+    const values = this._values;
+    const mode = this._readingsMode();
+    if (!data || !values || mode === "none") {
+      this._legend.classList.remove("has-max", "has-latest");
+      this._cap.hidden = true;
+      this._cap.textContent = "";
+      this._mkMax.style.display = "none";
+      this._mkNow.style.display = "none";
+      this._mtip.hidden = true;
+      this._mtipPinned = false;
+      this._mtipFor = null;
+      this._syncLegendBlock();
+      return;
+    }
+    this._legend.classList.toggle("has-max", mode === "max" || mode === "both");
+    this._legend.classList.toggle("has-latest", mode === "latest" || mode === "both");
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const reference = this._scaleReference();
+    const scalable = reference > 0;
+    const limit = this._maxPower();
+    const parts = [];
+
+    if (mode === "latest" || mode === "both") {
+      const reading = this._latestReading();
+      const over =
+        reading.watt !== null && limit > 0 && reading.watt > limit;
+      const value =
+        reading.watt === null
+          ? null
+          : `${formatter.format(Math.round(reading.watt))} W`;
+      let text = `${s.latest} `;
+      if (value === null) {
+        text += "–";
+        if (reading.stale && reading.age !== null) {
+          text += ` (${this._ago(reading.age)})`;
+        }
+      } else {
+        text += value;
+        if (over) text += ` ${s.overLimit(formatter.format(limit))}`;
+      }
+      parts.push(text);
+      if (value !== null && scalable) {
+        this._place(this._mkNow, reading.watt / reference);
+        this._mkNow.classList.toggle("over", over);
+        this._mkNow.style.display = "block";
+        const ago = reading.age === null ? null : this._ago(reading.age);
+        this._mkNowTitle.textContent =
+          ago === null ? `${s.latest} ${value}` : s.nowTitle(value, ago);
+      } else {
+        this._mkNow.style.display = "none";
+      }
+    } else {
+      this._mkNow.style.display = "none";
+    }
+
+    if (mode === "max" || mode === "both") {
+      const cell = this._maxReading();
+      let text = `${s.maxHere} `;
+      if (cell === null) {
+        text += "–";
+        this._mkMax.style.display = "none";
+      } else {
+        const value = `${formatter.format(cell.watt)} W`;
+        text += value;
+        if (scalable) {
+          this._place(this._mkMax, cell.watt / reference);
+          this._mkMax.style.display = "block";
+          this._mkMaxTitle.textContent = s.maxTitle(
+            value,
+            s.samples(formatter.format(cell.count))
+          );
+        } else {
+          this._mkMax.style.display = "none";
+        }
+      }
+      parts.push(text);
+    } else {
+      this._mkMax.style.display = "none";
+    }
+
+    const caption = parts.join(" · ");
+    const text = caption.charAt(0).toUpperCase() + caption.slice(1);
+    if (this._cap.textContent !== text) this._cap.textContent = text;
+    this._cap.hidden = false;
+    this._syncLegendBlock();
+    if (this._mtipFor) {
+      const { marker, title } = this._mtipFor;
+      const visible =
+        marker.style.display !== "none" &&
+        title.textContent &&
+        !this._legend.hidden;
+      if (visible) {
+        this._showMarkerTip(marker, title);
+      } else {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    }
+  }
+
+  _latestReading() {
+    const status = this._hass?.states?.[this._config.entity];
+    const source = status?.attributes?.source_sensor;
+    if (!source) return { watt: null, age: null, stale: false };
+    const state = this._hass?.states?.[source];
+    if (!state) return { watt: null, age: null, stale: false };
+    const age = this._sourceAge();
+    const raw =
+      state.state === "unavailable" || state.state === "unknown"
+        ? NaN
+        : Number(state.state);
+    if (!Number.isFinite(raw)) return { watt: null, age, stale: false };
+    const unit = state.attributes?.unit_of_measurement;
+    let watt;
+    if (unit === "kW" || unit === "kilowatt") watt = raw * 1000;
+    else if (!unit || unit === "W" || unit === "watt") watt = raw;
+    else return { watt: null, age, stale: false };
+    if (age !== null && age > READING_MAX_AGE) {
+      return { watt: null, age, stale: true };
+    }
+    return { watt: Math.max(0, watt), age, stale: false };
+  }
+
+  _sourceAge() {
+    // the frontend state has no `last_reported`; the sun call carries it from
+    // the backend (see ws_sun), so this is the report age at the last tick
+    if (!this._sourceReported) return null;
+    const at = Date.parse(this._sourceReported);
+    if (!Number.isFinite(at)) return null;
+    return Math.max(0, (Date.now() - at) / 1000);
+  }
+
+  _maxReading() {
+    if (!this._sun) return null;
+    const index = this._cellAt(this._sun.azimuth, this._sun.elevation);
+    if (index === null) return null;
+    const watt = this._values.maxima[index];
+    const count = this._values.counts[index];
+    if (watt === SENTINEL || !count) return null;
+    return { watt, count };
+  }
+
+  _cellAt(azimuth, elevation) {
+    const grid = this._data.grid;
+    if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) return null;
+    const round = (value) =>
+      value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
+    const el = round(elevation);
+    if (el < grid.elevation_min || el > grid.elevation_max) return null;
+    const az = ((round(azimuth) % 360) + 360) % 360;
+    const offset = ((az - grid.azimuth_min) % 360 + 360) % 360;
+    if (offset >= grid.azimuth_span) return null;
+    const column = Math.floor(offset / grid.bin_size);
+    const row = Math.floor((el - grid.elevation_min) / grid.bin_size);
+    if (row >= grid.rows) return null;
+    return row * grid.columns + column;
+  }
+
+  _maxPower() {
+    const status = this._hass?.states?.[this._config.entity];
+    const limit = Number(status?.attributes?.max_power);
+    return Number.isFinite(limit) && limit > 0 ? limit : 0;
+  }
+
+  _ago(seconds) {
+    const formatter = this._relativeFormatter();
+    if (seconds < 5400) {
+      return formatter.format(-Math.max(1, Math.round(seconds / 60)), "minute");
+    }
+    if (seconds < 172800) {
+      return formatter.format(-Math.round(seconds / 3600), "hour");
+    }
+    return formatter.format(-Math.round(seconds / 86400), "day");
+  }
+
+  _numberFormatter() {
+    const locale = this._hass?.locale?.language;
+    if (this._formatterLang !== locale) {
+      this._formatter = new Intl.NumberFormat(locale);
+      this._formatterLang = locale;
+    }
+    return this._formatter;
+  }
+
+  _relativeFormatter() {
+    const locale = this._hass?.locale?.language;
+    if (this._relativeLang !== locale) {
+      this._relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+      this._relativeLang = locale;
+    }
+    return this._relative;
+  }
+
+  _place(element, share) {
+    const clamped = Math.max(0, Math.min(1, share));
+    const left = `${(clamped * 100).toFixed(2)}%`;
+    if (element.style.left !== left) element.style.left = left;
+  }
+
+  _syncLegendBlock() {
+    this._legendBlock.hidden = this._cap.hidden && this._legend.hidden;
+  }
+
+  _showMarkerTip(marker, title) {
+    const text = title.textContent;
+    if (!text || marker.style.display === "none" || this._legend.hidden) {
+      this._mtip.hidden = true;
+      return;
+    }
+    this._mtip.textContent = text;
+    this._mtip.hidden = false;
+    this._mtipFor = { marker, title };
+    const block = this._legendBlock.getBoundingClientRect();
+    const rect = marker.getBoundingClientRect();
+    const width = this._mtip.offsetWidth;
+    const half = width / 2;
+    const raw = rect.left + rect.width / 2 - block.left;
+    const x =
+      width >= block.width - 4
+        ? block.width / 2
+        : Math.min(block.width - half - 2, Math.max(half + 2, raw));
+    this._mtip.style.left = `${Math.round(x)}px`;
+    this._mtip.style.top = `${Math.round(rect.top - block.top)}px`;
   }
 
   _gradient(name) {
     const stops = PALETTES[name] || PALETTES.solar;
-    const parts = stops.map((color, index) => {
-      const at = Math.round((index / (stops.length - 1)) * 100);
-      return `rgb(${color[0]},${color[1]},${color[2]}) ${at}%`;
-    });
+    // the bar has to show the same mapping the cells use: a value at x of the
+    // scale is painted at x (linear) or sqrt(x) (the default)
+    const steps = 12;
+    const parts = [];
+    for (let step = 0; step <= steps; step += 1) {
+      const share = step / steps;
+      const scaled =
+        (this._config.scale === "linear" ? share : Math.sqrt(share)) *
+        (stops.length - 1);
+      const index = Math.min(stops.length - 2, Math.floor(scaled));
+      const fraction = scaled - index;
+      const rgb = [0, 1, 2].map((channel) =>
+        Math.round(
+          stops[index][channel] * (1 - fraction) +
+            stops[index + 1][channel] * fraction
+        )
+      );
+      parts.push(`rgb(${rgb.join(",")}) ${Math.round(share * 100)}%`);
+    }
     return `linear-gradient(to right, ${parts.join(",")})`;
   }
 
@@ -641,7 +1042,11 @@ class SpotOfShadeCard extends HTMLElement {
       300;
     const cssWidth = Math.max(1, Math.floor(containerWidth));
     const aspect = view.rows / view.columns;
-    const cssHeight = Math.round(Math.min(620, Math.max(170, cssWidth * aspect + 40)));
+    const top = 8;
+    const bottom = this._labelsMode() === "none" ? 6 : 24;
+    const cssHeight = Math.round(
+      Math.min(620, Math.max(170, cssWidth * aspect + top + bottom + 8))
+    );
     const dpr = globalThis.devicePixelRatio || 1;
     this._canvas.width = Math.round(cssWidth * dpr);
     this._canvas.height = Math.round(cssHeight * dpr);
@@ -657,8 +1062,6 @@ class SpotOfShadeCard extends HTMLElement {
     const text = style.getPropertyValue("--primary-text-color").trim() || "#111";
 
     const left = 38;
-    const bottom = 24;
-    const top = 8;
     const right = 10;
     const availableW = cssWidth - left - right;
     const availableH = cssHeight - top - bottom;
@@ -698,10 +1101,7 @@ class SpotOfShadeCard extends HTMLElement {
     const data = this._data;
     const grid = data.grid;
     const lut = this._lut(this._config.palette);
-    const reference =
-      this._config.crop === "full" || data.window_reference < 0
-        ? data.reference
-        : data.window_reference;
+    const reference = this._scaleReference();
     const offscreen = document.createElement("canvas");
     offscreen.width = view.columns;
     offscreen.height = view.rows;
@@ -912,12 +1312,8 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   _paintAxes(ctx, x0, y0, plotW, plotH, view, muted) {
-    const mode =
-      this._config.labels === "auto"
-        ? this._data.labels
-        : this._config.labels;
+    const labels = this._labelsMode();
     const german = (this._hass?.language || "en").startsWith("de");
-    const labels = mode;
     ctx.save();
     ctx.fillStyle = muted;
     ctx.font = '11px "Segoe UI", system-ui, sans-serif';
@@ -998,11 +1394,7 @@ class SpotOfShadeCard extends HTMLElement {
     const maximum = this._values.maxima[index];
     const count = this._values.counts[index];
     const s = strings(this._hass);
-    const language = this._hass?.locale?.language;
-    if (this._formatterLang !== language) {
-      this._formatter = new Intl.NumberFormat(language);
-      this._formatterLang = language;
-    }
+    const formatter = this._numberFormatter();
     let body;
     if (maximum === SENTINEL || count === 0) {
       body = s.noMeasurement;
@@ -1016,8 +1408,8 @@ class SpotOfShadeCard extends HTMLElement {
       const elevation =
         grid.elevation_min + storageRow * grid.bin_size + offset;
       body =
-        `${this._formatter.format(maximum)} W · ` +
-        `${s.samples(this._formatter.format(count))} · ` +
+        `${formatter.format(maximum)} W · ` +
+        `${s.samples(formatter.format(count))} · ` +
         `${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`;
     }
     this._tip.textContent = body;
@@ -1105,6 +1497,11 @@ class SpotOfShadeCardEditor extends HTMLElement {
           <option value="none">${s.none}</option>
           <option value="degrees">${s.degrees}</option>
           <option value="bearings">${s.bearings}</option></select></div>
+      <div class="row"><label>${s.readings}</label>
+        <select name="readings"><option value="none">${s.readingsNone}</option>
+          <option value="latest">${s.readingsLatest}</option>
+          <option value="max">${s.readingsMax}</option>
+          <option value="both">${s.readingsBoth}</option></select></div>
       <div class="checks">
         <label><input type="checkbox" name="show_sun"> ${s.showSun}</label>
         <label><input type="checkbox" name="show_solstice">
@@ -1163,7 +1560,13 @@ class SpotOfShadeCardEditor extends HTMLElement {
     set("palette", this._config.palette || "solar");
     set("scale", this._config.scale || "sqrt");
     set("crop", this._config.crop || "auto");
-    set("labels", this._config.labels || "auto");
+    set("labels", LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto");
+    set(
+      "readings",
+      READING_MODES.includes(this._config.readings)
+        ? this._config.readings
+        : "both"
+    );
     for (const name of [
       "show_sun",
       "show_solstice",
@@ -1188,6 +1591,7 @@ class SpotOfShadeCardEditor extends HTMLElement {
       scale: read("scale"),
       crop: read("crop"),
       labels: read("labels"),
+      readings: read("readings"),
       show_sun: checked("show_sun"),
       show_solstice: checked("show_solstice"),
       show_legend: checked("show_legend"),

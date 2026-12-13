@@ -88,6 +88,7 @@ class SpotOfShadeStatusSensor(SensorEntity):
             "version": self._runtime.version,
             "entry_id": self._runtime.entry.entry_id,
             "source_sensor": self._runtime.config.power_sensor,
+            "max_power": self._runtime.config.max_power,
             "grid": {
                 "azimuth_min": grid.azimuth_min,
                 "azimuth_span": grid.azimuth_span,

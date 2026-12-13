@@ -245,46 +245,34 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Card
 
-The integration serves an interactive Lovelace card. It reads the stored
-values through the integration's WebSocket API, so it can show the values
-behind a cell, the sun's path and its current position, and the range between
-the June and December solstices.
+The integration serves an interactive Lovelace card: the value behind a cell on
+hover, the sun's path and current position, the solstice range, and an optional
+readout of the latest value and the stored maximum at the current position. It
+does not replace the heatmap image, which stays the picture for notifications,
+the app and the watch.
 
 1. *Settings → Dashboards → Resources → Add resource*:
    URL `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript
    module**. Increase the query after an update; the browser caches the file.
-2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
+2. Add the card and pick the entry's status sensor:
 
 ```yaml
 type: custom:spot-of-shade-card
 entity: sensor.east_status
-title: East
-palette: solar          # solar | magma | viridis | gray
-scale: sqrt             # linear | sqrt
-crop: auto              # auto (the entry's window) | full
-labels: auto            # auto (the entry's setting) | none | degrees | bearings
-show_sun: true
-show_solstice: true
-show_legend: true
-show_stats: true
 ```
 
-`entity` is the entry's **status** sensor; the card gets the entry ID from its
-`entry_id` attribute. The visual editor offers the same fields. Hover or tap a
-cell for its power, number of measurements and sun position. The card needs
-the card API version 1; an older integration shows a hint instead of an empty
-picture. It does not replace the heatmap image, which stays the picture for
-notifications, the app and the watch.
+All options and the behaviour are in [The card](docs/card.md).
 
 ## Documentation
 
 | Topic | Document |
 | --- | --- |
 | How the picture is placed and the sun position | [How the picture works](docs/how-it-works.md) |
+| The card: options, readings and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
 | Data, storage and diagnostics | [Data](docs/data.md) |

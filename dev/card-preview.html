@@ -16,6 +16,9 @@
     .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
     button { padding: 6px 12px; border-radius: 6px; border: 1px solid #555;
              background: #222; color: #eee; cursor: pointer; }
+    label { display: flex; gap: 6px; align-items: center; color: #aaa; font-size: .85rem; }
+    select { padding: 4px 6px; border-radius: 6px; border: 1px solid #555;
+             background: #222; color: #eee; }
     .frame { max-width: 860px; background: var(--card-background-color);
              border-radius: 12px; padding: 12px; }
     p { color: #aaa; max-width: 860px; }
@@ -25,6 +28,12 @@
   <div class="bar">
     <strong>Spot of Shade — card preview</strong>
     <button id="theme">light / dark</button>
+    <label>labels
+      <select id="labels"><option>auto</option><option>none</option>
+        <option>degrees</option><option>bearings</option></select></label>
+    <label>readings
+      <select id="readings"><option>none</option><option>latest</option>
+        <option>max</option><option>both</option></select></label>
   </div>
   <p>This page loads the card without Home Assistant and feeds it a synthetic
      payload. Start <code>python3 -m http.server</code> in the repository and
@@ -68,12 +77,12 @@
         const elevation = ELEV_MIN + (row + 0.5) * BIN;
         for (let col = 0; col < COLUMNS; col += 1) {
           const azimuth = AZ_MIN + (col + 0.5) * BIN;
-          const peak = envelope(azimuth, 900);
+          const high = envelope(azimuth, 64);
+          const low = envelope(azimuth, 18) ?? 0;
+          if (high === null || elevation < low || elevation > high) continue;
+          const share = high > low ? (elevation - low) / (high - low) : 1;
+          const watt = Math.round(900 * Math.sin(Math.PI * share));
           const index = row * COLUMNS + col;
-          if (peak === null || elevation < -5) continue;
-          const distance = Math.abs(elevation - peak);
-          if (distance > 7) continue;
-          const watt = Math.max(0, Math.round(peak - distance * 110));
           maxima[index] = watt;
           counts[index] = watt === 0 ? 1 : 3 + ((col + row) % 9);
         }
@@ -119,6 +128,7 @@
     }
 
     const { maxima, counts } = build();
+    const reference = maxima.reduce((best, value) => Math.max(best, value), 0);
     const payload = {
       api_version: 1,
       entry_id: "preview",
@@ -153,8 +163,8 @@
         sentinel: 0xffffffff,
         max_count: 65535,
       },
-      reference: 900,
-      window_reference: 900,
+      reference: reference,
+      window_reference: reference,
       labels: "degrees",
       crop: "auto",
       location: { latitude: 49.02, longitude: 8.39 },
@@ -173,16 +183,27 @@
       locale: { language: "en" },
       entities: {},
       states: {
-        "sensor.preview_status": { attributes: { entry_id: "preview" } },
+        "sensor.preview_status": {
+          attributes: {
+            entry_id: "preview",
+            source_sensor: "sensor.preview_power",
+            max_power: 0,
+          },
+        },
+        "sensor.preview_power": {
+          state: "312",
+          attributes: { unit_of_measurement: "W" },
+        },
         "image.preview_heatmap": { state: "preview-token" },
       },
       callWS: async (message) => {
         if (message.type === "spot_of_shade/sun") {
           return {
             azimuth: 230,
-            elevation: 12,
+            elevation: 40,
             is_up: true,
             at: new Date().toISOString(),
+            source_reported: new Date().toISOString(),
           };
         }
         return payload;
@@ -190,13 +211,28 @@
     };
 
     const card = document.querySelector("spot-of-shade-card");
+    const config = {
+      entity: "sensor.preview_status",
+      labels: "auto",
+      readings: "both",
+    };
+    document.querySelector("#labels").value = config.labels;
+    document.querySelector("#readings").value = config.readings;
     debug("module loaded");
     try {
-      card.setConfig({ entity: "sensor.preview_status" });
+      card.setConfig(config);
       card.hass = hass;
     } catch (err) {
       debug(`setup failed: ${err.stack || err}`);
     }
+    document.querySelector("#labels").addEventListener("change", (event) => {
+      config.labels = event.target.value;
+      card.setConfig(config);
+    });
+    document.querySelector("#readings").addEventListener("change", (event) => {
+      config.readings = event.target.value;
+      card.setConfig(config);
+    });
     setTimeout(() => {
       debug(`shadow text: ${card.shadowRoot?.textContent || "(none)"}`);
       const canvas = card.shadowRoot?.querySelector("canvas");
