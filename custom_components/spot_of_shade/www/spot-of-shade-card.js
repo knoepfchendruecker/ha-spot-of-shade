@@ -225,6 +225,13 @@ function sourceAge(reported, now = Date.now()) {
   return Math.max(0, (now - at) / 1000);
 }
 
+function entitySignature(current, entities, states) {
+  const names = entities.map(
+    (entity) => states?.[entity]?.attributes?.friendly_name || entity
+  );
+  return [current || "", ...entities, ...names].join("\u0000");
+}
+
 const HELPERS = `
   :host { display: block; }
   .card { display: flex; flex-direction: column; gap: 6px; }
@@ -1476,6 +1483,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     this._hass = null;
     this._config = null;
     this._lang = "en";
+    this._entitySignature = null;
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = this._template("en");
     this.shadowRoot.addEventListener("change", () => this._changed());
@@ -1535,6 +1543,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     if (lang !== this._lang) {
       this._lang = lang;
       this.shadowRoot.innerHTML = this._template(lang);
+      this._entitySignature = null;
       this._render();
     }
     this._renderEntities();
@@ -1549,6 +1558,12 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     const select = this.shadowRoot.querySelector("select[name=entity]");
     const current = this._config?.entity || "";
     const entities = _statusEntities(this._hass);
+    // HA pushes a new `hass` on every state change. Rebuilding the options
+    // closes an open dropdown, so only a change in the list, a name or the
+    // selection may rebuild it.
+    const signature = entitySignature(current, entities, this._hass?.states);
+    if (signature === this._entitySignature) return;
+    this._entitySignature = signature;
     select.innerHTML = "";
     for (const entity of entities) {
       const option = document.createElement("option");
@@ -1659,4 +1674,4 @@ if (typeof customElements !== "undefined") {
   );
 }
 
-export { cellAt, labelsMode, readingFromState, sourceAge };
+export { cellAt, entitySignature, labelsMode, readingFromState, sourceAge };

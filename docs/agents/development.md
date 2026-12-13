@@ -120,8 +120,8 @@ and `de` (selected by the **user's** language, `uiLanguage()`; editor labels,
 select options, the stats line, the tooltip, the error texts and the compass
 letters - never inline German or English), the card section of `README.md`, and
 the `_paint*` methods when the option changes the picture. The arithmetic is
-tested: `cellAt`, `readingFromState`, `labelsMode` and `sourceAge` are
-exported and covered by `tests/js` (Deno). Everything that paints or listens
+tested: `cellAt`, `readingFromState`, `labelsMode`, `sourceAge` and
+`entitySignature` are exported and covered by `tests/js` (Deno). Everything that paints or listens
 - canvas, tooltip, editor, layout - has no test, so look at the card in a
 browser after touching it.
 
