@@ -19,6 +19,10 @@
   default), with a numbers line that also shows when the legend is hidden; a live
   value above the entry's `max_power` is drawn hollow
 
+- the card's editor rebuilds its entity list only when the list, a name or the
+  selection changes, so the open dropdown no longer closes while the user
+  scrolls to a lower entry
+
 ## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 
 These builds only ever ran on my own instance, so this is one block rather than a

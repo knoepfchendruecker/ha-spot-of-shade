@@ -4,6 +4,7 @@
 
 import {
   cellAt,
+  entitySignature,
   labelsMode,
   readingFromState,
   sourceAge,
@@ -155,4 +156,39 @@ Deno.test("sourceAge turns the report time into seconds", () => {
   equal(sourceAge(reported, at - 10_000), 0, "a future stamp does not go negative");
   equal(sourceAge("not a date", at), null, "unparsable");
   equal(sourceAge(null, at), null, "missing");
+});
+
+Deno.test("entitySignature moves only when the list, a name or the selection does", () => {
+  const states = {
+    "sensor.a": { attributes: { friendly_name: "East" } },
+    "sensor.b": { attributes: { friendly_name: "West" } },
+  };
+  const base = entitySignature("sensor.a", ["sensor.a", "sensor.b"], states);
+
+  if (base !== entitySignature("sensor.a", ["sensor.a", "sensor.b"], states)) {
+    throw new Error("identical inputs must give the same signature");
+  }
+  if (
+    entitySignature("sensor.a", ["sensor.a", "sensor.b"], {
+      ...states,
+      "sensor.a": { attributes: { friendly_name: "East roof" } },
+    }) === base
+  ) {
+    throw new Error("a renamed entity must change the signature");
+  }
+  if (entitySignature("sensor.a", ["sensor.a"], states) === base) {
+    throw new Error("a removed entity must change the signature");
+  }
+  if (entitySignature("sensor.b", ["sensor.a", "sensor.b"], states) === base) {
+    throw new Error("a different selection must change the signature");
+  }
+
+  const missing = entitySignature("sensor.a", ["sensor.a", "sensor.c"], states);
+  const appeared = entitySignature("sensor.a", ["sensor.a", "sensor.c"], {
+    ...states,
+    "sensor.c": { attributes: { friendly_name: "North" } },
+  });
+  if (missing === appeared) {
+    throw new Error("a name that appears later must change the signature");
+  }
 });
