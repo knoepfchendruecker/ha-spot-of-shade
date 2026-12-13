@@ -260,6 +260,8 @@ class SpotOfShadeCard extends HTMLElement {
     this._retryTimer = null;
     this._retryAttempt = 0;
     this._tipPoint = null;
+    this._mtipPinned = false;
+    this._mtipFor = null;
     this._formatter = null;
     this._formatterLang = null;
     this._relative = null;
@@ -303,11 +305,22 @@ class SpotOfShadeCard extends HTMLElement {
       [this._mkMax, this._mkMaxTitle],
       [this._mkNow, this._mkNowTitle],
     ]) {
-      marker.addEventListener("pointerenter", () =>
-        this._showMarkerTip(marker, title)
-      );
+      marker.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch") this._showMarkerTip(marker, title);
+      });
       marker.addEventListener("pointerleave", () => {
+        if (this._mtipPinned) return;
         this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+      marker.addEventListener("pointerdown", () => {
+        this._mtipPinned = !this._mtipPinned;
+        if (!this._mtipPinned) {
+          this._mtip.hidden = true;
+          this._mtipFor = null;
+          return;
+        }
+        this._showMarkerTip(marker, title);
       });
     }
 
@@ -324,15 +337,31 @@ class SpotOfShadeCard extends HTMLElement {
     });
     this._resize = null;
     this._onDocPointer = (event) => {
-      if (!this._pinned) return;
-      if (event.composedPath().includes(this._canvas)) return;
-      this._pinned = false;
-      this._tip.hidden = true;
-    };
-    this._onKey = (event) => {
-      if (event.key === "Escape" && this._pinned) {
+      const path = event.composedPath();
+      if (this._pinned && !path.includes(this._canvas)) {
         this._pinned = false;
         this._tip.hidden = true;
+      }
+      if (
+        this._mtipPinned &&
+        !path.includes(this._mkMax) &&
+        !path.includes(this._mkNow)
+      ) {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    };
+    this._onKey = (event) => {
+      if (event.key !== "Escape") return;
+      if (this._pinned) {
+        this._pinned = false;
+        this._tip.hidden = true;
+      }
+      if (this._mtipPinned) {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
       }
     };
     this._onVisibility = () => {
@@ -470,6 +499,8 @@ class SpotOfShadeCard extends HTMLElement {
     this._mkMax.style.display = "none";
     this._mkNow.style.display = "none";
     this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
     this._syncLegendBlock();
     const context = this._canvas.getContext("2d");
     if (context) {
@@ -697,6 +728,9 @@ class SpotOfShadeCard extends HTMLElement {
       this._cap.textContent = "";
       this._mkMax.style.display = "none";
       this._mkNow.style.display = "none";
+      this._mtip.hidden = true;
+      this._mtipPinned = false;
+      this._mtipFor = null;
       this._syncLegendBlock();
       return;
     }
@@ -772,6 +806,20 @@ class SpotOfShadeCard extends HTMLElement {
     if (this._cap.textContent !== text) this._cap.textContent = text;
     this._cap.hidden = false;
     this._syncLegendBlock();
+    if (this._mtipPinned && this._mtipFor) {
+      const { marker, title } = this._mtipFor;
+      const visible =
+        marker.style.display !== "none" &&
+        title.textContent &&
+        !this._legend.hidden;
+      if (visible) {
+        this._showMarkerTip(marker, title);
+      } else {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    }
   }
 
   _latestReading() {
@@ -885,6 +933,7 @@ class SpotOfShadeCard extends HTMLElement {
     }
     this._mtip.textContent = text;
     this._mtip.hidden = false;
+    this._mtipFor = { marker, title };
     const block = this._legendBlock.getBoundingClientRect();
     const rect = marker.getBoundingClientRect();
     const width = this._mtip.offsetWidth;

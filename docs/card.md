@@ -44,9 +44,10 @@ The optional `readings` annotates the current sun position: `latest` the
 latest value of the entry's source sensor, `max` the stored maximum of the
 cell there, `both` both. With the legend visible it adds two small triangles,
 `latest` below the bar and `max` above it; a numbers line above the legend
-shows the values in every case, also when the legend is hidden. Hovering a
-triangle repeats its reading with the detail the line leaves out — the number
-of measurements for the maximum, the report age for the latest value.
+shows the values in every case, also when the legend is hidden. Hover or tap
+a triangle for the detail the line leaves out — the number of measurements for
+the maximum, the report age for the latest value; a tap keeps it open until
+you tap elsewhere.
 
 The latest value is the sensor's live state: it is hidden after 30 minutes
 without a report, and a user without read permission for that sensor sees `–`.
