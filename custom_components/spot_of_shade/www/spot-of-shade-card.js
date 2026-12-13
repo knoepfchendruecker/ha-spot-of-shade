@@ -306,7 +306,9 @@ class SpotOfShadeCard extends HTMLElement {
       [this._mkNow, this._mkNowTitle],
     ]) {
       marker.addEventListener("pointerenter", (event) => {
-        if (event.pointerType !== "touch") this._showMarkerTip(marker, title);
+        if (event.pointerType !== "touch" && !this._mtipPinned) {
+          this._showMarkerTip(marker, title);
+        }
       });
       marker.addEventListener("pointerleave", () => {
         if (this._mtipPinned) return;
@@ -321,6 +323,11 @@ class SpotOfShadeCard extends HTMLElement {
           return;
         }
         this._showMarkerTip(marker, title);
+      });
+      marker.addEventListener("pointercancel", () => {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
       });
     }
 
@@ -407,6 +414,9 @@ class SpotOfShadeCard extends HTMLElement {
     document.removeEventListener("visibilitychange", this._onVisibility);
     this._pinned = false;
     this._tip.hidden = true;
+    this._mtipPinned = false;
+    this._mtip.hidden = true;
+    this._mtipFor = null;
   }
 
   setConfig(config) {
@@ -806,7 +816,7 @@ class SpotOfShadeCard extends HTMLElement {
     if (this._cap.textContent !== text) this._cap.textContent = text;
     this._cap.hidden = false;
     this._syncLegendBlock();
-    if (this._mtipPinned && this._mtipFor) {
+    if (this._mtipFor) {
       const { marker, title } = this._mtipFor;
       const visible =
         marker.style.display !== "none" &&
@@ -937,10 +947,12 @@ class SpotOfShadeCard extends HTMLElement {
     const block = this._legendBlock.getBoundingClientRect();
     const rect = marker.getBoundingClientRect();
     const width = this._mtip.offsetWidth;
-    const x = Math.min(
-      block.width - width / 2 - 2,
-      Math.max(width / 2 + 2, rect.left + rect.width / 2 - block.left)
-    );
+    const half = width / 2;
+    const raw = rect.left + rect.width / 2 - block.left;
+    const x =
+      width >= block.width - 4
+        ? block.width / 2
+        : Math.min(block.width - half - 2, Math.max(half + 2, raw));
     this._mtip.style.left = `${Math.round(x)}px`;
     this._mtip.style.top = `${Math.round(rect.top - block.top)}px`;
   }
@@ -1544,8 +1556,13 @@ class SpotOfShadeCardEditor extends HTMLElement {
     set("palette", this._config.palette || "solar");
     set("scale", this._config.scale || "sqrt");
     set("crop", this._config.crop || "auto");
-    set("labels", this._config.labels || "auto");
-    set("readings", this._config.readings || "both");
+    set("labels", LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto");
+    set(
+      "readings",
+      READING_MODES.includes(this._config.readings)
+        ? this._config.readings
+        : "both"
+    );
     for (const name of [
       "show_sun",
       "show_solstice",
