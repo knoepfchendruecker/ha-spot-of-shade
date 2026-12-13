@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import json
+import string
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent.parent / "custom_components" / "spot_of_shade"
@@ -345,6 +346,80 @@ def test_every_service_field_has_a_name_in_every_language() -> None:
                     )
     assert checked >= 8, f"the scan found {checked} service fields"
     assert not problems, "\n".join(problems)
+
+
+#: strings that are identical in both languages on purpose
+SAME_IN_BOTH = {
+    ("config", "step", "user", "data", "name"),  # "Name"
+    ("entity", "image", "heatmap", "name"),  # "Heatmap"
+    ("entity", "sensor", "status", "name"),  # "Status"
+}
+
+
+def _leaves(node: dict, prefix: tuple[str, ...] = ()) -> dict[tuple[str, ...], str]:
+    """Every text in a translation file, keyed by its path."""
+    found: dict[tuple[str, ...], str] = {}
+    for key, value in node.items():
+        path = prefix + (key,)
+        if isinstance(value, dict):
+            found.update(_leaves(value, path))
+        else:
+            found[path] = str(value)
+    return found
+
+
+def _placeholders(text: str) -> set[str]:
+    return {
+        name for _, name, _, _ in string.Formatter().parse(text) if name is not None
+    }
+
+
+def test_every_message_renders_with_its_placeholders() -> None:
+    """A message renders without an error and leaves no brace behind.
+
+    This catches malformed fields (``{a b}``, an unclosed brace) and a field
+    that was escaped by accident. Whether the *code* fills every field is the
+    other direction: the placeholder lock in ``test_features.py`` pins the step
+    texts, and ``test_every_language_names_the_same_placeholders`` catches a
+    field that exists in one language only.
+    """
+    for name, data in _languages().items():
+        for path, text in _leaves(data).items():
+            try:
+                rendered = text.format(**dict.fromkeys(_placeholders(text), "1"))
+            except (KeyError, IndexError, ValueError) as err:
+                raise AssertionError(f"{name}: {'/'.join(path)}: {err}") from err
+            assert "{" not in rendered, f"{name}: {'/'.join(path)}"
+            assert "}" not in rendered, f"{name}: {'/'.join(path)}"
+
+
+def test_every_language_names_the_same_placeholders() -> None:
+    """A translation that forgets a field renders it as the raw braces."""
+    languages = _languages()
+    reference = {
+        path: _placeholders(text)
+        for path, text in _leaves(languages["strings.json"]).items()
+    }
+    for name in ("translations/en.json", "translations/de.json"):
+        actual = {
+            path: _placeholders(text) for path, text in _leaves(languages[name]).items()
+        }
+        assert set(actual) == set(reference), name
+        for path, wanted in reference.items():
+            assert actual[path] == wanted, f"{name}: {'/'.join(path)}"
+
+
+def test_the_german_translation_is_translated() -> None:
+    """A German string that is still English is a forgotten translation.
+
+    The exceptions are the terms the UI keeps in English; anything else that is
+    identical in both files has to be added here deliberately.
+    """
+    languages = _languages()
+    english = _leaves(languages["translations/en.json"])
+    german = _leaves(languages["translations/de.json"])
+    identical = {path for path in english if english[path] == german.get(path)}
+    assert identical == SAME_IN_BOTH
 
 
 def test_the_english_translation_matches_strings_json() -> None:

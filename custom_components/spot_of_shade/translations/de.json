@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Dienst je Bild. Ein Sensor, der deine Strings summiert, zeigt die ganze Anlage in einem Dienst; derselbe Sensor kann mehrere Dienste speisen, wenn du unterschiedliche Raster oder Ausschnitte willst. Die Liste bietet nur Leistungssensoren an: Device Class *power* oder Einheit W/kW.",
+        "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -13,24 +13,24 @@
         },
         "data_description": {
           "name": "Erscheint am Gerät und im Dashboard.",
-          "power_sensor": "Sensor mit der PV-Eingangsleistung in W oder kW.",
+          "power_sensor": "Leistung in W oder kW; angeboten werden nur Sensoren mit Device Class *power* oder der Einheit W/kW.",
           "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt.",
-          "stale_after": "Eine Reparatur erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still sein."
+          "stale_after": "Eine Reparaturwarnung erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still bleiben."
         }
       },
       "location": {
         "title": "Sonnenstand",
-        "description": "Azimut und Elevation werden per astral für die Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Module woanders stehen.",
+        "description": "Azimut und Elevation werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
         "data": {
-          "location": "Standort der Module"
+          "location": "Standort der Anlage"
         },
         "data_description": {
-          "location": "Leer lassen, um den Standort von Home Assistant zu verwenden."
+          "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
         }
       },
       "bounds": {
         "title": "Grenzen",
-        "description": "Messwerte außerhalb dieser Grenzen werden ignoriert, das Bild wird entsprechend zugeschnitten. Der Azimut läuft vom Minimum aufsteigend nach Osten; ein Maximum unter dem Minimum schlägt über Norden (z. B. 300° bis 60°). Gleiche Werte bedeuten den vollen Kreis. Ein neuer Eintrag startet mit diesem vollen Kreis; beschränke ihn nur, um Arbeitsspeicher zu sparen. Die Elevation endet immer bei 90°.\n\nVorschlag aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}. (Die Felder behalten die gespeicherte Einstellung; der Vorschlag zeigt nur, was die Messwerte hergeben.)",
+        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Die Elevation endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",
@@ -39,12 +39,12 @@
         "data_description": {
           "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
           "azimuth_max": "Ende des Bogens; 360° ist der volle Kreis.",
-          "elevation_min": "Unterkante des Bildes. Unter 0° gehen, wenn der Sensor auch nachts etwas meldet."
+          "elevation_min": "Unterkante des Messfensters; 0° ist der Horizont. PV-Module liefern oft auch kurz vor Sonnenaufgang oder nach Sonnenuntergang noch Leistung; dann sind etwa -10° sinnvoll. Stelle bis zu -90° ein, wenn der Sensor auch nachts Werte meldet."
         }
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den Arbeitsspeicher ihrer beiden Zellen-Arrays.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; die Grenzen, die es einschränken, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
+        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den benötigten Arbeitsspeicher.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; die Grenzen, die es einschränken, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den Arbeitsspeicher ihrer beiden Zellen-Arrays.\n\nDas Ändern des Rasters verschiebt die gespeicherten Werte in die neuen Bins: ein feineres Raster verschiebt jede belegte Zelle in eine von mehreren neuen - gepunktet, bis Messwerte nachrücken, nichts geht verloren - und ein gröberes fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
+        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den benötigten Arbeitsspeicher.\n\nDas Ändern des Rasters verschiebt die gespeicherten Werte in die neuen Bins: ein feineres Raster verschiebt jede belegte Zelle in eine von mehreren neuen - gepunktet, bis Messwerte nachrücken, nichts geht verloren - und ein gröberes fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Historie importieren",
-        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken, sofern aktiviert.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Eintrags lässt er sich später wiederholen.",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Dienstes lässt er sich später wiederholen.",
         "data": {
           "import_now": "Jetzt importieren",
           "start": "Startzeitpunkt",
@@ -76,9 +76,9 @@
         "data_description": {
           "import_now": "Ausschalten, um den Import zu überspringen.",
           "start": "Standard ist ein Jahr zurück.",
-          "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Stundenstatistiken (gröber: ein Wert je Stunde).",
+          "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Langzeitstatistiken (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
-          "fill_only": "Schätzwerte aus den Stundenstatistiken heben keine Zelle an, die schon Daten enthält - sonst macht ein grober Stundenwert ein feineres Messraster stufig. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -90,7 +90,7 @@
           "crop": "Zuschnitt"
         },
         "data_description": {
-          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache).",
+          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache: {bearings}).",
           "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
         }
       }
@@ -101,7 +101,7 @@
     },
     "abort": {
       "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
-      "reconfigure_successful": "Die Konfiguration wurde aktualisiert."
+      "reconfigure_successful": "Der Dienst {name} wurde aktualisiert."
     }
   },
   "options": {
@@ -120,7 +120,7 @@
       },
       "import_history": {
         "title": "Recorder-Historie importieren",
-        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nRohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Stundenstatistiken, wenn eingeschaltet.",
+        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nRohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.",
         "data": {
           "start": "Startzeitpunkt",
           "include_lts": "Langzeitstatistiken nutzen",
@@ -130,9 +130,9 @@
         },
         "data_description": {
           "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
-          "include_lts": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber: ein Wert je Stunde).",
+          "include_lts": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
-          "fill_only": "Schätzwerte aus den Stundenstatistiken heben keine Zelle an, die schon Daten enthält - sonst macht ein grober Stundenwert ein feineres Messraster stufig. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -178,9 +178,9 @@
           "crop_elevation_max": "Zuschnitt bis (Elevation)"
         },
         "data_description": {
-          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): Deutsch zeigt O für Osten, jede andere Sprache die englischen Buchstaben (E, NE, ...).",
-          "crop": "Automatisch folgt den Messwerten; bei zu wenig Daten fällt es bei einem PV-Sensor auf die Sonnenbahn zurück und behält sonst den vollen Azimut. Sonnenbahn nutzt allein diese Bahn: den astronomischen Tag vom Horizont bis zur höchsten Sonne. Manuell nutzt die vier Felder unten. Ein Rahmen, der über die Naht des Rasters läuft (Norden bei 0–360, Süden bei einem Raster, das bei 180 beginnt), wird im Azimut nicht zugeschnitten; die Elevation wird weiterhin zugeschnitten.",
-          "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis. Wirkt mit Zuschnitt = Manuell.",
+          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): diese Instanz zeigt {bearings}.",
+          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
           "crop_elevation_max": "Höchste Elevation im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
@@ -208,7 +208,7 @@
       "data_reset": "Alle Messwerte wurden gelöscht. Die Karte beginnt wieder mit dem nächsten Wert des Sensors.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
       "reset_cancelled": "Es wurde nichts gelöscht.",
-      "entry_not_loaded": "Der Eintrag ist nicht geladen."
+      "entry_not_loaded": "Der Dienst ist nicht geladen."
     }
   },
   "entity": {
@@ -306,11 +306,11 @@
   "services": {
     "import_history": {
       "name": "Historie importieren",
-      "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Stundenstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
+      "description": "Liest Recorder-Rohdaten und, wo sie fehlen, Langzeitstatistiken ab einem Starttag und führt sie per Maximum zusammen.",
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "start": {
           "name": "Startzeitpunkt",
@@ -318,7 +318,7 @@
         },
         "include_lts": {
           "name": "Langzeitstatistiken nutzen",
-          "description": "Zeiträume ohne Rohdaten aus den Stundenstatistiken füllen (gröber, ein Wert je Stunde)."
+          "description": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber, ein Wert je Stunde)."
         },
         "spread_hours": {
           "name": "Stundenwerte verteilen",
@@ -326,7 +326,7 @@
         },
         "fill_only": {
           "name": "Nur leere Zellen füllen",
-          "description": "Schätzwerte aus den Stundenstatistiken heben keine Zelle an, die schon Daten enthält."
+          "description": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält."
         },
         "reset_first": {
           "name": "Vorhandene Daten löschen",
@@ -340,7 +340,7 @@
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "path": {
           "name": "Datei",
@@ -366,7 +366,7 @@
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "path": {
           "name": "Pfad",
@@ -380,7 +380,7 @@
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "confirm": {
           "name": "Wirklich löschen",
@@ -394,7 +394,7 @@
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
-          "description": "Der Eintrag, für den die Aktion gilt."
+          "description": "Der Dienst, für den die Aktion gilt."
         },
         "compare": {
           "name": "Vergleichsdatei",
@@ -431,7 +431,7 @@
   "selector": {
     "labels_mode": {
       "options": {
-        "none": "Keine Beschriftung (nur Ticks)",
+        "none": "Keine Beschriftung (nur Striche)",
         "degrees": "Gradzahlen (90°)",
         "bearings": "Himmelsrichtungen"
       }

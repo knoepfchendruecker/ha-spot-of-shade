@@ -17,11 +17,15 @@
 - the card annotates the current sun position with the latest value of the source
   sensor and the stored maximum there (`readings: none | latest | max | both`, on by
   default), with a numbers line that also shows when the legend is hidden; a live
-  value above the entry's `max_power` is drawn hollow
+  value above the service's `max_power` is drawn hollow
 
 - the card's editor rebuilds its entity list only when the list, a name or the
   selection changes, so the open dropdown no longer closes while the user
   scrolls to a lower entry
+
+- the setup wizard describes the sensor, the location, the bounds and the
+  silence warning more plainly, and the compass hint names the letters the
+  instance actually renders
 
 ## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 

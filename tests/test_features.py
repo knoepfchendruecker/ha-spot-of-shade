@@ -25,7 +25,7 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.spot_of_shade import backfill, messages
+from custom_components.spot_of_shade import backfill, font, messages
 from custom_components.spot_of_shade.config_flow import (
     _bin_options,
     _retention_placeholders,
@@ -70,6 +70,8 @@ PLACEHOLDER_PATTERNS = (
     # download link: absolute in the dialog, relative without a known url
     re.compile(r"^\[[^\]]+\]\((https?://[^)\s]+)?/api/[^)]+\)$"),
     re.compile(r"^-?\d+\.\d+$"),  # coordinate
+    # the compass letters the instance renders: the German or the English table
+    re.compile(r"^(?:N, NO, O, SO, S, SW, W, NW|N, NE, E, SE, S, SW, W, NW)$"),
 )
 
 
@@ -395,7 +397,9 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )
-    _assert_data_only({}, result["step_id"])  # no placeholders on the first form
+    _assert_data_only(
+        result.get("description_placeholders") or {}, result["step_id"]
+    )  # no placeholders on the first form
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
@@ -424,6 +428,24 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     assert result["data"][CONF_BIN_SIZE] == 3
     # the factor follows from the grid: 120 columns at 3 degrees
     assert result["data"][CONF_SCALE] == 6
+
+
+async def test_image_step_shows_the_letters_the_instance_renders(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "image"
+    assert result["description_placeholders"]["bearings"] == ", ".join(
+        font.bearings(hass.config.language)
+    )
 
 
 async def test_resolution_defaults_follow_the_recommendation(
@@ -610,7 +632,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
             )
 
 
-def test_config_step_placeholders_match_the_code() -> None:
+def test_step_placeholders_match_the_code() -> None:
     """Every step's placeholders are data only - lock the set in."""
     import json
     import pathlib
@@ -619,7 +641,7 @@ def test_config_step_placeholders_match_the_code() -> None:
     base = pathlib.Path("custom_components/spot_of_shade")
     languages = ["strings.json", "translations/en.json", "translations/de.json"]
     loaded = {
-        name: json.loads((base / name).read_text(encoding="utf-8"))["config"]["step"]
+        name: json.loads((base / name).read_text(encoding="utf-8"))
         for name in languages
     }
 
@@ -631,45 +653,66 @@ def test_config_step_placeholders_match_the_code() -> None:
         }
 
     reference = loaded["strings.json"]
-    assert "cadence" not in reference  # the information step is gone
+    assert "cadence" not in reference["config"]["step"]
     expected = {
-        "user": set(),
-        "location": {"latitude", "longitude"},
-        "bounds": {"azimuth", "elevation_min"},
-        "resolution": {
-            "days",
-            "values",
-            "min_values",
-            "median",
-            "jump",
-            "recommendation",
-            "target_px",
-            "max_scale",
+        "config": {
+            "user": set(),
+            "location": {"latitude", "longitude"},
+            "bounds": {"azimuth", "elevation_min"},
+            "resolution": {
+                "days",
+                "values",
+                "min_values",
+                "median",
+                "jump",
+                "recommendation",
+                "target_px",
+                "max_scale",
+            },
+            "image": set(),
+            "reconfigure_resolution": {
+                "sensor",
+                "days",
+                "values",
+                "min_values",
+                "median",
+                "jump",
+                "recommendation",
+                "stored_bin",
+                "target_px",
+                "max_scale",
+            },
+            "history": {"retention_days", "retention_date"},
         },
-        "image": set(),
-        "reconfigure_resolution": {
-            "sensor",
-            "days",
-            "values",
-            "min_values",
-            "median",
-            "jump",
-            "recommendation",
-            "stored_bin",
-            "target_px",
-            "max_scale",
+        "options": {
+            "init": set(),
+            "import_history": {"last", "retention_days", "retention_date"},
+            "import_csv": set(),
+            "export_horizon": {"path", "share", "peak"},
+            "reset": {"filled"},
+            "image": {"size"},
         },
-        "history": {"retention_days", "retention_date"},
     }
-    assert set(reference) == set(expected)
+    # placeholders in a field hint; nothing else may carry any
+    expected_fields = {
+        ("config", "image"): {"labels": {"bearings"}},
+        ("options", "image"): {"labels": {"bearings"}},
+    }
 
-    for step, wanted in expected.items():
-        description = reference[step]["description"]
-        assert fields(description) == wanted, step
-        for name in languages:
-            assert (
-                fields(loaded[name][step]["description"]) == wanted
-            ), f"{name}: {step}"
+    for section, steps in expected.items():
+        assert set(reference[section]["step"]) == set(steps), section
+        for step, wanted in steps.items():
+            for name in languages:
+                node = loaded[name][section]["step"][step]
+                assert fields(node.get("description", "")) == wanted, f"{name}: {step}"
+                actual = {
+                    key: fields(value)
+                    for key, value in node.get("data_description", {}).items()
+                    if fields(value)
+                }
+                assert (
+                    actual == expected_fields.get((section, step), {})
+                ), f"{name}: {step}"
 
 
 def test_every_field_has_a_description() -> None:

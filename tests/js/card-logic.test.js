@@ -143,8 +143,8 @@ Deno.test("readingFromState hides a value the source stopped reporting", () => {
   );
 });
 
-Deno.test("labelsMode follows the entry unless the card overrides it", () => {
-  equal(labelsMode({ labels: "auto" }, { labels: "bearings" }), "bearings", "entry wins");
+Deno.test("labelsMode follows the integration unless the card overrides it", () => {
+  equal(labelsMode({ labels: "auto" }, { labels: "bearings" }), "bearings", "payload wins");
   equal(labelsMode({ labels: "auto" }, null), "none", "no data means no labels");
   equal(labelsMode({ labels: "degrees" }, { labels: "bearings" }), "degrees", "card wins");
 });

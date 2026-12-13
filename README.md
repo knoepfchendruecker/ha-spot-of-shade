@@ -13,8 +13,8 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
   <img src="custom_components/spot_of_shade/brand/logo.png" alt="Spot of Shade logo" width="360">
 </p>
 
-* one config entry per image: a sensor that sums the strings shows the whole array
-  in one entry, and two entries may share one sensor when you want two different
+* one service per image: a sensor that sums the strings shows the whole array
+  in one picture, and two services may share one sensor when you want two different
   pictures of it (another grid or crop)
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
@@ -29,7 +29,7 @@ entity, so any card that shows an image works:
 
 ```yaml
 type: image
-entity: image.east_heatmap   # <entry name>_heatmap
+entity: image.east_heatmap   # <service name>_heatmap
 name: East
 ```
 
@@ -61,7 +61,7 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 ### Removal
 
-1. *Settings → Devices & services → Spot of Shade*, open the entry's three-dot menu and
+1. *Settings → Devices & services → Spot of Shade*, open the service's three-dot menu and
    delete it. That also deletes the stored heatmap
    (`.storage/spot_of_shade.<entry_id>`); exported files under `/config/spot_of_shade/`
    stay where they are.
@@ -76,19 +76,19 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 1. **PV system** — name, the power sensor, an optional upper limit and how long
    the sensor may stay silent before a repair appears. The picker only offers
    power sensors (device class `power`, or a unit of W/kW). A sensor that already
-   sums your strings is fine — the entry then shows the whole array in one
+   sums your strings is fine — the service then shows the whole array in one
    picture. Measurements above the limit are discarded; `0` means no limit. The
    silence warning defaults to three days: the picture is a long-term record, not
    an alarm. One day is the strict choice, a week or two for a source that is
    quiet by nature, and *never* turns the check off.
 2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
    only if the panels stand somewhere else; azimuth and elevation are then
-   computed for that point, and the entry keeps its own copy, so moving the
+   computed for that point, and the service keeps its own copy, so moving the
    home location later does not shift an existing heatmap.
 3. **Image** — how the picture looks: the azimuth ticks (no labels, degrees, or
    compass letters — German or English) and whether the picture is cropped to the
    measured area. Both are presentation only and can be changed in the
-   entry's options later.
+   service's options later.
 4. **Resolution** — the step first reports the measured cadence: Spot of Shade reads
    the sensor's history from the recorder (seven days, or less when the recorder
    keeps less) and shows how many values it found, the median update interval and
@@ -104,14 +104,14 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    cost in memory.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back by default. The step shows how far the recorder
-   actually reaches. Can be skipped and repeated later from the entry's options;
+   actually reaches. Can be skipped and repeated later from the service's options;
    the sources and options are in [Importing history](docs/import.md).
 
-Later changes go through the entry's menu: **Reconfigure** re-runs the sensor,
+Later changes go through the service's menu: **Reconfigure** re-runs the sensor,
 location, bounds and resolution steps, and its *Bounds* step is where the grid
 lives; **Configure** holds the actions and
 the image settings (crop, labels), described under [Options](#options). A new
-entry starts with the full range (0–360° azimuth, −90–90° elevation), because a
+service starts with the full range (0–360° azimuth, −90–90° elevation), because a
 battery reports at night and a bound that silently drops those measurements is a
 trap. South of the equator the full circle starts at south instead of north, so
 the sun's arc sits in the middle of the picture rather than on both edges — the
@@ -126,7 +126,7 @@ editor is needed to get the data out.
 
 ### Options
 
-The settings menu on the entry has six entries. Every field is also described
+The settings menu of the service has six entries. Every field is also described
 in the dialog itself.
 
 * **Image** — how the heatmap is drawn, never what is stored.
@@ -160,7 +160,7 @@ in the dialog itself.
     `timestamp,azimuth,elevation,watt`, or `azimuth,elevation,watt`; where the
     position is missing it is computed from the timestamp. A header line is fine.
     Values are watts, without a unit suffix: a kW export must be converted first.
-    Azimuth must be 0–360 and elevation −90–90, and the entry's upper limit
+    Azimuth must be 0–360 and elevation −90–90, and the service's upper limit
     (`max_power`, `0` = none, at most 1 MW) discards larger values. Examples are
     under [CSV format](docs/import.md#csv-format).
   * *Fill gaps between samples*: spreads each timestamped value over the arc up to
@@ -172,12 +172,12 @@ in the dialog itself.
   timestamped name and shows a download link valid for ten minutes. A fixed name
   for an automation comes from the action's optional `path`, which replaces that
   file instead.
-* **Export horizon** — writes the production-onset curve of this entry to
+* **Export horizon** — writes the production-onset curve of this service to
   `/config/spot_of_shade/exports/<name>-horizon.txt`, replaces it and offers a
   ten-minute download link. The dialog names the thresholds it uses (band share
   25 %, peak floor 10 %); adjustable thresholds and an optional `compare` stay on
   the `spot_of_shade.export_horizon` action.
-* **Reset data** — *Really delete* removes every measurement of this entry; the
+* **Reset data** — *Really delete* removes every measurement of this service; the
   image turns black and the counters start at zero again. Without an import a
   complete picture takes a year to grow back; the recorder and the long term
   statistics can refill it (see [Notes and limits](docs/notes-and-limits.md)).
@@ -186,7 +186,7 @@ in the dialog itself.
 
 All actions that change data or write a file — `import_history`, `import_csv`,
 `export_csv`, `export_horizon` and `reset` — require an administrator; a non-admin
-call is refused with `Unauthorized`. The entry's settings menu runs the same
+call is refused with `Unauthorized`. The service's settings menu runs the same
 operations and Home Assistant shows *Settings* to administrators only, so the UI
 cannot bypass the gate. Both import actions take `reset_first`, and
 both validate before they reset: a refused start never clears anything. A failure
@@ -245,7 +245,7 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Card
 
@@ -258,7 +258,7 @@ the app and the watch.
 1. *Settings → Dashboards → Resources → Add resource*:
    URL `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript
    module**. Increase the query after an update; the browser caches the file.
-2. Add the card and pick the entry's status sensor:
+2. Add the card and pick the service's status sensor:
 
 ```yaml
 type: custom:spot-of-shade-card

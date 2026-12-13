@@ -1,7 +1,7 @@
 # Notes and limits
 
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
-  two entries rather than expecting a time series.
+  two services rather than expecting a time series.
 * Cloud integrations report with a delay of minutes. The value is placed where
   the sun stood when the update arrived — a little further along its path, i.e.
   later in the day. In the afternoon that shifts the band westward; in the morning

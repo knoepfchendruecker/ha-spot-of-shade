@@ -60,7 +60,9 @@ def test_draw_text_scales_every_pixel() -> None:
         (0, "de", "N"),
         (90, "de", "O"),
         (90, "en", "E"),
+        (135, "de", "SO"),
         (225, "de", "SW"),
+        (135, "en", "SE"),
         (315, "en", "NW"),
         (90, "de-DE", "O"),
         (90, "fr", "E"),  # unknown language falls back to the English table
@@ -68,6 +70,13 @@ def test_draw_text_scales_every_pixel() -> None:
 )
 def test_bearing_label(azimuth: int, language: str, expected: str) -> None:
     assert font.bearing_label(azimuth, language) == expected
+
+
+def test_bearings_names_the_letters_a_language_renders() -> None:
+    assert font.bearings("de")[2] == "O"
+    assert font.bearings("en")[2] == "E"
+    assert font.bearings("de-CH")[2] == "O"
+    assert font.bearings("fr") == font.BEARINGS["en"]
 
 
 @pytest.mark.parametrize(
