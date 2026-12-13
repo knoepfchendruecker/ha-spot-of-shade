@@ -22,8 +22,8 @@ entity: sensor.east_status
 title: East
 palette: solar          # solar | magma | viridis | gray
 scale: sqrt             # linear | sqrt
-crop: auto              # auto (the entry's window) | full
-labels: auto            # auto (the entry's setting) | none | degrees | bearings
+crop: auto              # auto (the service's window) | full
+labels: auto            # auto (the service's setting) | none | degrees | bearings
 show_sun: true
 show_solstice: true
 show_legend: true
@@ -31,7 +31,7 @@ show_stats: true
 readings: both          # none | latest | max | both
 ```
 
-`entity` is the entry's **status** sensor; the card gets the entry ID from its
+`entity` is the service's **status** sensor; the card gets the entry ID from its
 `entry_id` attribute. The visual editor offers the same fields.
 
 `scale` maps a cell's share of the reference to brightness: `sqrt` lifts the
@@ -48,7 +48,7 @@ The dashed line marks the horizon, the thin curves the June and December
 solstice paths, and the yellow dot the sun's current position.
 
 The optional `readings` annotates the current sun position: `latest` the
-latest value of the entry's source sensor, `max` the stored maximum of the
+latest value of the service's source sensor, `max` the stored maximum of the
 cell there, `both` both. With the legend visible it adds two small triangles,
 `latest` below the bar and `max` above it; a numbers line above the legend
 shows the values in every case, also when the legend is hidden. Hover or tap
@@ -58,7 +58,7 @@ you tap elsewhere.
 
 The latest value is the sensor's live state: it is hidden after 30 minutes
 without a report, and a user without read permission for that sensor sees `–`.
-The maximum is the stored cell value and is not clipped by the entry's
+The maximum is the stored cell value and is not clipped by the service's
 `max_power`; a live value above that limit is drawn hollow and marked as over
 the limit. A missing value shows as `–`.
 
@@ -70,5 +70,5 @@ so the card does not jump when a value appears at dawn or disappears after the
 
 The card needs the card API version 1; an older integration shows a hint
 instead of an empty picture. It only reads entities the signed-in user may
-read: the entry's status sensor, its image, and — for the latest value — the
+read: the service's status sensor, its image, and — for the latest value — the
 source sensor named in the status sensor's attributes.

@@ -6,7 +6,7 @@
   value; nothing is lost, the status keeps the last one.
 * **The status sensor says `sensor_missing`.** The entity no longer exists: it
   was renamed, deleted, or its integration was removed. Pick the new entity under
-  *Reconfigure*, or the entry stays silent.
+  *Reconfigure*, or the service stays silent.
 * **The status sensor says `empty` — *Waiting for first data*.** The source sensor
   is available, but Spot of Shade records only values it sees *change*: the sample's time
   is the state's own `last_changed`, so the value that is already sitting in the

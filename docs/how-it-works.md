@@ -24,10 +24,10 @@ the picture looks the way it does.
   exists.
 
 A battery that reports charge and discharge in one signed value (charge
-positive, discharge negative) needs a template sensor in front of the entry. A
+positive, discharge negative) needs a template sensor in front of the service. A
 helper of type *Template → Sensor* with the unit `W`, the device class `power`
 and the state class `measurement` gives one direction as a positive number.
-Create one helper per direction you want to map, and one entry per helper; this
+Create one helper per direction you want to map, and one service per helper; this
 is the whole state template of the discharge helper:
 
 ```jinja
@@ -54,5 +54,5 @@ That is the same calculation the `sun` integration uses, but without its
 2–4 minute refresh interval — which would be too coarse for one-degree bins.
 Only latitude and longitude enter the angle. The observer's height above sea level
 would matter for sunrise and sunset times, which Spot of Shade does not compute — the
-entry has no elevation field.
+service has no elevation field.
 

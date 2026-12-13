@@ -6,7 +6,7 @@ term statistics or a CSV file. Imports merge by maximum and are admin-only.
 ## History import
 
 Imports run in the background; progress and result appear on the status sensor and
-in a notification. There is one notification per entry, so the next import
+in a notification. There is one notification per service, so the next import
 replaces the previous result. Every completed import re-renders the image
 immediately - even when it improves no maximum, because only the per-cell counters
 can grow without a pixel changing. While an import runs, the picture is refreshed
