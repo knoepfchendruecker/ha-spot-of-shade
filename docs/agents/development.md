@@ -65,6 +65,10 @@ uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 
 scripts/check.sh                # both suites, ruff, mypy and whitespace in one command
 
+The card's logic tests need [Deno](https://deno.com/):
+`deno test --no-lock tests/js`. `scripts/check.sh` runs them when `deno` is on
+the PATH and names the skip when it is not.
+
 ```
 
 Tested against the current stable Home Assistant (the reference instance runs
@@ -116,9 +120,11 @@ values), `_changed()` (read back), the `STRINGS` and `BEARINGS` tables for `en`
 and `de` (selected by the **user's** language, `uiLanguage()`; editor labels,
 select options, the stats line, the tooltip, the error texts and the compass
 letters - never inline German or English), the card section of `README.md`, and
-the `_paint*` methods when the option changes the picture. `scripts/check.sh`
-does not run anything against the file and no test executes it, so look at the
-card in a browser after touching it.
+the `_paint*` methods when the option changes the picture. The arithmetic is
+tested: `cellAt`, `readingFromState`, `labelsMode` and `sourceAge` are
+exported and covered by `tests/js` (Deno). Everything that paints or listens
+- canvas, tooltip, editor, layout - has no test, so look at the card in a
+browser after touching it.
 
 ## Brand assets
 

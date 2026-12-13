@@ -11,6 +11,13 @@ echo "== logic tests (no Home Assistant)"
 echo "== integration tests (Home Assistant harness)"
 .venv-ha/bin/python -m pytest tests
 
+echo "== card logic tests (deno)"
+if command -v deno >/dev/null 2>&1; then
+  deno test --no-lock tests/js
+else
+  echo "deno not on PATH - skipped (see docs/agents/development.md)"
+fi
+
 echo "== ruff"
 # the rule set lives in pyproject.toml ([tool.ruff.lint]), not here
 uvx ruff check custom_components/spot_of_shade tests scripts

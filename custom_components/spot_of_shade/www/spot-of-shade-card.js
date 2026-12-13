@@ -178,6 +178,53 @@ function strings(hass) {
   return STRINGS[uiLanguage(hass)];
 }
 
+// Pure helpers: no DOM, no `this`, so `tests/js` can exercise them with deno.
+// Everything that paints or listens stays on the element and is checked in a
+// browser instead.
+
+function cellAt(grid, azimuth, elevation) {
+  if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) return null;
+  const round = (value) =>
+    value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
+  const el = round(elevation);
+  if (el < grid.elevation_min || el > grid.elevation_max) return null;
+  const az = ((round(azimuth) % 360) + 360) % 360;
+  const offset = ((az - grid.azimuth_min) % 360 + 360) % 360;
+  if (offset >= grid.azimuth_span) return null;
+  const column = Math.floor(offset / grid.bin_size);
+  const row = Math.floor((el - grid.elevation_min) / grid.bin_size);
+  if (row >= grid.rows) return null;
+  return row * grid.columns + column;
+}
+
+function readingFromState(state, age) {
+  const raw =
+    state.state === "unavailable" || state.state === "unknown"
+      ? NaN
+      : Number(state.state);
+  if (!Number.isFinite(raw)) return { watt: null, age, stale: false };
+  const unit = state.attributes?.unit_of_measurement;
+  let watt;
+  if (unit === "kW" || unit === "kilowatt") watt = raw * 1000;
+  else if (!unit || unit === "W" || unit === "watt") watt = raw;
+  else return { watt: null, age, stale: false };
+  if (age !== null && age > READING_MAX_AGE) {
+    return { watt: null, age, stale: true };
+  }
+  return { watt: Math.max(0, watt), age, stale: false };
+}
+
+function labelsMode(config, data) {
+  return config.labels === "auto" ? data?.labels ?? "none" : config.labels;
+}
+
+function sourceAge(reported, now = Date.now()) {
+  if (!reported) return null;
+  const at = Date.parse(reported);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, (now - at) / 1000);
+}
+
 const HELPERS = `
   :host { display: block; }
   .card { display: flex; flex-direction: column; gap: 6px; }
@@ -226,7 +273,9 @@ const HELPERS = `
 
 /* ------------------------------------------------------------------ card -- */
 
-class SpotOfShadeCard extends HTMLElement {
+const HTMLElementBase = globalThis.HTMLElement ?? class {};
+
+class SpotOfShadeCard extends HTMLElementBase {
   static getConfigElement() {
     return document.createElement("spot-of-shade-card-editor");
   }
@@ -721,9 +770,7 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   _labelsMode() {
-    return this._config.labels === "auto"
-      ? this._data?.labels ?? "none"
-      : this._config.labels;
+    return labelsMode(this._config, this._data);
   }
 
   _readingsMode() {
@@ -842,30 +889,13 @@ class SpotOfShadeCard extends HTMLElement {
     if (!source) return { watt: null, age: null, stale: false };
     const state = this._hass?.states?.[source];
     if (!state) return { watt: null, age: null, stale: false };
-    const age = this._sourceAge();
-    const raw =
-      state.state === "unavailable" || state.state === "unknown"
-        ? NaN
-        : Number(state.state);
-    if (!Number.isFinite(raw)) return { watt: null, age, stale: false };
-    const unit = state.attributes?.unit_of_measurement;
-    let watt;
-    if (unit === "kW" || unit === "kilowatt") watt = raw * 1000;
-    else if (!unit || unit === "W" || unit === "watt") watt = raw;
-    else return { watt: null, age, stale: false };
-    if (age !== null && age > READING_MAX_AGE) {
-      return { watt: null, age, stale: true };
-    }
-    return { watt: Math.max(0, watt), age, stale: false };
+    return readingFromState(state, this._sourceAge());
   }
 
   _sourceAge() {
     // the frontend state has no `last_reported`; the sun call carries it from
     // the backend (see ws_sun), so this is the report age at the last tick
-    if (!this._sourceReported) return null;
-    const at = Date.parse(this._sourceReported);
-    if (!Number.isFinite(at)) return null;
-    return Math.max(0, (Date.now() - at) / 1000);
+    return sourceAge(this._sourceReported);
   }
 
   _maxReading() {
@@ -879,19 +909,7 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   _cellAt(azimuth, elevation) {
-    const grid = this._data.grid;
-    if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) return null;
-    const round = (value) =>
-      value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
-    const el = round(elevation);
-    if (el < grid.elevation_min || el > grid.elevation_max) return null;
-    const az = ((round(azimuth) % 360) + 360) % 360;
-    const offset = ((az - grid.azimuth_min) % 360 + 360) % 360;
-    if (offset >= grid.azimuth_span) return null;
-    const column = Math.floor(offset / grid.bin_size);
-    const row = Math.floor((el - grid.elevation_min) / grid.bin_size);
-    if (row >= grid.rows) return null;
-    return row * grid.columns + column;
+    return cellAt(this._data.grid, azimuth, elevation);
   }
 
   _maxPower() {
@@ -1452,7 +1470,7 @@ class SpotOfShadeCard extends HTMLElement {
 
 /* --------------------------------------------------------------- editor -- */
 
-class SpotOfShadeCardEditor extends HTMLElement {
+class SpotOfShadeCardEditor extends HTMLElementBase {
   constructor() {
     super();
     this._hass = null;
@@ -1622,8 +1640,10 @@ function _statusEntities(hass) {
     .sort();
 }
 
-customElements.define("spot-of-shade-card", SpotOfShadeCard);
-customElements.define("spot-of-shade-card-editor", SpotOfShadeCardEditor);
+if (typeof customElements !== "undefined") {
+  customElements.define("spot-of-shade-card", SpotOfShadeCard);
+  customElements.define("spot-of-shade-card-editor", SpotOfShadeCardEditor);
+}
 
 globalThis.customCards = globalThis.customCards || [];
 globalThis.customCards.push({
@@ -1638,3 +1658,5 @@ console.info(
   "color: #fff; background: #596f80; font-weight: 700;",
   "color: #596f80; background: #fff; font-weight: 700;"
 );
+
+export { cellAt, labelsMode, readingFromState, sourceAge };
