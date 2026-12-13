@@ -1,0 +1,66 @@
+# The card
+
+The integration serves an interactive Lovelace card. It reads the stored
+values through the integration's WebSocket API, so it can show the value
+behind a cell, the sun's path and its current position, the range between the
+June and December solstices, and an optional readout of the latest value and
+the stored maximum at the current position.
+
+It does not replace the heatmap image, which stays the picture for
+notifications, the app and the watch.
+
+## Adding the card
+
+1. *Settings → Dashboards → Resources → Add resource*: URL
+   `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript module**.
+   Increase the query after an update; the browser caches the file.
+2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
+
+```yaml
+type: custom:spot-of-shade-card
+entity: sensor.east_status
+title: East
+palette: solar          # solar | magma | viridis | gray
+scale: sqrt             # linear | sqrt
+crop: auto              # auto (the entry's window) | full
+labels: auto            # auto (the entry's setting) | none | degrees | bearings
+show_sun: true
+show_solstice: true
+show_legend: true
+show_stats: true
+readings: both          # none | latest | max | both
+```
+
+`entity` is the entry's **status** sensor; the card gets the entry ID from its
+`entry_id` attribute. The visual editor offers the same fields.
+
+## Reading the card
+
+Hover or tap a cell for its power, number of measurements and sun position.
+The dashed line marks the horizon, the thin curves the June and December
+solstice paths, and the yellow dot the sun's current position.
+
+The optional `readings` annotates the current sun position: `latest` the
+latest value of the entry's source sensor, `max` the stored maximum of the
+cell there, `both` both. With the legend visible it adds two small triangles,
+`latest` below the bar and `max` above it; a numbers line above the legend
+shows the values in every case, also when the legend is hidden. Hovering a
+triangle repeats its reading with the detail the line leaves out — the number
+of measurements for the maximum, the report age for the latest value.
+
+The latest value is the sensor's live state: it is hidden after 30 minutes
+without a report, and a user without read permission for that sensor sees `–`.
+The maximum is the stored cell value and is not clipped by the entry's
+`max_power`; a live value above that limit is drawn hollow and marked as over
+the limit. A missing value shows as `–`.
+
+The legend keeps the room for its triangles by mode, not by the current value,
+so the card does not jump when a value appears at dawn or disappears after the
+30-minute gate; the space stays empty instead.
+
+## Requirements
+
+The card needs the card API version 1; an older integration shows a hint
+instead of an empty picture. It only reads entities the signed-in user may
+read: the entry's status sensor, its image, and — for the latest value — the
+source sensor named in the status sensor's attributes.

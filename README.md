@@ -249,53 +249,30 @@ The meaning of the curve, its thresholds and the file format are in
 
 ## Card
 
-The integration serves an interactive Lovelace card. It reads the stored
-values through the integration's WebSocket API, so it can show the values
-behind a cell, the sun's path and its current position, and the range between
-the June and December solstices.
+The integration serves an interactive Lovelace card: the value behind a cell on
+hover, the sun's path and current position, the solstice range, and an optional
+readout of the latest value and the stored maximum at the current position. It
+does not replace the heatmap image, which stays the picture for notifications,
+the app and the watch.
 
 1. *Settings → Dashboards → Resources → Add resource*:
    URL `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript
    module**. Increase the query after an update; the browser caches the file.
-2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
+2. Add the card and pick the entry's status sensor:
 
 ```yaml
 type: custom:spot-of-shade-card
 entity: sensor.east_status
-title: East
-palette: solar          # solar | magma | viridis | gray
-scale: sqrt             # linear | sqrt
-crop: auto              # auto (the entry's window) | full
-labels: auto            # auto (the entry's setting) | none | degrees | bearings
-show_sun: true
-show_solstice: true
-show_legend: true
-show_stats: true
-readings: both          # none | latest | max | both
 ```
 
-`entity` is the entry's **status** sensor; the card gets the entry ID from its
-`entry_id` attribute. The visual editor offers the same fields. Hover or tap a
-cell for its power, number of measurements and sun position. The card needs
-the card API version 1; an older integration shows a hint instead of an empty
-picture. It does not replace the heatmap image, which stays the picture for
-notifications, the app and the watch.
-
-The optional `readings` option (on by default) annotates the current sun
-position: `latest` the latest value of the entry's source sensor, `max` the
-stored maximum of the cell there, `both` both. With the legend visible it adds
-two small triangles, `latest` below the bar and `max` above it; a numbers line
-above the legend shows the values in every case, also when the legend is hidden. The
-latest value is the sensor's live state: it is hidden after 30 minutes without
-a report, and a user without read permission for that sensor sees `–`. The
-maximum is the stored cell value and is not clipped by the entry's `max_power`;
-a live value above that limit is drawn hollow and marked as over the limit.
+All options and the behaviour are in [The card](docs/card.md).
 
 ## Documentation
 
 | Topic | Document |
 | --- | --- |
 | How the picture is placed and the sun position | [How the picture works](docs/how-it-works.md) |
+| The card: options, readings and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
 | Data, storage and diagnostics | [Data](docs/data.md) |
