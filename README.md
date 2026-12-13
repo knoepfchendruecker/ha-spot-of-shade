@@ -271,7 +271,7 @@ show_sun: true
 show_solstice: true
 show_legend: true
 show_stats: true
-marker: off             # off | now | max | both
+readings: both          # off | latest | max | both
 ```
 
 `entity` is the entry's **status** sensor; the card gets the entry ID from its
@@ -281,14 +281,15 @@ the card API version 1; an older integration shows a hint instead of an empty
 picture. It does not replace the heatmap image, which stays the picture for
 notifications, the app and the watch.
 
-The optional `marker` adds two small triangles to the legend: `now` the latest
-value of the entry's source sensor below the bar, `max` the stored maximum of
-the cell at the current sun position above it, `both` both. A numbers line
-below repeats the values and stays when the legend is hidden. The latest value
-is the sensor's live state: it is hidden after 30 minutes without a report, and
-a user without read permission for that sensor sees `–`. The maximum is the
-stored cell value and is not clipped by the entry's `max_power`; a live value
-above that limit is drawn hollow and marked as over the limit.
+The optional `readings` option (on by default) annotates the current sun
+position: `latest` the latest value of the entry's source sensor, `max` the
+stored maximum of the cell there, `both` both. With the legend visible it adds
+two small triangles, `latest` below the bar and `max` above it; a numbers line
+below shows the values in every case, also when the legend is hidden. The
+latest value is the sensor's live state: it is hidden after 30 minutes without
+a report, and a user without read permission for that sensor sees `–`. The
+maximum is the stored cell value and is not clipped by the entry's `max_power`;
+a live value above that limit is drawn hollow and marked as over the limit.
 
 ## Documentation
 

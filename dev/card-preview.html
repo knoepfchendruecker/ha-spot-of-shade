@@ -204,7 +204,7 @@
     const card = document.querySelector("spot-of-shade-card");
     debug("module loaded");
     try {
-      card.setConfig({ entity: "sensor.preview_status", marker: "both" });
+      card.setConfig({ entity: "sensor.preview_status", readings: "both" });
       card.hass = hass;
     } catch (err) {
       debug(`setup failed: ${err.stack || err}`);

@@ -10,8 +10,8 @@ const CARD_VERSION = "0.1.0";
 const API_VERSION = 1;
 const SENTINEL = 0xffffffff;
 /** a "latest" reading older than this no longer claims to be current */
-const MARKER_MAX_AGE = 30 * 60;
-const MARKERS = ["off", "now", "max", "both"];
+const READING_MAX_AGE = 30 * 60;
+const READING_MODES = ["off", "latest", "max", "both"];
 
 const PALETTES = {
   solar: [
@@ -104,11 +104,11 @@ const STRINGS = {
       showSolstice: "Solstice paths",
       showLegend: "Legend",
       showStats: "Statistics",
-      marker: "Legend marker",
-      markerOff: "Off",
-      markerNow: "Latest value",
-      markerMax: "Maximum here",
-      markerBoth: "Both",
+      readings: "Readings at the sun position",
+      readingsOff: "Off",
+      readingsLatest: "Latest value",
+      readingsMax: "Maximum here",
+      readingsBoth: "Both",
       gray: "Greyscale",
     },
   },
@@ -156,11 +156,11 @@ const STRINGS = {
       showSolstice: "Sonnenwenden-Bahnen",
       showLegend: "Legende",
       showStats: "Statistik",
-      marker: "Markierung in der Legende",
-      markerOff: "Aus",
-      markerNow: "Zuletzt-Wert",
-      markerMax: "Maximum hier",
-      markerBoth: "Beides",
+      readings: "Messwerte an der Sonnenposition",
+      readingsOff: "Aus",
+      readingsLatest: "Zuletzt-Wert",
+      readingsMax: "Maximum hier",
+      readingsBoth: "Beides",
       gray: "Graustufen",
     },
   },
@@ -363,11 +363,13 @@ class SpotOfShadeCard extends HTMLElement {
       show_solstice: true,
       show_legend: true,
       show_stats: true,
-      marker: "off",
+      readings: "both",
       ...config,
     };
     if (!PALETTES[this._config.palette]) this._config.palette = "solar";
-    if (!MARKERS.includes(this._config.marker)) this._config.marker = "off";
+    if (!READING_MODES.includes(this._config.readings)) {
+      this._config.readings = "both";
+    }
     this._start();
   }
 
@@ -565,7 +567,7 @@ class SpotOfShadeCard extends HTMLElement {
       if (!this._entryId && this._resolveEntry()) this._start();
       return;
     }
-    this._updateMarker();
+    this._updateReadings();
     if (!this._imageEntity) return;
     const token = this._hass.states[this._imageEntity]?.state;
     if (token && token !== this._lastToken) {
@@ -591,7 +593,7 @@ class SpotOfShadeCard extends HTMLElement {
       this._sun = sun;
       this._sourceReported = sun.source_reported ?? null;
       this._draw();
-      this._updateMarker();
+      this._updateReadings();
     } catch {
       /* the path and the stored data remain usable without the marker */
     }
@@ -628,7 +630,7 @@ class SpotOfShadeCard extends HTMLElement {
       "aria-label",
       s.aria(data.title, data.stats.filled_cells, data.stats.samples)
     );
-    this._updateMarker();
+    this._updateReadings();
   }
 
   _scaleReference() {
@@ -640,14 +642,16 @@ class SpotOfShadeCard extends HTMLElement {
     return data.window_reference;
   }
 
-  _markerMode() {
-    return MARKERS.includes(this._config?.marker) ? this._config.marker : "off";
+  _readingsMode() {
+    return READING_MODES.includes(this._config?.readings)
+      ? this._config.readings
+      : "both";
   }
 
-  _updateMarker() {
+  _updateReadings() {
     const data = this._data;
     const values = this._values;
-    const mode = this._markerMode();
+    const mode = this._readingsMode();
     if (!data || !values || mode === "off") {
       this._legend.classList.remove("has-marker");
       this._cap.hidden = true;
@@ -664,7 +668,7 @@ class SpotOfShadeCard extends HTMLElement {
     const limit = this._maxPower();
     const parts = [];
 
-    if (mode === "now" || mode === "both") {
+    if (mode === "latest" || mode === "both") {
       const reading = this._latestReading();
       const over =
         reading.watt !== null && limit > 0 && reading.watt > limit;
@@ -744,7 +748,7 @@ class SpotOfShadeCard extends HTMLElement {
     if (unit === "kW" || unit === "kilowatt") watt = raw * 1000;
     else if (!unit || unit === "W" || unit === "watt") watt = raw;
     else return { watt: null, age, stale: false };
-    if (age !== null && age > MARKER_MAX_AGE) {
+    if (age !== null && age > READING_MAX_AGE) {
       return { watt: null, age, stale: true };
     }
     return { watt: Math.max(0, watt), age, stale: false };
@@ -1364,11 +1368,11 @@ class SpotOfShadeCardEditor extends HTMLElement {
           <option value="none">${s.none}</option>
           <option value="degrees">${s.degrees}</option>
           <option value="bearings">${s.bearings}</option></select></div>
-      <div class="row"><label>${s.marker}</label>
-        <select name="marker"><option value="off">${s.markerOff}</option>
-          <option value="now">${s.markerNow}</option>
-          <option value="max">${s.markerMax}</option>
-          <option value="both">${s.markerBoth}</option></select></div>
+      <div class="row"><label>${s.readings}</label>
+        <select name="readings"><option value="off">${s.readingsOff}</option>
+          <option value="latest">${s.readingsLatest}</option>
+          <option value="max">${s.readingsMax}</option>
+          <option value="both">${s.readingsBoth}</option></select></div>
       <div class="checks">
         <label><input type="checkbox" name="show_sun"> ${s.showSun}</label>
         <label><input type="checkbox" name="show_solstice">
@@ -1428,7 +1432,7 @@ class SpotOfShadeCardEditor extends HTMLElement {
     set("scale", this._config.scale || "sqrt");
     set("crop", this._config.crop || "auto");
     set("labels", this._config.labels || "auto");
-    set("marker", this._config.marker || "off");
+    set("readings", this._config.readings || "both");
     for (const name of [
       "show_sun",
       "show_solstice",
@@ -1453,7 +1457,7 @@ class SpotOfShadeCardEditor extends HTMLElement {
       scale: read("scale"),
       crop: read("crop"),
       labels: read("labels"),
-      marker: read("marker"),
+      readings: read("readings"),
       show_sun: checked("show_sun"),
       show_solstice: checked("show_solstice"),
       show_legend: checked("show_legend"),
