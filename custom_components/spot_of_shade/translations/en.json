@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV system",
-        "description": "One service per image. A sensor that sums your strings shows the whole array in one service; the same sensor can feed several services when you want different grids or crops. The list only offers power sensors: device class *power*, or a unit of W/kW.",
+        "description": "One entry per image, one sensor per entry. Pick a summing sensor to show the whole array in one image, or add separate entries to show individual sensors, each on its own image (PV strings, battery, inverter, grid import, export, forecast). You can use the same sensor in several entries, e.g. for different grids or crops.",
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
@@ -13,24 +13,24 @@
         },
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
-          "power_sensor": "Sensor with the PV input power in W or kW.",
+          "power_sensor": "Power in W or kW; only sensors with device class *power* or a unit of W/kW are offered.",
           "max_power": "Measurements above this value are discarded. 0 means no limit.",
-          "stale_after": "A repair appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can stay quiet for days."
+          "stale_after": "A repair issue appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can keep the sensor quiet for days."
         }
       },
       "location": {
         "title": "Sun position",
-        "description": "Azimuth and elevation are computed with astral for Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the panels stand somewhere else.",
+        "description": "Azimuth and elevation are computed from Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the installation is somewhere else.",
         "data": {
-          "location": "Location of the panels"
+          "location": "Installation location"
         },
         "data_description": {
-          "location": "Leave empty to use Home Assistant's home location."
+          "location": "Leave empty to use Home Assistant's coordinates."
         }
       },
       "bounds": {
         "title": "Bounds",
-        "description": "Measurements outside these bounds are ignored and the image is cropped accordingly. Azimuth runs eastward from the minimum; a maximum below the minimum wraps over north (e.g. 300° to 60°). Equal values mean the full circle. A new entry starts with that full circle; restrict it only to save memory. Elevation always ends at 90°.\n\nSuggestion from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (The fields keep what the service uses; the suggestion only says what the measurements support.)",
+        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New entries start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
         "data": {
           "azimuth_min": "Azimuth from",
           "azimuth_max": "Azimuth to",
@@ -39,12 +39,12 @@
         "data_description": {
           "azimuth_min": "0° = north, 90° = east, 180° = south, 270° = west.",
           "azimuth_max": "End of the arc; 360° is the full circle.",
-          "elevation_min": "Lower edge of the image. Go below 0° if the sensor also reports something at night."
+          "elevation_min": "Bottom edge of the measurement window; 0° is the horizon. PV modules often still deliver some power just before sunrise or after sunset - so around -10° makes sense. Go down to -90° when the sensor also reports at night."
         }
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory of its two cell arrays.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the bounds that narrow it are set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
+        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the bounds that narrow it are set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory of its two cell arrays.\n\nChanging the grid moves the stored values into the new bins: a finer grid moves each occupied cell into one of several new ones - dotted until measurements fill in, nothing lost - and a coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
+        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory it needs.\n\nChanging the grid moves the stored values into the new bins: a finer grid moves each occupied cell into one of several new ones - dotted until measurements fill in, nothing lost - and a coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -90,7 +90,7 @@
           "crop": "Crop"
         },
         "data_description": {
-          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language).",
+          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language: {bearings}).",
           "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
         }
       }
@@ -101,7 +101,7 @@
     },
     "abort": {
       "invalid_config": "The configuration is incomplete or invalid.",
-      "reconfigure_successful": "The configuration was updated."
+      "reconfigure_successful": "The entry {name} was updated."
     }
   },
   "options": {
@@ -154,16 +154,16 @@
       },
       "export_horizon": {
         "title": "Export horizon",
-        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. This export uses a band share of **{share} %** and a peak floor of **{peak} %**. The `spot_of_shade.export_horizon` action offers an optional `compare` and adjustable thresholds for automations - see [Actions](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
+        "description": "Write the production onset of this entry to\n\n`{path}`\n\nand replace the file there. This export uses a band share of **{share} %** and a peak floor of **{peak} %**. The `spot_of_shade.export_horizon` action offers an optional `compare` and adjustable thresholds for automations - see [Actions](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
       },
       "reset": {
         "title": "Reset data",
-        "description": "{filled} cells hold data. Resetting deletes every measurement of this service (the image turns black).",
+        "description": "{filled} cells hold data. Resetting deletes every measurement of this entry (the image turns black).",
         "data": {
           "confirm": "Really delete"
         },
         "data_description": {
-          "confirm": "Delete every measurement of this service."
+          "confirm": "Delete every measurement of this entry."
         }
       },
       "image": {
@@ -178,7 +178,7 @@
           "crop_elevation_max": "Crop to (elevation)"
         },
         "data_description": {
-          "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): German shows O for east, every other language the English letters (E, NE, ...).",
+          "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): this instance shows {bearings}.",
           "crop": "Auto follows the measurements; with too little data it falls back to the sun's arc for a PV sensor and keeps the full azimuth otherwise. Sun uses that arc alone: the astronomical day, from the horizon to the highest sun. Manual uses the four fields below. A frame that would cross the grid's seam (north on a 0–360 grid, south on one that starts at 180) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle. Takes effect with crop = manual.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
@@ -238,10 +238,10 @@
       "message": "The stored configuration is incomplete or invalid: {error}"
     },
     "unknown_entry": {
-      "message": "There is no Spot of Shade service with the id {entry_id}."
+      "message": "There is no Spot of Shade entry with the id {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "The Spot of Shade service {entry_id} is not loaded."
+      "message": "The Spot of Shade entry {entry_id} is not loaded."
     },
     "confirm_required": {
       "message": "Set confirm to true to delete the data."
@@ -309,7 +309,7 @@
       "description": "Reads recorder states, and hourly statistics where raw states are missing, from a start date and merges them by maximum.",
       "fields": {
         "entry_id": {
-          "name": "Spot of Shade service",
+          "name": "Spot of Shade entry",
           "description": "The entry this action applies to."
         },
         "start": {
@@ -339,7 +339,7 @@
       "description": "Merges a CSV file by maximum. Three shapes are understood: timestamp and watt, timestamp and a position triple, or the position triple alone; values are watts, without a unit suffix.",
       "fields": {
         "entry_id": {
-          "name": "Spot of Shade service",
+          "name": "Spot of Shade entry",
           "description": "The entry this action applies to."
         },
         "path": {
@@ -365,7 +365,7 @@
       "description": "Writes the current heatmap as CSV and returns its path and a download link. Without path the file gets a timestamped name in /config/spot_of_shade/exports/; with path it replaces that file.",
       "fields": {
         "entry_id": {
-          "name": "Spot of Shade service",
+          "name": "Spot of Shade entry",
           "description": "The entry this action applies to."
         },
         "path": {
@@ -376,10 +376,10 @@
     },
     "reset": {
       "name": "Reset data",
-      "description": "Delete every measurement of this service.",
+      "description": "Delete every measurement of this entry.",
       "fields": {
         "entry_id": {
-          "name": "Spot of Shade service",
+          "name": "Spot of Shade entry",
           "description": "The entry this action applies to."
         },
         "confirm": {
@@ -393,7 +393,7 @@
       "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question, and must also clear a share of the array's own peak, which trims the faintest cells: at 25 % and 10 % the curve follows direct sunlight. On a bifacial array the rear side produces at low sun, so the curve sits below the geometric silhouette there on purpose. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
       "fields": {
         "entry_id": {
-          "name": "Spot of Shade service",
+          "name": "Spot of Shade entry",
           "description": "The entry this action applies to."
         },
         "compare": {

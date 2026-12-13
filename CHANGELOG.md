@@ -23,6 +23,15 @@
   selection changes, so the open dropdown no longer closes while the user
   scrolls to a lower entry
 
+- a configured instance is called an **entry** in the UI (German: *Eintrag*)
+  instead of a service, matching Home Assistant's own vocabulary; the action
+  fields, the options descriptions, the reset texts and the reconfigure message
+  follow
+
+- the setup wizard describes the sensor, the location, the bounds and the
+  silence warning more plainly, and the compass hint names the letters the
+  instance actually renders
+
 ## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 
 These builds only ever ran on my own instance, so this is one block rather than a

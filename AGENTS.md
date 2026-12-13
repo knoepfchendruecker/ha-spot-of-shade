@@ -129,9 +129,10 @@ Product prose is English: code, comments, docstrings, tests, `README.md`,
 `translations/de.json`.
 
 Home Assistant renamed services to **actions**: the *call* is an action
-(English "action", German "Aktion"), while the configured *entry* stays
-"service" (Home Assistant lists service-type entries as services, `entity.py`
-sets `DeviceEntryType.SERVICE`). Code identifiers keep `service` where Home
+(English "action", German "Aktion"). The configured instance is an **entry**
+(user-facing "entry" / "Eintrag", because that is what Home Assistant's UI
+calls it), while the integration still registers its device as
+`DeviceEntryType.SERVICE` and code identifiers keep `service` where Home
 Assistant does. `de.json` keeps established English terms where the UI uses
 them (Bins, Device Class, Recorder, Azimut-Buckets, Download, Limit) and
 describes a metaphor instead of translating it.

@@ -47,10 +47,14 @@ BEARINGS: dict[str, tuple[str, ...]] = {
 }
 
 
+def bearings(language: str) -> tuple[str, ...]:
+    """The compass letters a language renders (English for anything unknown)."""
+    return BEARINGS.get(language.split("-")[0].lower(), BEARINGS["en"])
+
+
 def bearing_label(azimuth: int, language: str) -> str:
     """Compass name of one of the eight principal directions."""
-    table = BEARINGS.get(language.split("-")[0].lower(), BEARINGS["en"])
-    return table[round(azimuth / 45) % 8]
+    return bearings(language)[round(azimuth / 45) % 8]
 
 
 #: gap between the tick band and the label line

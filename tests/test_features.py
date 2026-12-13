@@ -25,7 +25,7 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
 )
 
-from custom_components.spot_of_shade import backfill, messages
+from custom_components.spot_of_shade import backfill, font, messages
 from custom_components.spot_of_shade.config_flow import (
     _bin_options,
     _retention_placeholders,
@@ -70,6 +70,8 @@ PLACEHOLDER_PATTERNS = (
     # download link: absolute in the dialog, relative without a known url
     re.compile(r"^\[[^\]]+\]\((https?://[^)\s]+)?/api/[^)]+\)$"),
     re.compile(r"^-?\d+\.\d+$"),  # coordinate
+    # compass letters the instance renders, e.g. "N, NO, O, SO, S, SW, W, NW"
+    re.compile(r"^[A-Z]{1,3}(, [A-Z]{1,3}){0,7}$"),
 )
 
 
@@ -424,6 +426,24 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     assert result["data"][CONF_BIN_SIZE] == 3
     # the factor follows from the grid: 120 columns at 3 degrees
     assert result["data"][CONF_SCALE] == 6
+
+
+async def test_image_step_shows_the_letters_the_instance_renders(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "image"
+    assert result["description_placeholders"]["bearings"] == ", ".join(
+        font.bearings(hass.config.language)
+    )
 
 
 async def test_resolution_defaults_follow_the_recommendation(

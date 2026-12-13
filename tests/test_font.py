@@ -70,6 +70,13 @@ def test_bearing_label(azimuth: int, language: str, expected: str) -> None:
     assert font.bearing_label(azimuth, language) == expected
 
 
+def test_bearings_names_the_letters_a_language_renders() -> None:
+    assert font.bearings("de")[2] == "O"
+    assert font.bearings("en")[2] == "E"
+    assert font.bearings("de-CH")[2] == "O"
+    assert font.bearings("fr") == font.BEARINGS["en"]
+
+
 @pytest.mark.parametrize(
     ("bin_size", "scale", "labels", "expected"),
     [

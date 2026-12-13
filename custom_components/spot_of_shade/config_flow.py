@@ -40,7 +40,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds, export, horizon
+from . import bounds, export, font, horizon
 from .analysis import analysis_days, async_analyze
 from .backfill import store_uploaded_file
 from .const import (
@@ -345,7 +345,10 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             self.hass.config_entries.async_update_entry(
                 entry, data=data, title=config.name
             )
-            return self.async_abort(reason="reconfigure_successful")
+            return self.async_abort(
+                reason="reconfigure_successful",
+                description_placeholders={"name": config.name},
+            )
         return self.async_create_entry(title=config.name, data=data)
 
     # -- step 1: sensor -------------------------------------------------------
@@ -705,6 +708,9 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_resolution()
         return self.async_show_form(
             step_id=STEP_IMAGE,
+            description_placeholders={
+                "bearings": ", ".join(font.bearings(self.hass.config.language)),
+            },
             data_schema=vol.Schema(
                 {
                     vol.Optional(CONF_LABELS, default=labels): SelectSelector(
@@ -944,7 +950,10 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 }
             ),
             errors=errors,
-            description_placeholders={"size": f"{size[0]}×{size[1]}"},
+            description_placeholders={
+                "size": f"{size[0]}×{size[1]}",
+                "bearings": ", ".join(font.bearings(self.hass.config.language)),
+            },
         )
 
     @property
