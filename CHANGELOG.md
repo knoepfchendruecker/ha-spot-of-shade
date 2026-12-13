@@ -15,7 +15,7 @@
   profile language
 
 - the card annotates the current sun position with the latest value of the source
-  sensor and the stored maximum there (`readings: off | latest | max | both`, on by
+  sensor and the stored maximum there (`readings: none | latest | max | both`, on by
   default), with a numbers line that also shows when the legend is hidden; a live
   value above the entry's `max_power` is drawn hollow
 

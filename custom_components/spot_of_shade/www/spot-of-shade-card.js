@@ -11,7 +11,7 @@ const API_VERSION = 1;
 const SENTINEL = 0xffffffff;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
-const READING_MODES = ["off", "latest", "max", "both"];
+const READING_MODES = ["none", "latest", "max", "both"];
 
 const PALETTES = {
   solar: [
@@ -105,7 +105,7 @@ const STRINGS = {
       showLegend: "Legend",
       showStats: "Statistics",
       readings: "Readings at the sun position",
-      readingsOff: "Off",
+      readingsNone: "None",
       readingsLatest: "Latest value",
       readingsMax: "Maximum here",
       readingsBoth: "Both",
@@ -157,7 +157,7 @@ const STRINGS = {
       showLegend: "Legende",
       showStats: "Statistik",
       readings: "Messwerte an der Sonnenposition",
-      readingsOff: "Aus",
+      readingsNone: "Keine",
       readingsLatest: "Zuletzt-Wert",
       readingsMax: "Maximum hier",
       readingsBoth: "Beides",
@@ -192,9 +192,11 @@ const HELPERS = `
     padding: 4px 7px; font-size: 0.78rem; white-space: nowrap;
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
+  .legend-block { display: flex; flex-direction: column; gap: 2px; }
   .legend { display: flex; align-items: center; gap: 8px; font-size: 0.72rem;
             color: var(--secondary-text-color, #888); }
-  .legend.has-marker { padding: 9px 0 10px; }
+  .legend.has-max { padding-top: 9px; }
+  .legend.has-latest { padding-bottom: 10px; }
   .legend[hidden] { display: none; }
   .bar { position: relative; flex: 1; height: 8px; border-radius: 4px; }
   .mk { position: absolute; width: 10px; height: 8px; display: none;
@@ -260,8 +262,10 @@ class SpotOfShadeCard extends HTMLElement {
           <canvas role="img"></canvas>
           <div class="tip" hidden></div>
         </div>
-        <div class="legend" hidden><span class="lo">0</span><div class="bar"><svg class="mk max" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="0,0 10,0 5,8"/></svg><svg class="mk now" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="5,0 10,8 0,8"/></svg></div><span class="hi"></span></div>
-        <div class="cap" hidden></div>
+        <div class="legend-block">
+          <div class="cap" hidden></div>
+          <div class="legend" hidden><span class="lo">0</span><div class="bar"><svg class="mk max" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="0,0 10,0 5,8"/></svg><svg class="mk now" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="5,0 10,8 0,8"/></svg></div><span class="hi"></span></div>
+        </div>
         <div class="msg" hidden></div>
       </div>`;
     this._title = this.shadowRoot.querySelector(".title");
@@ -431,7 +435,7 @@ class SpotOfShadeCard extends HTMLElement {
     this._stats.textContent = "";
     this._title.textContent = this._config?.title || "";
     this._legend.hidden = true;
-    this._legend.classList.remove("has-marker");
+    this._legend.classList.remove("has-max", "has-latest");
     this._hi.textContent = "";
     this._bar.style.background = "";
     this._cap.hidden = true;
@@ -642,6 +646,12 @@ class SpotOfShadeCard extends HTMLElement {
     return data.window_reference;
   }
 
+  _labelsMode() {
+    return this._config.labels === "auto"
+      ? this._data?.labels ?? "none"
+      : this._config.labels;
+  }
+
   _readingsMode() {
     return READING_MODES.includes(this._config?.readings)
       ? this._config.readings
@@ -652,15 +662,16 @@ class SpotOfShadeCard extends HTMLElement {
     const data = this._data;
     const values = this._values;
     const mode = this._readingsMode();
-    if (!data || !values || mode === "off") {
-      this._legend.classList.remove("has-marker");
+    if (!data || !values || mode === "none") {
+      this._legend.classList.remove("has-max", "has-latest");
       this._cap.hidden = true;
       this._cap.textContent = "";
       this._mkMax.style.display = "none";
       this._mkNow.style.display = "none";
       return;
     }
-    this._legend.classList.add("has-marker");
+    this._legend.classList.toggle("has-max", mode === "max" || mode === "both");
+    this._legend.classList.toggle("has-latest", mode === "latest" || mode === "both");
     const s = strings(this._hass);
     const formatter = this._numberFormatter();
     const reference = this._scaleReference();
@@ -911,7 +922,11 @@ class SpotOfShadeCard extends HTMLElement {
       300;
     const cssWidth = Math.max(1, Math.floor(containerWidth));
     const aspect = view.rows / view.columns;
-    const cssHeight = Math.round(Math.min(620, Math.max(170, cssWidth * aspect + 40)));
+    const top = 8;
+    const bottom = this._labelsMode() === "none" ? 6 : 24;
+    const cssHeight = Math.round(
+      Math.min(620, Math.max(170, cssWidth * aspect + top + bottom + 8))
+    );
     const dpr = globalThis.devicePixelRatio || 1;
     this._canvas.width = Math.round(cssWidth * dpr);
     this._canvas.height = Math.round(cssHeight * dpr);
@@ -927,8 +942,6 @@ class SpotOfShadeCard extends HTMLElement {
     const text = style.getPropertyValue("--primary-text-color").trim() || "#111";
 
     const left = 38;
-    const bottom = 24;
-    const top = 8;
     const right = 10;
     const availableW = cssWidth - left - right;
     const availableH = cssHeight - top - bottom;
@@ -1179,12 +1192,8 @@ class SpotOfShadeCard extends HTMLElement {
   }
 
   _paintAxes(ctx, x0, y0, plotW, plotH, view, muted) {
-    const mode =
-      this._config.labels === "auto"
-        ? this._data.labels
-        : this._config.labels;
+    const labels = this._labelsMode();
     const german = (this._hass?.language || "en").startsWith("de");
-    const labels = mode;
     ctx.save();
     ctx.fillStyle = muted;
     ctx.font = '11px "Segoe UI", system-ui, sans-serif';
@@ -1369,7 +1378,7 @@ class SpotOfShadeCardEditor extends HTMLElement {
           <option value="degrees">${s.degrees}</option>
           <option value="bearings">${s.bearings}</option></select></div>
       <div class="row"><label>${s.readings}</label>
-        <select name="readings"><option value="off">${s.readingsOff}</option>
+        <select name="readings"><option value="none">${s.readingsNone}</option>
           <option value="latest">${s.readingsLatest}</option>
           <option value="max">${s.readingsMax}</option>
           <option value="both">${s.readingsBoth}</option></select></div>
