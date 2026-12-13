@@ -201,3 +201,9 @@ not a supported version. A release is an explicit action: bump the manifest,
 turn the CHANGELOG's `## Unreleased` section into the version section, then tag
 `vX.Y.Z` and create the GitHub release in the same step. Do not change the
 version outside a release, and do not treat a merge as a release.
+
+The changelog is written for the people who install this: one bullet per change
+they can see or must act on, and why it matters. No file lists, no review
+rounds, no internal work a user cannot notice; `**breaking:**` marks what moves
+or needs a step, and it stays complete. A pre-release series that never saw real
+use is one section, not one section per build.
