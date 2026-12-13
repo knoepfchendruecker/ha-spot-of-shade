@@ -16,6 +16,9 @@
     .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
     button { padding: 6px 12px; border-radius: 6px; border: 1px solid #555;
              background: #222; color: #eee; cursor: pointer; }
+    label { display: flex; gap: 6px; align-items: center; color: #aaa; font-size: .85rem; }
+    select { padding: 4px 6px; border-radius: 6px; border: 1px solid #555;
+             background: #222; color: #eee; }
     .frame { max-width: 860px; background: var(--card-background-color);
              border-radius: 12px; padding: 12px; }
     p { color: #aaa; max-width: 860px; }
@@ -25,6 +28,12 @@
   <div class="bar">
     <strong>Spot of Shade — card preview</strong>
     <button id="theme">light / dark</button>
+    <label>labels
+      <select id="labels"><option>auto</option><option>none</option>
+        <option>degrees</option><option>bearings</option></select></label>
+    <label>readings
+      <select id="readings"><option>none</option><option>latest</option>
+        <option>max</option><option>both</option></select></label>
   </div>
   <p>This page loads the card without Home Assistant and feeds it a synthetic
      payload. Start <code>python3 -m http.server</code> in the repository and
@@ -202,13 +211,28 @@
     };
 
     const card = document.querySelector("spot-of-shade-card");
+    const config = {
+      entity: "sensor.preview_status",
+      labels: "auto",
+      readings: "both",
+    };
+    document.querySelector("#labels").value = config.labels;
+    document.querySelector("#readings").value = config.readings;
     debug("module loaded");
     try {
-      card.setConfig({ entity: "sensor.preview_status", readings: "both" });
+      card.setConfig(config);
       card.hass = hass;
     } catch (err) {
       debug(`setup failed: ${err.stack || err}`);
     }
+    document.querySelector("#labels").addEventListener("change", (event) => {
+      config.labels = event.target.value;
+      card.setConfig(config);
+    });
+    document.querySelector("#readings").addEventListener("change", (event) => {
+      config.readings = event.target.value;
+      card.setConfig(config);
+    });
     setTimeout(() => {
       debug(`shadow text: ${card.shadowRoot?.textContent || "(none)"}`);
       const canvas = card.shadowRoot?.querySelector("canvas");

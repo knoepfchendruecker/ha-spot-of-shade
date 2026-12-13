@@ -12,6 +12,7 @@ const SENTINEL = 0xffffffff;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
 const READING_MODES = ["none", "latest", "max", "both"];
+const LABEL_MODES = ["auto", "none", "degrees", "bearings"];
 
 const PALETTES = {
   solar: [
@@ -192,7 +193,8 @@ const HELPERS = `
     padding: 4px 7px; font-size: 0.78rem; white-space: nowrap;
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
-  .legend-block { display: flex; flex-direction: column; gap: 2px; }
+  .legend-block { position: relative; display: flex; flex-direction: column; gap: 2px; }
+  .legend-block[hidden] { display: none; }
   .legend { display: flex; align-items: center; gap: 8px; font-size: 0.72rem;
             color: var(--secondary-text-color, #888); }
   .legend.has-max { padding-top: 9px; }
@@ -200,7 +202,8 @@ const HELPERS = `
   .legend[hidden] { display: none; }
   .bar { position: relative; flex: 1; height: 8px; border-radius: 4px; }
   .mk { position: absolute; width: 10px; height: 8px; display: none;
-        transform: translateX(-50%); }
+        transform: translateX(-50%); cursor: help; }
+  .mk polygon { pointer-events: all; }
   .mk.max { top: -8px; }
   .mk.max polygon { fill: none; stroke: var(--secondary-text-color, #888);
                     stroke-width: 1.4; }
@@ -209,6 +212,14 @@ const HELPERS = `
   .mk.now.over polygon { fill: none; stroke: #ffd35a; stroke-width: 1.4; }
   .cap { font-size: 0.72rem; color: var(--secondary-text-color, #888); }
   .cap[hidden] { display: none; }
+  .mtip {
+    position: absolute; z-index: 3; pointer-events: none;
+    background: var(--card-background-color, #fff); color: var(--primary-text-color, #111);
+    border: 1px solid var(--divider-color, #ccc); border-radius: 6px;
+    padding: 4px 7px; font-size: 0.78rem; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
+  }
+  .mtip[hidden] { display: none; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -262,9 +273,10 @@ class SpotOfShadeCard extends HTMLElement {
           <canvas role="img"></canvas>
           <div class="tip" hidden></div>
         </div>
-        <div class="legend-block">
+        <div class="legend-block" hidden>
           <div class="cap" hidden></div>
           <div class="legend" hidden><span class="lo">0</span><div class="bar"><svg class="mk max" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="0,0 10,0 5,8"/></svg><svg class="mk now" viewBox="0 0 10 8" aria-hidden="true"><title></title><polygon points="5,0 10,8 0,8"/></svg></div><span class="hi"></span></div>
+          <div class="mtip" hidden></div>
         </div>
         <div class="msg" hidden></div>
       </div>`;
@@ -283,7 +295,21 @@ class SpotOfShadeCard extends HTMLElement {
     this._mkMaxTitle = this._mkMax.querySelector("title");
     this._mkNowTitle = this._mkNow.querySelector("title");
     this._cap = this.shadowRoot.querySelector(".cap");
+    this._legendBlock = this.shadowRoot.querySelector(".legend-block");
+    this._mtip = this.shadowRoot.querySelector(".mtip");
     this._msg = this.shadowRoot.querySelector(".msg");
+
+    for (const [marker, title] of [
+      [this._mkMax, this._mkMaxTitle],
+      [this._mkNow, this._mkNowTitle],
+    ]) {
+      marker.addEventListener("pointerenter", () =>
+        this._showMarkerTip(marker, title)
+      );
+      marker.addEventListener("pointerleave", () => {
+        this._mtip.hidden = true;
+      });
+    }
 
     this._canvas.addEventListener("pointermove", (event) => {
       if (event.pointerType !== "touch" && !this._pinned) this._showTip(event);
@@ -371,6 +397,7 @@ class SpotOfShadeCard extends HTMLElement {
       ...config,
     };
     if (!PALETTES[this._config.palette]) this._config.palette = "solar";
+    if (!LABEL_MODES.includes(this._config.labels)) this._config.labels = "auto";
     if (!READING_MODES.includes(this._config.readings)) {
       this._config.readings = "both";
     }
@@ -442,6 +469,8 @@ class SpotOfShadeCard extends HTMLElement {
     this._cap.textContent = "";
     this._mkMax.style.display = "none";
     this._mkNow.style.display = "none";
+    this._mtip.hidden = true;
+    this._syncLegendBlock();
     const context = this._canvas.getContext("2d");
     if (context) {
       context.clearRect(0, 0, this._canvas.width, this._canvas.height);
@@ -668,6 +697,7 @@ class SpotOfShadeCard extends HTMLElement {
       this._cap.textContent = "";
       this._mkMax.style.display = "none";
       this._mkNow.style.display = "none";
+      this._syncLegendBlock();
       return;
     }
     this._legend.classList.toggle("has-max", mode === "max" || mode === "both");
@@ -738,8 +768,10 @@ class SpotOfShadeCard extends HTMLElement {
     }
 
     const caption = parts.join(" · ");
-    if (this._cap.textContent !== caption) this._cap.textContent = caption;
+    const text = caption.charAt(0).toUpperCase() + caption.slice(1);
+    if (this._cap.textContent !== text) this._cap.textContent = text;
     this._cap.hidden = false;
+    this._syncLegendBlock();
   }
 
   _latestReading() {
@@ -839,6 +871,29 @@ class SpotOfShadeCard extends HTMLElement {
     const clamped = Math.max(0, Math.min(1, share));
     const left = `${(clamped * 100).toFixed(2)}%`;
     if (element.style.left !== left) element.style.left = left;
+  }
+
+  _syncLegendBlock() {
+    this._legendBlock.hidden = this._cap.hidden && this._legend.hidden;
+  }
+
+  _showMarkerTip(marker, title) {
+    const text = title.textContent;
+    if (!text || marker.style.display === "none" || this._legend.hidden) {
+      this._mtip.hidden = true;
+      return;
+    }
+    this._mtip.textContent = text;
+    this._mtip.hidden = false;
+    const block = this._legendBlock.getBoundingClientRect();
+    const rect = marker.getBoundingClientRect();
+    const width = this._mtip.offsetWidth;
+    const x = Math.min(
+      block.width - width / 2 - 2,
+      Math.max(width / 2 + 2, rect.left + rect.width / 2 - block.left)
+    );
+    this._mtip.style.left = `${Math.round(x)}px`;
+    this._mtip.style.top = `${Math.round(rect.top - block.top)}px`;
   }
 
   _gradient(name) {
