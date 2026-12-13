@@ -68,7 +68,7 @@
         "data": {
           "import_now": "Import now",
           "start": "Start date",
-          "include_lts": "Use long term statistics",
+          "include_lts": "Use long-term statistics",
           "spread_hours": "Spread hourly values along the sun path",
           "fill_only": "Fill empty cells only",
           "reset_first": "Delete existing data first"
@@ -76,9 +76,9 @@
         "data_description": {
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago.",
-          "include_lts": "Fills periods without raw data from the hourly statistics (coarser: one hour per value).",
+          "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
-          "fill_only": "Estimates from the hourly statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -120,19 +120,19 @@
       },
       "import_history": {
         "title": "Import recorder history",
-        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\nRaw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the hourly statistics when enabled.",
+        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\nRaw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the long-term statistics when enabled.",
         "data": {
           "start": "Start date",
-          "include_lts": "Use long term statistics",
+          "include_lts": "Use long-term statistics",
           "spread_hours": "Spread hourly values along the sun path",
           "fill_only": "Fill empty cells only",
           "reset_first": "Delete existing data first"
         },
         "data_description": {
           "start": "Day the import starts; older data is left untouched.",
-          "include_lts": "Fill periods without raw data from the hourly statistics (coarser: one hour per value).",
+          "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long term statistics.",
-          "fill_only": "Estimates from the hourly statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -306,7 +306,7 @@
   "services": {
     "import_history": {
       "name": "Import history",
-      "description": "Reads recorder states, and hourly statistics where raw states are missing, from a start date and merges them by maximum.",
+      "description": "Reads recorder states, and long-term statistics where raw states are missing, from a start date and merges them by maximum.",
       "fields": {
         "entry_id": {
           "name": "Spot of Shade entry",
@@ -317,8 +317,8 @@
           "description": "First day of the import."
         },
         "include_lts": {
-          "name": "Use long term statistics",
-          "description": "Fill periods without raw data from the hourly statistics (coarser, one hour per value)."
+          "name": "Use long-term statistics",
+          "description": "Fill periods without raw data from the long-term statistics (coarser, one hour per value)."
         },
         "spread_hours": {
           "name": "Spread hourly values",
@@ -326,7 +326,7 @@
         },
         "fill_only": {
           "name": "Fill empty cells only",
-          "description": "Estimates from the hourly statistics do not raise a cell that already holds data."
+          "description": "Estimates from the long-term statistics do not raise a cell that already holds data."
         },
         "reset_first": {
           "name": "Delete existing data",
