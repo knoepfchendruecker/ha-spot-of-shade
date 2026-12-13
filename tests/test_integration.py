@@ -131,6 +131,15 @@ async def test_setup_creates_entities(hass: HomeAssistant) -> None:
     assert status.attributes["version"] == integration.version
 
 
+async def test_status_sensor_exposes_the_discard_limit(hass: HomeAssistant) -> None:
+    """The card marks a live value above the limit as not recorded."""
+    await _setup_entry(hass, {**ENTRY_DATA, CONF_MAX_POWER: 500})
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    status = hass.states.get(sensor_id) if sensor_id else None
+    assert status is not None
+    assert status.attributes["max_power"] == 500
+
+
 async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)

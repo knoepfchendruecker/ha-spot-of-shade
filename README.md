@@ -245,7 +245,7 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the configuration entry's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Card
 
@@ -271,6 +271,7 @@ show_sun: true
 show_solstice: true
 show_legend: true
 show_stats: true
+marker: off             # off | now | max | both
 ```
 
 `entity` is the entry's **status** sensor; the card gets the entry ID from its
@@ -279,6 +280,15 @@ cell for its power, number of measurements and sun position. The card needs
 the card API version 1; an older integration shows a hint instead of an empty
 picture. It does not replace the heatmap image, which stays the picture for
 notifications, the app and the watch.
+
+The optional `marker` adds two small triangles to the legend: `now` the latest
+value of the entry's source sensor below the bar, `max` the stored maximum of
+the cell at the current sun position above it, `both` both. A numbers line
+below repeats the values and stays when the legend is hidden. The latest value
+is the sensor's live state: it is hidden after 30 minutes without a report, and
+a user without read permission for that sensor sees `–`. The maximum is the
+stored cell value and is not clipped by the entry's `max_power`; a live value
+above that limit is drawn hollow and marked as over the limit.
 
 ## Documentation
 

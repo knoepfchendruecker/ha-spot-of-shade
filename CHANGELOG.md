@@ -14,6 +14,11 @@
   language, not the profile's, and the selector no longer shows the letters of the
   profile language
 
+- the card's legend can mark the latest value of the source sensor and the stored
+  maximum at the current sun position (`marker: off | now | max | both`), with a
+  numbers line that also shows when the legend is hidden; a live value above the
+  entry's `max_power` is drawn hollow
+
 ## 0.2.0 (2026-12-06)
 
 - **breaking:** the integration is now **Spot of Shade**. The domain changes from
