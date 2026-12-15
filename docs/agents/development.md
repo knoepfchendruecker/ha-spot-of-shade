@@ -194,12 +194,26 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 - branch from `main`, keep the change scoped, and open a PR only when asked
 - `scripts/check.sh` before commit and again before merge; docs changes need
   the structural checks (`tests/test_docs.py`), not a live run
-- the PR body names the scope and the verification (commands and, for runtime
-  behaviour, the live scenario) and any open risk
-- the PR body describes the change as a whole (what and why), not the rounds of
-  review it went through - the commits and the review threads carry that
-  history; if the work grew beyond its scope, split it into its own PR instead
-  of explaining the growth
+- before opening or substantially updating a PR, fetch the current base and
+  merge `origin/main` into the feature branch; resolve conflicts locally, then
+  rerun `scripts/check.sh` and every affected live scenario on the merged head.
+  Repeat the merge and affected checks if the base moves again before merge
+- review the full diff before opening the PR and remove unrelated changes;
+  meet the testing and live-verification rules in the root `AGENTS.md`, and
+  explicitly report any validation that could not be performed
+- use a PR title and body that describe the whole current change, with a short
+  human-readable summary, the significant changes, verification (commands and,
+  for runtime behaviour, the live scenario), and any open risk; one small
+  diagram, tree, or diff excerpt is optional when it makes the change clearer
+- the PR body describes what and why, not the rounds of review it went through -
+  the commits and review threads carry that history; after later commits, check
+  that the title, body, and verification still match the current scope, and
+  update them when needed; if the work grew beyond its scope, split it into its
+  own PR instead of explaining the growth
+- for non-trivial changes, compare the original requirements, full diff, tests,
+  and PR description against one another in an independent human or automated
+  review; identify missing implementation, unsupported or stale claims, and
+  missing test evidence before requesting final review
 - merge only on explicit instruction; GitHub deletes the head branch on merge
 
 ## Release
