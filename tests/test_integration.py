@@ -4410,7 +4410,10 @@ async def test_options_export_horizon_writes_the_default_file(
     )
     assert form["type"] == "form"
     placeholders = form["description_placeholders"]
-    assert placeholders["path"].endswith("ost-horizon.txt")
+    from custom_components.spot_of_shade import export
+
+    assert placeholders["path"] == str(export.default_horizon_path(hass, "Ost"))
+    assert "&#95;" not in placeholders["path"]
     assert placeholders["share"] == "25"
     assert placeholders["peak"] == "10"
 
