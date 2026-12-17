@@ -2340,6 +2340,43 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
     assert runtime.data.heatmap.filled_cells == 1
 
 
+async def test_csv_reset_first_skips_the_standing_value_on_an_empty_map(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The standing sensor value must not refill an empty map after reset_first."""
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.data.heatmap.filled_cells == 0
+
+    calls: list[bool] = []
+    original = runtime.async_skip_standing_value
+
+    def record() -> None:
+        calls.append(True)
+        original()
+
+    monkeypatch.setattr(runtime, "async_skip_standing_value", record)
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "empty-reset.csv"
+    source.write_text("180,30,400\n", encoding="utf-8")
+
+    await runtime.start_import_csv(source, reset_first=True)
+    for _ in range(200):
+        await asyncio.sleep(0.01)
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+
+    sensor = hass.states.get("sensor.pv")
+    assert sensor is not None
+    assert calls == [True]
+    assert runtime.sampler.last_stamp == sensor.last_changed
+    assert runtime.data.heatmap.filled_cells == 1
+
+
 async def test_csv_import_with_a_missing_file_keeps_the_data(
     hass: HomeAssistant,
 ) -> None:

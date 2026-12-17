@@ -480,10 +480,13 @@ async def async_import_csv(
     if first is None:
         raise BackfillError("empty_file", path=str(path))
     # the guarded runtime.reset() would refuse: the import that does the reset is
-    # the task calling it. Use the data layer and notify the entities.
-    if reset_first and runtime.data.reset():
+    # the task calling it. Use the data layer and notify the entities. The
+    # standing value is marked as handled even when the map was already empty.
+    if reset_first:
+        changed = runtime.data.reset()
         runtime.async_skip_standing_value()
-        runtime.async_notify()
+        if changed:
+            runtime.async_notify()
 
     tracker = _Progress(progress, 0, "csv")
     tracker.update(force=True)

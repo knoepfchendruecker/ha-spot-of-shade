@@ -267,10 +267,11 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   sample outside the window, or outside the stored extent while the window is
   still full. It walks the maxima once and costs a few milliseconds at bin 1;
   measurements inside the window do not trigger it.
-- The counters in the store are typed (`stats.Stats`); `to_dict()` must produce
-  exactly the dict the plain-dict version wrote (keys per import kind, `at` as
-  an ISO string, `watt` as `int`), and `from_dict()` must never raise - an
-  unreadable counter may not keep the heatmap from loading.
+- The counters in the store are typed (`stats.Stats`); `to_dict()` writes the
+  nested import record (`counts.raw`/`counts.lts`/`counts.csv`, `window` or
+  `file`/`row_times`), `at` as an ISO string and `watt` as `int`, and
+  `from_dict()` must never raise - an unreadable counter may not keep the
+  heatmap from loading. Old flat `last_import` records are ignored on load.
 - `data.pixel_version` bumps when a maximum changes, when an import finishes
   (`record_import`) and when the analysis moves the crop without touching a
   pixel; the image compares that, while counters and import records use

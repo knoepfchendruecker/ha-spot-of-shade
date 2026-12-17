@@ -63,10 +63,6 @@ def _text(value: Any) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _optional_int(value: Any) -> int | None:
-    return None if value is None else _int(value)
-
-
 def _optional_bool(value: Any) -> bool | None:
     return value if isinstance(value, bool) else None
 

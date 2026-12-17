@@ -133,7 +133,7 @@ missing file or a refused start leaves the data alone.
 
 A CSV import records `row_times` (first and last timestamp) only when the file
 actually carries timestamps; pure `azimuth,elevation,watt` files have none.
-The parse rejects long unit names such as `kilowatt`; values are always watts.
+The CSV parser reads numbers only and treats every value as watts; the live and recorder paths refuse long unit names such as `kilowatt`.
 
 ## CSV format
 
