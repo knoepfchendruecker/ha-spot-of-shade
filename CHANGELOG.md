@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- import start dates (wizard, options form and the action) now mean the local
+  day in the instance's time zone, the sampler spaces measurements by their
+  own timestamp and drops values that are too close, a sensor reporting a
+  bad unit or an unavailable state stays alive for the silence warning, and
+  estimated spread cells no longer update the status sensor's last sample
+
 - values above the 4.29 GW storage limit are rejected instead of clamped, a
   saturated per-cell counter no longer rejects further valid measurements, and
   power is rounded half away from zero like the sun angles

@@ -1563,8 +1563,9 @@ async def test_lts_spread_uses_the_hour_midpoint(
     assert result["spread_cells"] == result["lts_samples"]
     # each cell is written once per hour, so writes and filled cells agree
     assert runtime.data.heatmap.filled_cells == result["lts_samples"]
-    # every write belonged to the midpoint of its hour, not to the last minute
-    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+    # Spread cells are estimates: they must not become last_sample or keep the
+    # liveness clock fresh.
+    assert runtime.data.last_sample_at is None
 
     again = await backfill.async_import_history(
         runtime,
@@ -1576,7 +1577,7 @@ async def test_lts_spread_uses_the_hour_midpoint(
     # the second run finds every cell filled: an estimate does not write again
     assert again["lts_hours"] == 0
     assert again["spread_cells"] == 0
-    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+    assert runtime.data.last_sample_at is None
 
     # with the guard off it writes the arc again (maxima win, the counters grow)
     blind = await backfill.async_import_history(

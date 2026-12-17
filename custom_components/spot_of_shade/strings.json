@@ -75,7 +75,7 @@
         },
         "data_description": {
           "import_now": "Turn off to skip the import.",
-          "start": "Defaults to one year ago.",
+          "start": "Defaults to one year ago; the day starts at 00:00 in the instance's time zone.",
           "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
           "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
@@ -129,7 +129,7 @@
           "reset_first": "Delete existing data first"
         },
         "data_description": {
-          "start": "Day the import starts; older data is left untouched.",
+          "start": "Day the import starts, from 00:00 in the instance's time zone; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
           "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
@@ -314,7 +314,7 @@
         },
         "start": {
           "name": "Start date",
-          "description": "First day of the import."
+          "description": "First day of the import, from 00:00 in the instance's time zone. A timestamp without a zone is read as UTC."
         },
         "include_lts": {
           "name": "Use long-term statistics",
