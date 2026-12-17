@@ -29,6 +29,10 @@
   another over-limit report, and the docs describe removing an outlier through
   a CSV export/edit/import round-trip
 
+- the status sensor is trimmed to its card fields and compact `grid`/`stats`
+  groups; cadence analysis, last import, suggestion, window and progress moved
+  to the diagnostics download
+
 - the integration now serves an interactive Lovelace card from
   `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
   hover/tap details, the day's sun path and current position, the

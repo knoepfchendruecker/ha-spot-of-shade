@@ -252,7 +252,7 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor and its `max_power` discard limit, the grid, the filled cells, the reference power, the last sample, the cadence analysis and the last import. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor, its `max_power` discard limit, a compact `grid` and `stats` group (`filled_cells`, `samples`, `reference_watt`, `last_sample`). Deep diagnostics (cadence analysis, last import, suggestion, window, progress) live in the diagnostics download. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Card
 

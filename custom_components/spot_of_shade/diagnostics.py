@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_LOCATION, DOMAIN
+from .const import CONF_LOCATION, DOMAIN, SAMPLE_MIN_SPACING
 from .model import SpotOfShadeConfig, effective_location
 from .runtime import SpotOfShadeRuntime
 
@@ -82,5 +82,6 @@ async def async_get_config_entry_diagnostics(
         "import_running": runtime.import_running,
         "unsupported_unit": runtime.sampler.unsupported_unit,
         "data_version": data.version,
+        "heartbeat": SAMPLE_MIN_SPACING,
         "domain": DOMAIN,
     }

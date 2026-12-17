@@ -125,8 +125,14 @@ async def test_setup_creates_entities(hass: HomeAssistant) -> None:
     status = hass.states.get(sensor_id)
     assert status is not None
     assert status.state == "empty"
-    assert status.attributes["cells"] == 34_560
-    assert status.attributes["heartbeat"] == 60
+    assert status.attributes["grid"]["columns"] == 360
+    assert status.attributes["grid"]["rows"] == 96
+    assert status.attributes["stats"] == {
+        "filled_cells": 0,
+        "samples": 0,
+        "reference_watt": None,
+        "last_sample": None,
+    }
     integration = await async_get_integration(hass, DOMAIN)
     # the status mirrors the manifest, so a version bump must not break this test
     assert status.attributes["version"] == integration.version
@@ -2659,9 +2665,15 @@ async def test_status_suggests_bounds_from_the_sun_path(hass: HomeAssistant) -> 
     assert 0 <= suggestion["azimuth_min"] < 360
     assert 0 <= suggestion["azimuth_max"] <= 360
 
+    from custom_components.spot_of_shade.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    assert payload["suggestion"] == suggestion
     status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
     assert status is not None
-    assert status.attributes["suggestion"] == suggestion
+    assert "suggestion" not in status.attributes
 
 
 async def test_status_suggestion_follows_the_measurements(
@@ -3059,9 +3071,12 @@ async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None
     runtime = entry.runtime_data
     await hass.async_block_till_done()
 
-    status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
-    assert status is not None
-    window = status.attributes["window"]
+    from custom_components.spot_of_shade.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    window = payload["window"]
     assert window["cropped"] is False  # no data yet, nothing to crop
     assert window["columns"] == runtime.data.grid.columns
     assert window["rows"] == runtime.data.grid.rows
@@ -3071,11 +3086,14 @@ async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None
     runtime.async_notify()  # the attributes are written on notify, not on refresh
     await hass.async_block_till_done()
 
-    status_id = _entity_id(hass, "sensor", "testentry_status")
-    window = hass.states.get(status_id).attributes["window"]
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    window = payload["window"]
     assert window["cropped"] is True
     assert window["columns"] < runtime.data.grid.columns
     assert window["azimuth_min"] > 0
+    status = hass.states.get(_entity_id(hass, "sensor", "testentry_status"))
+    assert status is not None
+    assert "window" not in status.attributes
 
 
 async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
@@ -3839,10 +3857,12 @@ async def test_a_measurement_outside_the_window_widens_the_crop(
         runtime.window.columns[0] <= column <= runtime.window.columns[1]
     )
 
-    # the status sensor has to publish the refreshed window, not the old one
+    assert runtime.window_info is not None and runtime.window_info["cropped"] is True
     sensor_id = _entity_id(hass, "sensor", "testentry_status")
     assert sensor_id is not None
-    assert hass.states.get(sensor_id).attributes["window"] == runtime.window_info
+    status = hass.states.get(sensor_id)
+    assert status is not None
+    assert "window" not in status.attributes
 
 
 async def test_a_dim_sample_outside_the_window_is_not_refreshed(

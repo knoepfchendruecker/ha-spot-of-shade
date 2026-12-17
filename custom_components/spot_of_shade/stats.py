@@ -1,11 +1,10 @@
 """The counters that live next to the heatmap in the storage file.
 
 ``SpotOfShadeData.stats`` used to be a plain dict, and every reader had to know the
-key names and the value shapes.  These classes give the same JSON a typed surface:
-``to_dict()`` produces the nested counters the store, the diagnostics download and
-the status sensor publish, and ``from_dict()`` reads whatever an older or newer
-version wrote without ever raising - a damaged counter must not keep the heatmap
-from loading.
+key names and the value shapes. These classes give the JSON a typed surface:
+``to_dict()`` produces the nested counters the store and the diagnostics download
+publish, and ``from_dict()`` reads whatever an older or newer version wrote without
+ever raising - a damaged counter must not keep the heatmap from loading.
 """
 
 from __future__ import annotations

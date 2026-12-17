@@ -31,6 +31,11 @@ timestamps), `options` and `counts` grouped by source (`raw`, `lts`, `csv`) with
 separately. Older flat `last_import` records are ignored on load and replaced
 by the next import.
 
+The status sensor intentionally carries only the card contract fields
+(`entry_id`, `source_sensor`, `max_power`), a compact `grid` group and a `stats`
+group (`filled_cells`, `samples`, `reference_watt`, `last_sample`); everything
+else is here in the diagnostics download.
+
 ## Download diagnostics
 
 The service's three-dot menu in *Settings → Devices & services* offers **Download

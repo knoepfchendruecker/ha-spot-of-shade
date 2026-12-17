@@ -7,8 +7,9 @@ term statistics or a CSV file. Imports merge by maximum and are admin-only.
 
 A start date means the whole local day in the instance's time zone (from 00:00); an explicit timestamp with a time zone keeps its own time, and a timestamp without a zone is read as UTC. The action and the initial import use the same rule as the options form.
 
-Imports run in the background; progress and result appear on the status sensor and
-in a notification. There is one notification per service, so the next import
+Imports run in the background; progress and result appear in the diagnostics
+download and in a notification, while the status sensor keeps its compact state
+and summary counts. There is one notification per service, so the next import
 replaces the previous result. Every completed import re-renders the image
 immediately - even when it improves no maximum, because only the per-cell counters
 can grow without a pixel changing. While an import runs, the picture is refreshed
@@ -22,9 +23,10 @@ the spread adds roughly half a millisecond per written cell — over a year that
 30–60 s. A CSV is cheaper per row when it carries positions (about 160,000 rows
 take 15 s) and costs a sun position per row when it carries only timestamps:
 17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on. The result notification
-ends with the seconds the import really took, and the status sensor keeps it in
-`last_import.duration`. A slower machine takes longer mainly in the spread, which
-is arithmetic; the recorder part is disk-bound.
+ends with the seconds the import really took, and the diagnostics download keeps
+the full import record (`stats.last_import.duration`). A slower machine takes
+longer mainly in the spread, which is arithmetic; the recorder part is
+disk-bound.
 
 | Source | Range | Accuracy |
 | --- | --- | --- |

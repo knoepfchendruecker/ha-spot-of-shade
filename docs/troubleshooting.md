@@ -23,8 +23,8 @@
   sensor's own update interval.
 * **An import changed nothing visible.** The per-cell maximum never decreases,
   so an import only shows up when it finds a value larger than the one already in
-  a cell. The *samples* attribute of the status sensor grows even when the image
-  does not — that is not a failed import.
+  a cell. `stats.samples` on the status sensor grows even when the image does
+  not — that is not a failed import.
 * **The picture is not cropped to the data.** Crop `auto` follows the usable
   positive measurements; with too few it falls back to the sun's arc for a PV
   sensor and keeps the full azimuth otherwise. A map with only 0 W measurements
