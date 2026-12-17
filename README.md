@@ -1,21 +1,21 @@
 # Spot of Shade
 
-A heatmap of solar production over the position of the sun, for Home Assistant.
+A heatmap of solar production by sun position, for Home Assistant.
 
-Every measurement of a power sensor is binned by the sun's azimuth and elevation
-at that moment, and each cell keeps the highest value it has ever seen. The
-result is a grey-scale image where the x axis is the azimuth, the y axis the
-elevation and brightness is power — a fingerprint of what the installation
-really delivers per patch of sky, including the shadow of that tree to the
-south-west, the shallow winter sun and the roof ridge that cuts the morning.
+Every measurement from a power sensor is binned by the sun's azimuth and elevation
+at that moment, with each cell keeping the highest value it has ever seen. The
+result is a grey-scale image where the x-axis is azimuth, the y-axis is elevation,
+and brightness is power — a fingerprint of what the installation really delivers
+for each patch of sky, including the shadow of that tree to the south-west, the
+low winter sun, and the roof ridge that cuts off the morning light.
 
 <p align="center">
   <img src="custom_components/spot_of_shade/brand/logo.png" alt="Spot of Shade logo" width="360">
 </p>
 
 * one service per image: a sensor that sums the strings shows the whole array
-  in one picture, and two services may share one sensor when you want two different
-  pictures of it (another grid or crop)
+  in one picture, and two services can share one sensor when you want two different
+  pictures of it (for example, another grid or crop)
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
   library, and the sun position uses `astral`, which ships with Home Assistant
@@ -23,9 +23,9 @@ south-west, the shallow winter sun and the roof ridge that cuts the morning.
 
 ## What it looks like
 
-The image is drawn black where nothing was ever measured, and brighter the more
-power the installation delivered at that sun position. It is a normal `image`
-entity, so any card that shows an image works:
+The image is black where nothing has been measured yet, and gets brighter the more
+power the installation delivered at that sun position. It is a standard `image`
+entity, so any card that displays an image will work:
 
 ```yaml
 type: image
@@ -33,9 +33,9 @@ entity: image.east_heatmap   # <service name>_heatmap
 name: East
 ```
 
-A `picture-elements` card can put axis labels on top of it; the picture URL is
-`/api/image_proxy/image.east_heatmap?token=…`, which Home Assistant fills in when
-you use the image entity as the card's `image`.
+A `picture-elements` card can add axis labels on top of it; the image URL is
+`/api/image_proxy/image.east_heatmap?token=…`, which Home Assistant fills in
+automatically when you use the image entity as the card's `image`.
 
 ## Installation
 
@@ -45,18 +45,19 @@ The integration is not in the catalog, so add it as a custom repository:
 
 1. *Settings → Marketplace → Add from link* and enter
    `github.com/knoepfchendruecker/ha-spot-of-shade`.
-2. If the type is asked, choose **Integration**, then **Add**.
+2. If asked for the type, choose **Integration**, then **Add**.
 3. Open **Spot of Shade**, select **Install**, and restart Home Assistant.
 
 Installing from the catalog needs no account; a custom repository does — the
 Marketplace uses GitHub device sign-in (read-only public data). The Marketplace
-ships with Home Assistant 2026.11, which is also the minimum this integration
-supports (declared in `hacs.json`), so there is no HACS path for older versions.
+ships with Home Assistant 2026.11, which is also the minimum version this
+integration supports (declared in `hacs.json`), so there is no HACS path for
+older versions.
 
 ### Manual
 
 Copy `custom_components/spot_of_shade` into `/config/custom_components/spot_of_shade` and
-restart Home Assistant. This needs Home Assistant 2026.11 or newer, like the
+restart Home Assistant. This requires Home Assistant 2026.11 or newer, like the
 Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 ### Removal
@@ -73,7 +74,7 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 *Settings → Devices & services → Add integration → Spot of Shade*, five steps:
 
-1. **PV system** — name, the power sensor, an optional upper limit and how long
+1. **PV system** — name, the power sensor, an optional upper limit, and how long
    the sensor may stay silent before a repair appears. The picker only offers
    power sensors (device class `power`, or a unit of W/kW). A sensor that already
    sums your strings is fine — the service then shows the whole array in one
@@ -81,11 +82,11 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    it above what the installation can physically deliver (for example 15–20 kW
    for a 10 kWp bifacial array, which can briefly reach around 14 kW) so a
    single outlier cannot become the brightest cell and darken the whole picture.
-   A live value above the limit starts one persistent warning notification that
+   A live value above the limit triggers one persistent warning notification that
    disappears after 24 hours without another over-limit value; changing the
    limit does not remove stored maxima. The
    silence warning defaults to three days: the picture is a long-term record, not
-   an alarm. One day is the strict choice, a week or two for a source that is
+   an alarm. One day is the strict choice, a week or two suits a source that is
    quiet by nature, and *never* turns the check off.
 2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
    only if the panels stand somewhere else; azimuth and elevation are then
@@ -93,28 +94,28 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    home location later does not shift an existing heatmap.
 3. **Image** — how the picture looks: the azimuth ticks (no labels, degrees, or
    compass letters — German or English) and whether the picture is cropped to the
-   measured area. Both are presentation only and can be changed in the
+   measured area. Both are presentation-only and can be changed in the
    service's options later.
 4. **Resolution** — the step first reports the measured cadence: Spot of Shade reads
-   the sensor's history from the recorder (seven days, or less when the recorder
+   the sensor's history from the recorder (seven days, or less if the recorder
    keeps less) and shows how many values it found, the median update interval and
    how far the sun travels between two values (a gap far beyond the typical
    interval counts as silence, not as the cadence, so a slow forecast or a
    battery that idles still shows its real interval). That distance is what the
    grid has to absorb, so the recommended grid width is preselected; below twenty
-   values the step calls the recommendation a rough guess. Only the grid
-   width (1° to 5°) is a question: the scaling factor is the whole number that
-   brings the longer side closest to 720 px, so every grid width renders about
-   the same size and the height follows the elevation range (a coarse grid hits
-   the 20× cap). Every option shows the real size and what its two cell arrays
-   cost in memory.
+   values the step calls the recommendation a rough guess. The only choice is the
+   grid width (1° to 5°): the scaling factor is the whole number that brings the
+   longer side closest to 720 px, so every grid width renders at about the same
+   size and the height follows the elevation range (a coarse grid hits the 20×
+   cap). Every option shows the real size and what its two cell arrays cost in
+   memory.
 5. **Import history** — optionally read the existing measurements once, starting
    at a date one year back by default. The step shows how far the recorder
    actually reaches. Can be skipped and repeated later from the service's options;
-   the sources and options are in [Importing history](docs/import.md).
+   the sources and options are described in [Importing history](docs/import.md).
 
 Later changes go through the service's menu: **Reconfigure** re-runs the sensor,
-location, bounds and resolution steps, and its *Bounds* step is where the grid
+location, bounds, and resolution steps, and its *Bounds* step is where the grid
 lives; **Configure** holds the actions and
 the image settings (crop, labels), described under [Options](#options). A new
 service starts with the full range (0–360° azimuth, −90–90° elevation), because a
@@ -136,7 +137,7 @@ The settings menu of the service has six entries. Every field is also described
 in the dialog itself.
 
 * **Image** — how the heatmap is drawn, never what is stored.
-  * *Azimuth ticks*: `none`, `degrees` (language neutral), or `bearings`
+  * *Azimuth ticks*: `none`, `degrees` (language-neutral), or `bearings`
     (compass letters — German uses `O` for east, every other language the
     English letters).
   * *Crop*: `auto` follows the measurements; with too little data it falls back to
@@ -149,17 +150,17 @@ in the dialog itself.
     0–360 grid, south on one that starts at 180 — is not cropped in azimuth; its
     elevation is still cropped.
     Enlarging the frame brings back cells it had trimmed away.
-* **Import recorder history** — re-read the recorder since a day.
+* **Import recorder history** — re-read the recorder since a given day.
   * *Start date*: the first day of the import at 00:00 in the instance's time
     zone; older data is left untouched.
-  * *Use long term statistics*: fill periods without raw data from the hourly
+  * *Use long-term statistics*: fill periods without raw data from the hourly
     statistics — coarser, one value per hour.
   * *Spread hourly values along the sun path*: spreads each hourly value over the
     arc the sun covered in that hour, so the band stays continuous instead of
     becoming a dotted line. Applies only to values from the statistics.
   * *Fill empty cells only* (on by default): those estimates do not raise a cell
     that already holds data, so a finer grid is not degraded by coarser values.
-    Off, occupied cells are raised as well, as far as the new value is larger.
+    Off, occupied cells are raised as well, as long as the new value is larger.
   * *Delete existing data first*: empties the heatmap before the import, so old
     values cannot stay brighter than the new ones.
 * **Import CSV** — merge a file from the browser upload.
@@ -186,13 +187,13 @@ in the dialog itself.
   the `spot_of_shade.export_horizon` action.
 * **Reset data** — *Really delete* removes every measurement of this service; the
   image turns black and the counters start at zero again. Without an import a
-  complete picture takes a year to grow back; the recorder and the long term
+  complete picture takes a year to grow back; the recorder and the long-term
   statistics can refill it (see [Notes and limits](docs/notes-and-limits.md)).
 
 ## Actions
 
 All actions that change data or write a file — `import_history`, `import_csv`,
-`export_csv`, `export_horizon` and `reset` — require an administrator; a non-admin
+`export_csv`, `export_horizon`, and `reset` — require an administrator; a non-admin
 call is refused with `Unauthorized`. The service's settings menu runs the same
 operations and Home Assistant shows *Settings* to administrators only, so the UI
 cannot bypass the gate. Both import actions take `reset_first`, and
@@ -244,7 +245,7 @@ data:
   confirm: true
 ```
 
-The meaning of the curve, its thresholds and the file format are in
+The meaning of the curve, its thresholds, and the file format are in
 [Horizon export](docs/horizon.md).
 
 ## Entities
@@ -252,7 +253,7 @@ The meaning of the curve, its thresholds and the file format are in
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry) or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor, its `max_power` discard limit, a compact `grid` and `stats` group (`filled_cells`, `samples`, `reference_watt`, `last_sample`). Deep diagnostics (cadence analysis, last import, suggestion, window, progress) live in the diagnostics download. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry), or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor, its `max_power` discard limit, a compact `grid` and `stats` group (`filled_cells`, `samples`, `reference_watt`, `last_sample`). Deep diagnostics (cadence analysis, last import, suggestion, window, and progress) live in the diagnostics download. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
 
 ## Card
 
@@ -272,20 +273,20 @@ type: custom:spot-of-shade-card
 entity: sensor.east_status
 ```
 
-All options and the behaviour are in [The card](docs/card.md).
+All options and behaviour are in [The card](docs/card.md).
 
 ## Documentation
 
 | Topic | Document |
 | --- | --- |
 | How the picture is placed and the sun position | [How the picture works](docs/how-it-works.md) |
-| The card: options, readings and behaviour | [The card](docs/card.md) |
-| Recorder history, long-term statistics and CSV imports | [Importing history](docs/import.md) |
+| The card: options, readings, and behaviour | [The card](docs/card.md) |
+| Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
-| Data, storage and diagnostics | [Data](docs/data.md) |
+| Data, storage, and diagnostics | [Data](docs/data.md) |
 | Troubleshooting | [Troubleshooting](docs/troubleshooting.md) |
 | Notes and limits | [Notes and limits](docs/notes-and-limits.md) |
-| Development, tests and release | [Development](docs/agents/development.md) |
+| Development, tests, and release | [Development](docs/agents/development.md) |
 
 ## Licence
 
