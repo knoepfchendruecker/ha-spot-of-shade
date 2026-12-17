@@ -1,12 +1,11 @@
 """The counters that live next to the heatmap in the storage file.
 
 ``SpotOfShadeData.stats`` used to be a plain dict, and every reader had to know the
-key names and the value shapes (``last_sample["at"]`` is an ISO string,
-``last_import["kind"]`` decides which other keys exist).  These classes give the
-same JSON a typed surface: ``to_dict()`` produces exactly the shape the store,
-the diagnostics download and the status sensor published before, and
-``from_dict()`` reads whatever an older or newer version wrote without ever
-raising - a damaged counter must not keep the heatmap from loading.
+key names and the value shapes.  These classes give the same JSON a typed surface:
+``to_dict()`` produces the nested counters the store, the diagnostics download and
+the status sensor publish, and ``from_dict()`` reads whatever an older or newer
+version wrote without ever raising - a damaged counter must not keep the heatmap
+from loading.
 """
 
 from __future__ import annotations
@@ -60,6 +59,22 @@ def _float(value: Any, default: float = 0.0) -> float:
     return number if math.isfinite(number) else default
 
 
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _optional_int(value: Any) -> int | None:
+    return None if value is None else _int(value)
+
+
+def _optional_bool(value: Any) -> bool | None:
+    return value if isinstance(value, bool) else None
+
+
+def _mapping(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
 @dataclass(frozen=True, slots=True)
 class SampleRecord:
     """The measurement the status sensor shows as ``last_sample``."""
@@ -93,71 +108,265 @@ class SampleRecord:
 
 
 @dataclass(frozen=True, slots=True)
-class ImportRecord:
-    """What the last finished import did.
+class ImportWindow:
+    """The history import window that was asked for (UTC ISO strings)."""
 
-    A history import and a CSV import report different things, so the fields
-    that only one of them fills stay ``None`` and ``to_dict()`` leaves them out -
-    the published attribute keeps the shape it had as a plain dict.
-    """
+    start: str
+    end: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"start": self.start, "end": self.end}
+
+    @classmethod
+    def from_dict(cls, data: Any) -> ImportWindow | None:
+        if not isinstance(data, Mapping):
+            return None
+        start = _text(data.get("start"))
+        end = _text(data.get("end"))
+        if start is None or end is None:
+            return None
+        return cls(start=start, end=end)
+
+
+@dataclass(frozen=True, slots=True)
+class RowTimes:
+    """First and last timestamp found in a CSV file (UTC ISO strings)."""
+
+    first: str
+    last: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"first": self.first, "last": self.last}
+
+    @classmethod
+    def from_dict(cls, data: Any) -> RowTimes | None:
+        if not isinstance(data, Mapping):
+            return None
+        first = _text(data.get("first"))
+        last = _text(data.get("last"))
+        if first is None or last is None:
+            return None
+        return cls(first=first, last=last)
+
+
+@dataclass(frozen=True, slots=True)
+class RawCounts:
+    usable: int = 0
+    merged: int = 0
+    outside: int = 0
+    limit: int = 0
+    unusable: int = 0
+
+    def to_dict(self) -> dict[str, int]:
+        return {
+            "usable": self.usable,
+            "merged": self.merged,
+            "outside": self.outside,
+            "limit": self.limit,
+            "unusable": self.unusable,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> RawCounts:
+        if not isinstance(data, Mapping):
+            return cls()
+        return cls(
+            usable=_int(data.get("usable")),
+            merged=_int(data.get("merged")),
+            outside=_int(data.get("outside")),
+            limit=_int(data.get("limit")),
+            unusable=_int(data.get("unusable")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class LtsCounts:
+    values: int = 0
+    hours_written: int = 0
+    cells_written: int = 0
+    filled_skipped: int = 0
+    outside: int = 0
+    limit: int = 0
+    unusable: int = 0
+
+    def to_dict(self) -> dict[str, int]:
+        return {
+            "values": self.values,
+            "hours_written": self.hours_written,
+            "cells_written": self.cells_written,
+            "filled_skipped": self.filled_skipped,
+            "outside": self.outside,
+            "limit": self.limit,
+            "unusable": self.unusable,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> LtsCounts:
+        if not isinstance(data, Mapping):
+            return cls()
+        return cls(
+            values=_int(data.get("values")),
+            hours_written=_int(data.get("hours_written")),
+            cells_written=_int(data.get("cells_written")),
+            filled_skipped=_int(data.get("filled_skipped")),
+            outside=_int(data.get("outside")),
+            limit=_int(data.get("limit")),
+            unusable=_int(data.get("unusable")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class CsvCounts:
+    rows_parsed: int = 0
+    rows_derived: int = 0
+    cells_written: int = 0
+    spread_cells: int = 0
+    outside: int = 0
+    limit: int = 0
+    unusable: int = 0
+
+    def to_dict(self) -> dict[str, int]:
+        return {
+            "rows_parsed": self.rows_parsed,
+            "rows_derived": self.rows_derived,
+            "cells_written": self.cells_written,
+            "spread_cells": self.spread_cells,
+            "outside": self.outside,
+            "limit": self.limit,
+            "unusable": self.unusable,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> CsvCounts:
+        if not isinstance(data, Mapping):
+            return cls()
+        return cls(
+            rows_parsed=_int(data.get("rows_parsed")),
+            rows_derived=_int(data.get("rows_derived")),
+            cells_written=_int(data.get("cells_written")),
+            spread_cells=_int(data.get("spread_cells")),
+            outside=_int(data.get("outside")),
+            limit=_int(data.get("limit")),
+            unusable=_int(data.get("unusable")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ImportRecord:
+    """What the last finished import did, with counters grouped by source."""
 
     kind: str
     duration: float
     finished: str
-    raw_samples: int = 0
-    outside: int = 0
-    limit: int = 0
-    # history imports
-    start: str | None = None
-    end: str | None = None
-    lts_samples: int | None = None
-    lts_hours: int | None = None
-    spread_cells: int | None = None
-    #: CSV rows whose position was computed from their timestamp
-    derived_samples: int | None = None
-    chunks: int | None = None
+    window: ImportWindow | None = None
+    file: str | None = None
+    row_times: RowTimes | None = None
     include_lts: bool | None = None
     spread_hours: bool | None = None
-    #: estimates only filled empty cells instead of raising occupied ones
     fill_only: bool | None = None
-    # csv imports
-    file: str | None = None
-    csv_rows: int | None = None
+    spread_gaps: bool | None = None
+    raw: RawCounts | None = None
+    lts: LtsCounts | None = None
+    csv: CsvCounts | None = None
 
     @property
     def is_history(self) -> bool:
         return self.kind == "history"
 
+    # Read-only views for callers that only need one number; the persisted
+    # shape is the nested one written by to_dict().
+    @property
+    def start(self) -> str | None:
+        return None if self.window is None else self.window.start
+
+    @property
+    def end(self) -> str | None:
+        return None if self.window is None else self.window.end
+
+    @property
+    def raw_samples(self) -> int:
+        if self.csv is not None:
+            return self.csv.cells_written
+        return 0 if self.raw is None else self.raw.merged
+
+    @property
+    def lts_samples(self) -> int:
+        return 0 if self.lts is None else self.lts.cells_written
+
+    @property
+    def lts_hours(self) -> int:
+        return 0 if self.lts is None else self.lts.hours_written
+
+    @property
+    def derived_samples(self) -> int:
+        return 0 if self.csv is None else self.csv.rows_derived
+
+    @property
+    def csv_rows(self) -> int:
+        return 0 if self.csv is None else self.csv.rows_parsed
+
+    @property
+    def spread_cells(self) -> int:
+        if self.csv is not None:
+            return self.csv.spread_cells
+        return 0 if self.lts is None else self.lts.cells_written
+
+    @property
+    def outside(self) -> int:
+        total = 0
+        if self.raw is not None:
+            total += self.raw.outside
+        if self.lts is not None:
+            total += self.lts.outside
+        if self.csv is not None:
+            total += self.csv.outside
+        return total
+
+    @property
+    def limit(self) -> int:
+        total = 0
+        if self.raw is not None:
+            total += self.raw.limit
+        if self.lts is not None:
+            total += self.lts.limit
+        if self.csv is not None:
+            total += self.csv.limit
+        return total
+
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"kind": self.kind}
         if self.is_history:
-            out["start"] = self.start
-            out["end"] = self.end
-            out["raw_samples"] = self.raw_samples
-            out["lts_samples"] = self.lts_samples
-            out["lts_hours"] = self.lts_hours
-            out["spread_cells"] = self.spread_cells
-            out["outside"] = self.outside
-            out["limit"] = self.limit
-            out["chunks"] = self.chunks
-            out["include_lts"] = self.include_lts
-            out["spread_hours"] = self.spread_hours
+            if self.window is not None:
+                out["window"] = self.window.to_dict()
+            options: dict[str, bool] = {}
+            if self.include_lts is not None:
+                options["include_lts"] = self.include_lts
+            if self.spread_hours is not None:
+                options["spread_hours"] = self.spread_hours
             if self.fill_only is not None:
-                out["fill_only"] = self.fill_only
+                options["fill_only"] = self.fill_only
+            if options:
+                out["options"] = options
+            counts: dict[str, Any] = {}
+            if self.raw is not None:
+                counts["raw"] = self.raw.to_dict()
+            if self.lts is not None:
+                counts["lts"] = self.lts.to_dict()
+            out["counts"] = counts
         else:
             if self.file is not None:
                 out["file"] = self.file
-            if self.csv_rows is not None:
-                out["csv_rows"] = self.csv_rows
-            out["raw_samples"] = self.raw_samples
-            out["outside"] = self.outside
-            if self.derived_samples is not None:
-                out["derived_samples"] = self.derived_samples
-            if self.spread_cells:
-                out["spread_cells"] = self.spread_cells
+            if self.row_times is not None:
+                out["row_times"] = self.row_times.to_dict()
+            options = {}
             if self.fill_only is not None:
-                out["fill_only"] = self.fill_only
-            out["limit"] = self.limit
+                options["fill_only"] = self.fill_only
+            if self.spread_gaps is not None:
+                options["spread_gaps"] = self.spread_gaps
+            if options:
+                out["options"] = options
+            if self.csv is not None:
+                out["counts"] = {"csv": self.csv.to_dict()}
         out["duration"] = self.duration
         out["finished"] = self.finished
         return out
@@ -169,38 +378,49 @@ class ImportRecord:
         kind = data.get("kind")
         if not isinstance(kind, str) or not kind:
             return None
+        counts = data.get("counts")
+        if not isinstance(counts, Mapping):
+            # Old flat records have no nested counters; they are dropped cleanly.
+            return None
+        duration = _float(data.get("duration"))
+        finished = str(data.get("finished") or "")
+        if kind == "history":
+            raw = (
+                RawCounts.from_dict(counts.get("raw"))
+                if "raw" in counts
+                else None
+            )
+            lts = (
+                LtsCounts.from_dict(counts.get("lts"))
+                if "lts" in counts
+                else None
+            )
+            options = _mapping(data.get("options"))
+            return cls(
+                kind=kind,
+                duration=duration,
+                finished=finished,
+                window=ImportWindow.from_dict(data.get("window")),
+                include_lts=_optional_bool(options.get("include_lts")),
+                spread_hours=_optional_bool(options.get("spread_hours")),
+                fill_only=_optional_bool(options.get("fill_only")),
+                raw=raw,
+                lts=lts,
+            )
+        csv_counts = counts.get("csv")
+        if not isinstance(csv_counts, Mapping):
+            return None
+        options = _mapping(data.get("options"))
         return cls(
             kind=kind,
-            duration=_float(data.get("duration")),
-            finished=str(data.get("finished") or ""),
-            raw_samples=_int(data.get("raw_samples")),
-            outside=_int(data.get("outside")),
-            limit=_int(data.get("limit")),
-            start=_text(data.get("start")),
-            end=_text(data.get("end")),
-            lts_samples=_optional_int(data.get("lts_samples")),
-            lts_hours=_optional_int(data.get("lts_hours")),
-            spread_cells=_optional_int(data.get("spread_cells")),
-            chunks=_optional_int(data.get("chunks")),
-            include_lts=_optional_bool(data.get("include_lts")),
-            spread_hours=_optional_bool(data.get("spread_hours")),
-            fill_only=_optional_bool(data.get("fill_only")),
+            duration=duration,
+            finished=finished,
             file=_text(data.get("file")),
-            csv_rows=_optional_int(data.get("csv_rows")),
-            derived_samples=_optional_int(data.get("derived_samples")),
+            row_times=RowTimes.from_dict(data.get("row_times")),
+            fill_only=_optional_bool(options.get("fill_only")),
+            spread_gaps=_optional_bool(options.get("spread_gaps")),
+            csv=CsvCounts.from_dict(csv_counts),
         )
-
-
-def _text(value: Any) -> str | None:
-    return value if isinstance(value, str) else None
-
-
-def _optional_int(value: Any) -> int | None:
-    return None if value is None else _int(value)
-
-
-def _optional_bool(value: Any) -> bool | None:
-    return value if isinstance(value, bool) else None
 
 
 @dataclass(slots=True)

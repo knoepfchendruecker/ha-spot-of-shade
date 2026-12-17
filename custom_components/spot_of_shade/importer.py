@@ -20,6 +20,7 @@ from . import backfill, messages, recorder
 from .const import DOMAIN
 from .errors import BackfillError
 from .sampling import format_decimal
+from .stats import CsvCounts, LtsCounts, RawCounts
 
 if TYPE_CHECKING:
     from .runtime import SpotOfShadeRuntime
@@ -242,22 +243,47 @@ class Importer:
                     await self._async_remove_file(cleanup_path)
                 except Exception:
                     _LOGGER.debug("Cleanup failed", exc_info=True)
-            await self.async_notify_user(
-                "import_finished_history"
-                if record is not None and record.is_history
-                else "import_finished_csv",
-                name=runtime.config.name,
-                raw=record.raw_samples if record else 0,
-                lts=(record.lts_samples or 0) if record else 0,
-                lts_hours=(record.lts_hours or 0) if record else 0,
-                rows=(record.csv_rows or 0) if record else 0,
-                outside=record.outside if record else 0,
-                limit=record.limit if record else 0,
-                duration=format_decimal(
-                    record.duration if record else 0.0,
-                    runtime.hass.config.language,
-                ),
-            )
+            history = record is not None and record.is_history
+            if history:
+                raw_counts = (record.raw if record else None) or RawCounts()
+                lts_counts = (record.lts if record else None) or LtsCounts()
+                await self.async_notify_user(
+                    "import_finished_history",
+                    name=runtime.config.name,
+                    raw_usable=raw_counts.usable,
+                    raw_merged=raw_counts.merged,
+                    raw_outside=raw_counts.outside,
+                    raw_limit=raw_counts.limit,
+                    raw_unusable=raw_counts.unusable,
+                    lts_values=lts_counts.values,
+                    lts_hours=lts_counts.hours_written,
+                    lts_cells=lts_counts.cells_written,
+                    lts_filled=lts_counts.filled_skipped,
+                    lts_outside=lts_counts.outside,
+                    lts_limit=lts_counts.limit,
+                    lts_unusable=lts_counts.unusable,
+                    duration=format_decimal(
+                        record.duration if record else 0.0,
+                        runtime.hass.config.language,
+                    ),
+                )
+            else:
+                csv_counts = (record.csv if record else None) or CsvCounts()
+                await self.async_notify_user(
+                    "import_finished_csv",
+                    name=runtime.config.name,
+                    csv_rows=csv_counts.rows_parsed,
+                    csv_derived=csv_counts.rows_derived,
+                    csv_cells=csv_counts.cells_written,
+                    csv_spread=csv_counts.spread_cells,
+                    csv_outside=csv_counts.outside,
+                    csv_limit=csv_counts.limit,
+                    csv_unusable=csv_counts.unusable,
+                    duration=format_decimal(
+                        record.duration if record else 0.0,
+                        runtime.hass.config.language,
+                    ),
+                )
             await runtime.async_refresh_analysis()
 
     async def async_discard_file(self, path: Path) -> None:

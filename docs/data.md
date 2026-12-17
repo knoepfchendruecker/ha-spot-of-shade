@@ -22,6 +22,13 @@ so it is replaced in place on every run; the action and the settings menu both
 return a ten-minute download link for it. One link per service is valid at a time -
 the next export replaces it.
 
+The last import is a nested record: `kind` plus `duration` and `finished`, a
+`window` for recorder history (or `file` and optional `row_times` for a CSV with
+timestamps), `options` and `counts` grouped by source (`raw`, `lts`, `csv`) with
+`usable`/`merged`, written cells or hours, `outside`, `limit` and `unusable`
+separately. Older flat `last_import` records are ignored on load and replaced
+by the next import.
+
 ## Download diagnostics
 
 The service's three-dot menu in *Settings → Devices & services* offers **Download

@@ -235,19 +235,23 @@ async def async_collect_timestamps(
 async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
     """Factor that turns the sensor's unit into watts.
 
-    Falls back to the unit stored in the statistics metadata while the sensor
-    itself is unavailable; refuses to guess, because guessing would store
-    kilowatts as watts.
+    A usable unitless sensor reports watts (factor 1) like on the live path. A
+    sensor that is missing or unavailable without a unit falls back to the unit
+    stored in the statistics metadata; refuses to guess, because guessing would
+    store kilowatts as watts.
     """
     state = hass.states.get(entity_id)
     unit = None if state is None else state.attributes.get("unit_of_measurement")
-    if not unit_is_supported(unit):
-        raise BackfillError("unit_unknown", entity=entity_id)
     if unit is not None:
+        if not unit_is_supported(unit):
+            raise BackfillError("unit_unknown", entity=entity_id)
         factor = unit_factor(unit)
         if factor is None:  # pragma: no cover - unit_is_supported already refused
             raise BackfillError("unit_unknown", entity=entity_id)
         return factor
+    if state is not None and state.state not in UNUSABLE_STATES:
+        # An available sensor without a unit is unitless by definition: watts.
+        return 1.0
 
     from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
 
@@ -276,12 +280,13 @@ def _query_statistic_unit(
     return entry[1].get("unit_of_measurement")
 
 
-def state_watts(row: Any, fallback: float) -> float | None:
+def state_watts(row: Any) -> float | None:
     """Numerical value of a recorded state scaled to watts.
 
-    Uses the unit the row was recorded with; ``fallback`` is the factor of the
-    current sensor or the statistics metadata, used only when the row carries no
-    unit at all. An unsupported row unit is refused like everywhere else.
+    Uses the unit the row was recorded with. A row without a recorded unit is
+    unitless by definition and therefore watts (factor 1), never scaled with
+    today's sensor unit. An unsupported row unit is refused like everywhere
+    else.
     """
     try:
         value = float(state_value(row))
@@ -292,13 +297,14 @@ def state_watts(row: Any, fallback: float) -> float | None:
     attributes = getattr(row, "attributes", None)
     if attributes is None and isinstance(row, Mapping):
         attributes = row.get("attributes")
-    factor: float | None = fallback
+    factor = 1.0
     if isinstance(attributes, Mapping):
         unit = attributes.get("unit_of_measurement")
         if unit is not None:
             if not unit_is_supported(unit):
                 return None
-            factor = unit_factor(unit)
-            if factor is None:  # pragma: no cover - refused just above
+            resolved = unit_factor(unit)
+            if resolved is None:  # pragma: no cover - refused just above
                 return None
-    return None if factor is None else value * factor
+            factor = resolved
+    return value * factor
