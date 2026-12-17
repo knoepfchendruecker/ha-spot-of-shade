@@ -4669,6 +4669,52 @@ async def test_the_max_power_limit_is_applied(hass: HomeAssistant) -> None:
     assert entry.runtime_data.add_measurement(180, 30, 50) is True
 
 
+async def test_live_max_power_warning_is_one_episode_notification(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.spot_of_shade.const import CONF_MAX_POWER
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 100
+    entry = await _setup_entry(hass, data)
+    note_id = f"spot_of_shade_{entry.entry_id}_limit"
+
+    def notes():
+        return hass.data.get("persistent_notification", {})
+
+    # The source already sent 0 W at setup; a new over-limit report starts one
+    # warning episode with the limit and value.
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "200", _power(200))
+    await hass.async_block_till_done()
+    note = notes().get(note_id)
+    assert note is not None
+    assert "200" in note["message"]
+    assert "100" in note["message"]
+
+    # A dismissed warning stays gone while the episode is still active, and
+    # further over-limit reports refresh the quiet timer without re-creating it.
+    from homeassistant.components import persistent_notification
+
+    persistent_notification.async_dismiss(hass, note_id)
+    freezer.tick(timedelta(hours=1))
+    hass.states.async_set("sensor.pv", "250", _power(250))
+    await hass.async_block_till_done()
+    assert note_id not in notes()
+
+    # 24 hours without another violation end the episode; a new one warns again.
+    freezer.tick(timedelta(hours=25))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    await hass.async_block_till_done()
+    assert note_id in notes()
+
+
 async def test_the_auto_window_does_not_follow_when_cropping_is_off(
     hass: HomeAssistant,
 ) -> None:

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.",
+        "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.\n\nGrößtes gespeichertes Maximum: {max_stored} W. Eine Änderung des Limits entfernt bereits gespeicherte Maxima nicht.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
@@ -14,7 +14,7 @@
         "data_description": {
           "name": "Erscheint am Gerät und im Dashboard.",
           "power_sensor": "Leistung in W oder kW; angeboten werden nur Sensoren mit Device Class *power* oder der Einheit W/kW.",
-          "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt.",
+          "max_power": "Optionales oberes Limit in W (0 = keine Begrenzung) für neue oder importierte Messwerte. Ein Limit verhindert, dass ein einzelner unrealistischer Messwert (etwa ein Sensorfehler) als neuer Maximalwert die ganze Heatmap dunkler erscheinen lässt als die Anlage wirklich ist. Setze das Limit oberhalb der physisch möglichen Leistung. Beispiel: Bifaziale PV-Panels einer 10-kWp-PV-Anlage können unter idealen Bedingungen kurzfristig etwa 14 kW liefern; ein Limit von 15–20 kW am PV-Sensor lässt diesen echten Bereich zu und filtert grobe Ausreißer.",
           "stale_after": "Eine Reparaturwarnung erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still bleiben."
         }
       },
@@ -426,6 +426,10 @@
     },
     "import_failed": {
       "title": "Spot-of-Shade-Import für {name} fehlgeschlagen"
+    },
+    "value_over_limit": {
+      "title": "Leistungssensor von {name} über dem Limit",
+      "message": "Der Sensor {entity} hat {value} W gemeldet, über dem Limit von {limit} W für {name}. Werte über dem Limit werden verworfen. Diese Warnung verschwindet nach 24 Stunden ohne weiteren Wert über dem Limit."
     }
   },
   "selector": {

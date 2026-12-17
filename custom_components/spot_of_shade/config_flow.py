@@ -375,6 +375,11 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input.get(CONF_STALE_AFTER)
                 )
                 return await self.async_step_location()
+        stored_max = "-"
+        if self._reconfiguring:
+            runtime = getattr(self._get_reconfigure_entry(), "runtime_data", None)
+            if runtime is not None and runtime.data.heatmap.reference >= 0:
+                stored_max = str(runtime.data.heatmap.reference)
         return self.async_show_form(
             step_id=STEP_USER,
             data_schema=vol.Schema(
@@ -426,6 +431,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders={"max_stored": stored_max},
         )
 
     # -- step 2: observer -----------------------------------------------------

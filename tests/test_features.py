@@ -656,7 +656,7 @@ def test_step_placeholders_match_the_code() -> None:
     assert "cadence" not in reference["config"]["step"]
     expected = {
         "config": {
-            "user": set(),
+            "user": {"max_stored"},
             "location": {"latitude", "longitude"},
             "bounds": {"azimuth", "elevation_min"},
             "resolution": {

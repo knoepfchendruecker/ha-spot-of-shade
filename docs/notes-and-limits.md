@@ -1,7 +1,13 @@
 # Notes and limits
 
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
-  two services rather than expecting a time series.
+  two services rather than expecting a time series. Changing `max_power` only
+  affects new or imported readings; maxima already stored stay until reset or a
+  re-import. To remove one extreme outlier, export the CSV, delete the affected
+  row (or correct its `watt` value), and import the edited file with *Delete
+  existing data first*. The import reads `azimuth,elevation,watt` and ignores
+  the exported `count` column, so the remaining cells keep their maxima and
+  positions but start again with a count of 1.
 * Cloud integrations report with a delay of minutes. The value is placed where
   the sun stood when the update arrived — a little further along its path, i.e.
   later in the day. In the afternoon that shifts the band westward; in the morning

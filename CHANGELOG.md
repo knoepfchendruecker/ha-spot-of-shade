@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- the setup and reconfigure form explain the upper limit with a sizing example
+  and show the largest stored maximum; a live reading above `max_power` starts
+  one persistent warning per service that clears after 24 hours without
+  another over-limit report, and the docs describe removing an outlier through
+  a CSV export/edit/import round-trip
+
 - the integration now serves an interactive Lovelace card from
   `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
   hover/tap details, the day's sun path and current position, the
