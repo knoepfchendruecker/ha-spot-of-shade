@@ -69,10 +69,14 @@ def _entities(hass: HomeAssistant, entry_id: str) -> tuple[str | None, str | Non
 def _may_read(
     connection: ws_connection.ActiveConnection, entity_ids: tuple[str | None, ...]
 ) -> bool:
-    """Require read access to every entity the response is built from."""
-    required = [entity_id for entity_id in entity_ids if entity_id is not None]
-    if not required:
-        return True
+    """Require read access to every entity the response is built from.
+
+    A missing registry id is a refusal, not an empty requirement list: the
+    payload must never become readable just because the entities vanished.
+    """
+    if not entity_ids or any(entity_id is None for entity_id in entity_ids):
+        return False
+    required = [str(entity_id) for entity_id in entity_ids]
     allowed = filter_entity_ids_by_permission(
         connection.user, required, POLICY_READ
     )

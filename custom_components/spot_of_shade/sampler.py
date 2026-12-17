@@ -21,16 +21,17 @@ UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN}
 class Sampler:
     """Decide which state updates become measurements.
 
-    Four timestamps with different jobs live here, which is why they are in one
+    Timestamps with different jobs live here, which is why they are in one
     object with names instead of loose attributes on the runtime:
 
     * ``last_stamp`` - the ``last_changed`` of the value that was handled last, so
       a plateau is not recorded twice - ``last_changed`` advances only when the
       value changes, while an attribute-only update must not count,
-    * ``last_sample_at`` - the wall clock of the last accepted measurement, which
-      enforces the minimum spacing,
-    * ``last_seen`` - the wall clock of the last numeric value seen at all (even
-      one that was rejected), which feeds the stale-sensor repair,
+    * ``last_sample_stamp`` - the measurement time (``last_changed``) of the last
+      accepted measurement, which enforces the minimum spacing,
+    * ``last_sample_at`` - the wall clock of the last accepted measurement,
+    * ``last_seen`` - the wall clock of the last report, even one with an
+      unusable value, which feeds the stale-sensor repair,
     * the measurement time itself is the state's own timestamp, never "now": a
       delayed or restored value must not be attributed to the current sun.
 
@@ -50,6 +51,7 @@ class Sampler:
         max_power: int,
         sun: Callable[[datetime], tuple[float, float]],
         add: Callable[..., bool],
+        on_over_limit: Callable[[float], None] | None = None,
         clock: Callable[[], datetime] = dt_util.utcnow,
         interval: timedelta = timedelta(seconds=SAMPLE_MIN_SPACING),
     ) -> None:
@@ -57,10 +59,12 @@ class Sampler:
         self.max_power = max_power
         self._sun = sun
         self._add = add
+        self.on_over_limit = on_over_limit
         self._clock = clock
         self._interval = interval
         self.last_stamp: datetime | None = None
         self.last_sample_at: datetime | None = None
+        self.last_sample_stamp: datetime | None = None
         self.last_position: tuple[float, float] | None = None
         #: the unit that made the sensor unusable, None while conversion works
         self.unsupported_unit: str | None = None
@@ -89,7 +93,20 @@ class Sampler:
 
     def sample(self, state: State | None) -> bool:
         """Record one measurement from the state, True if the heatmap changed."""
-        if state is None or state.state in UNUSABLE_STATES:
+        if state is None:
+            self.unsupported_unit = None
+            return False
+        now = self._clock()
+        # The sensor is alive when Home Assistant *received* something new, even
+        # if the value repeats or is unusable for the heatmap (wrong unit, not a
+        # number, unavailable at the moment). A dead integration stops reporting
+        # altogether, which is what the stale check must catch.
+        reported = state.last_reported
+        new_report = reported != self._last_reported
+        if new_report:
+            self._last_reported = reported
+            self.last_seen = now
+        if state.state in UNUSABLE_STATES:
             # missing/unavailable is reported by the missing/stale issues; the
             # unit flag must not keep its old repair issue alive next to them
             self.unsupported_unit = None
@@ -103,35 +120,37 @@ class Sampler:
             return False
         self.unsupported_unit = None
 
-        now = self._clock()
-        # The sensor is alive when Home Assistant *received* something new, even
-        # if the value repeats (a plateau) - last_reported advances on every
-        # report. A dead integration stops reporting altogether, which is what
-        # the stale check must catch.
-        reported = state.last_reported
-        if reported != self._last_reported:
-            self._last_reported = reported
-            self.last_seen = now
-
         # last_changed is the value's own timestamp: it survives an attribute-only
         # update, which must not turn a plateau into a measurement. last_updated
         # would advance for those too.
         stamp = state.last_changed
+        if (
+            self.max_power
+            and watt > self.max_power
+            and self.on_over_limit is not None
+            and (new_report or stamp != self.last_stamp)
+        ):
+            self.on_over_limit(watt)
         if stamp == self.last_stamp:
             return False
-        if (
-            self.last_sample_at is not None
-            and now - self.last_sample_at < self._interval
-        ):
-            return False
+        moment = dt_util.as_utc(stamp)
+        # The one-minute spacing belongs to the measurement time, not to the
+        # moment the callback happens to run: a value closer to the last accepted
+        # measurement is consumed now and must not be picked up by a later
+        # heartbeat with its old sun position.
+        if self.last_sample_stamp is not None:
+            distance = (moment - self.last_sample_stamp).total_seconds()
+            if distance < self._interval.total_seconds():
+                self.last_stamp = stamp
+                return False
         self.last_stamp = stamp
         if self.max_power and watt > self.max_power:
             return False
 
-        moment = dt_util.as_utc(stamp)
         azimuth, elevation = self._sun(moment)
         if self._add(azimuth, elevation, watt, at=moment):
             self.last_sample_at = now
+            self.last_sample_stamp = moment
             # the window check in the runtime needs the place the sample went
             self.last_position = (azimuth, elevation)
             return True

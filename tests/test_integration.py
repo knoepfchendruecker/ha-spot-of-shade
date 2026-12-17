@@ -594,6 +594,7 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
     assert record.raw_samples == filled
     assert record.derived_samples == 2
     assert record.spread_cells == filled - 2
+    assert record.to_dict()["counts"]["csv"]["cells_written"] == filled
 
 
 async def test_the_import_never_paints_below_the_horizon(
@@ -1185,9 +1186,10 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
         spread_hours=False,
     )
 
-    assert result["raw_samples"] == 2
-    assert result["lts_samples"] == 3  # hours 9, 12, 13 - not 10 and 11
-    assert result["lts_hours"] == 3
+    assert result["counts"]["raw"]["merged"] == 2
+    # hours 9, 12, 13 - not 10 and 11
+    assert result["counts"]["lts"]["cells_written"] == 3
+    assert result["counts"]["lts"]["hours_written"] == 3
     assert runtime.data.heatmap.filled_cells == 5
 
 
@@ -1564,13 +1566,20 @@ async def test_lts_spread_uses_the_hour_midpoint(
         spread_hours=True,
     )
 
-    assert result["lts_hours"] == 2
-    assert result["lts_samples"] > result["lts_hours"]  # cells, not hours
-    assert result["spread_cells"] == result["lts_samples"]
+    assert result["counts"]["lts"]["hours_written"] == 2
+    # cells, not hours
+    assert (
+        result["counts"]["lts"]["cells_written"]
+        > result["counts"]["lts"]["hours_written"]
+    )
     # each cell is written once per hour, so writes and filled cells agree
-    assert runtime.data.heatmap.filled_cells == result["lts_samples"]
-    # every write belonged to the midpoint of its hour, not to the last minute
-    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+    assert (
+        runtime.data.heatmap.filled_cells
+        == result["counts"]["lts"]["cells_written"]
+    )
+    # Spread cells are estimates: they must not become last_sample or keep the
+    # liveness clock fresh.
+    assert runtime.data.last_sample_at is None
 
     again = await backfill.async_import_history(
         runtime,
@@ -1580,9 +1589,10 @@ async def test_lts_spread_uses_the_hour_midpoint(
         spread_hours=True,
     )
     # the second run finds every cell filled: an estimate does not write again
-    assert again["lts_hours"] == 0
-    assert again["spread_cells"] == 0
-    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+    assert again["counts"]["lts"]["hours_written"] == 0
+    assert again["counts"]["lts"]["cells_written"] == 0
+    assert again["counts"]["lts"]["filled_skipped"] > 0
+    assert runtime.data.last_sample_at is None
 
     # with the guard off it writes the arc again (maxima win, the counters grow)
     blind = await backfill.async_import_history(
@@ -1593,8 +1603,8 @@ async def test_lts_spread_uses_the_hour_midpoint(
         spread_hours=True,
         fill_only=False,
     )
-    assert blind["lts_hours"] == 2
-    assert blind["spread_cells"] > 0
+    assert blind["counts"]["lts"]["hours_written"] == 2
+    assert blind["counts"]["lts"]["cells_written"] > 0
 
 
 async def test_options_flow_aborts_when_the_entry_is_unloaded(
@@ -1867,8 +1877,15 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    from custom_components.spot_of_shade.stats import CsvCounts
+
     runtime.data.record_import(
-        ImportRecord(kind="csv", duration=1.0, finished="", csv_rows=10)
+        ImportRecord(
+            kind="csv",
+            duration=1.0,
+            finished="",
+            csv=CsvCounts(rows_parsed=10),
+        )
     )
 
     assert runtime.reset() is True
@@ -2025,7 +2042,7 @@ async def test_history_rows_before_the_chunk_are_ignored(
         runtime, start=day, end=day + timedelta(days=1), include_lts=False
     )
 
-    assert result["raw_samples"] == 1
+    assert result["counts"]["raw"]["merged"] == 1
     assert runtime.data.heatmap.reference == 400
 
 
@@ -2327,6 +2344,43 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.reference == 400  # the old 900 W value is gone
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_reset_first_skips_the_standing_value_on_an_empty_map(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The standing sensor value must not refill an empty map after reset_first."""
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.data.heatmap.filled_cells == 0
+
+    calls: list[bool] = []
+    original = runtime.async_skip_standing_value
+
+    def record() -> None:
+        calls.append(True)
+        original()
+
+    monkeypatch.setattr(runtime, "async_skip_standing_value", record)
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "empty-reset.csv"
+    source.write_text("180,30,400\n", encoding="utf-8")
+
+    await runtime.start_import_csv(source, reset_first=True)
+    for _ in range(200):
+        await asyncio.sleep(0.01)
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+
+    sensor = hass.states.get("sensor.pv")
+    assert sensor is not None
+    assert calls == [True]
+    assert runtime.sampler.last_stamp == sensor.last_changed
     assert runtime.data.heatmap.filled_cells == 1
 
 
@@ -3343,6 +3397,29 @@ async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
         )
 
 
+async def test_export_horizon_on_an_all_zero_map_writes_a_valid_curve(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 0, at=dt_util.utcnow())
+    target = Path(hass.config.path("site", "zero-horizon.txt"))
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: str(target)},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["measured_buckets"] == 0
+    assert result["empty_buckets"] == 72
+    lines = target.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 73
+    assert all(line.split("\t")[1] == "90.0" for line in lines)
+
+
 async def test_export_horizon_writes_where_it_is_told(hass: HomeAssistant) -> None:
     """A forecast reads a fixed path, so the service must write exactly there."""
     from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
@@ -3732,9 +3809,10 @@ async def test_raw_data_keeps_the_statistics_out_of_its_hour(
         spread_hours=False,
     )
 
-    assert result["outside"] == 1  # the raw value was seen and rejected
-    assert result["lts_hours"] == 0  # but the hour stays raw
-    assert result["lts_samples"] == 0
+    # the raw value was seen and rejected, but its hour stays raw
+    assert result["counts"]["raw"]["outside"] == 1
+    assert result["counts"]["lts"]["hours_written"] == 0
+    assert result["counts"]["lts"]["cells_written"] == 0
 
 
 async def test_an_ancient_start_is_clamped(hass: HomeAssistant, monkeypatch) -> None:
@@ -4407,7 +4485,10 @@ async def test_options_export_horizon_writes_the_default_file(
     )
     assert form["type"] == "form"
     placeholders = form["description_placeholders"]
-    assert placeholders["path"].endswith("ost-horizon.txt")
+    from custom_components.spot_of_shade import export
+
+    assert placeholders["path"] == str(export.default_horizon_path(hass, "Ost"))
+    assert "&#95;" not in placeholders["path"]
     assert placeholders["share"] == "25"
     assert placeholders["peak"] == "10"
 
@@ -4687,6 +4768,69 @@ async def test_the_max_power_limit_is_applied(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass, data)
     assert entry.runtime_data.add_measurement(180, 30, 200) is False
     assert entry.runtime_data.add_measurement(180, 30, 50) is True
+
+
+async def test_live_max_power_warning_is_one_episode_notification(
+    hass: HomeAssistant, freezer
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.spot_of_shade.const import CONF_MAX_POWER
+
+    freezer.move_to(NOON)
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 100
+    entry = await _setup_entry(hass, data)
+    note_id = f"spot_of_shade_{entry.entry_id}_limit"
+
+    def notes():
+        return hass.data.get("persistent_notification", {})
+
+    # The source already sent 0 W at setup; a new over-limit report starts one
+    # warning episode with the limit and value.
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "200", _power(200))
+    await hass.async_block_till_done()
+    note = notes().get(note_id)
+    assert note is not None
+    assert "200" in note["message"]
+    assert "100" in note["message"]
+
+    # A dismissed warning stays gone while the episode is still active, and
+    # further over-limit reports refresh the quiet timer without re-creating it.
+    from homeassistant.components import persistent_notification
+
+    persistent_notification.async_dismiss(hass, note_id)
+    freezer.tick(timedelta(hours=1))
+    hass.states.async_set("sensor.pv", "250", _power(250))
+    await hass.async_block_till_done()
+    assert note_id not in notes()
+
+    # 24 hours without another violation end the episode; a new one warns again.
+    freezer.tick(timedelta(hours=25))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "300", _power(300))
+    await hass.async_block_till_done()
+    assert note_id in notes()
+
+
+async def test_a_value_above_the_storage_limit_is_discarded(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.spot_of_shade.heatmap import MAX_VALUE
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.add_measurement(180, 30, MAX_VALUE + 100) is False
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.data.stats.samples == 0
+    assert runtime.data.stats.last_sample is None
+    assert runtime.add_measurement(180, 30, 2.5, at=dt_util.utcnow()) is True
+    assert runtime.data.heatmap.reference == 3
+    assert runtime.data.stats.last_sample is not None
+    assert runtime.data.stats.last_sample.watt == 3
 
 
 async def test_the_auto_window_does_not_follow_when_cropping_is_off(
@@ -5633,6 +5777,28 @@ async def test_card_api_allows_a_read_only_user(
     )
     message = await client.receive_json()
     assert message["success"], message
+
+
+async def test_card_api_refuses_missing_registry_entities(
+    hass: HomeAssistant, hass_ws_client, monkeypatch
+) -> None:
+    from custom_components.spot_of_shade import ws
+
+    entry = await _setup_entry(hass)
+    monkeypatch.setattr(ws, "_entities", lambda hass_, entry_id: (None, None))
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/sun", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
 
 
 async def test_card_api_rejects_a_user_without_entity_read(

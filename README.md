@@ -77,7 +77,13 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    the sensor may stay silent before a repair appears. The picker only offers
    power sensors (device class `power`, or a unit of W/kW). A sensor that already
    sums your strings is fine — the service then shows the whole array in one
-   picture. Measurements above the limit are discarded; `0` means no limit. The
+   picture. Measurements above the limit are discarded; `0` means no limit. Set
+   it above what the installation can physically deliver (for example 15–20 kW
+   for a 10 kWp bifacial array, which can briefly reach around 14 kW) so a
+   single outlier cannot become the brightest cell and darken the whole picture.
+   A live value above the limit starts one persistent warning notification that
+   disappears after 24 hours without another over-limit value; changing the
+   limit does not remove stored maxima. The
    silence warning defaults to three days: the picture is a long-term record, not
    an alarm. One day is the strict choice, a week or two for a source that is
    quiet by nature, and *never* turns the check off.
@@ -144,7 +150,8 @@ in the dialog itself.
     elevation is still cropped.
     Enlarging the frame brings back cells it had trimmed away.
 * **Import recorder history** — re-read the recorder since a day.
-  * *Start date*: the day the import begins; older data is left untouched.
+  * *Start date*: the first day of the import at 00:00 in the instance's time
+    zone; older data is left untouched.
   * *Use long term statistics*: fill periods without raw data from the hourly
     statistics — coarser, one value per hour.
   * *Spread hourly values along the sun path*: spreads each hourly value over the
@@ -256,7 +263,7 @@ does not replace the heatmap image, which stays the picture for notifications,
 the app and the watch.
 
 1. *Settings → Dashboards → Resources → Add resource*:
-   URL `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript
+   URL `/spot_of_shade/spot-of-shade-card.js?v=0.3.2`, type **JavaScript
    module**. Increase the query after an update; the browser caches the file.
 2. Add the card and pick the service's status sensor:
 

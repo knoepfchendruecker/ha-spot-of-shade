@@ -375,6 +375,11 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input.get(CONF_STALE_AFTER)
                 )
                 return await self.async_step_location()
+        stored_max = "-"
+        if self._reconfiguring:
+            runtime = getattr(self._get_reconfigure_entry(), "runtime_data", None)
+            if runtime is not None and runtime.data.heatmap.reference >= 0:
+                stored_max = f"{runtime.data.heatmap.reference} W"
         return self.async_show_form(
             step_id=STEP_USER,
             data_schema=vol.Schema(
@@ -426,6 +431,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders={"max_stored": stored_max},
         )
 
     # -- step 2: observer -----------------------------------------------------
@@ -1161,7 +1167,10 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
             data_schema=vol.Schema({}),
             errors=errors,
             description_placeholders={
-                "path": markdown_text(str(target)),
+                # The translation puts {path} in a Markdown code span: raw text
+                # stays literal there (entities such as &#95; would show up),
+                # while a backtick could close the span.
+                "path": str(target).replace("`", "'"),
                 "share": f"{horizon.THRESHOLD_SHARE * 100:g}",
                 "peak": f"{horizon.PEAK_SHARE * 100:g}",
             },
