@@ -91,7 +91,7 @@
         },
         "data_description": {
           "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache: {bearings}).",
-          "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
+          "crop": "Automatisch folgt nach dem Import den nutzbaren positiven Messwerten (eine Karte mit ausschließlich 0-W-Werten bleibt im vollen Raster); Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
         }
       }
     },
