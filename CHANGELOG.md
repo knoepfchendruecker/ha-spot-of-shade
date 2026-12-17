@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- values above the 4.29 GW storage limit are rejected instead of clamped, a
+  saturated per-cell counter no longer rejects further valid measurements, and
+  power is rounded half away from zero like the sun angles
+
 - the integration now serves an interactive Lovelace card from
   `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
   hover/tap details, the day's sun path and current position, the
