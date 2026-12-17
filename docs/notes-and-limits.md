@@ -1,5 +1,8 @@
 # Notes and limits
 
+* A measured 0 W is a real value with a counter, but it does not build the
+  measured area behind `crop: auto`: a map containing only 0 W measurements
+  (or no positive usable cells) has no usable extent and stays fully framed.
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
   two services rather than expecting a time series.
 * A cell can hold at most 4 294 967 294 W (about 4.29 GW). Values above that

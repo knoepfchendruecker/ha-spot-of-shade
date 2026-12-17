@@ -1421,6 +1421,20 @@ def test_translations_carry_no_markup() -> None:
                 assert "<" not in text, (name, section, text[:60])
 
 
+def test_crop_help_mentions_measured_zero_in_every_language() -> None:
+    """The wizard and options crop help explain the 0 W exception in EN and DE."""
+    import json
+    import pathlib
+    import re
+
+    base = pathlib.Path("custom_components/spot_of_shade")
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((base / name).read_text(encoding="utf-8"))
+        for section in ("config", "options"):
+            text = data[section]["step"]["image"]["data_description"]["crop"]
+            assert re.search(r"0[ -]W", text), (name, section)
+
+
 def test_the_attachment_name_is_safe_for_the_header() -> None:
     """The header gets a cleaned name; the file on disk keeps its own."""
     from custom_components.spot_of_shade.http import attachment_name

@@ -3,7 +3,9 @@
 // that decides what the card reads and where.
 
 import {
+  apiVersionState,
   cellAt,
+  cellReading,
   entitySignature,
   labelsMode,
   readingFromState,
@@ -191,4 +193,22 @@ Deno.test("entitySignature moves only when the list, a name or the selection doe
   if (missing === appeared) {
     throw new Error("a name that appears later must change the signature");
   }
+});
+
+Deno.test("apiVersionState accepts only the known card API version", () => {
+  equal(apiVersionState(1), "ok", "version 1");
+  equal(apiVersionState(0), "old", "missing/old");
+  equal(apiVersionState(undefined), "old", "undefined");
+  equal(apiVersionState(2), "new", "newer than this card");
+});
+
+Deno.test("cellReading keeps a measured zero and drops never-measured cells", () => {
+  const values = {
+    maxima: new Uint32Array([0, 5, 0xffffffff]),
+    counts: new Uint16Array([2, 0, 1]),
+    sentinel: 0xffffffff,
+  };
+  equal(cellReading(values, 0), { watt: 0, count: 2 }, "measured zero");
+  equal(cellReading(values, 1), null, "zero count");
+  equal(cellReading(values, 2), null, "sentinel");
 });

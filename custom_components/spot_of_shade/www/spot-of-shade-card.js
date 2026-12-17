@@ -8,7 +8,6 @@
 
 const CARD_VERSION = "0.1.0";
 const API_VERSION = 1;
-const SENTINEL = 0xffffffff;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
 const READING_MODES = ["none", "latest", "max", "both"];
@@ -66,6 +65,8 @@ const STRINGS = {
       `The entity ${entity} carries no Spot of Shade marker.`,
     apiTooOld:
       "The integration is too old for this card (card API ≥ 1 required).",
+    apiTooNew:
+      "This card is too old for the installed integration (newer card API).",
     uncompressable: "This browser cannot decompress the payload.",
     unknownFormat: "Unknown data format.",
     cellCount: "The cell count does not match the grid.",
@@ -119,6 +120,8 @@ const STRINGS = {
       `Die Entität ${entity} trägt keine Spot-of-Shade-Kennung.`,
     apiTooOld:
       "Die Integration ist zu alt für diese Karte (Karten-API ≥ 1 nötig).",
+    apiTooNew:
+      "Diese Karte ist zu alt für die installierte Integration (neuere Karten-API).",
     uncompressable: "Dieser Browser kann die Daten nicht entpacken.",
     unknownFormat: "Unbekanntes Datenformat.",
     cellCount: "Die Anzahl der Zellen passt nicht zum Raster.",
@@ -199,6 +202,13 @@ function cellAt(grid, azimuth, elevation) {
   return row * grid.columns + column;
 }
 
+function cellReading(values, index) {
+  const maximum = values.maxima[index];
+  const count = values.counts[index];
+  if (maximum === values.sentinel || !count) return null;
+  return { watt: maximum, count };
+}
+
 function readingFromState(state, age) {
   const raw =
     state.state === "unavailable" || state.state === "unknown"
@@ -218,6 +228,12 @@ function readingFromState(state, age) {
 
 function labelsMode(config, data) {
   return config.labels === "auto" ? data?.labels ?? "none" : config.labels;
+}
+
+function apiVersionState(version) {
+  if (!Number.isFinite(version) || version < API_VERSION) return "old";
+  if (version > API_VERSION) return "new";
+  return "ok";
 }
 
 function sourceAge(reported, now = Date.now()) {
@@ -599,8 +615,13 @@ class SpotOfShadeCard extends HTMLElementBase {
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
-      if (!data || !data.api_version || data.api_version < API_VERSION) {
+      const apiState = apiVersionState(data?.api_version);
+      if (apiState === "old") {
         this._showMessage(strings(this._hass).apiTooOld, true);
+        return;
+      }
+      if (apiState === "new") {
+        this._showMessage(strings(this._hass).apiTooNew, true);
         return;
       }
       this._data = data;
@@ -646,6 +667,18 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (cells !== grid.columns * grid.rows) {
       throw new Error(s.cellCount);
     }
+    const sentinel = Number(data.values.sentinel);
+    const maxCount = Number(data.values.max_count);
+    if (
+      !Number.isInteger(sentinel) ||
+      sentinel < 0 ||
+      sentinel > 0xffffffff ||
+      !Number.isInteger(maxCount) ||
+      maxCount <= 0 ||
+      maxCount > 0xffff
+    ) {
+      throw new Error(s.unknownFormat);
+    }
     const raw = Uint8Array.from(atob(data.values.payload), (c) =>
       c.charCodeAt(0)
     );
@@ -662,8 +695,9 @@ class SpotOfShadeCard extends HTMLElementBase {
     for (let index = 0; index < cells; index += 1) {
       maxima[index] = view.getUint32(index * 4, true);
       counts[index] = view.getUint16(cells * 4 + index * 2, true);
+      if (counts[index] > maxCount) throw new Error(s.unknownFormat);
     }
-    return { maxima, counts };
+    return { maxima, counts, sentinel };
   }
 
   _errorCode(error) {
@@ -911,10 +945,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (!this._sun) return null;
     const index = this._cellAt(this._sun.azimuth, this._sun.elevation);
     if (index === null) return null;
-    const watt = this._values.maxima[index];
-    const count = this._values.counts[index];
-    if (watt === SENTINEL || !count) return null;
-    return { watt, count };
+    return cellReading(this._values, index);
   }
 
   _cellAt(azimuth, elevation) {
@@ -1143,10 +1174,9 @@ class SpotOfShadeCard extends HTMLElementBase {
         const index = storageRow * grid.columns + storageCol;
         const maximum = values.maxima[index];
         const count = values.counts[index];
-        if (maximum === SENTINEL || count === 0) continue;
-        // A measured 0 W cell stays as dark as "never measured", like the image
-        // renderer (brightness 1); the tooltip still reports it.
-        if (maximum === 0) continue;
+        if (maximum === values.sentinel || count === 0) continue;
+        // A measured 0 W cell is a real value: it gets the palette's lowest
+        // shade, opaque, while "never measured" stays transparent.
         const share = reference > 0 ? Math.min(1, maximum / reference) : 0;
         const t = this._config.scale === "linear" ? share : Math.sqrt(share);
         const slot = Math.min(255, Math.round(t * 255));
@@ -1223,10 +1253,7 @@ class SpotOfShadeCard extends HTMLElementBase {
         const index =
           (view.row0 + row) * grid.columns + view.column0 + column;
         const maximum = values.maxima[index];
-        free =
-          maximum === SENTINEL ||
-          values.counts[index] === 0 ||
-          maximum === 0;
+        free = maximum === values.sentinel || values.counts[index] === 0;
       }
       const on = free && px % period < dash;
       if (on && start < 0) start = px;
@@ -1418,12 +1445,11 @@ class SpotOfShadeCard extends HTMLElementBase {
     const grid = this._data.grid;
     const index =
       storageRow * grid.columns + plot.window.column0 + col;
-    const maximum = this._values.maxima[index];
-    const count = this._values.counts[index];
+    const reading = cellReading(this._values, index);
     const s = strings(this._hass);
     const formatter = this._numberFormatter();
     let body;
-    if (maximum === SENTINEL || count === 0) {
+    if (reading === null) {
       body = s.noMeasurement;
     } else {
       const offset = (grid.bin_size - 1) / 2;
@@ -1435,8 +1461,8 @@ class SpotOfShadeCard extends HTMLElementBase {
       const elevation =
         grid.elevation_min + storageRow * grid.bin_size + offset;
       body =
-        `${formatter.format(maximum)} W · ` +
-        `${s.samples(formatter.format(count))} · ` +
+        `${formatter.format(reading.watt)} W · ` +
+        `${s.samples(formatter.format(reading.count))} · ` +
         `${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`;
     }
     this._tip.textContent = body;
@@ -1676,4 +1702,12 @@ if (typeof customElements !== "undefined") {
   );
 }
 
-export { cellAt, entitySignature, labelsMode, readingFromState, sourceAge };
+export {
+  apiVersionState,
+  cellAt,
+  cellReading,
+  entitySignature,
+  labelsMode,
+  readingFromState,
+  sourceAge,
+};

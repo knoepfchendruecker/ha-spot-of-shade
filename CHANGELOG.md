@@ -17,6 +17,12 @@
   `kilowatt` are no longer accepted, and import records group their counters
   by source with a `window` for history and optional `row_times` for CSV
 
+- a map whose measurements are all 0 W now exports a valid all-90° horizon
+  curve, a measured 0 W cell is visible on the card instead of transparent like
+  "never measured", card API versions are checked strictly with a clear too-new
+  message and payload metadata, and WebSocket reads refuse missing registry
+  entities
+
 - the integration now serves an interactive Lovelace card from
   `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
   hover/tap details, the day's sun path and current position, the

@@ -1161,7 +1161,10 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
             data_schema=vol.Schema({}),
             errors=errors,
             description_placeholders={
-                "path": markdown_text(str(target)),
+                # The translation puts {path} in a Markdown code span: raw text
+                # stays literal there (entities such as &#95; would show up),
+                # while a backtick could close the span.
+                "path": str(target).replace("`", "'"),
                 "share": f"{horizon.THRESHOLD_SHARE * 100:g}",
                 "peak": f"{horizon.PEAK_SHARE * 100:g}",
             },

@@ -91,7 +91,7 @@
         },
         "data_description": {
           "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache: {bearings}).",
-          "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
+          "crop": "Automatisch folgt nach dem Import den nutzbaren positiven Messwerten (eine Karte mit ausschließlich 0-W-Werten bleibt im vollen Raster); Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
         }
       }
     },
@@ -179,7 +179,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): diese Instanz zeigt {bearings}.",
-          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
@@ -188,7 +188,7 @@
       }
     },
     "error": {
-      "horizon_empty": "Zu wenig Produktion in der Karte, um einen Horizont zu schätzen.",
+      "horizon_empty": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden.",
       "recorder_unavailable": "Der Recorder ist nicht verfügbar.",
       "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
       "already_running": "Es läuft bereits ein Import.",
@@ -277,7 +277,7 @@
       "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
     },
     "horizon_empty": {
-      "message": "Zu wenig Produktion, um einen Horizont zu schätzen"
+      "message": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden"
     },
     "path_is_directory": {
       "message": "Der Pfad ist ein Verzeichnis, keine Datei"

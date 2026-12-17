@@ -83,5 +83,7 @@ the panorama path cannot cost the file a forecast is reading.
 The file is written **atomically** to the path you name: it appears complete or
 not at all. Azimuths where nothing ever produced get `90.0` ("never unshaded"),
 and elevations are clamped at `0.0` — a panel produces a little below the
-geometric horizon, but a negative horizon is nothing a forecast can use.
+geometric horizon, but a negative horizon is nothing a forecast can use. A map
+whose measurements are all 0 W still yields a valid all-`90.0` curve; only a map
+without any recorded cell fails with "no measurements yet".
 

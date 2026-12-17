@@ -3379,6 +3379,29 @@ async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
         )
 
 
+async def test_export_horizon_on_an_all_zero_map_writes_a_valid_curve(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 0, at=dt_util.utcnow())
+    target = Path(hass.config.path("site", "zero-horizon.txt"))
+    result = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_EXPORT_HORIZON,
+        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: str(target)},
+        blocking=True,
+        return_response=True,
+    )
+    assert result["measured_buckets"] == 0
+    assert result["empty_buckets"] == 72
+    lines = target.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 73
+    assert all(line.split("\t")[1] == "90.0" for line in lines)
+
+
 async def test_export_horizon_writes_where_it_is_told(hass: HomeAssistant) -> None:
     """A forecast reads a fixed path, so the service must write exactly there."""
     from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
@@ -4442,7 +4465,10 @@ async def test_options_export_horizon_writes_the_default_file(
     )
     assert form["type"] == "form"
     placeholders = form["description_placeholders"]
-    assert placeholders["path"].endswith("ost-horizon.txt")
+    from custom_components.spot_of_shade import export
+
+    assert placeholders["path"] == str(export.default_horizon_path(hass, "Ost"))
+    assert "&#95;" not in placeholders["path"]
     assert placeholders["share"] == "25"
     assert placeholders["peak"] == "10"
 
@@ -5685,6 +5711,28 @@ async def test_card_api_allows_a_read_only_user(
     )
     message = await client.receive_json()
     assert message["success"], message
+
+
+async def test_card_api_refuses_missing_registry_entities(
+    hass: HomeAssistant, hass_ws_client, monkeypatch
+) -> None:
+    from custom_components.spot_of_shade import ws
+
+    entry = await _setup_entry(hass)
+    monkeypatch.setattr(ws, "_entities", lambda hass_, entry_id: (None, None))
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/sun", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
 
 
 async def test_card_api_rejects_a_user_without_entity_read(
