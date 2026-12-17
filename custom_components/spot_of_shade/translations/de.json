@@ -314,7 +314,7 @@
         },
         "start": {
           "name": "Startzeitpunkt",
-          "description": "Erster Tag des Imports, ab 00:00 in der Zeitzone der Instanz."
+          "description": "Erster Tag des Imports, ab 00:00 in der Zeitzone der Instanz. Ein Zeitstempel ohne Zeitzone gilt als UTC."
         },
         "include_lts": {
           "name": "Langzeitstatistiken nutzen",

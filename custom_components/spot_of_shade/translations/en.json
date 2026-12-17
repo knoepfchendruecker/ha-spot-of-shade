@@ -314,7 +314,7 @@
         },
         "start": {
           "name": "Start date",
-          "description": "First day of the import, from 00:00 in the instance's time zone."
+          "description": "First day of the import, from 00:00 in the instance's time zone. A timestamp without a zone is read as UTC."
         },
         "include_lts": {
           "name": "Use long-term statistics",

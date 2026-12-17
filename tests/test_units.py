@@ -262,6 +262,33 @@ def test_parse_start_takes_every_shape() -> None:
         parse_start("not a date")
 
 
+def test_parse_start_reads_naive_timestamps_as_utc() -> None:
+    """A timestamp without a zone never inherits the instance zone."""
+    from datetime import date as date_type
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.spot_of_shade.backfill import parse_start
+
+    berlin = ZoneInfo("Europe/Berlin")
+    previous = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(berlin)
+    try:
+        naive = datetime(2026, 11, 29, 12, 0)
+        assert parse_start(naive) == NOW
+        assert parse_start("2026-11-29T12:00:00") == NOW
+        # an explicit date still takes the caller's time zone, or UTC without one
+        assert parse_start("2026-11-29", berlin) == datetime(
+            2026, 11, 28, 23, 0, tzinfo=UTC
+        )
+        assert parse_start(date_type(2026, 11, 29)) == datetime(
+            2026, 11, 29, tzinfo=UTC
+        )
+    finally:
+        dt_util.set_default_time_zone(previous)
+
+
 def test_slugify_collapses_and_falls_back() -> None:
     from custom_components.spot_of_shade.backfill import slugify
 

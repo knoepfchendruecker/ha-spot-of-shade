@@ -21,16 +21,17 @@ UNUSABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN}
 class Sampler:
     """Decide which state updates become measurements.
 
-    Four timestamps with different jobs live here, which is why they are in one
+    Timestamps with different jobs live here, which is why they are in one
     object with names instead of loose attributes on the runtime:
 
     * ``last_stamp`` - the ``last_changed`` of the value that was handled last, so
       a plateau is not recorded twice - ``last_changed`` advances only when the
       value changes, while an attribute-only update must not count,
-    * ``last_sample_at`` - the wall clock of the last accepted measurement, which
-      enforces the minimum spacing,
-    * ``last_seen`` - the wall clock of the last numeric value seen at all (even
-      one that was rejected), which feeds the stale-sensor repair,
+    * ``last_sample_stamp`` - the measurement time (``last_changed``) of the last
+      accepted measurement, which enforces the minimum spacing,
+    * ``last_sample_at`` - the wall clock of the last accepted measurement,
+    * ``last_seen`` - the wall clock of the last report, even one with an
+      unusable value, which feeds the stale-sensor repair,
     * the measurement time itself is the state's own timestamp, never "now": a
       delayed or restored value must not be attributed to the current sun.
 

@@ -20,7 +20,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from datetime import time as dt_time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -70,18 +70,23 @@ def parse_start(value: Any, time_zone: tzinfo | None = None) -> datetime:
     """
     if value is None:
         raise ValueError("no start date given")
+    zone = time_zone or UTC
     if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
         return dt_util.as_utc(value)
     if isinstance(value, date):
-        return dt_util.as_utc(datetime.combine(value, dt_time.min, tzinfo=time_zone))
+        return dt_util.as_utc(datetime.combine(value, dt_time.min, tzinfo=zone))
     if isinstance(value, str):
         parsed_date = dt_util.parse_date(value)
         if parsed_date is not None:
             return dt_util.as_utc(
-                datetime.combine(parsed_date, dt_time.min, tzinfo=time_zone)
+                datetime.combine(parsed_date, dt_time.min, tzinfo=zone)
             )
         parsed = dt_util.parse_datetime(value)
         if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
             return dt_util.as_utc(parsed)
     raise ValueError(f"cannot parse start {value!r}")
 
