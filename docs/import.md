@@ -1,7 +1,8 @@
 # Importing history
 
 Read existing measurements into a heatmap from the recorder, the hourly long
-term statistics or a CSV file. Imports merge by maximum and are admin-only.
+term statistics or a CSV file. Imports merge by maximum and are admin-only. The
+action parameters and YAML examples are in [Actions](actions.md).
 
 ## History import
 

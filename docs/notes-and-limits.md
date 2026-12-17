@@ -1,5 +1,8 @@
 # Notes and limits
 
+* *Reset data* empties the heatmap and restarts the counters; without an import a
+  complete picture takes a year to grow back, and the recorder and long-term
+  statistics can refill it.
 * A measured 0 W is a real value with a counter, but it does not build the
   measured area behind `crop: auto`: a map containing only 0 W measurements
   (or no positive usable cells) has no usable extent and stays fully framed.

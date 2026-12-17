@@ -161,117 +161,30 @@ editor is needed to get the data out.
 The settings menu of the service has six entries. Every field is also described
 in the dialog itself.
 
-* **Image** — how the heatmap is drawn, never what is stored.
-  * *Azimuth ticks*: `none`, `degrees` (language-neutral), or `bearings`
-    (compass letters — German uses `O` for east, every other language the
-    English letters).
-  * *Crop*: `auto` follows the measurements; with too little data it falls back to
-    the sun's arc for a PV sensor and keeps the full azimuth otherwise; `sun`
-    uses that arc alone; `off` shows the whole grid; `manual` uses the four
-    fields.
-  * *Crop from/to azimuth* and *from/to elevation*: the frame for `manual`. The
-    whole circle is a minimum of 0 with a maximum of 360; clearing a field keeps
-    the stored value. A frame that would cross the grid's seam — north on a
-    0–360 grid, south on one that starts at 180 — is not cropped in azimuth; its
-    elevation is still cropped.
-    Enlarging the frame brings back cells it had trimmed away.
-* **Import recorder history** — re-read the recorder since a given day.
-  * *Start date*: the first day of the import at 00:00 in the instance's time
-    zone; older data is left untouched.
-  * *Use long-term statistics*: fill periods without raw data from the hourly
-    statistics — coarser, one value per hour.
-  * *Spread hourly values along the sun path*: spreads each hourly value over the
-    arc the sun covered in that hour, so the band stays continuous instead of
-    becoming a dotted line. Applies only to values from the statistics.
-  * *Fill empty cells only* (on by default): those estimates do not raise a cell
-    that already holds data, so a finer grid is not degraded by coarser values.
-    Off, occupied cells are raised as well, as long as the new value is larger.
-  * *Delete existing data first*: empties the heatmap before the import, so old
-    values cannot stay brighter than the new ones.
-* **Import CSV** — merge a file from the browser upload.
-  * *CSV file*: one of three shapes per line — `timestamp,watt`,
-    `timestamp,azimuth,elevation,watt`, or `azimuth,elevation,watt`; where the
-    position is missing it is computed from the timestamp. A header line is fine.
-    Values are watts, without a unit suffix: a kW export must be converted first.
-    Azimuth must be 0–360 and elevation −90–90, and the service's upper limit
-    (`max_power`, `0` = none, at most 1 MW) discards larger values. Examples are
-    under [CSV format](docs/import.md#csv-format).
-  * *Fill gaps between samples*: spreads each timestamped value over the arc up to
-    the next one, at most an hour, and only above the horizon. An estimate, and
-    pointless for files without timestamps.
-  * *Fill empty cells only* and *Delete existing data first*: as in the recorder
-    import.
-* **Export CSV** — writes the current heatmap to `/config/spot_of_shade/exports/` with a
-  timestamped name and shows a download link valid for ten minutes. A fixed name
-  for an automation comes from the action's optional `path`, which replaces that
-  file instead.
-* **Export horizon** — writes the production-onset curve of this service to
-  `/config/spot_of_shade/exports/<name>-horizon.txt`, replaces it and offers a
-  ten-minute download link. The dialog names the thresholds it uses (band share
-  25 %, peak floor 10 %); adjustable thresholds and an optional `compare` stay on
-  the `spot_of_shade.export_horizon` action.
-* **Reset data** — *Really delete* removes every measurement of this service; the
-  image turns black and the counters start at zero again. Without an import a
-  complete picture takes a year to grow back; the recorder and the long-term
-  statistics can refill it (see [Notes and limits](docs/notes-and-limits.md)).
+* **Image** — azimuth ticks and crop mode with manual bounds; affects only the
+  picture, never the stored data. Details are in
+  [How the picture works](docs/how-it-works.md#image-settings).
+* **Import recorder history** — re-read the recorder from a chosen day, use
+  long-term statistics, spread hourly values, fill empty cells only, or delete
+  existing data first; see [Importing history](docs/import.md) for the switches.
+* **Import CSV** — merge an uploaded `timestamp,watt`,
+  `timestamp,azimuth,elevation,watt`, or `azimuth,elevation,watt` file, with
+  optional gap filling and fill-empty/delete-first behaviour; see
+  [Importing history](docs/import.md#import-a-csv).
+* **Export CSV** — write the current heatmap to `/config/spot_of_shade/exports/`
+  with a timestamped name and ten-minute download link, or a fixed `path`; see
+  [Data](docs/data.md).
+* **Export horizon** — write the production-onset curve to
+  `/config/spot_of_shade/exports/<name>-horizon.txt`, with adjustable thresholds
+  on `spot_of_shade.export_horizon`; see [Horizon export](docs/horizon.md).
+* **Reset data** — *Really delete* empties the heatmap and restarts the counters;
+  see [Notes and limits](docs/notes-and-limits.md).
 
 ## Actions
 
-All actions that change data or write a file — `import_history`, `import_csv`,
-`export_csv`, `export_horizon`, and `reset` — require an administrator; a non-admin
-call is refused with `Unauthorized`. The service's settings menu runs the same
-operations and Home Assistant shows *Settings* to administrators only, so the UI
-cannot bypass the gate. Both import actions take `reset_first`, and
-both validate before they reset: a refused start never clears anything. A failure
-*after* a reset (recorder error mid-import, cancellation) does leave an empty
-heatmap — the import is the only source you asked for, so import again or restore
-from a CSV export.
-
-```yaml
-# re-read the recorder history since a date
-action: spot_of_shade.import_history
-data:
-  entry_id: 01JABCDEF...
-  start: "2026-01-01"
-  include_lts: true
-
-# merge a CSV file (path relative to the config directory)
-action: spot_of_shade.import_csv
-data:
-  entry_id: 01JABCDEF...
-  path: spot_of_shade/imports/pv-2026.csv
-
-# write the current heatmap as CSV, returns {"path": ..., "url": ...}
-# (the url is absolute and carries a token valid for ten minutes).
-# Without `path` the file gets a timestamped name; with it, that file is replaced
-action: spot_of_shade.export_csv
-data:
-  entry_id: 01JABCDEF...
-  path: spot_of_shade/exports/latest.csv
-response_variable: result
-
-# estimate the production-onset curve from the measurements and write it as
-# "azimuth<TAB>elevation" per 5 degrees; returns {"path": ..., "url": ...} with a
-# ten-minute download link like the CSV export. `path` is where a forecast reads
-# it, `compare` an existing horizon file in that same shape, `share` the band
-# share and `peak` the peak floor
-action: spot_of_shade.export_horizon
-data:
-  entry_id: 01JABCDEF...
-  path: spot_of_shade/exports/horizon-example.txt
-  compare: custom_components/open_meteo_solar_forecast/horizon.txt
-  # share: 25 (the default) follows direct sunlight; 3 is the onset curve
-response_variable: result
-
-# delete every measurement (needs confirm)
-action: spot_of_shade.reset
-data:
-  entry_id: 01JABCDEF...
-  confirm: true
-```
-
-The meaning of the curve, its thresholds, and the file format are in
-[Horizon export](docs/horizon.md).
+Five admin-only actions run the same operations as the service menu:
+`import_history`, `import_csv`, `export_csv`, `export_horizon`, and `reset`.
+See [Actions](docs/actions.md) for their parameters and YAML examples.
 
 ## Entities
 
@@ -305,6 +218,7 @@ All options and behaviour are in [The card](docs/card.md).
 | Topic | Document |
 | --- | --- |
 | How the picture is placed and the sun position | [How the picture works](docs/how-it-works.md) |
+| Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |

@@ -3,7 +3,8 @@
 `export_horizon` writes a curve of **production onset** per 5° of azimuth: the
 lowest elevation at which the array produced enough to count. The action writes
 `/config/spot_of_shade/exports/<name>-horizon.txt` unless you name a `path`, and the
-service's settings menu runs the same export without arguments. "Enough" has two
+service's settings menu runs the same export without arguments. The action
+example is in [Actions](actions.md). "Enough" has two
 components, and both are needed:
 
 - **relative to the elevation band.** Clear sky at 10° elevation is about a third
