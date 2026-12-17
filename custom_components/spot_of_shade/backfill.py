@@ -42,7 +42,14 @@ from .recorder import (
     statistics_point,
     validate_import_window,
 )
-from .stats import ImportRecord
+from .stats import (
+    CsvCounts,
+    ImportRecord,
+    ImportWindow,
+    LtsCounts,
+    RawCounts,
+    RowTimes,
+)
 from .values import state_timestamp, state_value
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -183,7 +190,7 @@ class Ingest:
 
     def merge_hour(
         self, hour_start: datetime, watt: float, *, spread: bool
-    ) -> tuple[int, str]:
+    ) -> tuple[int, str, int]:
         """Merge one hourly statistics value, optionally along the hour's arc.
 
         An hourly value belongs to one unknown moment of that hour; the sun moves
@@ -203,14 +210,15 @@ class Ingest:
             azimuth, elevation = self.sun(midpoint)
             verdict = self.classify(azimuth, elevation, watt)
             if verdict != "ok":
-                return 0, verdict
+                return 0, verdict, 0
             if not self._empty(self.grid.cell(azimuth, elevation)):
-                return 0, "ok"
+                return 0, "ok", 1
             self.add(azimuth, elevation, watt)
-            return 1, "ok"
+            return 1, "ok", 0
 
         seen: set[int] = set()
         written = 0
+        skipped = 0
         verdict = "outside"
         reached = False
         moment = hour_start
@@ -222,14 +230,17 @@ class Ingest:
                 cell_verdict = self.classify(azimuth, elevation, watt)
                 if cell_verdict == "ok":
                     reached = True
-                    if self._empty(cell) and self.add(azimuth, elevation, watt):
+                    if not self._empty(cell):
+                        skipped += 1
+                        continue
+                    if self.add(azimuth, elevation, watt):
                         written += 1
                 else:
                     verdict = cell_verdict
             moment += LTS_SPREAD_STEP
         if reached:
             verdict = "ok"
-        return written, verdict
+        return written, verdict, skipped
 
 
 def _hour_bucket(moment: datetime) -> datetime:
@@ -320,11 +331,17 @@ async def async_import_history(
     tracker = _Progress(progress, len(chunks), "history")
     tracker.update(force=True)
 
-    raw_samples = 0
-    lts_samples = 0
-    spread_cells = 0
-    outside = 0
-    over_limit = 0
+    raw_usable = 0
+    raw_merged = 0
+    raw_outside = 0
+    raw_limit = 0
+    raw_unusable = 0
+    lts_values = 0
+    lts_cells = 0
+    lts_filled_skipped = 0
+    lts_outside = 0
+    lts_limit = 0
+    lts_unusable = 0
     lts_hours: set[datetime] = set()
     began = time.monotonic()
     processed = 0
@@ -337,14 +354,18 @@ async def async_import_history(
             if processed % RAW_YIELD_EVERY == 0:
                 await asyncio.sleep(0)
             if state_value(row) in UNUSABLE_STATES:
+                raw_unusable += 1
                 continue
             stamp = state_timestamp(row)
             if stamp is None or not chunk_start <= stamp < chunk_end:
                 # the recorder may hand back a little more than asked for
+                raw_unusable += 1
                 continue
-            watt = state_watts(row, unit)
+            watt = state_watts(row)
             if watt is None:
+                raw_unusable += 1
                 continue
+            raw_usable += 1
             # the hour has raw history, usable or not: an over-limit or
             # out-of-bounds value must not let the hourly statistics in, or the
             # same hour would be counted twice and painted from two sources
@@ -352,13 +373,15 @@ async def async_import_history(
             azimuth, elevation = ingest.sun(stamp)
             verdict = ingest.classify(azimuth, elevation, watt)
             if verdict == "outside":
-                outside += 1
+                raw_outside += 1
                 continue
             if verdict == "limit":
-                over_limit += 1
+                raw_limit += 1
                 continue
             if runtime.add_measurement(azimuth, elevation, watt, at=stamp):
-                raw_samples += 1
+                raw_merged += 1
+            else:
+                raw_unusable += 1
 
         # Statistics only fill the hours the recorder no longer holds (a day is
         # usually partly retained at the purge boundary).
@@ -367,31 +390,32 @@ async def async_import_history(
             for row in statistics:
                 point = statistics_point(row)
                 if point is None:
+                    lts_unusable += 1
                     continue
                 stamp, value = point
                 bucket = _hour_bucket(stamp)
                 if bucket in hours_with_raw:
                     continue
+                lts_values += 1
                 watt = value * unit
-                written, verdict = ingest.merge_hour(
+                written, verdict, skipped = ingest.merge_hour(
                     bucket, watt, spread=spread_hours
                 )
+                lts_filled_skipped += skipped
                 if written:
-                    lts_samples += written
+                    lts_cells += written
                     lts_hours.add(bucket)
-                    if spread_hours:
-                        spread_cells += written
                 elif verdict == "limit":
-                    over_limit += 1
+                    lts_limit += 1
                 elif verdict == "outside":
-                    outside += 1
+                    lts_outside += 1
 
         tracker.payload.update(
             {
-                "raw_samples": raw_samples,
-                "lts_samples": lts_samples,
-                "outside": outside,
-                "limit": over_limit,
+                "raw_samples": raw_merged,
+                "lts_samples": lts_cells,
+                "outside": raw_outside + lts_outside,
+                "limit": raw_limit + lts_limit,
                 "current": chunk_end.isoformat(),
             }
         )
@@ -401,18 +425,26 @@ async def async_import_history(
 
     record = ImportRecord(
         kind="history",
-        start=start.isoformat(),
-        end=end.isoformat(),
-        raw_samples=raw_samples,
-        lts_samples=lts_samples,
-        lts_hours=len(lts_hours),
-        spread_cells=spread_cells,
-        outside=outside,
-        limit=over_limit,
-        chunks=len(chunks),
+        window=ImportWindow(start=start.isoformat(), end=end.isoformat()),
         include_lts=include_lts,
         spread_hours=spread_hours,
         fill_only=fill_only,
+        raw=RawCounts(
+            usable=raw_usable,
+            merged=raw_merged,
+            outside=raw_outside,
+            limit=raw_limit,
+            unusable=raw_unusable,
+        ),
+        lts=LtsCounts(
+            values=lts_values,
+            hours_written=len(lts_hours),
+            cells_written=lts_cells,
+            filled_skipped=lts_filled_skipped,
+            outside=lts_outside,
+            limit=lts_limit,
+            unusable=lts_unusable,
+        ),
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )
@@ -461,10 +493,13 @@ async def async_import_csv(
     if first is None:
         raise BackfillError("empty_file", path=str(path))
     # the guarded runtime.reset() would refuse: the import that does the reset is
-    # the task calling it. Use the data layer and notify the entities.
-    if reset_first and runtime.data.reset():
+    # the task calling it. Use the data layer and notify the entities. The
+    # standing value is marked as handled even when the map was already empty.
+    if reset_first:
+        changed = runtime.data.reset()
         runtime.async_skip_standing_value()
-        runtime.async_notify()
+        if changed:
+            runtime.async_notify()
 
     tracker = _Progress(progress, 0, "csv")
     tracker.update(force=True)
@@ -473,12 +508,26 @@ async def async_import_csv(
     accepted = 0
     outside = 0
     over_limit = 0
+    unusable = 0
     derived = 0
     spread_cells = 0
+    first_time: datetime | None = None
+    last_time: datetime | None = None
     began = time.monotonic()
 
+    def see_time(row: Row) -> None:
+        nonlocal first_time, last_time
+        if row.at is None:
+            return
+        moment = dt_util.as_utc(row.at)
+        if first_time is None or moment < first_time:
+            first_time = moment
+        if last_time is None or moment > last_time:
+            last_time = moment
+
     def merge(row: Row, until: datetime | None) -> None:
-        nonlocal accepted, outside, over_limit, derived, spread_cells
+        nonlocal accepted, outside, over_limit, derived, spread_cells, unusable
+        see_time(row)
         if row.azimuth is not None and row.elevation is not None:
             verdict = ingest.classify(row.azimuth, row.elevation, row.watt)
             if verdict == "outside":
@@ -489,6 +538,8 @@ async def async_import_csv(
                 row.azimuth, row.elevation, row.watt, at=row.at
             ):
                 accepted += 1
+            else:
+                unusable += 1
             return
         if row.at is None:
             return
@@ -503,6 +554,8 @@ async def async_import_csv(
             outside += 1
         elif verdict == "limit":
             over_limit += 1
+        else:
+            unusable += 1
 
     # one row of lookahead: a value fills the arc up to the *next* sample, and the
     # last one stays a dot - there is no next sample to bound it
@@ -532,16 +585,29 @@ async def async_import_csv(
         # after the loop the last moment has no next sample: it stays a dot, and
         # it has to be merged before the record is built or the counters lie
         merge(pending, None)
+    times = (
+        RowTimes(
+            first=first_time.isoformat(),
+            last=last_time.isoformat(),
+        )
+        if first_time is not None and last_time is not None
+        else None
+    )
     record = ImportRecord(
         kind="csv",
         file=path.name,
-        csv_rows=rows,
-        raw_samples=accepted,
-        outside=outside,
-        limit=over_limit,
-        derived_samples=derived,
-        spread_cells=spread_cells,
+        row_times=times,
         fill_only=fill_only,
+        spread_gaps=spread_gaps,
+        csv=CsvCounts(
+            rows_parsed=rows,
+            rows_derived=derived,
+            cells_written=accepted,
+            spread_cells=spread_cells,
+            outside=outside,
+            limit=over_limit,
+            unusable=unusable,
+        ),
         duration=round(time.monotonic() - began, 1),
         finished=dt_util.utcnow().isoformat(),
     )

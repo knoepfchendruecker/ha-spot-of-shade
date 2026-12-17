@@ -588,6 +588,7 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
     assert record.raw_samples == filled
     assert record.derived_samples == 2
     assert record.spread_cells == filled - 2
+    assert record.to_dict()["counts"]["csv"]["cells_written"] == filled
 
 
 async def test_the_import_never_paints_below_the_horizon(
@@ -1179,9 +1180,10 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
         spread_hours=False,
     )
 
-    assert result["raw_samples"] == 2
-    assert result["lts_samples"] == 3  # hours 9, 12, 13 - not 10 and 11
-    assert result["lts_hours"] == 3
+    assert result["counts"]["raw"]["merged"] == 2
+    # hours 9, 12, 13 - not 10 and 11
+    assert result["counts"]["lts"]["cells_written"] == 3
+    assert result["counts"]["lts"]["hours_written"] == 3
     assert runtime.data.heatmap.filled_cells == 5
 
 
@@ -1558,11 +1560,17 @@ async def test_lts_spread_uses_the_hour_midpoint(
         spread_hours=True,
     )
 
-    assert result["lts_hours"] == 2
-    assert result["lts_samples"] > result["lts_hours"]  # cells, not hours
-    assert result["spread_cells"] == result["lts_samples"]
+    assert result["counts"]["lts"]["hours_written"] == 2
+    # cells, not hours
+    assert (
+        result["counts"]["lts"]["cells_written"]
+        > result["counts"]["lts"]["hours_written"]
+    )
     # each cell is written once per hour, so writes and filled cells agree
-    assert runtime.data.heatmap.filled_cells == result["lts_samples"]
+    assert (
+        runtime.data.heatmap.filled_cells
+        == result["counts"]["lts"]["cells_written"]
+    )
     # Spread cells are estimates: they must not become last_sample or keep the
     # liveness clock fresh.
     assert runtime.data.last_sample_at is None
@@ -1575,8 +1583,9 @@ async def test_lts_spread_uses_the_hour_midpoint(
         spread_hours=True,
     )
     # the second run finds every cell filled: an estimate does not write again
-    assert again["lts_hours"] == 0
-    assert again["spread_cells"] == 0
+    assert again["counts"]["lts"]["hours_written"] == 0
+    assert again["counts"]["lts"]["cells_written"] == 0
+    assert again["counts"]["lts"]["filled_skipped"] > 0
     assert runtime.data.last_sample_at is None
 
     # with the guard off it writes the arc again (maxima win, the counters grow)
@@ -1588,8 +1597,8 @@ async def test_lts_spread_uses_the_hour_midpoint(
         spread_hours=True,
         fill_only=False,
     )
-    assert blind["lts_hours"] == 2
-    assert blind["spread_cells"] > 0
+    assert blind["counts"]["lts"]["hours_written"] == 2
+    assert blind["counts"]["lts"]["cells_written"] > 0
 
 
 async def test_options_flow_aborts_when_the_entry_is_unloaded(
@@ -1862,8 +1871,15 @@ async def test_reset_clears_the_statistics_too(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
+    from custom_components.spot_of_shade.stats import CsvCounts
+
     runtime.data.record_import(
-        ImportRecord(kind="csv", duration=1.0, finished="", csv_rows=10)
+        ImportRecord(
+            kind="csv",
+            duration=1.0,
+            finished="",
+            csv=CsvCounts(rows_parsed=10),
+        )
     )
 
     assert runtime.reset() is True
@@ -2020,7 +2036,7 @@ async def test_history_rows_before_the_chunk_are_ignored(
         runtime, start=day, end=day + timedelta(days=1), include_lts=False
     )
 
-    assert result["raw_samples"] == 1
+    assert result["counts"]["raw"]["merged"] == 1
     assert runtime.data.heatmap.reference == 400
 
 
@@ -2322,6 +2338,43 @@ async def test_csv_import_can_reset_first(hass: HomeAssistant, monkeypatch) -> N
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.reference == 400  # the old 900 W value is gone
+    assert runtime.data.heatmap.filled_cells == 1
+
+
+async def test_csv_reset_first_skips_the_standing_value_on_an_empty_map(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The standing sensor value must not refill an empty map after reset_first."""
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.data.heatmap.filled_cells == 0
+
+    calls: list[bool] = []
+    original = runtime.async_skip_standing_value
+
+    def record() -> None:
+        calls.append(True)
+        original()
+
+    monkeypatch.setattr(runtime, "async_skip_standing_value", record)
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "empty-reset.csv"
+    source.write_text("180,30,400\n", encoding="utf-8")
+
+    await runtime.start_import_csv(source, reset_first=True)
+    for _ in range(200):
+        await asyncio.sleep(0.01)
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+
+    sensor = hass.states.get("sensor.pv")
+    assert sensor is not None
+    assert calls == [True]
+    assert runtime.sampler.last_stamp == sensor.last_changed
     assert runtime.data.heatmap.filled_cells == 1
 
 
@@ -3715,9 +3768,10 @@ async def test_raw_data_keeps_the_statistics_out_of_its_hour(
         spread_hours=False,
     )
 
-    assert result["outside"] == 1  # the raw value was seen and rejected
-    assert result["lts_hours"] == 0  # but the hour stays raw
-    assert result["lts_samples"] == 0
+    # the raw value was seen and rejected, but its hour stays raw
+    assert result["counts"]["raw"]["outside"] == 1
+    assert result["counts"]["lts"]["hours_written"] == 0
+    assert result["counts"]["lts"]["cells_written"] == 0
 
 
 async def test_an_ancient_start_is_clamped(hass: HomeAssistant, monkeypatch) -> None:

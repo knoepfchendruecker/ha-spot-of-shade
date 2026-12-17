@@ -24,7 +24,9 @@ the picture looks the way it does.
   (or an import runs with "delete existing data first"), which is why the export
   exists.
 
-A battery that reports charge and discharge in one signed value (charge
+Sensors report power in `W` or `kW`; a sensor without a unit is treated as
+watts. Other units and long spellings such as `kilowatt` are not accepted. A
+battery that reports charge and discharge in one signed value (charge
 positive, discharge negative) needs a template sensor in front of the service. A
 helper of type *Template → Sensor* with the unit `W`, the device class `power`
 and the state class `measurement` gives one direction as a positive number.

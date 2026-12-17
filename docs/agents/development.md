@@ -37,7 +37,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `www/spot-of-shade-card.js` | the Lovelace card: vanilla Web Component, canvas, palettes, hover, sun path, solstice band and a small editor; served by the integration as a static module, version in the resource query |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
-| `values.py` | state → watts (W/kW), timestamps out of state objects |
+| `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
 
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
 registers the services once; `diagnostics.py` returns configuration, crop mode and

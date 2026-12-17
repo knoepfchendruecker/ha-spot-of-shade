@@ -207,8 +207,8 @@ function readingFromState(state, age) {
   if (!Number.isFinite(raw)) return { watt: null, age, stale: false };
   const unit = state.attributes?.unit_of_measurement;
   let watt;
-  if (unit === "kW" || unit === "kilowatt") watt = raw * 1000;
-  else if (!unit || unit === "W" || unit === "watt") watt = raw;
+  if (unit === "kW") watt = raw * 1000;
+  else if (!unit || unit === "W") watt = raw;
   else return { watt: null, age, stale: false };
   if (age !== null && age > READING_MAX_AGE) {
     return { watt: null, age, stale: true };

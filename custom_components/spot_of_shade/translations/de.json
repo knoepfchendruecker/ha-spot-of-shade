@@ -13,7 +13,7 @@
         },
         "data_description": {
           "name": "Erscheint am Gerät und im Dashboard.",
-          "power_sensor": "Leistung in W oder kW; angeboten werden nur Sensoren mit Device Class *power* oder der Einheit W/kW.",
+          "power_sensor": "Leistung in W, kW oder ohne Einheit (gilt als W).",
           "max_power": "Messwerte über diesem Wert werden verworfen. 0 heißt unbegrenzt.",
           "stale_after": "Eine Reparaturwarnung erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still bleiben."
         }
@@ -96,7 +96,7 @@
       }
     },
     "error": {
-      "invalid_unit": "Der Sensor liefert keine Leistung in W oder kW.",
+      "invalid_unit": "Der Sensor meldet eine Einheit, die Spot of Shade nicht unterstützt. Nutze W, kW oder einen Sensor ohne Einheit (gilt als W).",
       "invalid_elevation": "Die untere Elevationsgrenze muss unter 90° liegen."
     },
     "abort": {
@@ -196,7 +196,7 @@
       "file_unreadable": "Die Datei konnte nicht gelesen werden.",
       "crop_range": "Die höchste Elevation muss über der niedrigsten liegen.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
-      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
+      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "abort": {
@@ -265,7 +265,7 @@
       "message": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "unit_unknown": {
-      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW."
+      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW."
     },
     "empty_file": {
       "message": "Die Datei enthält keine brauchbare Zeile (Zeitstempel,Watt / Zeitstempel,Azimut,Elevation,Watt / Azimut,Elevation,Watt)."
@@ -300,7 +300,7 @@
     },
     "unsupported_unit": {
       "title": "Einheit von {entity} kann nicht umgerechnet werden",
-      "description": "Der Sensor {entity} meldet die Einheit {unit}, die Spot of Shade nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder Watt oder Kilowatt liefert. Spot of Shade {name} behält den letzten Stand."
+      "description": "Der Sensor {entity} meldet die Einheit {unit}, die Spot of Shade nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder eine unterstützte Einheit meldet (W, kW oder ohne Einheit, was Watt bedeutet). Spot of Shade {name} behält den letzten Stand."
     }
   },
   "services": {
@@ -418,11 +418,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "Spot-of-Shade-Import für {name} abgeschlossen",
-      "message": "{raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
+      "message": "Roh: {raw_usable} brauchbare Werte, {raw_merged} übernommen, {raw_outside} außerhalb des Rasters, {raw_limit} über dem Limit, {raw_unusable} unbrauchbar. Statistik: {lts_values} Stundenwerte, {lts_hours} Stunden mit {lts_cells} geschriebenen Zellen, {lts_filled} belegte Zellen übersprungen, {lts_outside} außerhalb, {lts_limit} über dem Limit, {lts_unusable} unbrauchbar. {duration} s."
     },
     "import_finished_csv": {
       "title": "Spot-of-Shade-CSV-Import für {name} abgeschlossen",
-      "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
+      "message": "{csv_rows} Zeilen gelesen, {csv_derived} mit abgeleiteter Position, {csv_cells} Zellen geschrieben, {csv_spread} Spread-Zellen, {csv_outside} außerhalb des Rasters, {csv_limit} über dem Limit, {csv_unusable} unbrauchbar. {duration} s."
     },
     "import_failed": {
       "title": "Spot-of-Shade-Import für {name} fehlgeschlagen"

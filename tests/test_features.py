@@ -214,14 +214,16 @@ def test_hours_are_spread_along_the_arc() -> None:
     ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
 
     hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
-    written, verdict = ingest.merge_hour(hour, 500.0, spread=True)
-    single, single_verdict = ingest.merge_hour(
+    written, verdict, skipped = ingest.merge_hour(hour, 500.0, spread=True)
+    single, single_verdict, single_skipped = ingest.merge_hour(
         hour + timedelta(hours=1), 500.0, spread=False
     )
 
     assert single == 1
     assert verdict == "ok"
     assert single_verdict == "ok"
+    assert single_skipped == 0
+    assert skipped == 0
     assert written > 5  # the arc of one hour covers several 1° cells
     assert all(watt == 500.0 for _, _, watt in added)
 
@@ -306,7 +308,7 @@ def test_an_estimate_fills_only_empty_cells() -> None:
         add=add,
         filled=lambda index: bool(heatmap.counts[index]),
     )
-    written, verdict = filled.merge_hour(hour, 500.0, spread=True)
+    written, verdict, _skipped = filled.merge_hour(hour, 500.0, spread=True)
     assert verdict == "ok"
     assert written > 1  # the rest of the arc is still filled
     assert heatmap.maxima[cell] == 100  # the measured cell kept its value
@@ -501,10 +503,13 @@ async def test_notifications_follow_the_instance_language(
         hass,
         "import_finished_csv",
         name="BKW",
-        rows=1000,
-        raw=800,
-        outside=200,
-        limit=0,
+        csv_rows=1000,
+        csv_derived=20,
+        csv_cells=800,
+        csv_spread=50,
+        csv_outside=200,
+        csv_limit=0,
+        csv_unusable=0,
         duration=3,
     )
     assert "Zeilen gelesen" in german
@@ -515,13 +520,16 @@ async def test_notifications_follow_the_instance_language(
         hass,
         "import_finished_csv",
         name="BKW",
-        rows=1000,
-        raw=800,
-        outside=200,
-        limit=0,
+        csv_rows=1000,
+        csv_derived=20,
+        csv_cells=800,
+        csv_spread=50,
+        csv_outside=200,
+        csv_limit=0,
+        csv_unusable=0,
         duration=3,
     )
-    assert "lines read" in english
+    assert "rows read" in english
     assert (
         await messages.title(hass, "import_finished_csv", name="Charge")
         == "Spot of Shade CSV import finished for Charge"
@@ -1014,10 +1022,19 @@ async def test_notification_failure_logs_once(
 
 
 async def test_stats_serialize_to_the_stored_shape() -> None:
-    """to_dict() must reproduce the dict the store and the sensor published."""
+    """to_dict() writes the nested import counters the store and UI publish."""
     from datetime import UTC, datetime
 
-    from custom_components.spot_of_shade.stats import ImportRecord, SampleRecord, Stats
+    from custom_components.spot_of_shade.stats import (
+        CsvCounts,
+        ImportRecord,
+        ImportWindow,
+        LtsCounts,
+        RawCounts,
+        RowTimes,
+        SampleRecord,
+        Stats,
+    )
 
     at = datetime(2026, 6, 21, 10, 30, tzinfo=UTC)
     stats = Stats(
@@ -1025,17 +1042,22 @@ async def test_stats_serialize_to_the_stored_shape() -> None:
         last_sample=SampleRecord(at=at, azimuth=180.0, elevation=31.5, watt=420),
         last_import=ImportRecord(
             kind="history",
-            start="2026-06-01T00:00:00+00:00",
-            end="2026-06-02T00:00:00+00:00",
-            raw_samples=10,
-            lts_samples=5,
-            lts_hours=2,
-            spread_cells=8,
-            outside=3,
-            limit=1,
-            chunks=4,
+            window=ImportWindow(
+                "2026-06-01T00:00:00+00:00", "2026-06-02T00:00:00+00:00"
+            ),
             include_lts=True,
             spread_hours=True,
+            fill_only=True,
+            raw=RawCounts(usable=12, merged=10, outside=1, limit=1, unusable=0),
+            lts=LtsCounts(
+                values=4,
+                hours_written=2,
+                cells_written=5,
+                filled_skipped=1,
+                outside=2,
+                limit=0,
+                unusable=0,
+            ),
             duration=1.4,
             finished="2026-06-21T10:31:00+00:00",
         ),
@@ -1052,43 +1074,83 @@ async def test_stats_serialize_to_the_stored_shape() -> None:
         },
         "last_import": {
             "kind": "history",
-            "start": "2026-06-01T00:00:00+00:00",
-            "end": "2026-06-02T00:00:00+00:00",
-            "raw_samples": 10,
-            "lts_samples": 5,
-            "lts_hours": 2,
-            "spread_cells": 8,
-            "outside": 3,
-            "limit": 1,
-            "chunks": 4,
-            "include_lts": True,
-            "spread_hours": True,
+            "window": {
+                "start": "2026-06-01T00:00:00+00:00",
+                "end": "2026-06-02T00:00:00+00:00",
+            },
+            "options": {
+                "include_lts": True,
+                "spread_hours": True,
+                "fill_only": True,
+            },
+            "counts": {
+                "raw": {
+                    "usable": 12,
+                    "merged": 10,
+                    "outside": 1,
+                    "limit": 1,
+                    "unusable": 0,
+                },
+                "lts": {
+                    "values": 4,
+                    "hours_written": 2,
+                    "cells_written": 5,
+                    "filled_skipped": 1,
+                    "outside": 2,
+                    "limit": 0,
+                    "unusable": 0,
+                },
+            },
             "duration": 1.4,
             "finished": "2026-06-21T10:31:00+00:00",
         },
         "analysis": {"sample_count": 3},
     }
 
-    # a CSV record carries no history keys, exactly like the dict it replaced
     csv_record = ImportRecord(
         kind="csv",
         file="bkw.csv",
-        csv_rows=12,
-        raw_samples=10,
-        outside=2,
+        row_times=RowTimes("2026-06-01T00:00:00+00:00", "2026-06-01T01:00:00+00:00"),
+        fill_only=True,
+        spread_gaps=False,
+        csv=CsvCounts(
+            rows_parsed=12,
+            rows_derived=2,
+            cells_written=10,
+            outside=1,
+            limit=1,
+        ),
         duration=0.3,
         finished="2026-06-21T10:32:00+00:00",
     )
     assert csv_record.to_dict() == {
         "kind": "csv",
         "file": "bkw.csv",
-        "csv_rows": 12,
-        "raw_samples": 10,
-        "outside": 2,
-        "limit": 0,
+        "row_times": {
+            "first": "2026-06-01T00:00:00+00:00",
+            "last": "2026-06-01T01:00:00+00:00",
+        },
+        "options": {"fill_only": True, "spread_gaps": False},
+        "counts": {
+            "csv": {
+                "rows_parsed": 12,
+                "rows_derived": 2,
+                "cells_written": 10,
+                "spread_cells": 0,
+                "outside": 1,
+                "limit": 1,
+                "unusable": 0,
+            }
+        },
         "duration": 0.3,
         "finished": "2026-06-21T10:32:00+00:00",
     }
+    # A CSV without timestamps simply has no row_times key.
+    untimed = ImportRecord(
+        kind="csv", file="places.csv", csv=CsvCounts(rows_parsed=1, cells_written=1),
+        duration=0.1, finished="",
+    )
+    assert "row_times" not in untimed.to_dict()
 
 
 async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
@@ -1096,6 +1158,7 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
     from datetime import UTC, datetime
 
     from custom_components.spot_of_shade.stats import (
+        CsvCounts,
         ImportRecord,
         SampleRecord,
         Stats,
@@ -1110,7 +1173,8 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
             watt=420,
         ),
         last_import=ImportRecord(
-            kind="csv", file="a.csv", csv_rows=3, duration=0.1, finished=""
+            kind="csv", file="a.csv", csv=CsvCounts(rows_parsed=3), duration=0.1,
+            finished="",
         ),
         analysis={"recommendation": 3},
     )
@@ -1120,10 +1184,12 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
         last_import=ImportRecord(
             kind="csv",
             file="moments.csv",
-            csv_rows=20,
-            raw_samples=10,
-            derived_samples=20,
-            spread_cells=87,
+            csv=CsvCounts(
+                rows_parsed=20,
+                rows_derived=20,
+                cells_written=10,
+                spread_cells=87,
+            ),
             duration=0.2,
             finished="",
         )
@@ -1157,7 +1223,7 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
                 "elevation": "nan",
                 "watt": "nan",
             },
-            "last_import": {"kind": "csv", "duration": "inf"},
+            "last_import": {"kind": "csv", "duration": "inf", "counts": {"csv": {}}},
         }
     )
     assert broken_numbers.last_sample is not None
@@ -1174,6 +1240,12 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
     assert half.last_sample is not None
     assert half.last_sample.watt == 5
     assert half.last_sample.azimuth == 0.0
+    # old flat import records are ignored without losing the heatmap or stats
+    old = Stats.from_dict(
+        {"samples": 2, "last_import": {"kind": "csv", "csv_rows": 10}}
+    )
+    assert old.samples == 2
+    assert old.last_import is None
 
 
 async def test_store_loads_a_payload_written_by_the_dict_version(
@@ -1215,20 +1287,25 @@ async def test_store_loads_a_payload_written_by_the_dict_version(
         watt=0,
     )
     assert data.last_sample_at is not None
-    assert data.stats.last_import is not None
-    assert data.stats.last_import.csv_rows == 157530
-    # and it goes back out unchanged
-    assert data.stats.to_dict()["last_import"]["csv_rows"] == 157530
+    # Old flat import records are dropped cleanly; the heatmap stays loaded.
+    assert data.stats.last_import is None
+    assert data.stats.to_dict()["last_import"] is None
 
 
 async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
     """An import that filled no cell still leaves state that reset must drop."""
-    from custom_components.spot_of_shade.stats import ImportRecord
+    from custom_components.spot_of_shade.stats import CsvCounts, ImportRecord
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.data.record_import(
-        ImportRecord(kind="csv", file="leer.csv", csv_rows=0, duration=0.1, finished="")
+        ImportRecord(
+            kind="csv",
+            file="leer.csv",
+            csv=CsvCounts(),
+            duration=0.1,
+            finished="",
+        )
     )
 
     assert runtime.data.heatmap.filled_cells == 0  # nothing was merged
@@ -1270,7 +1347,7 @@ def test_a_recorded_state_keeps_the_unit_it_was_recorded_with() -> None:
     from custom_components.spot_of_shade.recorder import state_watts
 
     row = State("sensor.pv", "500", {"unit_of_measurement": "W"})
-    assert state_watts(row, 1000.0) == 500.0
+    assert state_watts(row) == 500.0
 
 
 def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
@@ -1287,6 +1364,8 @@ def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
 
     no_unit = State("sensor.pv", "42")
     assert power_to_watts(no_unit) == 42.0
+    alias = State("sensor.pv", "1.2", {"unit_of_measurement": "kilowatt"})
+    assert power_to_watts(alias) is None
 
 
 def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
@@ -1298,10 +1377,12 @@ def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
     unsupported = {"state": "1", "attributes": {"unit_of_measurement": "MW"}}
     bare = {"state": "700"}
 
-    assert state_watts(old, 1000.0) == 500.0  # its own W, not today's kW
-    assert state_watts(new, 1.0) == 500.0
-    assert state_watts(unsupported, 1.0) is None
-    assert state_watts(bare, 1000.0) == 700_000.0  # no unit: the fallback applies
+    assert state_watts(old) == 500.0  # its own W, not today's kW
+    assert state_watts(new) == 500.0
+    assert state_watts(unsupported) is None
+    assert state_watts(bare) == 700.0  # no unit is unitless: watts
+    alias = {"state": "0.7", "attributes": {"unit_of_measurement": "kilowatt"}}
+    assert state_watts(alias) is None  # long unit names are not accepted
 
 
 def test_actions_offer_the_spot_of_shade_entries() -> None:

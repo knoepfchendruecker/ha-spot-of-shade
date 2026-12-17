@@ -12,6 +12,11 @@
   saturated per-cell counter no longer rejects further valid measurements, and
   power is rounded half away from zero like the sun angles
 
+- units are consistent across live, card, CSV and recorder history: a value
+  without a unit means watts everywhere, long unit spellings such as
+  `kilowatt` are no longer accepted, and import records group their counters
+  by source with a `window` for history and optional `row_times` for CSV
+
 - the integration now serves an interactive Lovelace card from
   `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
   hover/tap details, the day's sun path and current position, the

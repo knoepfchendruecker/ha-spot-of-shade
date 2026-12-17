@@ -13,7 +13,7 @@
         },
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
-          "power_sensor": "Power in W or kW; only sensors with device class *power* or a unit of W/kW are offered.",
+          "power_sensor": "Power in W, kW or without a unit (treated as W).",
           "max_power": "Measurements above this value are discarded. 0 means no limit.",
           "stale_after": "A repair issue appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can keep the sensor quiet for days."
         }
@@ -96,7 +96,7 @@
       }
     },
     "error": {
-      "invalid_unit": "The sensor does not report power in W or kW.",
+      "invalid_unit": "The sensor reports a unit Spot of Shade does not support. Use W, kW or a sensor without a unit (treated as W).",
       "invalid_elevation": "The lower elevation bound must be below 90°."
     },
     "abort": {
@@ -196,7 +196,7 @@
       "file_unreadable": "The file could not be read.",
       "crop_range": "The highest elevation must be above the lowest.",
       "csv_failed": "The file could not be read.",
-      "unit_unknown": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW.",
+      "unit_unknown": "The unit of the power sensor cannot be determined: the sensor is unavailable or missing and its statistics have no unit of W or kW.",
       "invalid_start": "The start value could not be read as a date."
     },
     "abort": {
@@ -265,7 +265,7 @@
       "message": "The start value could not be read as a date."
     },
     "unit_unknown": {
-      "message": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW."
+      "message": "The unit of the power sensor cannot be determined: the sensor is unavailable or missing and its statistics have no unit of W or kW."
     },
     "empty_file": {
       "message": "The file contains no usable line (timestamp,watt / timestamp,azimuth,elevation,watt / azimuth,elevation,watt)."
@@ -300,7 +300,7 @@
     },
     "unsupported_unit": {
       "title": "Unit of {entity} cannot be used",
-      "description": "The sensor {entity} reports the unit {unit}, which Spot of Shade cannot convert to watts. No measurements are recorded until it reports watts or kilowatts again. Spot of Shade {name} keeps its last state."
+      "description": "The sensor {entity} reports the unit {unit}, which Spot of Shade cannot convert to watts. No measurements are recorded until it reports a supported unit (W, kW or no unit, which means watts) again. Spot of Shade {name} keeps its last state."
     }
   },
   "services": {
@@ -418,11 +418,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "Spot of Shade import finished for {name}",
-      "message": "{raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
+      "message": "Raw: {raw_usable} usable values, {raw_merged} merged, {raw_outside} outside the grid, {raw_limit} above the limit, {raw_unusable} unusable. Statistics: {lts_values} hourly values, {lts_hours} hours with {lts_cells} cells written, {lts_filled} filled cells skipped, {lts_outside} outside, {lts_limit} above the limit, {lts_unusable} unusable. {duration} s."
     },
     "import_finished_csv": {
       "title": "Spot of Shade CSV import finished for {name}",
-      "message": "{rows} lines read, {raw} values merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
+      "message": "{csv_rows} rows read, {csv_derived} with derived position, {csv_cells} cells written, {csv_spread} spread cells, {csv_outside} outside the grid, {csv_limit} above the limit, {csv_unusable} unusable. {duration} s."
     },
     "import_failed": {
       "title": "Spot of Shade import failed for {name}"
