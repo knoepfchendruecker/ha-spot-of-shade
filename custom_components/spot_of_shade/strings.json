@@ -91,7 +91,7 @@
         },
         "data_description": {
           "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language: {bearings}).",
-          "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
+          "crop": "Auto follows usable positive measurements after the import (a map of only 0 W values stays full); sun shows the astronomical day; off keeps the whole grid."
         }
       }
     },
@@ -179,7 +179,7 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): this instance shows {bearings}.",
-          "crop": "Automatic follows the measurements; with too little data a PV sensor falls back to the sun path and everything else keeps the full azimuth. Sun path shows only that arc: from the horizon to its highest point. Manual uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
+          "crop": "Automatic follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays fully framed. Sun path shows only that arc: from the horizon to its highest point. Manual uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
@@ -188,7 +188,7 @@
       }
     },
     "error": {
-      "horizon_empty": "Not enough production in the map to estimate a horizon.",
+      "horizon_empty": "No measurements yet, so no horizon can be estimated.",
       "recorder_unavailable": "The recorder is not available.",
       "invalid_range": "The start date is after the end date.",
       "already_running": "An import is already running.",
@@ -277,7 +277,7 @@
       "message": "The file {path} is outside the Home Assistant configuration directory."
     },
     "horizon_empty": {
-      "message": "Not enough production, so no horizon can be estimated"
+      "message": "No measurements yet, so no horizon can be estimated"
     },
     "path_is_directory": {
       "message": "The path is a directory, not a file"

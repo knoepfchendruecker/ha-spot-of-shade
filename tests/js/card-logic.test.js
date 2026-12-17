@@ -3,6 +3,7 @@
 // that decides what the card reads and where.
 
 import {
+  apiVersionState,
   cellAt,
   entitySignature,
   labelsMode,
@@ -191,4 +192,11 @@ Deno.test("entitySignature moves only when the list, a name or the selection doe
   if (missing === appeared) {
     throw new Error("a name that appears later must change the signature");
   }
+});
+
+Deno.test("apiVersionState accepts only the known card API version", () => {
+  equal(apiVersionState(1), "ok", "version 1");
+  equal(apiVersionState(0), "old", "missing/old");
+  equal(apiVersionState(undefined), "old", "undefined");
+  equal(apiVersionState(2), "new", "newer than this card");
 });

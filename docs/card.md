@@ -12,7 +12,7 @@ notifications, the app and the watch.
 ## Adding the card
 
 1. *Settings → Dashboards → Resources → Add resource*: URL
-   `/spot_of_shade/spot-of-shade-card.js?v=0.3.0`, type **JavaScript module**.
+   `/spot_of_shade/spot-of-shade-card.js?v=0.3.1`, type **JavaScript module**.
    Increase the query after an update; the browser caches the file.
 2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
 
@@ -68,7 +68,9 @@ so the card does not jump when a value appears at dawn or disappears after the
 
 ## Requirements
 
-The card needs the card API version 1; an older integration shows a hint
-instead of an empty picture. It only reads entities the signed-in user may
+The card needs the card API version 1; an older integration or a newer
+integration API shows a hint instead of an empty picture. A measured 0 W cell
+is painted in the palette's lowest opaque shade; "never measured" stays
+transparent. It only reads entities the signed-in user may
 read: the service's status sensor, its image, and — for the latest value — the
 source sensor named in the status sensor's attributes.
