@@ -5,17 +5,20 @@ A heatmap of solar production by sun position, for Home Assistant.
 Every measurement from a power sensor is binned by the sun's azimuth and elevation
 at that moment, with each cell keeping the highest value it has ever seen. The
 result is a grey-scale image where the x-axis is azimuth, the y-axis is elevation,
-and brightness is power — a fingerprint of what the installation really delivers
-for each patch of sky, including the shadow of that tree to the south-west, the
-low winter sun, and the roof ridge that cuts off the morning light.
+and brightness is power — a fingerprint of what the solar installation really
+delivers for each patch of sky, including the shadow of that tree to the
+south-west, the low winter sun, and the roof ridge that cuts off the morning
+light.
 
 <p align="center">
   <img src="custom_components/spot_of_shade/brand/logo.png" alt="Spot of Shade logo" width="360">
 </p>
 
-* one service per image: a sensor that sums the strings shows the whole array
-  in one picture, and two services can share one sensor when you want two different
-  pictures of it (for example, another grid or crop)
+* one service per image: a sensor per panel or PV input gives the sharpest
+  picture; a summing sensor shows the whole array at once, at the cost of some
+  blur (see [Choosing a sensor](#choosing-a-sensor))
+* two services can share one sensor when you want different pictures of it (for
+  example, another grid or crop)
 * configured entirely in the UI, including an optional history import
 * no third-party dependencies of its own: the PNG is written with the standard
   library, and the sun position uses `astral`, which ships with Home Assistant
@@ -29,7 +32,7 @@ entity, so any card that displays an image will work:
 
 ```yaml
 type: image
-entity: image.east_heatmap   # <service name>_heatmap
+entity: image.east_heatmap   # the image entity of the service named "East"
 name: East
 ```
 
@@ -37,11 +40,29 @@ A `picture-elements` card can add axis labels on top of it; the image URL is
 `/api/image_proxy/image.east_heatmap?token=…`, which Home Assistant fills in
 automatically when you use the image entity as the card's `image`.
 
+## Choosing a sensor
+
+For the sharpest heatmap, use one sensor per panel or PV input with a one-minute
+update interval. Sensors that sum strings or the whole array work too, but more
+panels per sensor and slower updates blur the result — turning a sharp shadow on
+one panel into a grey veil over the array and making the picture coarser.
+
+You can also plot other data against the sun's position instead of a calendar:
+
+* **PV input sensors** pinpoint shading per string.
+* **Solar forecast sensors** show the expected picture.
+* **Other power sensors** (battery charge or discharge, grid import) place
+  household behaviour along the sun's path — making overnight off-peak EV
+  charging visible after sunset.
+
+Signed battery sensors need a small template per direction; see
+[How the picture works](docs/how-it-works.md).
+
 ## Installation
 
 ### Marketplace (custom repository)
 
-The integration is not in the catalog, so add it as a custom repository:
+The integration is not yet in the catalog, so add it as a custom repository:
 
 1. *Settings → Marketplace → Add from link* and enter
    `github.com/knoepfchendruecker/ha-spot-of-shade`.
@@ -75,10 +96,11 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 *Settings → Devices & services → Add integration → Spot of Shade*, five steps:
 
 1. **PV system** — name, the power sensor, an optional upper limit, and how long
-   the sensor may stay silent before a repair appears. The picker only offers
-   power sensors (device class `power`, or a unit of W/kW). A sensor that already
-   sums your strings is fine — the service then shows the whole array in one
-   picture. Measurements above the limit are discarded; `0` means no limit. Set
+   the sensor may stay silent before a repair appears. The picker only lists
+   power sensors (device class `power`, or unit `W`/`kW`). What a sensor covers
+   and how often it updates determine how sharp the heatmap becomes — see
+   [Choosing a sensor](#choosing-a-sensor). Measurements above the limit are
+   discarded; `0` means no limit. Set
    it above what the installation can physically deliver (for example 15–20 kW
    for a 10 kWp bifacial array, which can briefly reach around 14 kW) so a
    single outlier cannot become the brightest cell and darken the whole picture.
