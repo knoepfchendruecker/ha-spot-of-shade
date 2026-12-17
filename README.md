@@ -20,6 +20,9 @@ light.
 * two services can share one sensor when you want different pictures of it (for
   example, another grid or crop)
 * configured entirely in the UI, including an optional history import
+* an interactive [Lovelace card](#card) served by the integration: hover details,
+  the sun's path and current position, the solstice range, and optional readings
+  at the current position
 * no third-party dependencies of its own: the PNG is written with the standard
   library, and the sun position uses `astral`, which ships with Home Assistant
 * German and English UI
