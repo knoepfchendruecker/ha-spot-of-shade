@@ -4,18 +4,18 @@
     "step": {
       "user": {
         "title": "PV-System",
-        "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.\n\nGrößtes gespeichertes Maximum: {max_stored} W. Eine Änderung des Limits entfernt bereits gespeicherte Maxima nicht.",
+        "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.",
         "data": {
           "name": "Name",
           "power_sensor": "Leistungssensor",
           "max_power": "Obergrenze",
-          "stale_after": "Warnung bei Stille"
+          "stale_after": "Warnung bei Inaktivität"
         },
         "data_description": {
           "name": "Erscheint am Gerät und im Dashboard.",
-          "power_sensor": "Leistung in W oder kW; angeboten werden nur Sensoren mit Device Class *power* oder der Einheit W/kW.",
-          "max_power": "Optionales oberes Limit in W (0 = keine Begrenzung) für neue oder importierte Messwerte. Ein Limit verhindert, dass ein einzelner unrealistischer Messwert (etwa ein Sensorfehler) als neuer Maximalwert die ganze Heatmap dunkler erscheinen lässt als die Anlage wirklich ist. Setze das Limit oberhalb der physisch möglichen Leistung. Beispiel: Bifaziale PV-Panels einer 10-kWp-PV-Anlage können unter idealen Bedingungen kurzfristig etwa 14 kW liefern; ein Limit von 15–20 kW am PV-Sensor lässt diesen echten Bereich zu und filtert grobe Ausreißer.",
-          "stale_after": "Eine Reparaturwarnung erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still bleiben."
+          "power_sensor": "Leistung in W, kW oder ohne Einheit (gilt als W).",
+          "max_power": "Optionales Limit in W (0 = unbegrenzt) gegen unrealistische Ausreißer bei neuen oder importierten Messwerten. Setze es oberhalb der physisch möglichen Leistung — zum Beispiel 15–20 kW bei einer 10-kWp-Anlage mit bifazialen Panels, die kurzzeitig etwa 14 kW liefern kann. Größtes gespeichertes Maximum: {max_stored}; eine Änderung des Limits entfernt gespeicherte Maxima nicht.",
+          "stale_after": "Ein Warnhinweis erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder eine Dunkelflaute können tagelang still bleiben."
         }
       },
       "location": {

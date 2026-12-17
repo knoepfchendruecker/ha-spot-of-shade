@@ -379,7 +379,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._reconfiguring:
             runtime = getattr(self._get_reconfigure_entry(), "runtime_data", None)
             if runtime is not None and runtime.data.heatmap.reference >= 0:
-                stored_max = str(runtime.data.heatmap.reference)
+                stored_max = f"{runtime.data.heatmap.reference} W"
         return self.async_show_form(
             step_id=STEP_USER,
             data_schema=vol.Schema(

@@ -4,18 +4,18 @@
     "step": {
       "user": {
         "title": "PV system",
-        "description": "One service per image, one sensor per service. Pick a summing sensor to show the whole array in one image, or add separate services to show individual sensors, each on its own image (PV strings, battery, inverter, grid import, export, forecast). You can use the same sensor in several services, e.g. for different grids or crops.\n\nLargest stored maximum: {max_stored} W. Changing the limit does not remove maxima that are already stored.",
+        "description": "One service per image, one sensor per service. Pick a summing sensor to show the whole array in one image, or add separate services to show individual sensors, each on its own image (PV strings, battery, inverter, grid import, export, forecast). You can use the same sensor in several services, e.g. for different grids or crops.",
         "data": {
           "name": "Name",
           "power_sensor": "Power sensor",
           "max_power": "Upper limit",
-          "stale_after": "Silence warning"
+          "stale_after": "Inactivity warning"
         },
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
-          "power_sensor": "Power in W or kW; only sensors with device class *power* or a unit of W/kW are offered.",
-          "max_power": "Optional upper limit in W (0 = no limit) for new or imported readings. A limit stops a single unrealistic reading (such as a sensor fault) from becoming the new maximum and making the whole heatmap look darker than the array really is. Set it above what the installation can physically deliver. Example: bifacial PV panels on a 10 kWp array can briefly reach around 14 kW under ideal conditions; a limit of 15–20 kW at the PV sensor keeps that real range and filters gross outliers.",
-          "stale_after": "A repair issue appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can keep the sensor quiet for days."
+          "power_sensor": "Power in W, kW or without a unit (treated as W).",
+          "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it above what the array can physically deliver — for example 15–20 kW for a 10 kWp bifacial array that can briefly reach around 14 kW. Largest stored maximum: {max_stored}; changing the limit does not remove stored maxima.",
+          "stale_after": "A warning appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can keep the sensor quiet for days."
         }
       },
       "location": {
