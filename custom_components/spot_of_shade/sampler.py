@@ -61,6 +61,7 @@ class Sampler:
         self._interval = interval
         self.last_stamp: datetime | None = None
         self.last_sample_at: datetime | None = None
+        self.last_sample_stamp: datetime | None = None
         self.last_position: tuple[float, float] | None = None
         #: the unit that made the sensor unusable, None while conversion works
         self.unsupported_unit: str | None = None
@@ -89,7 +90,19 @@ class Sampler:
 
     def sample(self, state: State | None) -> bool:
         """Record one measurement from the state, True if the heatmap changed."""
-        if state is None or state.state in UNUSABLE_STATES:
+        if state is None:
+            self.unsupported_unit = None
+            return False
+        now = self._clock()
+        # The sensor is alive when Home Assistant *received* something new, even
+        # if the value repeats or is unusable for the heatmap (wrong unit, not a
+        # number, unavailable at the moment). A dead integration stops reporting
+        # altogether, which is what the stale check must catch.
+        reported = state.last_reported
+        if reported != self._last_reported:
+            self._last_reported = reported
+            self.last_seen = now
+        if state.state in UNUSABLE_STATES:
             # missing/unavailable is reported by the missing/stale issues; the
             # unit flag must not keep its old repair issue alive next to them
             self.unsupported_unit = None
@@ -103,35 +116,30 @@ class Sampler:
             return False
         self.unsupported_unit = None
 
-        now = self._clock()
-        # The sensor is alive when Home Assistant *received* something new, even
-        # if the value repeats (a plateau) - last_reported advances on every
-        # report. A dead integration stops reporting altogether, which is what
-        # the stale check must catch.
-        reported = state.last_reported
-        if reported != self._last_reported:
-            self._last_reported = reported
-            self.last_seen = now
-
         # last_changed is the value's own timestamp: it survives an attribute-only
         # update, which must not turn a plateau into a measurement. last_updated
         # would advance for those too.
         stamp = state.last_changed
         if stamp == self.last_stamp:
             return False
-        if (
-            self.last_sample_at is not None
-            and now - self.last_sample_at < self._interval
-        ):
-            return False
+        moment = dt_util.as_utc(stamp)
+        # The one-minute spacing belongs to the measurement time, not to the
+        # moment the callback happens to run: a value closer to the last accepted
+        # measurement is consumed now and must not be picked up by a later
+        # heartbeat with its old sun position.
+        if self.last_sample_stamp is not None:
+            distance = (moment - self.last_sample_stamp).total_seconds()
+            if distance < self._interval.total_seconds():
+                self.last_stamp = stamp
+                return False
         self.last_stamp = stamp
         if self.max_power and watt > self.max_power:
             return False
 
-        moment = dt_util.as_utc(stamp)
         azimuth, elevation = self._sun(moment)
         if self._add(azimuth, elevation, watt, at=moment):
             self.last_sample_at = now
+            self.last_sample_stamp = moment
             # the window check in the runtime needs the place the sample went
             self.last_position = (azimuth, elevation)
             return True

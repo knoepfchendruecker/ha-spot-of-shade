@@ -234,6 +234,7 @@ async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
 
 def test_parse_start_takes_every_shape() -> None:
     from datetime import date as date_type
+    from zoneinfo import ZoneInfo
 
     from custom_components.spot_of_shade.backfill import parse_start
 
@@ -243,6 +244,18 @@ def test_parse_start_takes_every_shape() -> None:
     )
     assert parse_start("2026-11-29T12:00:00+00:00") == NOW
     assert parse_start("2026-11-29") == datetime(2026, 11, 29, tzinfo=UTC)
+    # A plain date is the local calendar day of the instance.
+    berlin = ZoneInfo("Europe/Berlin")
+    assert parse_start("2026-11-29", berlin) == datetime(
+        2026, 11, 28, 23, 0, tzinfo=UTC
+    )
+    assert parse_start(date_type(2026, 11, 29), berlin) == datetime(
+        2026, 11, 28, 23, 0, tzinfo=UTC
+    )
+    # An explicit timestamp keeps its own zone.
+    assert parse_start("2026-11-29T00:00:00+01:00", berlin) == datetime(
+        2026, 11, 28, 23, 0, tzinfo=UTC
+    )
     with pytest.raises(ValueError):
         parse_start(None)
     with pytest.raises(ValueError):

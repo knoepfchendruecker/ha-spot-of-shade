@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- import start dates (wizard, options form and the action) now mean the local
+  day in the instance's time zone, the sampler spaces measurements by their
+  own timestamp and drops values that are too close, a sensor reporting a
+  bad unit or an unavailable state stays alive for the silence warning, and
+  estimated spread cells no longer update the status sensor's last sample
+
 - the integration now serves an interactive Lovelace card from
   `/spot_of_shade/spot-of-shade-card.js`: canvas heatmap with four palettes,
   hover/tap details, the day's sun path and current position, the

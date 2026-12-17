@@ -75,7 +75,7 @@
         },
         "data_description": {
           "import_now": "Ausschalten, um den Import zu überspringen.",
-          "start": "Standard ist ein Jahr zurück.",
+          "start": "Standard ist ein Jahr zurück; der Tag beginnt um 00:00 in der Zeitzone der Instanz.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Langzeitstatistiken (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
@@ -129,7 +129,7 @@
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
-          "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
+          "start": "Tag, ab dem importiert wird, ab 00:00 in der Zeitzone der Instanz; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
@@ -314,7 +314,7 @@
         },
         "start": {
           "name": "Startzeitpunkt",
-          "description": "Erster Tag des Imports."
+          "description": "Erster Tag des Imports, ab 00:00 in der Zeitzone der Instanz."
         },
         "include_lts": {
           "name": "Langzeitstatistiken nutzen",
