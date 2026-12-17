@@ -5862,3 +5862,147 @@ async def test_the_card_resource_is_served_by_the_integration(
     )
     assert b"SpotOfShadeCard" in await response.read()
     assert "max-age" in response.headers.get("Cache-Control", "")
+
+
+async def test_history_import_counts_unusable_and_limited_rows(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """Raw and hourly rows that are skipped end up in the right counters."""
+    from custom_components.spot_of_shade import backfill, recorder
+
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 100
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def mixed_raw(hass_, entity_id, start, end):
+        return [
+            {"state": "unavailable", "last_changed": day + timedelta(hours=10)},
+            {"state": "400", "last_changed": start - timedelta(minutes=5)},
+            {
+                "state": "400",
+                "last_changed": day + timedelta(hours=10),
+                "attributes": {"unit_of_measurement": "MW"},
+            },
+            {"state": "50", "last_changed": day + timedelta(hours=10)},
+            {"state": "500", "last_changed": day + timedelta(hours=11)},
+            {"state": "0", "last_changed": day + timedelta(minutes=30)},
+        ]
+
+    async def mixed_statistics(hass_, statistic_id, start, end):
+        return [
+            {"start": "not-a-date", "max": 10},
+            {
+                "start": day.replace(hour=14),
+                "end": day.replace(hour=15),
+                "max": 500,
+            },
+            {"start": day.replace(hour=1), "end": day.replace(hour=2), "max": 100},
+            {
+                "start": day.replace(hour=15),
+                "end": day.replace(hour=16),
+                "max": 80,
+            },
+        ]
+
+    async def unit(hass_, entity_id):
+        return 1.0
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", mixed_raw)
+    monkeypatch.setattr(backfill, "async_statistics", mixed_statistics)
+    monkeypatch.setattr(backfill, "async_unit_factor", unit)
+
+    result = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=False,
+    )
+
+    assert result["counts"]["raw"] == {
+        "usable": 3,
+        "merged": 1,
+        "outside": 1,
+        "limit": 1,
+        "unusable": 3,
+    }
+    assert result["counts"]["lts"] == {
+        "values": 3,
+        "hours_written": 1,
+        "cells_written": 1,
+        "filled_skipped": 0,
+        "outside": 1,
+        "limit": 1,
+        "unusable": 1,
+    }
+
+
+async def test_csv_import_counts_limits_and_unusable_rows(
+    hass: HomeAssistant,
+) -> None:
+    """Limit and outside verdicts reach both the positional and derived counters."""
+    entry = await _setup_entry(hass, {**ENTRY_DATA, CONF_MAX_POWER: 100})
+    runtime = entry.runtime_data
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "limits.csv"
+    source.write_text(
+        "180,30,500\n180,-89,50\n2026-06-21T10:00:00Z,500\n", encoding="utf-8"
+    )
+
+    await runtime.start_import_csv(source)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+
+    record = runtime.data.stats.last_import
+    assert record is not None
+    assert record.to_dict()["counts"]["csv"] == {
+        "rows_parsed": 3,
+        "rows_derived": 1,
+        "cells_written": 0,
+        "spread_cells": 0,
+        "outside": 1,
+        "limit": 2,
+        "unusable": 0,
+    }
+
+
+async def test_csv_import_counts_storage_overflow_as_unusable(
+    hass: HomeAssistant,
+) -> None:
+    """Rows rejected by the storage limit are unusable without a max_power limit."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "overflow.csv"
+    source.write_text(
+        "180,30,5000000000\n2026-06-21T10:00:00Z,5000000000\n", encoding="utf-8"
+    )
+
+    await runtime.start_import_csv(source)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+
+    record = runtime.data.stats.last_import
+    assert record is not None
+    assert record.to_dict()["counts"]["csv"] == {
+        "rows_parsed": 2,
+        "rows_derived": 1,
+        "cells_written": 0,
+        "spread_cells": 0,
+        "outside": 0,
+        "limit": 0,
+        "unusable": 2,
+    }
