@@ -202,6 +202,13 @@ function cellAt(grid, azimuth, elevation) {
   return row * grid.columns + column;
 }
 
+function cellReading(values, index) {
+  const maximum = values.maxima[index];
+  const count = values.counts[index];
+  if (maximum === values.sentinel || !count) return null;
+  return { watt: maximum, count };
+}
+
 function readingFromState(state, age) {
   const raw =
     state.state === "unavailable" || state.state === "unknown"
@@ -938,10 +945,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (!this._sun) return null;
     const index = this._cellAt(this._sun.azimuth, this._sun.elevation);
     if (index === null) return null;
-    const watt = this._values.maxima[index];
-    const count = this._values.counts[index];
-    if (watt === this._values.sentinel || !count) return null;
-    return { watt, count };
+    return cellReading(this._values, index);
   }
 
   _cellAt(azimuth, elevation) {
@@ -1441,12 +1445,11 @@ class SpotOfShadeCard extends HTMLElementBase {
     const grid = this._data.grid;
     const index =
       storageRow * grid.columns + plot.window.column0 + col;
-    const maximum = this._values.maxima[index];
-    const count = this._values.counts[index];
+    const reading = cellReading(this._values, index);
     const s = strings(this._hass);
     const formatter = this._numberFormatter();
     let body;
-    if (maximum === values.sentinel || count === 0) {
+    if (reading === null) {
       body = s.noMeasurement;
     } else {
       const offset = (grid.bin_size - 1) / 2;
@@ -1458,8 +1461,8 @@ class SpotOfShadeCard extends HTMLElementBase {
       const elevation =
         grid.elevation_min + storageRow * grid.bin_size + offset;
       body =
-        `${formatter.format(maximum)} W · ` +
-        `${s.samples(formatter.format(count))} · ` +
+        `${formatter.format(reading.watt)} W · ` +
+        `${s.samples(formatter.format(reading.count))} · ` +
         `${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`;
     }
     this._tip.textContent = body;
@@ -1702,6 +1705,7 @@ if (typeof customElements !== "undefined") {
 export {
   apiVersionState,
   cellAt,
+  cellReading,
   entitySignature,
   labelsMode,
   readingFromState,
