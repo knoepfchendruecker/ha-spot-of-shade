@@ -5,8 +5,6 @@ key names and the value shapes. These classes give the JSON a typed surface:
 ``to_dict()`` produces the nested counters the store and the diagnostics download
 publish, and ``from_dict()`` reads whatever an older or newer version wrote without
 ever raising - a damaged counter must not keep the heatmap from loading.
-version wrote without ever raising - a damaged counter must not keep the heatmap
-from loading.
 """
 
 from __future__ import annotations
