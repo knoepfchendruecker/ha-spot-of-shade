@@ -51,6 +51,7 @@ class Sampler:
         max_power: int,
         sun: Callable[[datetime], tuple[float, float]],
         add: Callable[..., bool],
+        on_over_limit: Callable[[float], None] | None = None,
         clock: Callable[[], datetime] = dt_util.utcnow,
         interval: timedelta = timedelta(seconds=SAMPLE_MIN_SPACING),
     ) -> None:
@@ -58,6 +59,7 @@ class Sampler:
         self.max_power = max_power
         self._sun = sun
         self._add = add
+        self.on_over_limit = on_over_limit
         self._clock = clock
         self._interval = interval
         self.last_stamp: datetime | None = None
@@ -100,7 +102,8 @@ class Sampler:
         # number, unavailable at the moment). A dead integration stops reporting
         # altogether, which is what the stale check must catch.
         reported = state.last_reported
-        if reported != self._last_reported:
+        new_report = reported != self._last_reported
+        if new_report:
             self._last_reported = reported
             self.last_seen = now
         if state.state in UNUSABLE_STATES:
@@ -121,6 +124,13 @@ class Sampler:
         # update, which must not turn a plateau into a measurement. last_updated
         # would advance for those too.
         stamp = state.last_changed
+        if (
+            self.max_power
+            and watt > self.max_power
+            and self.on_over_limit is not None
+            and (new_report or stamp != self.last_stamp)
+        ):
+            self.on_over_limit(watt)
         if stamp == self.last_stamp:
             return False
         moment = dt_util.as_utc(stamp)

@@ -4,7 +4,13 @@
   measured area behind `crop: auto`: a map containing only 0 W measurements
   (or no positive usable cells) has no usable extent and stays fully framed.
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
-  two services rather than expecting a time series.
+  two services rather than expecting a time series. Changing `max_power` only
+  affects new or imported readings; maxima already stored stay until reset or a
+  re-import. To remove one extreme outlier, export the CSV, delete the affected
+  row (or correct its `watt` value), and import the edited file with *Delete
+  existing data first*. The import reads `azimuth,elevation,watt` and ignores
+  the exported `count` column, so the remaining cells keep their maxima and
+  positions but start again with a count of 1.
 * A cell can hold at most 4 294 967 294 W (about 4.29 GW). Values above that
   storage limit are discarded on arrival, never clamped or counted. Power is
   rounded to whole watts, with halves away from zero.

@@ -77,7 +77,13 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    the sensor may stay silent before a repair appears. The picker only offers
    power sensors (device class `power`, or a unit of W/kW). A sensor that already
    sums your strings is fine — the service then shows the whole array in one
-   picture. Measurements above the limit are discarded; `0` means no limit. The
+   picture. Measurements above the limit are discarded; `0` means no limit. Set
+   it above what the installation can physically deliver (for example 15–20 kW
+   for a 10 kWp bifacial array, which can briefly reach around 14 kW) so a
+   single outlier cannot become the brightest cell and darken the whole picture.
+   A live value above the limit starts one persistent warning notification that
+   disappears after 24 hours without another over-limit value; changing the
+   limit does not remove stored maxima. The
    silence warning defaults to three days: the picture is a long-term record, not
    an alarm. One day is the strict choice, a week or two for a source that is
    quiet by nature, and *never* turns the check off.

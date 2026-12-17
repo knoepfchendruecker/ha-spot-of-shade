@@ -703,6 +703,7 @@ def test_step_placeholders_match_the_code() -> None:
     }
     # placeholders in a field hint; nothing else may carry any
     expected_fields = {
+        ("config", "user"): {"max_power": {"max_stored"}},
         ("config", "image"): {"labels": {"bearings"}},
         ("options", "image"): {"labels": {"bearings"}},
     }

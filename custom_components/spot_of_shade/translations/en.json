@@ -9,13 +9,13 @@
           "name": "Name",
           "power_sensor": "Power sensor",
           "max_power": "Upper limit",
-          "stale_after": "Silence warning"
+          "stale_after": "Inactivity warning"
         },
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
           "power_sensor": "Power in W, kW or without a unit (treated as W).",
-          "max_power": "Measurements above this value are discarded. 0 means no limit.",
-          "stale_after": "A repair issue appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can keep the sensor quiet for days."
+          "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it above what the array can physically deliver — for example 15–20 kW for a 10 kWp bifacial array that can briefly reach around 14 kW. Largest stored maximum: {max_stored}; changing the limit does not remove stored maxima.",
+          "stale_after": "A warning appears if the sensor stops reporting for this long. An idle battery or dark, rainy days can leave the sensor without new readings for days."
         }
       },
       "location": {
@@ -426,6 +426,10 @@
     },
     "import_failed": {
       "title": "Spot of Shade import failed for {name}"
+    },
+    "value_over_limit": {
+      "title": "Power sensor of {name} above its limit",
+      "message": "The sensor {entity} reported {value} W, above the limit of {limit} W for {name}. Values above the limit are discarded. This warning disappears after 24 hours without another value above the limit."
     }
   },
   "selector": {

@@ -4,6 +4,13 @@
   `unknown` or `unavailable` right now — normal for a battery inverter at night
   or a cloud integration between polls. Recording resumes with the first usable
   value; nothing is lost, the status keeps the last one.
+* **A warning says the power sensor is above its limit.** The source reported a
+  live value above `max_power`; values above the limit are discarded. The one
+  persistent warning per service stays until no further over-limit value has
+  been reported for 24 hours, and a dismissed warning is not recreated during
+  the same episode. Check whether the limit is set too low or the sensor is
+  faulty; stored maxima already in the heatmap are not removed by changing the
+  limit (see [Notes and limits](notes-and-limits.md)).
 * **The status sensor says `sensor_missing`.** The entity no longer exists: it
   was renamed, deleted, or its integration was removed. Pick the new entity under
   *Reconfigure*, or the service stays silent.

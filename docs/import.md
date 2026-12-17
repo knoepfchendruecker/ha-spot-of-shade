@@ -166,6 +166,9 @@ azimuth,elevation,watt,count
 ```
 
 Imports read the first three columns and ignore the fourth, so an exported file
-can be imported again unchanged. A row without a position is written where the sun
+can be imported again unchanged — its maxima and positions stay, but every
+remaining cell is counted once per row rather than with its old count. That is
+also the way to remove a single outlier: export, delete or correct the row in the
+file, and import it with *Delete existing data first*. A row without a position is written where the sun
 was at its timestamp — for an export of one column that is exactly what you want.
 
