@@ -75,7 +75,7 @@
         },
         "data_description": {
           "import_now": "Ausschalten, um den Import zu überspringen.",
-          "start": "Standard ist ein Jahr zurück.",
+          "start": "Standard ist ein Jahr zurück; der Tag beginnt um 00:00 in der Zeitzone der Instanz.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Langzeitstatistiken (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
@@ -91,12 +91,12 @@
         },
         "data_description": {
           "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache: {bearings}).",
-          "crop": "Automatisch folgt nach dem Import den Messwerten; Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
+          "crop": "Automatisch folgt nach dem Import den nutzbaren positiven Messwerten (eine Karte mit ausschließlich 0-W-Werten bleibt im vollen Raster); Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
         }
       }
     },
     "error": {
-      "invalid_unit": "Der Sensor liefert keine Leistung in W oder kW.",
+      "invalid_unit": "Der Sensor meldet eine Einheit, die Spot of Shade nicht unterstützt. Nutze W, kW oder einen Sensor ohne Einheit (gilt als W).",
       "invalid_elevation": "Die untere Elevationsgrenze muss unter 90° liegen."
     },
     "abort": {
@@ -129,7 +129,7 @@
           "reset_first": "Vorhandene Daten zuerst löschen"
         },
         "data_description": {
-          "start": "Tag, ab dem importiert wird; ältere Daten bleiben unberührt.",
+          "start": "Tag, ab dem importiert wird, ab 00:00 in der Zeitzone der Instanz; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
           "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
@@ -179,7 +179,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): diese Instanz zeigt {bearings}.",
-          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
@@ -188,7 +188,7 @@
       }
     },
     "error": {
-      "horizon_empty": "Zu wenig Produktion in der Karte, um einen Horizont zu schätzen.",
+      "horizon_empty": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden.",
       "recorder_unavailable": "Der Recorder ist nicht verfügbar.",
       "invalid_range": "Der Startzeitpunkt liegt nach dem Endzeitpunkt.",
       "already_running": "Es läuft bereits ein Import.",
@@ -196,7 +196,7 @@
       "file_unreadable": "Die Datei konnte nicht gelesen werden.",
       "crop_range": "Die höchste Elevation muss über der niedrigsten liegen.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
-      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW.",
+      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "abort": {
@@ -265,7 +265,7 @@
       "message": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "unit_unknown": {
-      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln; er ist nicht verfügbar oder meldet eine Einheit außer W und kW."
+      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW."
     },
     "empty_file": {
       "message": "Die Datei enthält keine brauchbare Zeile (Zeitstempel,Watt / Zeitstempel,Azimut,Elevation,Watt / Azimut,Elevation,Watt)."
@@ -277,7 +277,7 @@
       "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
     },
     "horizon_empty": {
-      "message": "Zu wenig Produktion, um einen Horizont zu schätzen"
+      "message": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden"
     },
     "path_is_directory": {
       "message": "Der Pfad ist ein Verzeichnis, keine Datei"
@@ -300,7 +300,7 @@
     },
     "unsupported_unit": {
       "title": "Einheit von {entity} kann nicht umgerechnet werden",
-      "description": "Der Sensor {entity} meldet die Einheit {unit}, die Spot of Shade nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder Watt oder Kilowatt liefert. Spot of Shade {name} behält den letzten Stand."
+      "description": "Der Sensor {entity} meldet die Einheit {unit}, die Spot of Shade nicht in Watt umrechnen kann. Es werden keine Messwerte aufgezeichnet, bis der Sensor wieder eine unterstützte Einheit meldet (W, kW oder ohne Einheit, was Watt bedeutet). Spot of Shade {name} behält den letzten Stand."
     }
   },
   "services": {
@@ -314,7 +314,7 @@
         },
         "start": {
           "name": "Startzeitpunkt",
-          "description": "Erster Tag des Imports."
+          "description": "Erster Tag des Imports, ab 00:00 in der Zeitzone der Instanz. Ein Zeitstempel ohne Zeitzone gilt als UTC."
         },
         "include_lts": {
           "name": "Langzeitstatistiken nutzen",
@@ -418,11 +418,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "Spot-of-Shade-Import für {name} abgeschlossen",
-      "message": "{raw} Rohwerte, {lts} Werte aus {lts_hours} Stunden Statistiken übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
+      "message": "Roh: {raw_usable} brauchbare Werte, {raw_merged} übernommen, {raw_outside} außerhalb des Rasters, {raw_limit} über dem Limit, {raw_unusable} unbrauchbar. Statistik: {lts_values} Stundenwerte, {lts_hours} Stunden mit {lts_cells} geschriebenen Zellen, {lts_filled} belegte Zellen übersprungen, {lts_outside} außerhalb, {lts_limit} über dem Limit, {lts_unusable} unbrauchbar. {duration} s."
     },
     "import_finished_csv": {
       "title": "Spot-of-Shade-CSV-Import für {name} abgeschlossen",
-      "message": "{rows} Zeilen gelesen, {raw} Werte übernommen, {outside} Werte außerhalb des Rasters übersprungen, {limit} über dem Limit. {duration} s."
+      "message": "{csv_rows} Zeilen gelesen, {csv_derived} mit abgeleiteter Position, {csv_cells} Zellen geschrieben, {csv_spread} Spread-Zellen, {csv_outside} außerhalb des Rasters, {csv_limit} über dem Limit, {csv_unusable} unbrauchbar. {duration} s."
     },
     "import_failed": {
       "title": "Spot-of-Shade-Import für {name} fehlgeschlagen"

@@ -36,9 +36,11 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   and the choice it informs.
 - Hourly statistics values are spread along the arc of their hour by default
   (2-minute steps) and documented as an estimate; switchable per import. Each
-  cell is written at most once per hour, so `lts_samples` is the number of cells
-  written - with `fill_only` off that equals the cells touched, with it on it is
-  the smaller number of cells that were still empty.
+  cell is written at most once per hour; the import record reports these as
+  `counts.lts.hours_written` and `counts.lts.cells_written` (plus
+  `filled_skipped` for cells skipped by `fill_only`) - with `fill_only` off
+  `cells_written` equals the cells touched, with it on it is the smaller number
+  of cells that were still empty.
   Estimates — the hourly arc and the `spread_gaps` arc — fill **empty cells only**
   by default (`fill_only`): `Heatmap.add` only raises maxima, so a coarse estimate
   would otherwise lift a finer measurement and make the picture look stepped (the
@@ -267,10 +269,11 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   sample outside the window, or outside the stored extent while the window is
   still full. It walks the maxima once and costs a few milliseconds at bin 1;
   measurements inside the window do not trigger it.
-- The counters in the store are typed (`stats.Stats`); `to_dict()` must produce
-  exactly the dict the plain-dict version wrote (keys per import kind, `at` as
-  an ISO string, `watt` as `int`), and `from_dict()` must never raise - an
-  unreadable counter may not keep the heatmap from loading.
+- The counters in the store are typed (`stats.Stats`); `to_dict()` writes the
+  nested import record (`counts.raw`/`counts.lts`/`counts.csv`, `window` or
+  `file`/`row_times`), `at` as an ISO string and `watt` as `int`, and
+  `from_dict()` must never raise - an unreadable counter may not keep the
+  heatmap from loading. Old flat `last_import` records are ignored on load.
 - `data.pixel_version` bumps when a maximum changes, when an import finishes
   (`record_import`) and when the analysis moves the crop without touching a
   pixel; the image compares that, while counters and import records use

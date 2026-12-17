@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- import start dates (wizard, options form and the action) now mean the local
+  day in the instance's time zone, the sampler spaces measurements by their
+  own timestamp and drops values that are too close, a sensor reporting a
+  bad unit or an unavailable state stays alive for the silence warning, and
+  estimated spread cells no longer update the status sensor's last sample
+
+- values above the 4.29 GW storage limit are rejected instead of clamped, a
+  saturated per-cell counter no longer rejects further valid measurements, and
+  power is rounded half away from zero like the sun angles
+
+- units are consistent across live, card, CSV and recorder history: a value
+  without a unit means watts everywhere, long unit spellings such as
+  `kilowatt` are no longer accepted, and import records group their counters
+  by source with a `window` for history and optional `row_times` for CSV
+
+- a map whose measurements are all 0 W now exports a valid all-90° horizon
+  curve, a measured 0 W cell is visible on the card instead of transparent like
+  "never measured", card API versions are checked strictly with a clear too-new
+  message and payload metadata, and WebSocket reads refuse missing registry
+  entities
+
 - the setup and reconfigure form explain the upper limit with a sizing example
   and show the largest stored maximum; a live reading above `max_power` starts
   one persistent warning per service that clears after 24 hours without

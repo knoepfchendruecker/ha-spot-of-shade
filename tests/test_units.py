@@ -234,6 +234,7 @@ async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
 
 def test_parse_start_takes_every_shape() -> None:
     from datetime import date as date_type
+    from zoneinfo import ZoneInfo
 
     from custom_components.spot_of_shade.backfill import parse_start
 
@@ -243,10 +244,49 @@ def test_parse_start_takes_every_shape() -> None:
     )
     assert parse_start("2026-11-29T12:00:00+00:00") == NOW
     assert parse_start("2026-11-29") == datetime(2026, 11, 29, tzinfo=UTC)
+    # A plain date is the local calendar day of the instance.
+    berlin = ZoneInfo("Europe/Berlin")
+    assert parse_start("2026-11-29", berlin) == datetime(
+        2026, 11, 28, 23, 0, tzinfo=UTC
+    )
+    assert parse_start(date_type(2026, 11, 29), berlin) == datetime(
+        2026, 11, 28, 23, 0, tzinfo=UTC
+    )
+    # An explicit timestamp keeps its own zone.
+    assert parse_start("2026-11-29T00:00:00+01:00", berlin) == datetime(
+        2026, 11, 28, 23, 0, tzinfo=UTC
+    )
     with pytest.raises(ValueError):
         parse_start(None)
     with pytest.raises(ValueError):
         parse_start("not a date")
+
+
+def test_parse_start_reads_naive_timestamps_as_utc() -> None:
+    """A timestamp without a zone never inherits the instance zone."""
+    from datetime import date as date_type
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.spot_of_shade.backfill import parse_start
+
+    berlin = ZoneInfo("Europe/Berlin")
+    previous = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(berlin)
+    try:
+        naive = datetime(2026, 11, 29, 12, 0)
+        assert parse_start(naive) == NOW
+        assert parse_start("2026-11-29T12:00:00") == NOW
+        # an explicit date still takes the caller's time zone, or UTC without one
+        assert parse_start("2026-11-29", berlin) == datetime(
+            2026, 11, 28, 23, 0, tzinfo=UTC
+        )
+        assert parse_start(date_type(2026, 11, 29)) == datetime(
+            2026, 11, 29, tzinfo=UTC
+        )
+    finally:
+        dt_util.set_default_time_zone(previous)
 
 
 def test_slugify_collapses_and_falls_back() -> None:
@@ -271,25 +311,26 @@ def _ingest(**kwargs):
 
 def test_ingest_merges_one_value_and_one_hour() -> None:
     ingest, writes = _ingest()
-    assert ingest.merge_hour(NOW, 50, spread=False) == (1, "ok")
+    assert ingest.merge_hour(NOW, 50, spread=False) == (1, "ok", 0)
     assert writes
 
     ingest, writes = _ingest(filled=lambda cell: True)
-    assert ingest.merge_hour(NOW, 50, spread=False) == (0, "ok")
+    assert ingest.merge_hour(NOW, 50, spread=False) == (0, "ok", 1)
 
     ingest, _ = _ingest(max_power=100)
-    assert ingest.merge_hour(NOW, 500, spread=False) == (0, "limit")
+    assert ingest.merge_hour(NOW, 500, spread=False) == (0, "limit", 0)
 
 
 def test_ingest_spreads_an_hour_over_the_arc() -> None:
     ingest, writes = _ingest()
-    written, verdict = ingest.merge_hour(NOW, 50, spread=True)
+    written, verdict, skipped = ingest.merge_hour(NOW, 50, spread=True)
     assert verdict == "ok"
     assert written >= 1
+    assert skipped == 0
 
     # every arc cell above the limit: the hour is a limit, not production
     ingest, _ = _ingest(max_power=1)
-    written, verdict = ingest.merge_hour(NOW, 50, spread=True)
+    written, verdict, _skipped = ingest.merge_hour(NOW, 50, spread=True)
     assert (written, verdict) == (0, "limit")
 
 
@@ -368,6 +409,37 @@ async def test_import_csv_counts_outside_and_over_limit(hass, tmp_path) -> None:
     path = tmp_path / "rows.csv"
     path.write_text("200,30,10\n90,30,500\n90,30,50\n", encoding="utf-8")
     summary = await async_import_csv(runtime, path, fill_only=False)
-    assert summary["outside"] == 1
-    assert summary["limit"] == 1
-    assert summary["raw_samples"] == 1
+    assert summary["counts"]["csv"]["outside"] == 1
+    assert summary["counts"]["csv"]["limit"] == 1
+    assert summary["counts"]["csv"]["cells_written"] == 1
+    # A positional file without timestamps has no row_times.
+    assert "row_times" not in summary
+
+
+async def test_import_csv_records_row_times_only_when_present(hass, tmp_path) -> None:
+    from custom_components.spot_of_shade.backfill import async_import_csv
+    from custom_components.spot_of_shade.heatmap import Grid
+
+    runtime = SimpleNamespace(
+        hass=hass,
+        grid=Grid(),
+        sun=SimpleNamespace(at=lambda at: (180, 30)),
+        add_measurement=lambda *args, **kwargs: True,
+        config=SimpleNamespace(max_power=0, power_sensor="sensor.pv"),
+        data=SimpleNamespace(reset=lambda: False, record_import=lambda record: None),
+        async_notify=lambda: None,
+    )
+    path = tmp_path / "times.csv"
+    path.write_text(
+        "2026-06-01T02:00:00Z,10\n"
+        "2026-06-01T01:00:00Z,20\n"
+        "90,30,30\n",
+        encoding="utf-8",
+    )
+    summary = await async_import_csv(runtime, path, fill_only=False)
+    assert summary["row_times"] == {
+        "first": "2026-06-01T01:00:00+00:00",
+        "last": "2026-06-01T02:00:00+00:00",
+    }
+    assert summary["counts"]["csv"]["rows_parsed"] == 3
+    assert summary["counts"]["csv"]["rows_derived"] == 2

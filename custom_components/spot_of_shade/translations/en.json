@@ -75,7 +75,7 @@
         },
         "data_description": {
           "import_now": "Turn off to skip the import.",
-          "start": "Defaults to one year ago.",
+          "start": "Defaults to one year ago; the day starts at 00:00 in the instance's time zone.",
           "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
           "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
@@ -91,12 +91,12 @@
         },
         "data_description": {
           "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language: {bearings}).",
-          "crop": "Auto follows the measurements after the import; sun shows the astronomical day; off keeps the whole grid."
+          "crop": "Auto follows usable positive measurements after the import (a map of only 0 W values stays full); sun shows the astronomical day; off keeps the whole grid."
         }
       }
     },
     "error": {
-      "invalid_unit": "The sensor does not report power in W or kW.",
+      "invalid_unit": "The sensor reports a unit Spot of Shade does not support. Use W, kW or a sensor without a unit (treated as W).",
       "invalid_elevation": "The lower elevation bound must be below 90°."
     },
     "abort": {
@@ -129,7 +129,7 @@
           "reset_first": "Delete existing data first"
         },
         "data_description": {
-          "start": "Day the import starts; older data is left untouched.",
+          "start": "Day the import starts, from 00:00 in the instance's time zone; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
           "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
@@ -179,7 +179,7 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): this instance shows {bearings}.",
-          "crop": "Automatic follows the measurements; with too little data a PV sensor falls back to the sun path and everything else keeps the full azimuth. Sun path shows only that arc: from the horizon to its highest point. Manual uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
+          "crop": "Automatic follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays fully framed. Sun path shows only that arc: from the horizon to its highest point. Manual uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
@@ -188,7 +188,7 @@
       }
     },
     "error": {
-      "horizon_empty": "Not enough production in the map to estimate a horizon.",
+      "horizon_empty": "No measurements yet, so no horizon can be estimated.",
       "recorder_unavailable": "The recorder is not available.",
       "invalid_range": "The start date is after the end date.",
       "already_running": "An import is already running.",
@@ -196,7 +196,7 @@
       "file_unreadable": "The file could not be read.",
       "crop_range": "The highest elevation must be above the lowest.",
       "csv_failed": "The file could not be read.",
-      "unit_unknown": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW.",
+      "unit_unknown": "The unit of the power sensor cannot be determined: the sensor is unavailable or missing and its statistics have no unit of W or kW.",
       "invalid_start": "The start value could not be read as a date."
     },
     "abort": {
@@ -265,7 +265,7 @@
       "message": "The start value could not be read as a date."
     },
     "unit_unknown": {
-      "message": "The unit of the power sensor cannot be determined; it is unavailable or reports a unit that is not W or kW."
+      "message": "The unit of the power sensor cannot be determined: the sensor is unavailable or missing and its statistics have no unit of W or kW."
     },
     "empty_file": {
       "message": "The file contains no usable line (timestamp,watt / timestamp,azimuth,elevation,watt / azimuth,elevation,watt)."
@@ -277,7 +277,7 @@
       "message": "The file {path} is outside the Home Assistant configuration directory."
     },
     "horizon_empty": {
-      "message": "Not enough production, so no horizon can be estimated"
+      "message": "No measurements yet, so no horizon can be estimated"
     },
     "path_is_directory": {
       "message": "The path is a directory, not a file"
@@ -300,7 +300,7 @@
     },
     "unsupported_unit": {
       "title": "Unit of {entity} cannot be used",
-      "description": "The sensor {entity} reports the unit {unit}, which Spot of Shade cannot convert to watts. No measurements are recorded until it reports watts or kilowatts again. Spot of Shade {name} keeps its last state."
+      "description": "The sensor {entity} reports the unit {unit}, which Spot of Shade cannot convert to watts. No measurements are recorded until it reports a supported unit (W, kW or no unit, which means watts) again. Spot of Shade {name} keeps its last state."
     }
   },
   "services": {
@@ -314,7 +314,7 @@
         },
         "start": {
           "name": "Start date",
-          "description": "First day of the import."
+          "description": "First day of the import, from 00:00 in the instance's time zone. A timestamp without a zone is read as UTC."
         },
         "include_lts": {
           "name": "Use long-term statistics",
@@ -418,11 +418,11 @@
   "notifications": {
     "import_finished_history": {
       "title": "Spot of Shade import finished for {name}",
-      "message": "{raw} raw values, {lts} values from {lts_hours} hours of statistics merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
+      "message": "Raw: {raw_usable} usable values, {raw_merged} merged, {raw_outside} outside the grid, {raw_limit} above the limit, {raw_unusable} unusable. Statistics: {lts_values} hourly values, {lts_hours} hours with {lts_cells} cells written, {lts_filled} filled cells skipped, {lts_outside} outside, {lts_limit} above the limit, {lts_unusable} unusable. {duration} s."
     },
     "import_finished_csv": {
       "title": "Spot of Shade CSV import finished for {name}",
-      "message": "{rows} lines read, {raw} values merged, {outside} values outside the grid skipped, {limit} above the limit. {duration} s."
+      "message": "{csv_rows} rows read, {csv_derived} with derived position, {csv_cells} cells written, {csv_spread} spread cells, {csv_outside} outside the grid, {csv_limit} above the limit, {csv_unusable} unusable. {duration} s."
     },
     "import_failed": {
       "title": "Spot of Shade import failed for {name}"

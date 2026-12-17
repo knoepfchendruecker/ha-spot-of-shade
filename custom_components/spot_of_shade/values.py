@@ -18,10 +18,8 @@ _LOGGER = logging.getLogger(__name__)
 _UNIT_FACTORS: dict[str, float] = {
     UnitOfPower.WATT: 1.0,
     "W": 1.0,
-    "watt": 1.0,
     UnitOfPower.KILO_WATT: 1000.0,
     "kW": 1000.0,
-    "kilowatt": 1000.0,
 }
 
 #: units already reported, so a sensor stuck on an unsupported unit logs once

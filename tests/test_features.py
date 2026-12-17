@@ -214,14 +214,16 @@ def test_hours_are_spread_along_the_arc() -> None:
     ingest = backfill.Ingest(grid=Grid(), sun=sun.at, add=add)
 
     hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
-    written, verdict = ingest.merge_hour(hour, 500.0, spread=True)
-    single, single_verdict = ingest.merge_hour(
+    written, verdict, skipped = ingest.merge_hour(hour, 500.0, spread=True)
+    single, single_verdict, single_skipped = ingest.merge_hour(
         hour + timedelta(hours=1), 500.0, spread=False
     )
 
     assert single == 1
     assert verdict == "ok"
     assert single_verdict == "ok"
+    assert single_skipped == 0
+    assert skipped == 0
     assert written > 5  # the arc of one hour covers several 1° cells
     assert all(watt == 500.0 for _, _, watt in added)
 
@@ -306,7 +308,7 @@ def test_an_estimate_fills_only_empty_cells() -> None:
         add=add,
         filled=lambda index: bool(heatmap.counts[index]),
     )
-    written, verdict = filled.merge_hour(hour, 500.0, spread=True)
+    written, verdict, _skipped = filled.merge_hour(hour, 500.0, spread=True)
     assert verdict == "ok"
     assert written > 1  # the rest of the arc is still filled
     assert heatmap.maxima[cell] == 100  # the measured cell kept its value
@@ -501,10 +503,13 @@ async def test_notifications_follow_the_instance_language(
         hass,
         "import_finished_csv",
         name="BKW",
-        rows=1000,
-        raw=800,
-        outside=200,
-        limit=0,
+        csv_rows=1000,
+        csv_derived=20,
+        csv_cells=800,
+        csv_spread=50,
+        csv_outside=200,
+        csv_limit=0,
+        csv_unusable=0,
         duration=3,
     )
     assert "Zeilen gelesen" in german
@@ -515,13 +520,16 @@ async def test_notifications_follow_the_instance_language(
         hass,
         "import_finished_csv",
         name="BKW",
-        rows=1000,
-        raw=800,
-        outside=200,
-        limit=0,
+        csv_rows=1000,
+        csv_derived=20,
+        csv_cells=800,
+        csv_spread=50,
+        csv_outside=200,
+        csv_limit=0,
+        csv_unusable=0,
         duration=3,
     )
-    assert "lines read" in english
+    assert "rows read" in english
     assert (
         await messages.title(hass, "import_finished_csv", name="Charge")
         == "Spot of Shade CSV import finished for Charge"
@@ -784,9 +792,120 @@ async def test_sampler_uses_its_own_clock_and_the_state_timestamp(
         "sensor.pv",
         "420",
         {"unit_of_measurement": "W"},
-        timestamp=first.last_updated.timestamp() + 2,
+        timestamp=first.last_updated.timestamp() + 62,
     )
     assert sampler.sample(hass.states.get("sensor.pv")) is True
+
+
+async def test_sampler_spaces_measurement_time_and_drops_dense_changes(
+    hass: HomeAssistant,
+) -> None:
+    """A value too close to the last accepted stamp is consumed, not retried."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
+    added: list[object] = []
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda az, el, watt, at=None: added.append(at) or True,
+        clock=lambda: now[0],
+    )
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    first = hass.states.get("sensor.pv")
+    assert sampler.sample(first) is True
+
+    # A change 10 s later is rejected permanently; advancing the wall clock alone
+    # and sampling the same state again must not pick it up at its old sun.
+    hass.states.async_set(
+        "sensor.pv",
+        "410",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_changed.timestamp() + 10,
+    )
+    dense = hass.states.get("sensor.pv")
+    assert sampler.sample(dense) is False
+    now[0] += timedelta(minutes=5)
+    assert sampler.sample(dense) is False
+
+    # The next real change, at least 60 s after the accepted stamp, is taken.
+    hass.states.async_set(
+        "sensor.pv",
+        "420",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_changed.timestamp() + 61,
+    )
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+    assert len(added) == 2
+
+
+async def test_a_reporting_sensor_with_a_bad_unit_stays_alive(
+    hass: HomeAssistant,
+) -> None:
+    """Every report updates last_seen, even when the unit is unusable."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda *args, **kwargs: True,
+        clock=lambda: now[0],
+    )
+    hass.states.async_set("sensor.pv", "1.2", {"unit_of_measurement": "MW"})
+    state = hass.states.get("sensor.pv")
+    assert sampler.sample(state) is False
+    first_seen = sampler.last_seen
+    assert first_seen == now[0]
+
+    now[0] += timedelta(minutes=15)
+    hass.states.async_set(
+        "sensor.pv",
+        "1.3",
+        {"unit_of_measurement": "MW"},
+        timestamp=state.last_changed.timestamp() + 900,
+    )
+    assert sampler.sample(hass.states.get("sensor.pv")) is False
+    assert sampler.last_seen == now[0]
+    assert sampler.last_seen > first_seen
+
+
+# A sample whose timestamp is at least the interval is accepted; the spacing
+# unit tests above cover the border itself through the interval attribute.
+async def test_a_sampler_interval_boundary_is_accepted(hass: HomeAssistant) -> None:
+    from datetime import UTC, datetime
+
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    now = datetime(2026, 6, 21, 10, 0, tzinfo=UTC)
+    added: list[object] = []
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda az, el, watt, at=None: added.append(at) or True,
+        clock=lambda: now,
+    )
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+    first = hass.states.get("sensor.pv")
+    hass.states.async_set(
+        "sensor.pv",
+        "410",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_changed.timestamp() + 60,
+    )
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+    assert len(added) == 2
 
 
 async def test_sampler_counts_a_plateau_as_alive(hass: HomeAssistant) -> None:
@@ -904,10 +1023,19 @@ async def test_notification_failure_logs_once(
 
 
 async def test_stats_serialize_to_the_stored_shape() -> None:
-    """to_dict() must reproduce the dict the store and the sensor published."""
+    """to_dict() writes the nested import counters the store and UI publish."""
     from datetime import UTC, datetime
 
-    from custom_components.spot_of_shade.stats import ImportRecord, SampleRecord, Stats
+    from custom_components.spot_of_shade.stats import (
+        CsvCounts,
+        ImportRecord,
+        ImportWindow,
+        LtsCounts,
+        RawCounts,
+        RowTimes,
+        SampleRecord,
+        Stats,
+    )
 
     at = datetime(2026, 6, 21, 10, 30, tzinfo=UTC)
     stats = Stats(
@@ -915,17 +1043,22 @@ async def test_stats_serialize_to_the_stored_shape() -> None:
         last_sample=SampleRecord(at=at, azimuth=180.0, elevation=31.5, watt=420),
         last_import=ImportRecord(
             kind="history",
-            start="2026-06-01T00:00:00+00:00",
-            end="2026-06-02T00:00:00+00:00",
-            raw_samples=10,
-            lts_samples=5,
-            lts_hours=2,
-            spread_cells=8,
-            outside=3,
-            limit=1,
-            chunks=4,
+            window=ImportWindow(
+                "2026-06-01T00:00:00+00:00", "2026-06-02T00:00:00+00:00"
+            ),
             include_lts=True,
             spread_hours=True,
+            fill_only=True,
+            raw=RawCounts(usable=12, merged=10, outside=1, limit=1, unusable=0),
+            lts=LtsCounts(
+                values=4,
+                hours_written=2,
+                cells_written=5,
+                filled_skipped=1,
+                outside=2,
+                limit=0,
+                unusable=0,
+            ),
             duration=1.4,
             finished="2026-06-21T10:31:00+00:00",
         ),
@@ -942,43 +1075,83 @@ async def test_stats_serialize_to_the_stored_shape() -> None:
         },
         "last_import": {
             "kind": "history",
-            "start": "2026-06-01T00:00:00+00:00",
-            "end": "2026-06-02T00:00:00+00:00",
-            "raw_samples": 10,
-            "lts_samples": 5,
-            "lts_hours": 2,
-            "spread_cells": 8,
-            "outside": 3,
-            "limit": 1,
-            "chunks": 4,
-            "include_lts": True,
-            "spread_hours": True,
+            "window": {
+                "start": "2026-06-01T00:00:00+00:00",
+                "end": "2026-06-02T00:00:00+00:00",
+            },
+            "options": {
+                "include_lts": True,
+                "spread_hours": True,
+                "fill_only": True,
+            },
+            "counts": {
+                "raw": {
+                    "usable": 12,
+                    "merged": 10,
+                    "outside": 1,
+                    "limit": 1,
+                    "unusable": 0,
+                },
+                "lts": {
+                    "values": 4,
+                    "hours_written": 2,
+                    "cells_written": 5,
+                    "filled_skipped": 1,
+                    "outside": 2,
+                    "limit": 0,
+                    "unusable": 0,
+                },
+            },
             "duration": 1.4,
             "finished": "2026-06-21T10:31:00+00:00",
         },
         "analysis": {"sample_count": 3},
     }
 
-    # a CSV record carries no history keys, exactly like the dict it replaced
     csv_record = ImportRecord(
         kind="csv",
         file="bkw.csv",
-        csv_rows=12,
-        raw_samples=10,
-        outside=2,
+        row_times=RowTimes("2026-06-01T00:00:00+00:00", "2026-06-01T01:00:00+00:00"),
+        fill_only=True,
+        spread_gaps=False,
+        csv=CsvCounts(
+            rows_parsed=12,
+            rows_derived=2,
+            cells_written=10,
+            outside=1,
+            limit=1,
+        ),
         duration=0.3,
         finished="2026-06-21T10:32:00+00:00",
     )
     assert csv_record.to_dict() == {
         "kind": "csv",
         "file": "bkw.csv",
-        "csv_rows": 12,
-        "raw_samples": 10,
-        "outside": 2,
-        "limit": 0,
+        "row_times": {
+            "first": "2026-06-01T00:00:00+00:00",
+            "last": "2026-06-01T01:00:00+00:00",
+        },
+        "options": {"fill_only": True, "spread_gaps": False},
+        "counts": {
+            "csv": {
+                "rows_parsed": 12,
+                "rows_derived": 2,
+                "cells_written": 10,
+                "spread_cells": 0,
+                "outside": 1,
+                "limit": 1,
+                "unusable": 0,
+            }
+        },
         "duration": 0.3,
         "finished": "2026-06-21T10:32:00+00:00",
     }
+    # A CSV without timestamps simply has no row_times key.
+    untimed = ImportRecord(
+        kind="csv", file="places.csv", csv=CsvCounts(rows_parsed=1, cells_written=1),
+        duration=0.1, finished="",
+    )
+    assert "row_times" not in untimed.to_dict()
 
 
 async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
@@ -986,6 +1159,7 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
     from datetime import UTC, datetime
 
     from custom_components.spot_of_shade.stats import (
+        CsvCounts,
         ImportRecord,
         SampleRecord,
         Stats,
@@ -1000,7 +1174,8 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
             watt=420,
         ),
         last_import=ImportRecord(
-            kind="csv", file="a.csv", csv_rows=3, duration=0.1, finished=""
+            kind="csv", file="a.csv", csv=CsvCounts(rows_parsed=3), duration=0.1,
+            finished="",
         ),
         analysis={"recommendation": 3},
     )
@@ -1010,10 +1185,12 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
         last_import=ImportRecord(
             kind="csv",
             file="moments.csv",
-            csv_rows=20,
-            raw_samples=10,
-            derived_samples=20,
-            spread_cells=87,
+            csv=CsvCounts(
+                rows_parsed=20,
+                rows_derived=20,
+                cells_written=10,
+                spread_cells=87,
+            ),
             duration=0.2,
             finished="",
         )
@@ -1047,7 +1224,7 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
                 "elevation": "nan",
                 "watt": "nan",
             },
-            "last_import": {"kind": "csv", "duration": "inf"},
+            "last_import": {"kind": "csv", "duration": "inf", "counts": {"csv": {}}},
         }
     )
     assert broken_numbers.last_sample is not None
@@ -1064,6 +1241,12 @@ async def test_stats_roundtrip_and_survive_a_broken_payload() -> None:
     assert half.last_sample is not None
     assert half.last_sample.watt == 5
     assert half.last_sample.azimuth == 0.0
+    # old flat import records are ignored without losing the heatmap or stats
+    old = Stats.from_dict(
+        {"samples": 2, "last_import": {"kind": "csv", "csv_rows": 10}}
+    )
+    assert old.samples == 2
+    assert old.last_import is None
 
 
 async def test_store_loads_a_payload_written_by_the_dict_version(
@@ -1105,20 +1288,25 @@ async def test_store_loads_a_payload_written_by_the_dict_version(
         watt=0,
     )
     assert data.last_sample_at is not None
-    assert data.stats.last_import is not None
-    assert data.stats.last_import.csv_rows == 157530
-    # and it goes back out unchanged
-    assert data.stats.to_dict()["last_import"]["csv_rows"] == 157530
+    # Old flat import records are dropped cleanly; the heatmap stays loaded.
+    assert data.stats.last_import is None
+    assert data.stats.to_dict()["last_import"] is None
 
 
 async def test_reset_clears_a_lone_import_record(hass: HomeAssistant) -> None:
     """An import that filled no cell still leaves state that reset must drop."""
-    from custom_components.spot_of_shade.stats import ImportRecord
+    from custom_components.spot_of_shade.stats import CsvCounts, ImportRecord
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.data.record_import(
-        ImportRecord(kind="csv", file="leer.csv", csv_rows=0, duration=0.1, finished="")
+        ImportRecord(
+            kind="csv",
+            file="leer.csv",
+            csv=CsvCounts(),
+            duration=0.1,
+            finished="",
+        )
     )
 
     assert runtime.data.heatmap.filled_cells == 0  # nothing was merged
@@ -1160,7 +1348,7 @@ def test_a_recorded_state_keeps_the_unit_it_was_recorded_with() -> None:
     from custom_components.spot_of_shade.recorder import state_watts
 
     row = State("sensor.pv", "500", {"unit_of_measurement": "W"})
-    assert state_watts(row, 1000.0) == 500.0
+    assert state_watts(row) == 500.0
 
 
 def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
@@ -1177,6 +1365,8 @@ def test_an_unsupported_unit_is_refused_not_assumed_to_be_watts() -> None:
 
     no_unit = State("sensor.pv", "42")
     assert power_to_watts(no_unit) == 42.0
+    alias = State("sensor.pv", "1.2", {"unit_of_measurement": "kilowatt"})
+    assert power_to_watts(alias) is None
 
 
 def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
@@ -1188,10 +1378,12 @@ def test_a_recorded_row_uses_the_unit_it_was_recorded_with() -> None:
     unsupported = {"state": "1", "attributes": {"unit_of_measurement": "MW"}}
     bare = {"state": "700"}
 
-    assert state_watts(old, 1000.0) == 500.0  # its own W, not today's kW
-    assert state_watts(new, 1.0) == 500.0
-    assert state_watts(unsupported, 1.0) is None
-    assert state_watts(bare, 1000.0) == 700_000.0  # no unit: the fallback applies
+    assert state_watts(old) == 500.0  # its own W, not today's kW
+    assert state_watts(new) == 500.0
+    assert state_watts(unsupported) is None
+    assert state_watts(bare) == 700.0  # no unit is unitless: watts
+    alias = {"state": "0.7", "attributes": {"unit_of_measurement": "kilowatt"}}
+    assert state_watts(alias) is None  # long unit names are not accepted
 
 
 def test_actions_offer_the_spot_of_shade_entries() -> None:
@@ -1228,6 +1420,20 @@ def test_translations_carry_no_markup() -> None:
         for section in ("config", "options", "services"):
             for text in strings(data[section]):
                 assert "<" not in text, (name, section, text[:60])
+
+
+def test_crop_help_mentions_measured_zero_in_every_language() -> None:
+    """The wizard and options crop help explain the 0 W exception in EN and DE."""
+    import json
+    import pathlib
+    import re
+
+    base = pathlib.Path("custom_components/spot_of_shade")
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((base / name).read_text(encoding="utf-8"))
+        for section in ("config", "options"):
+            text = data[section]["step"]["image"]["data_description"]["crop"]
+            assert re.search(r"0[ -]W", text), (name, section)
 
 
 def test_the_attachment_name_is_safe_for_the_header() -> None:

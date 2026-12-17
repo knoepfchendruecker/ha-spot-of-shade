@@ -3,7 +3,9 @@
 // that decides what the card reads and where.
 
 import {
+  apiVersionState,
   cellAt,
+  cellReading,
   entitySignature,
   labelsMode,
   readingFromState,
@@ -87,22 +89,6 @@ Deno.test("readingFromState converts watts and kilowatts", () => {
     { watt: 500, age: null, stale: false },
     "no unit means watts",
   );
-  equal(
-    readingFromState(
-      { state: "1.2", attributes: { unit_of_measurement: "kilowatt" } },
-      null,
-    ),
-    { watt: 1200, age: null, stale: false },
-    "kilowatt in words",
-  );
-  equal(
-    readingFromState(
-      { state: "500", attributes: { unit_of_measurement: "watt" } },
-      null,
-    ),
-    { watt: 500, age: null, stale: false },
-    "watt in words",
-  );
 });
 
 Deno.test("readingFromState refuses units it cannot read", () => {
@@ -110,6 +96,22 @@ Deno.test("readingFromState refuses units it cannot read", () => {
     readingFromState({ state: "1.2", attributes: { unit_of_measurement: "MW" } }, null),
     { watt: null, age: null, stale: false },
     "megawatts are not converted",
+  );
+  equal(
+    readingFromState(
+      { state: "1.2", attributes: { unit_of_measurement: "kilowatt" } },
+      null,
+    ),
+    { watt: null, age: null, stale: false },
+    "long unit names are not converted",
+  );
+  equal(
+    readingFromState(
+      { state: "500", attributes: { unit_of_measurement: "watt" } },
+      null,
+    ),
+    { watt: null, age: null, stale: false },
+    "long watt spelling is not converted",
   );
   equal(
     readingFromState({ state: "unavailable", attributes: {} }, null),
@@ -191,4 +193,22 @@ Deno.test("entitySignature moves only when the list, a name or the selection doe
   if (missing === appeared) {
     throw new Error("a name that appears later must change the signature");
   }
+});
+
+Deno.test("apiVersionState accepts only the known card API version", () => {
+  equal(apiVersionState(1), "ok", "version 1");
+  equal(apiVersionState(0), "old", "missing/old");
+  equal(apiVersionState(undefined), "old", "undefined");
+  equal(apiVersionState(2), "new", "newer than this card");
+});
+
+Deno.test("cellReading keeps a measured zero and drops never-measured cells", () => {
+  const values = {
+    maxima: new Uint32Array([0, 5, 0xffffffff]),
+    counts: new Uint16Array([2, 0, 1]),
+    sentinel: 0xffffffff,
+  };
+  equal(cellReading(values, 0), { watt: 0, count: 2 }, "measured zero");
+  equal(cellReading(values, 1), null, "zero count");
+  equal(cellReading(values, 2), null, "sentinel");
 });

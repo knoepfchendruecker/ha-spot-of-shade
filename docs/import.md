@@ -5,6 +5,8 @@ term statistics or a CSV file. Imports merge by maximum and are admin-only.
 
 ## History import
 
+A start date means the whole local day in the instance's time zone (from 00:00); an explicit timestamp with a time zone keeps its own time, and a timestamp without a zone is read as UTC. The action and the initial import use the same rule as the options form.
+
 Imports run in the background; progress and result appear on the status sensor and
 in a notification. There is one notification per service, so the next import
 replaces the previous result. Every completed import re-renders the image
@@ -57,9 +59,11 @@ as `spread_cells` in the import result.
 Per one-day window the import prefers the raw states and falls back to the
 hourly statistics for the hours without usable raw states. Both are
 merged with "maximum wins", so an import can be repeated without changing the
-result. The notification reports how many values came from which source, how many
-fell outside the grid (below the lower bound or outside a restricted arc), and
-how many exceeded the configured maximum. Long term statistics exist only for sensors with a
+result. The notification reports the counts separately: usable and merged values and
+rejected values (outside the grid, above the configured maximum, unusable) for
+raw states; hourly values, hours and cells written, filled cells skipped and
+rejected values for long-term statistics; parsed and derived rows, written and
+spread cells and rejected rows for CSV. Long term statistics exist only for sensors with a
 `state_class`.
 
 Uploads are copied to `/config/spot_of_shade/imports/` while the import runs (the file
@@ -128,6 +132,10 @@ they sit in *Configure → Import CSV*; the CSV action has `fill_only` too and a
 actions. It empties the heatmap before merging, so a single file becomes the whole
 picture instead of mixing with old values. Validation runs before the reset, so a
 missing file or a refused start leaves the data alone.
+
+A CSV import records `row_times` (first and last timestamp) only when the file
+actually carries timestamps; pure `azimuth,elevation,watt` files have none.
+The CSV parser reads numbers only and treats every value as watts; the live and recorder paths refuse long unit names such as `kilowatt`.
 
 ## CSV format
 

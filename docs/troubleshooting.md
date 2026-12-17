@@ -25,14 +25,15 @@
   so an import only shows up when it finds a value larger than the one already in
   a cell. The *samples* attribute of the status sensor grows even when the image
   does not — that is not a failed import.
-* **The picture is not cropped to the data.** Crop `auto` follows the
-  measurements; with too few it falls back to the sun's arc for a PV sensor and
-  keeps the full azimuth otherwise. With `manual`, 0 to 360 is the whole circle.
+* **The picture is not cropped to the data.** Crop `auto` follows the usable
+  positive measurements; with too few it falls back to the sun's arc for a PV
+  sensor and keeps the full azimuth otherwise. A map with only 0 W measurements
+  has no usable measured area and stays on the full grid. With `manual`, 0 to 360 is the whole circle.
   A frame that would cross the grid's seam is not cropped in azimuth and keeps
   its full width; the elevation is still cropped.
 * **The picture stays black.** The status sensor tells why: `empty` (waiting for
   its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
-  sensor whose values were all rejected — check the unit, the upper limit and the
+  sensor whose values were all rejected — check the unit (W, kW or no unit = watts), the upper limit and the
   grid bounds under *Reconfigure*.
 * **An action is refused.** Everything that changes data or writes a file
   (`import_history`, `import_csv`, `export_csv`, `export_horizon`, `reset`) is

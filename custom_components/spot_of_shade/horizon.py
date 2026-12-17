@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from math import isfinite
+from math import inf, isfinite
 from statistics import median
 
 from .heatmap import NO_VALUE, Heatmap, round_degrees
@@ -140,7 +140,8 @@ def _band_thresholds(heatmap: Heatmap, share: float, peak: float) -> list[float]
         best.append(values[min(len(values) - 1, len(values) // 20)])
     measured = [value for value in best if value]
     if not measured:
-        return []
+        # Measured cells exist but every one is 0 W: nothing is producing.
+        return [inf] * len(rows)
     # the floor is a share of a *typical* band, not of the map's brightest cell:
     # that one is a raw maximum, so a single spike would raise the bar for bands
     # it never touched
@@ -229,8 +230,7 @@ def estimate(
     window: int = SMOOTHING,
 ) -> Horizon:
     """Estimate the apparent horizon from the stored maxima."""
-    reference = heatmap.reference
-    if reference <= 0:
+    if heatmap.filled_cells == 0:
         # nothing measured at all: no horizon can be claimed
         return Horizon()
     producing, seen, notched = _scan(

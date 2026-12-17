@@ -197,6 +197,19 @@ async def test_async_unit_factor_prefers_the_state(monkeypatch) -> None:
         await recorder.async_unit_factor(hass_with("MW"), "sensor.pv")
     assert caught.value.translation_key == "unit_unknown"
 
+    def state_with(state, unit):
+        attributes = {} if unit is None else {"unit_of_measurement": unit}
+        return SimpleNamespace(
+            states=SimpleNamespace(
+                get=lambda entity_id: SimpleNamespace(
+                    state=state, attributes=attributes
+                )
+            )
+        )
+
+    # An available unitless sensor is watts by definition, no metadata needed.
+    assert await recorder.async_unit_factor(state_with("42", None), "sensor.pv") == 1.0
+
 
 async def test_async_unit_factor_falls_back_to_the_metadata(monkeypatch) -> None:
     import homeassistant.components.recorder as ha_recorder
@@ -216,6 +229,22 @@ async def test_async_unit_factor_falls_back_to_the_metadata(monkeypatch) -> None
     with pytest.raises(BackfillError) as caught:
         await recorder.async_unit_factor(no_state, "sensor.pv")
     assert caught.value.translation_key == "unit_unknown"
+
+    # An unavailable sensor without a unit falls back to metadata, never guesses.
+    unavailable = SimpleNamespace(
+        states=SimpleNamespace(
+            get=lambda entity_id: SimpleNamespace(
+                state="unavailable", attributes={}
+            )
+        )
+    )
+    with pytest.raises(BackfillError) as caught:
+        await recorder.async_unit_factor(unavailable, "sensor.pv")
+    assert caught.value.translation_key == "unit_unknown"
+    monkeypatch.setattr(
+        recorder, "_query_statistic_unit", lambda hass, entity_id: "kW"
+    )
+    assert await recorder.async_unit_factor(unavailable, "sensor.pv") == 1000.0
 
 
 async def test_async_queries_run_on_the_executor(monkeypatch) -> None:
@@ -281,13 +310,13 @@ def test_state_watts_reads_the_unit_of_the_row() -> None:
     def row(state: str, unit: str | None = "W") -> dict[str, object]:
         return {"state": state, "attributes": {"unit_of_measurement": unit}}
 
-    assert recorder.state_watts(row("1.5"), 1.0) == 1.5
-    assert recorder.state_watts(row("1.5", "kW"), 1.0) == 1500.0
-    assert recorder.state_watts(row("1.5", "MW"), 1.0) is None
-    assert recorder.state_watts(row("nan"), 1.0) is None
-    assert recorder.state_watts(row("x"), 1.0) is None
-    # no attributes at all: the caller's factor is the fallback
-    assert recorder.state_watts({"state": "2"}, 3.0) == 6.0
-    assert recorder.state_watts({"state": "2", "attributes": None}, 3.0) == 6.0
-    # a row without a unit counts as watts
-    assert recorder.state_watts(row("2", None), 3.0) == 6.0
+    assert recorder.state_watts(row("1.5")) == 1.5
+    assert recorder.state_watts(row("1.5", "kW")) == 1500.0
+    assert recorder.state_watts(row("1.5", "MW")) is None
+    assert recorder.state_watts(row("1.5", "kilowatt")) is None
+    assert recorder.state_watts(row("nan")) is None
+    assert recorder.state_watts(row("x")) is None
+    # no attributes at all or no recorded unit: unitless is watts
+    assert recorder.state_watts({"state": "2"}) == 2.0
+    assert recorder.state_watts({"state": "2", "attributes": None}) == 2.0
+    assert recorder.state_watts(row("2", None)) == 2.0

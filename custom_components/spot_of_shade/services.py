@@ -22,6 +22,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.util import dt as dt_util
 
 from . import horizon
 from .backfill import parse_start
@@ -179,10 +180,10 @@ def _runtime_from_call(hass: HomeAssistant, call: ServiceCall) -> SpotOfShadeRun
     return runtime
 
 
-def _start_from_call(call: ServiceCall) -> Any:
+def _start_from_call(call: ServiceCall, time_zone: Any) -> Any:
     """Parse the mandatory start date of an import, as a service error."""
     try:
-        return parse_start(call.data.get(CONF_START))
+        return parse_start(call.data.get(CONF_START), time_zone)
     except ValueError as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="invalid_start"
@@ -191,7 +192,7 @@ def _start_from_call(call: ServiceCall) -> Any:
 
 async def _import_history(hass: HomeAssistant, call: ServiceCall) -> None:
     runtime = _runtime_from_call(hass, call)
-    start = _start_from_call(call)
+    start = _start_from_call(call, dt_util.get_time_zone(hass.config.time_zone))
     try:
         await runtime.start_import_history(
             start,

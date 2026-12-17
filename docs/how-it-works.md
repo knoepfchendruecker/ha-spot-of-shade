@@ -11,7 +11,8 @@ the picture looks the way it does.
 * Azimuth and elevation are rounded to whole degrees and then binned; azimuth
   `360°` is `0°`. Only positions inside the configured bounds are accepted.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
-  number of measurements (shown on the status sensor).
+  number of measurements (shown on the status sensor). Power in watts is
+  rounded to whole watts, with halves away from zero.
 * Brightness is relative to the largest maximum in the image: the brightest cell
   is white, everything else is scaled linearly. A measured `0 W` cell is drawn
   with brightness 1 so it stays distinguishable from "never measured" — those
@@ -23,7 +24,9 @@ the picture looks the way it does.
   (or an import runs with "delete existing data first"), which is why the export
   exists.
 
-A battery that reports charge and discharge in one signed value (charge
+Sensors report power in `W` or `kW`; a sensor without a unit is treated as
+watts. Other units and long spellings such as `kilowatt` are not accepted. A
+battery that reports charge and discharge in one signed value (charge
 positive, discharge negative) needs a template sensor in front of the service. A
 helper of type *Template → Sensor* with the unit `W`, the device class `power`
 and the state class `measurement` gives one direction as a positive number.
