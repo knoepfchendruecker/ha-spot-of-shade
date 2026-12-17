@@ -3,10 +3,10 @@
 ``SpotOfShadeData.stats`` used to be a plain dict, and every reader had to know the
 key names and the value shapes (``last_sample["at"]`` is an ISO string,
 ``last_import["kind"]`` decides which other keys exist).  These classes give the
-same JSON a typed surface: ``to_dict()`` produces exactly the shape the store,
-the diagnostics download and the status sensor published before, and
-``from_dict()`` reads whatever an older or newer version wrote without ever
-raising - a damaged counter must not keep the heatmap from loading.
+same JSON a typed surface: ``to_dict()`` produces exactly the shape the store and the
+diagnostics download publish, and ``from_dict()`` reads whatever an older or newer
+version wrote without ever raising - a damaged counter must not keep the heatmap
+from loading.
 """
 
 from __future__ import annotations
