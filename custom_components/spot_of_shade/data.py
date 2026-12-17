@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from .codec import CODEC_NAME, decode, encode
 from .const import DOMAIN, SAVE_DELAY, STORAGE_VERSION
-from .heatmap import Grid, Heatmap
+from .heatmap import Grid, Heatmap, round_watt
 from .stats import ImportRecord, SampleRecord, Stats
 
 _LOGGER = logging.getLogger(__name__)
@@ -157,7 +157,7 @@ class SpotOfShadeData:
                     at=at,
                     azimuth=round(azimuth, 1),
                     elevation=round(elevation, 1),
-                    watt=round(watt),
+                    watt=round_watt(watt),
                 )
         self.version += 1
         if schedule_save:

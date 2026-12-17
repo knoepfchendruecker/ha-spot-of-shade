@@ -2,6 +2,9 @@
 
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
   two services rather than expecting a time series.
+* A cell can hold at most 4 294 967 294 W (about 4.29 GW). Values above that
+  storage limit are discarded on arrival, never clamped or counted. Power is
+  rounded to whole watts, with halves away from zero.
 * Cloud integrations report with a delay of minutes. The value is placed where
   the sun stood when the update arrived — a little further along its path, i.e.
   later in the day. In the afternoon that shifts the band westward; in the morning
