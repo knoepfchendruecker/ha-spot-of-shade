@@ -15,7 +15,7 @@
           "name": "Shown on the device and in the dashboard.",
           "power_sensor": "Power in W, kW or without a unit (treated as W).",
           "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it above what the array can physically deliver — for example 15–20 kW for a 10 kWp bifacial array that can briefly reach around 14 kW. Largest stored maximum: {max_stored}; changing the limit does not remove stored maxima.",
-          "stale_after": "A warning appears if the sensor stops reporting for this long. An idle battery or several dark days can leave it without new readings for days."
+          "stale_after": "A warning appears if the sensor stops reporting for this long. An idle battery or dark, rainy days can leave it without new readings for days."
         }
       },
       "location": {
