@@ -55,7 +55,7 @@ data:
 | Parameter | Required | Default | Values / range |
 | --- | --- | --- | --- |
 | `entry_id` | yes | – | ID of a loaded Spot of Shade service |
-| `path` | no | generated `…/spot_of_shade/exports/<service>-<timestamp>-<id>.csv` | Path inside the config directory, not a directory; an existing file is replaced |
+| `path` | no | generated `…/spot_of_shade/exports/<service-name>-<timestamp>-<id>-<random>.csv` | Path inside the config directory, not a directory; an existing file is replaced |
 
 ```yaml
 # write the current heatmap as CSV; without `path` the file gets a timestamped
