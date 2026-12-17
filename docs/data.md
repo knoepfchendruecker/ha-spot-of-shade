@@ -22,6 +22,11 @@ so it is replaced in place on every run; the action and the settings menu both
 return a ten-minute download link for it. One link per service is valid at a time -
 the next export replaces it.
 
+The status sensor intentionally carries only the card contract fields
+(`entry_id`, `source_sensor`, `max_power`), a compact `grid` group and a `stats`
+group (`filled_cells`, `samples`, `reference_watt`, `last_sample`); everything
+else is here in the diagnostics download.
+
 ## Download diagnostics
 
 The service's three-dot menu in *Settings → Devices & services* offers **Download

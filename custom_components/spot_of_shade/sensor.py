@@ -10,7 +10,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SAMPLE_MIN_SPACING, SensorHealth
+from .const import SensorHealth
 from .entity import device_info, unique_id
 from .runtime import SpotOfShadeRuntime
 
@@ -84,7 +84,11 @@ class SpotOfShadeStatusSensor(SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self._runtime.data
         grid = data.grid
-        attributes: dict[str, Any] = {
+        # Keep the card contract (entry_id, source_sensor, max_power) at the
+        # top; the rest is grouped for everyday reading. Deeper diagnostics
+        # (analysis, last import, suggestion, window, progress) live in the
+        # diagnostics download, not in this sensor.
+        return {
             "version": self._runtime.version,
             "entry_id": self._runtime.entry.entry_id,
             "source_sensor": self._runtime.config.power_sensor,
@@ -98,21 +102,12 @@ class SpotOfShadeStatusSensor(SensorEntity):
                 "columns": grid.columns,
                 "rows": grid.rows,
             },
-            "cells": grid.size,
-            "filled_cells": data.heatmap.filled_cells,
-            "samples": data.heatmap.sample_count,
-            "reference_watt": None
-            if data.heatmap.reference < 0
-            else data.heatmap.reference,
-            "last_sample": _as_dict(data.stats.last_sample),
-            "bin_size": grid.bin_size,
-            "scale": self._runtime.config.scale,
-            "heartbeat": SAMPLE_MIN_SPACING,
-            "analysis": data.stats.analysis,
-            "last_import": _as_dict(data.stats.last_import),
-            "suggestion": self._runtime.suggestion,
-            "window": self._runtime.window_info,
+            "stats": {
+                "filled_cells": data.heatmap.filled_cells,
+                "samples": data.heatmap.sample_count,
+                "reference_watt": None
+                if data.heatmap.reference < 0
+                else data.heatmap.reference,
+                "last_sample": _as_dict(data.stats.last_sample),
+            },
         }
-        if self._runtime.progress:
-            attributes["import_progress"] = self._runtime.progress
-        return attributes
