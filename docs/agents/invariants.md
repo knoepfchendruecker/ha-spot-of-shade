@@ -36,9 +36,11 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   and the choice it informs.
 - Hourly statistics values are spread along the arc of their hour by default
   (2-minute steps) and documented as an estimate; switchable per import. Each
-  cell is written at most once per hour, so `lts_samples` is the number of cells
-  written - with `fill_only` off that equals the cells touched, with it on it is
-  the smaller number of cells that were still empty.
+  cell is written at most once per hour; the import record reports these as
+  `counts.lts.hours_written` and `counts.lts.cells_written` (plus
+  `filled_skipped` for cells skipped by `fill_only`) - with `fill_only` off
+  `cells_written` equals the cells touched, with it on it is the smaller number
+  of cells that were still empty.
   Estimates — the hourly arc and the `spread_gaps` arc — fill **empty cells only**
   by default (`fill_only`): `Heatmap.add` only raises maxima, so a coarse estimate
   would otherwise lift a finer measurement and make the picture look stepped (the
