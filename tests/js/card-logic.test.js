@@ -89,22 +89,6 @@ Deno.test("readingFromState converts watts and kilowatts", () => {
     { watt: 500, age: null, stale: false },
     "no unit means watts",
   );
-  equal(
-    readingFromState(
-      { state: "1.2", attributes: { unit_of_measurement: "kilowatt" } },
-      null,
-    ),
-    { watt: 1200, age: null, stale: false },
-    "kilowatt in words",
-  );
-  equal(
-    readingFromState(
-      { state: "500", attributes: { unit_of_measurement: "watt" } },
-      null,
-    ),
-    { watt: 500, age: null, stale: false },
-    "watt in words",
-  );
 });
 
 Deno.test("readingFromState refuses units it cannot read", () => {
@@ -112,6 +96,22 @@ Deno.test("readingFromState refuses units it cannot read", () => {
     readingFromState({ state: "1.2", attributes: { unit_of_measurement: "MW" } }, null),
     { watt: null, age: null, stale: false },
     "megawatts are not converted",
+  );
+  equal(
+    readingFromState(
+      { state: "1.2", attributes: { unit_of_measurement: "kilowatt" } },
+      null,
+    ),
+    { watt: null, age: null, stale: false },
+    "long unit names are not converted",
+  );
+  equal(
+    readingFromState(
+      { state: "500", attributes: { unit_of_measurement: "watt" } },
+      null,
+    ),
+    { watt: null, age: null, stale: false },
+    "long watt spelling is not converted",
   );
   equal(
     readingFromState({ state: "unavailable", attributes: {} }, null),

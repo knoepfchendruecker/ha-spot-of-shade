@@ -144,7 +144,8 @@ in the dialog itself.
     elevation is still cropped.
     Enlarging the frame brings back cells it had trimmed away.
 * **Import recorder history** — re-read the recorder since a day.
-  * *Start date*: the day the import begins; older data is left untouched.
+  * *Start date*: the first day of the import at 00:00 in the instance's time
+    zone; older data is left untouched.
   * *Use long term statistics*: fill periods without raw data from the hourly
     statistics — coarser, one value per hour.
   * *Spread hourly values along the sun path*: spreads each hourly value over the

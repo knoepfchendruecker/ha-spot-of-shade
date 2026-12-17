@@ -180,12 +180,15 @@ def test_codec_reports_corruption_as_value_error(payload: str) -> None:
 
 def test_encode_refuses_bad_arrays() -> None:
     from spot_of_shade import codec
+    from spot_of_shade.heatmap import MAX_VALUE
 
     with pytest.raises(ValueError):
         encode([1], [1, 2])
     with pytest.raises(ValueError):
         too_many = codec._MAX_CELLS + 1
         encode([0] * too_many, [0] * too_many)
+    with pytest.raises(ValueError):
+        encode([MAX_VALUE + 1], [1])
 
 
 def test_png_refuses_the_size_limits() -> None:

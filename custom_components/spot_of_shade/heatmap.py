@@ -26,13 +26,20 @@ MIN_BIN_SIZE: Final = 1
 MAX_BIN_SIZE: Final = 5
 MAX_BRIGHTNESS: Final = 255
 MAX_COUNT: Final = 65535
-#: highest maximum the storage format can hold; a value above it would be
-#: clamped on save and the picture would change after a restart
+#: highest maximum the storage format can hold; values above it are rejected
+#: instead of being clamped or stored at the limit
 MAX_VALUE: Final = 0xFFFFFFFE
 
 
 def round_degrees(value: float) -> int:
     """Round to whole degrees, halves away from zero (359.5 -> 360)."""
+    if value >= 0:
+        return math.floor(value + 0.5)
+    return math.ceil(value - 0.5)
+
+
+def round_watt(value: float) -> int:
+    """Round power to whole watts, halves away from zero like the angles."""
     if value >= 0:
         return math.floor(value + 0.5)
     return math.ceil(value - 0.5)
@@ -231,7 +238,12 @@ class Heatmap:
 
     # -- sampling -------------------------------------------------------------
     def add(self, azimuth: float, elevation: float, watt: float) -> bool:
-        """Merge one measurement.  Returns True if anything changed."""
+        """Merge one measurement; True if it was accepted.
+
+        An accepted measurement whose cell counter is already saturated, or
+        whose value does not raise the maximum, still counts as accepted. A
+        value above the storage limit is rejected instead of being clamped.
+        """
         if not math.isfinite(azimuth) or not math.isfinite(elevation):
             return False
         if not math.isfinite(watt):
@@ -239,19 +251,18 @@ class Heatmap:
         index = self.grid.cell(azimuth, elevation)
         if index is None:
             return False
-        value = round(watt)
+        if watt > MAX_VALUE:
+            return False
+        value = round_watt(watt)
         if value < 0:
             value = 0
-        elif value > MAX_VALUE:
-            value = MAX_VALUE
-        changed = False
+        if value > MAX_VALUE:
+            return False
         if self.counts[index] < MAX_COUNT:
             self.counts[index] += 1
-            changed = True
         if value > self.maxima[index]:
             self.maxima[index] = value
-            changed = True
-        return changed
+        return True
 
     def reset(self) -> bool:
         """Forget every measurement.  Returns True if there was data."""

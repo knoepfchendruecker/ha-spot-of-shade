@@ -26,7 +26,7 @@
   its full width; the elevation is still cropped.
 * **The picture stays black.** The status sensor tells why: `empty` (waiting for
   its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
-  sensor whose values were all rejected — check the unit, the upper limit and the
+  sensor whose values were all rejected — check the unit (W, kW or no unit = watts), the upper limit and the
   grid bounds under *Reconfigure*.
 * **An action is refused.** Everything that changes data or writes a file
   (`import_history`, `import_csv`, `export_csv`, `export_horizon`, `reset`) is

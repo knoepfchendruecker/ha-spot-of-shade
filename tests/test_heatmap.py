@@ -6,8 +6,8 @@ import pytest
 from spot_of_shade.heatmap import NO_VALUE, Grid, Heatmap, round_degrees
 
 
-def test_a_value_above_the_catalogued_maximum_is_clamped_at_ingestion() -> None:
-    """In memory and on disk must agree; the codec clamps, so admission does."""
+def test_a_value_above_the_catalogued_maximum_is_rejected() -> None:
+    """The storage limit discards a value; it is never clamped or counted."""
     from spot_of_shade.heatmap import MAX_VALUE
 
     grid = Grid(
@@ -18,10 +18,50 @@ def test_a_value_above_the_catalogued_maximum_is_clamped_at_ingestion() -> None:
         bin_size=1,
     )
     heatmap = Heatmap.empty(grid)
-    heatmap.add(5, 5, float(MAX_VALUE) * 3)
     index = grid.cell(5, 5)
     assert index is not None
+    assert heatmap.add(5, 5, float(MAX_VALUE) * 3) is False
+    assert heatmap.maxima[index] == NO_VALUE
+    assert heatmap.counts[index] == 0
+    assert heatmap.add(5, 5, MAX_VALUE) is True
     assert heatmap.maxima[index] == MAX_VALUE
+    assert heatmap.counts[index] == 1
+
+
+def test_round_watt_rounds_halves_away_from_zero() -> None:
+    from spot_of_shade.heatmap import round_watt
+
+    assert round_watt(0.5) == 1
+    assert round_watt(1.5) == 2
+    assert round_watt(2.5) == 3
+    assert round_watt(3.5) == 4
+    assert round_watt(-0.5) == -1
+    assert round_watt(-2.5) == -3
+    assert round_watt(2.49) == 2
+
+
+def test_saturation_still_accepts_measurements() -> None:
+    from spot_of_shade.heatmap import MAX_COUNT
+
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=10,
+        elevation_min=0,
+        elevation_max=10,
+        bin_size=1,
+    )
+    heatmap = Heatmap.empty(grid)
+    index = grid.cell(5, 5)
+    assert index is not None
+    assert heatmap.add(5, 5, 400) is True
+    heatmap.counts[index] = MAX_COUNT
+    # Same/lower value: count stays saturated, but the measurement is accepted.
+    assert heatmap.add(5, 5, 300) is True
+    assert heatmap.maxima[index] == 400
+    assert heatmap.counts[index] == MAX_COUNT
+    # A higher value still raises the maximum.
+    assert heatmap.add(5, 5, 500) is True
+    assert heatmap.maxima[index] == 500
 
 
 def test_round_degrees_halves_away_from_zero() -> None:
