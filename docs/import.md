@@ -5,6 +5,8 @@ term statistics or a CSV file. Imports merge by maximum and are admin-only.
 
 ## History import
 
+A start date means the whole local day in the instance's time zone (from 00:00); an explicit timestamp with a time zone keeps its own time, and a timestamp without a zone is read as UTC. The action and the initial import use the same rule as the options form.
+
 Imports run in the background; progress and result appear on the status sensor and
 in a notification. There is one notification per service, so the next import
 replaces the previous result. Every completed import re-renders the image

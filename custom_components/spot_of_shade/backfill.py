@@ -20,7 +20,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from datetime import time as dt_time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -67,21 +67,34 @@ RAW_YIELD_EVERY = 2_000
 SPREAD_LIMIT = timedelta(hours=1)
 
 
-def parse_start(value: Any) -> datetime:
-    """Turn a date, datetime or ISO string into an aware datetime."""
+def parse_start(value: Any, time_zone: tzinfo | None = None) -> datetime:
+    """Turn a date, datetime or ISO string into an aware datetime.
+
+    A plain date means midnight at the start of that day in ``time_zone`` (the
+    instance's local time zone); an explicit timestamp keeps its own zone. A
+    naive timestamp is read as UTC, and without a zone a date falls back to UTC
+    for callers that have no Home Assistant time zone.
+    """
     if value is None:
         raise ValueError("no start date given")
+    zone = time_zone or UTC
     if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
         return dt_util.as_utc(value)
     if isinstance(value, date):
-        return dt_util.as_utc(datetime.combine(value, dt_time.min))
+        return dt_util.as_utc(datetime.combine(value, dt_time.min, tzinfo=zone))
     if isinstance(value, str):
-        parsed = dt_util.parse_datetime(value)
-        if parsed is not None:
-            return dt_util.as_utc(parsed)
         parsed_date = dt_util.parse_date(value)
         if parsed_date is not None:
-            return dt_util.as_utc(datetime.combine(parsed_date, dt_time.min))
+            return dt_util.as_utc(
+                datetime.combine(parsed_date, dt_time.min, tzinfo=zone)
+            )
+        parsed = dt_util.parse_datetime(value)
+        if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            return dt_util.as_utc(parsed)
     raise ValueError(f"cannot parse start {value!r}")
 
 
@@ -200,7 +213,7 @@ class Ingest:
                 return 0, verdict, 0
             if not self._empty(self.grid.cell(azimuth, elevation)):
                 return 0, "ok", 1
-            self.add(azimuth, elevation, watt, at=midpoint)
+            self.add(azimuth, elevation, watt)
             return 1, "ok", 0
 
         seen: set[int] = set()
@@ -220,7 +233,7 @@ class Ingest:
                     if not self._empty(cell):
                         skipped += 1
                         continue
-                    if self.add(azimuth, elevation, watt, at=midpoint):
+                    if self.add(azimuth, elevation, watt):
                         written += 1
                 else:
                     verdict = cell_verdict

@@ -1571,8 +1571,9 @@ async def test_lts_spread_uses_the_hour_midpoint(
         runtime.data.heatmap.filled_cells
         == result["counts"]["lts"]["cells_written"]
     )
-    # every write belonged to the midpoint of its hour, not to the last minute
-    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+    # Spread cells are estimates: they must not become last_sample or keep the
+    # liveness clock fresh.
+    assert runtime.data.last_sample_at is None
 
     again = await backfill.async_import_history(
         runtime,
@@ -1585,7 +1586,7 @@ async def test_lts_spread_uses_the_hour_midpoint(
     assert again["counts"]["lts"]["hours_written"] == 0
     assert again["counts"]["lts"]["cells_written"] == 0
     assert again["counts"]["lts"]["filled_skipped"] > 0
-    assert runtime.data.last_sample_at == day.replace(hour=11, minute=30)
+    assert runtime.data.last_sample_at is None
 
     # with the guard off it writes the arc again (maxima win, the counters grow)
     blind = await backfill.async_import_history(
@@ -4721,6 +4722,23 @@ async def test_the_max_power_limit_is_applied(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass, data)
     assert entry.runtime_data.add_measurement(180, 30, 200) is False
     assert entry.runtime_data.add_measurement(180, 30, 50) is True
+
+
+async def test_a_value_above_the_storage_limit_is_discarded(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.spot_of_shade.heatmap import MAX_VALUE
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    assert runtime.add_measurement(180, 30, MAX_VALUE + 100) is False
+    assert runtime.data.heatmap.filled_cells == 0
+    assert runtime.data.stats.samples == 0
+    assert runtime.data.stats.last_sample is None
+    assert runtime.add_measurement(180, 30, 2.5, at=dt_util.utcnow()) is True
+    assert runtime.data.heatmap.reference == 3
+    assert runtime.data.stats.last_sample is not None
+    assert runtime.data.stats.last_sample.watt == 3
 
 
 async def test_the_auto_window_does_not_follow_when_cropping_is_off(

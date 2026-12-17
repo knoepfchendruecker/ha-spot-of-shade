@@ -31,12 +31,14 @@ def encode(maxima: list[int], counts: list[int]) -> str:
     if len(maxima) > _MAX_CELLS:
         raise ValueError(f"refusing to encode {len(maxima)} cells")
 
+    if any(value > MAX_CATALOGUED_VALUE for value in maxima):
+        raise ValueError(f"maximum above storage limit {MAX_CATALOGUED_VALUE}")
     packed_maxima = struct.pack(
         f"<{len(maxima)}I",
         *(
             NO_VALUE_U32
             if value < 0
-            else min(int(value), MAX_CATALOGUED_VALUE)
+            else int(value)
             for value in maxima
         ),
     )

@@ -11,7 +11,8 @@ the picture looks the way it does.
 * Azimuth and elevation are rounded to whole degrees and then binned; azimuth
   `360°` is `0°`. Only positions inside the configured bounds are accepted.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
-  number of measurements (shown on the status sensor).
+  number of measurements (shown on the status sensor). Power in watts is
+  rounded to whole watts, with halves away from zero.
 * Brightness is relative to the largest maximum in the image: the brightest cell
   is white, everything else is scaled linearly. A measured `0 W` cell is drawn
   with brightness 1 so it stays distinguishable from "never measured" — those

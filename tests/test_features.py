@@ -791,9 +791,120 @@ async def test_sampler_uses_its_own_clock_and_the_state_timestamp(
         "sensor.pv",
         "420",
         {"unit_of_measurement": "W"},
-        timestamp=first.last_updated.timestamp() + 2,
+        timestamp=first.last_updated.timestamp() + 62,
     )
     assert sampler.sample(hass.states.get("sensor.pv")) is True
+
+
+async def test_sampler_spaces_measurement_time_and_drops_dense_changes(
+    hass: HomeAssistant,
+) -> None:
+    """A value too close to the last accepted stamp is consumed, not retried."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
+    added: list[object] = []
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda az, el, watt, at=None: added.append(at) or True,
+        clock=lambda: now[0],
+    )
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    first = hass.states.get("sensor.pv")
+    assert sampler.sample(first) is True
+
+    # A change 10 s later is rejected permanently; advancing the wall clock alone
+    # and sampling the same state again must not pick it up at its old sun.
+    hass.states.async_set(
+        "sensor.pv",
+        "410",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_changed.timestamp() + 10,
+    )
+    dense = hass.states.get("sensor.pv")
+    assert sampler.sample(dense) is False
+    now[0] += timedelta(minutes=5)
+    assert sampler.sample(dense) is False
+
+    # The next real change, at least 60 s after the accepted stamp, is taken.
+    hass.states.async_set(
+        "sensor.pv",
+        "420",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_changed.timestamp() + 61,
+    )
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+    assert len(added) == 2
+
+
+async def test_a_reporting_sensor_with_a_bad_unit_stays_alive(
+    hass: HomeAssistant,
+) -> None:
+    """Every report updates last_seen, even when the unit is unusable."""
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    now = [datetime(2026, 6, 21, 10, 0, tzinfo=UTC)]
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda *args, **kwargs: True,
+        clock=lambda: now[0],
+    )
+    hass.states.async_set("sensor.pv", "1.2", {"unit_of_measurement": "MW"})
+    state = hass.states.get("sensor.pv")
+    assert sampler.sample(state) is False
+    first_seen = sampler.last_seen
+    assert first_seen == now[0]
+
+    now[0] += timedelta(minutes=15)
+    hass.states.async_set(
+        "sensor.pv",
+        "1.3",
+        {"unit_of_measurement": "MW"},
+        timestamp=state.last_changed.timestamp() + 900,
+    )
+    assert sampler.sample(hass.states.get("sensor.pv")) is False
+    assert sampler.last_seen == now[0]
+    assert sampler.last_seen > first_seen
+
+
+# A sample whose timestamp is at least the interval is accepted; the spacing
+# unit tests above cover the border itself through the interval attribute.
+async def test_a_sampler_interval_boundary_is_accepted(hass: HomeAssistant) -> None:
+    from datetime import UTC, datetime
+
+    from custom_components.spot_of_shade.sampler import Sampler
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    now = datetime(2026, 6, 21, 10, 0, tzinfo=UTC)
+    added: list[object] = []
+    sampler = Sampler(
+        sensor="sensor.pv",
+        max_power=0,
+        sun=SunPositioner(52.46, 13.32, 40).at,
+        add=lambda az, el, watt, at=None: added.append(at) or True,
+        clock=lambda: now,
+    )
+    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+    first = hass.states.get("sensor.pv")
+    hass.states.async_set(
+        "sensor.pv",
+        "410",
+        {"unit_of_measurement": "W"},
+        timestamp=first.last_changed.timestamp() + 60,
+    )
+    assert sampler.sample(hass.states.get("sensor.pv")) is True
+    assert len(added) == 2
 
 
 async def test_sampler_counts_a_plateau_as_alive(hass: HomeAssistant) -> None:

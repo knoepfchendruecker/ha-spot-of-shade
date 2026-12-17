@@ -23,7 +23,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered), `parse()`/`deviations()` for comparing a given horizon file |
 | `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, sunlit cells, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
-| `sampler.py` | `Sampler`: decides which state updates become measurements; owns the four timestamps (dedupe, spacing, liveness, measurement time) and takes an injectable clock |
+| `sampler.py` | `Sampler`: decides which state updates become measurements; owns the timestamps for dedupe, spacing, liveness and measurement time, and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
 | `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
 | `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |

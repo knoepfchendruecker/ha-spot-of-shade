@@ -19,6 +19,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .analysis import build_sun_positioner
 from .backfill import parse_start
@@ -133,7 +134,9 @@ async def _async_start_pending_import(
     """Run the history import requested during the initial setup."""
     runtime = entry.runtime_data
     try:
-        start = parse_start(pending.get(CONF_START))
+        start = parse_start(
+            pending.get(CONF_START), dt_util.get_time_zone(hass.config.time_zone)
+        )
     except ValueError as err:
         _LOGGER.warning("Ignoring invalid initial import: %s", err)
         start = None
