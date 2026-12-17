@@ -107,10 +107,10 @@ data:
 ## Return values
 
 `export_csv` and `export_horizon` support response values; the import actions
-and `reset` return nothing. Inside a script or automation, `response_variable`
-is Home Assistant's standard way to store an action's response under a name for
-later steps. It has no effect outside that context and can be omitted when the
-result is not needed.
+and `reset` do not (Home Assistant rejects a `response_variable` for them).
+Inside a script or automation, `response_variable` is Home Assistant's standard
+way to store an action's response under a name for later steps. It has no effect
+outside that context and can be omitted when the result is not needed.
 
 ```yaml
 action: spot_of_shade.export_csv
