@@ -13,7 +13,7 @@
         },
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
-          "power_sensor": "Power in W, kW or without a unit (treated as W); only sensors with device class *power* or a unit of W/kW are offered. A unit other than W or kW is rejected after selection.",
+          "power_sensor": "Power in W, kW or without a unit (treated as W).",
           "max_power": "Measurements above this value are discarded. 0 means no limit.",
           "stale_after": "A repair issue appears when the sensor has not reported for this long. An idle battery or a run of dark, windless days can keep the sensor quiet for days."
         }
