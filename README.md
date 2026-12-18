@@ -50,6 +50,11 @@ update interval. Sensors that sum strings or the whole array work too, but more
 panels per sensor and slower updates blur the result — turning a sharp shadow on
 one panel into a grey veil over the array and making the picture coarser.
 
+PV inputs often report voltage and current instead of power. A template sensor
+can multiply the two for an input; one sensor and one service per input keep
+shading sharper than a single sensor that sums the array. See
+[Power from voltage and current](docs/how-it-works.md#power-from-voltage-and-current).
+
 You can also plot other data against the sun's position instead of a calendar:
 
 * **PV input sensors** pinpoint shading per string.
@@ -94,8 +99,39 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
    or delete `custom_components/spot_of_shade` from `/config`.
 3. Restart Home Assistant.
 
-## Configuration
+## Quick start
 
+After installation, *Settings → Devices & services → Add integration → Spot of
+Shade* opens the setup. Most steps can keep their defaults.
+
+1. **PV system.** Name the service, choose its power sensor and, if you know it,
+   enter an upper limit slightly above the highest power that sensor can
+   realistically deliver. See [Choosing a sensor](#choosing-a-sensor) for the
+   sensor that gives the sharpest picture.
+2. **Sun position, image, resolution.** The location is prefilled from Home
+   Assistant; the image and resolution steps start with suitable defaults.
+   Continue unchanged. Later, *Configure* changes the image settings and
+   *Reconfigure* the sensor, location, bounds and resolution.
+3. **Import history.** To start with past measurements, keep the default start a
+   year back and let the import run. Otherwise skip it; the picture then grows
+   from live measurements alone.
+4. **Wait for the picture.** The service and its image exist when setup
+   finishes. An import runs in the background, refreshes the image as it goes,
+   and reports its progress and result in the diagnostics download and in a
+   notification. A year of long-term statistics usually takes one to two
+   minutes.
+
+Long-term statistics hold one value per hour, so an imported year starts as a
+coarse, sometimes patchy band along the sun's path. Live measurements fill
+empty cells and add to occupied ones over the following months. If you have a
+more detailed history, for example from InfluxDB,
+[import it as CSV](docs/import.md#import-a-csv) afterwards: it adds denser
+points along the path, but the grid width still sets the cell size.
+
+## Configuration reference
+
+The steps below explain the choices in the setup; the
+[quick start](#quick-start) shows the same path with the defaults.
 *Settings → Devices & services → Add integration → Spot of Shade*, five steps:
 
 1. **PV system** — name, the power sensor, an optional upper limit, and how long
@@ -217,7 +253,7 @@ All options and behaviour are in [The card](docs/card.md).
 
 | Topic | Document |
 | --- | --- |
-| How the picture is placed and the sun position | [How the picture works](docs/how-it-works.md) |
+| How values are placed, sensor helpers, and the sun position | [How the picture works](docs/how-it-works.md) |
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
