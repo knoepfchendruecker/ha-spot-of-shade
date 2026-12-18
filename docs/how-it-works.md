@@ -60,17 +60,19 @@ inverter reports separately stay separate.
 
 For the sharpest picture, give each PV input its own helper and its own service.
 A sensor that sums the array still works, but unshaded strings dilute every
-reading and flatten partial shading. Do not add the helpers back together for
-Spot of Shade. Each service keeps its own image and white point; set its upper
-limit to the power that one input can deliver, not the whole array.
+reading and flatten partial shading. Do not sum the helpers into one sensor for
+the heatmap. Use each helper as the source of its own service. Each service
+keeps its own image and white point; set its upper limit to the power that one
+input can deliver, not the whole array.
 
 Create a *Template → Sensor* helper under *Settings → Devices & services →
 Helpers*, with the unit `W`, the device class `power` and the state class
 `measurement`. Replace the two source entities and the name. The state template
-holds the last value for 60 seconds; `now()` makes it reconsider the value even
-when neither source changes. Keep the first line: it makes Home Assistant
-re-evaluate the template at every minute boundary even when the source entities
-stay quiet.
+holds the last value for 60 seconds. `now()` makes Home Assistant re-evaluate it
+at each minute boundary, even when neither source changes. Keep
+`{% set _ = now() %}` as the first line: the condition below can short-circuit
+before reaching another call to `now()`, so this line is what registers the clock
+dependency.
 
 ```jinja
 {% set _ = now() %}
