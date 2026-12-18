@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Runs before every commit. The staged changes must pass the repository checks.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if git diff --cached --unified=0 --no-color |
+  grep -E '^\+(<<<<<<<|>>>>>>>|=======$|\|\|\|\|\|\|\|)' >/dev/null 2>&1; then
+  echo "pre-commit: leftover conflict markers in staged changes:" >&2
+  git diff --cached --unified=0 --no-color |
+    grep -nE '^\+(<<<<<<<|>>>>>>>|=======$|\|\|\|\|\|\|\|)' >&2
+  exit 1
+fi
+
+scripts/check.sh

@@ -30,5 +30,8 @@ echo "== mypy (strict)"
 
 echo "== whitespace"
 git diff --check
+if ! git diff --cached --quiet; then
+  git diff --cached --check
+fi
 
 echo "== ok"
