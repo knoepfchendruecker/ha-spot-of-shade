@@ -4814,7 +4814,8 @@ async def test_live_max_power_warning_is_one_episode_notification(
     # warning episode with the limit and value.
     freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "200", _power(200))
-    await hass.async_block_till_done()
+    # The warning is created by a background task; wait for it before reading.
+    await hass.async_block_till_done(wait_background_tasks=True)
     note = notes().get(note_id)
     assert note is not None
     assert "200" in note["message"]
@@ -4836,7 +4837,7 @@ async def test_live_max_power_warning_is_one_episode_notification(
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "300", _power(300))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert note_id in notes()
 
 
