@@ -227,6 +227,19 @@ def _retention_placeholders(hass: Any) -> dict[str, str]:
     }
 
 
+def _format_finished(value: str | None, language: str) -> str:
+    """The last import completion in local time, without seconds or zone."""
+    if not value:
+        return "-"
+    parsed = dt_util.parse_datetime(value)
+    if parsed is None:
+        return "-"
+    local = dt_util.as_local(parsed)
+    if language.lower().startswith("de"):
+        return local.strftime("%d.%m.%Y, %H:%M")
+    return local.strftime("%Y-%m-%d, %H:%M")
+
+
 class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
     """Ask for one PV system in five steps."""
 
@@ -1018,7 +1031,9 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 return self.async_abort(reason="import_started")
         last = runtime.data.stats.last_import
         placeholders = _retention_placeholders(self.hass)
-        placeholders["last"] = (last.finished if last and last.finished else "-")
+        placeholders["last"] = _format_finished(
+            last.finished if last else None, self.hass.config.language
+        )
         return self.async_show_form(
             step_id="import_history",
             data_schema=vol.Schema(

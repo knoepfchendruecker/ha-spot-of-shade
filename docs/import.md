@@ -8,26 +8,36 @@ action parameters and YAML examples are in [Actions](actions.md).
 
 A start date means the whole local day in the instance's time zone (from 00:00); an explicit timestamp with a time zone keeps its own time, and a timestamp without a zone is read as UTC. The action and the initial import use the same rule as the options form.
 
-Imports run in the background; progress and result appear in the diagnostics
-download and in a notification, while the status sensor keeps its compact state
-and summary counts. There is one notification per service, so the next import
-replaces the previous result. Every completed import re-renders the image
+Imports run in the background. The status sensor switches to `importing` while
+an import runs and keeps its compact state and summary counts; the image
+refreshes as data arrives. A notification reports the finished import's summary
+or an error, while detailed progress and the full import record are in the
+diagnostics download. There is one notification per service, so the next import
+replaces the previous one. Every completed import re-renders the image
 immediately - even when it improves no maximum, because only the per-cell counters
 can grow without a pixel changing. While an import runs, the picture is refreshed
 at most every 30 seconds, so the browser does not refetch it for every merged
 value.
 
-An import is quick. As a reference, a history import over one year takes about a
-minute on a small virtual machine with the database on an SSD: without *spread
-hourly values* it is 9–20 s, because the recorder is asked one day at a time, and
-the spread adds roughly half a millisecond per written cell — over a year that is
-30–60 s. A CSV is cheaper per row when it carries positions (about 160,000 rows
-take 15 s) and costs a sun position per row when it carries only timestamps:
-17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on. The result notification
-ends with the seconds the import really took, and the diagnostics download keeps
-the full import record (`stats.last_import.duration`). A slower machine takes
-longer mainly in the spread, which is arithmetic; the recorder part is
-disk-bound.
+An import is usually quick; the notification ends with the seconds it really
+took, and the diagnostics download keeps the full import record
+(`stats.last_import.duration`). The recorder part reads states one day at a
+time and is mostly disk I/O: on a small virtual machine with an SSD, a
+one-year import took 9–20 s without *spread hourly values*.
+
+Spreading works on the hourly long-term statistics. It walks each hourly value
+in two-minute steps along the sun's path, whether the cells it reaches are
+finally written or already filled and skipped. Its cost therefore follows mainly
+the number of hourly values; the grid resolution changes how many cells each
+hour touches, not how many sun positions are computed. In a test with 8,524
+hourly values and 79,994 raw states, the import took 170 s; it reported 20,039
+written statistics cells and 142,491 skipped because they were already filled.
+Without spreading, the statistics contribute one point per hour; a faster
+machine finishes the same work sooner.
+
+A CSV is cheaper per row when it carries positions (about 160,000 rows take
+15 s in earlier tests) and costs a sun position per row when it carries only
+timestamps: 17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on.
 
 | Source | Range | Accuracy |
 | --- | --- | --- |

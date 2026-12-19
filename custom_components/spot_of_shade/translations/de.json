@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Historie importieren",
-        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund; Fortschritt und Ergebnis stehen am Status-Sensor und in einer Benachrichtigung. Über die Optionen des Dienstes lässt er sich später wiederholen.",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund. Der Status-Sensor zeigt währenddessen **Importiert**, und die Heatmap füllt sich mit den eintreffenden Werten. Wenn er fertig ist, fasst eine Benachrichtigung den Import zusammen; ausführliche Fortschrittsdaten und der vollständige Importbericht stehen in den heruntergeladenen Diagnosedaten. Die meisten Importe sind in wenigen Minuten fertig, sehr große Importe können länger dauern. Über die Optionen des Dienstes lässt er sich später wiederholen.",
         "data": {
           "import_now": "Jetzt importieren",
           "start": "Startzeitpunkt",

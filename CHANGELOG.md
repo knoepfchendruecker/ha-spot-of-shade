@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- import dialogs describe the status sensor, image refresh, completion summary
+  and diagnostics download accurately, and the recorder import shows the last
+  completion as local date and time instead of a raw ISO timestamp
+
 - import start dates (wizard, options form and the action) now mean the local
   day in the instance's time zone, the sampler spaces measurements by their
   own timestamp and drops values that are too close, a sensor reporting a
