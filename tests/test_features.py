@@ -8,7 +8,7 @@ the CSV download view and the notification language.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -65,6 +65,7 @@ PLACEHOLDER_PATTERNS = (
     re.compile(r"^-?\d+([.,]\d+)?°$"),  # degrees
     re.compile(r"^\d+×\d+$"),  # pixel size
     re.compile(r"^\d{4}-\d{2}-\d{2}$"),  # ISO date
+    re.compile(r"^\d{2}\.\d{2}\.\d{4}$"),  # German date
     re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:+.]+$"),  # ISO datetime
     re.compile(r"^-$"),  # unknown
     # download link: absolute in the dialog, relative without a known url
@@ -172,13 +173,18 @@ def test_selector_labels_carry_size_and_memory() -> None:
 def test_retention_placeholders(monkeypatch) -> None:
     from custom_components.spot_of_shade import config_flow
 
+    fixed = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr(config_flow.dt_util, "now", lambda: fixed)
     monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: 10)
-    placeholders = _retention_placeholders(None)
+    placeholders = _retention_placeholders(None, "de")
     assert placeholders["retention_days"] == "10"
-    assert re.match(r"^\d{4}-\d{2}-\d{2}$", placeholders["retention_date"])
+    assert placeholders["retention_date"] == "09.12.2026"
+
+    english = _retention_placeholders(None, "en")
+    assert english["retention_date"] == "2026-12-09"
 
     monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: None)
-    unknown = _retention_placeholders(None)
+    unknown = _retention_placeholders(None, "de")
     assert unknown["retention_days"] == "-"
     assert unknown["retention_date"] == "-"
 

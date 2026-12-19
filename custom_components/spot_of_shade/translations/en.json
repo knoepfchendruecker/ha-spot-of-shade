@@ -14,7 +14,7 @@
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
           "power_sensor": "Power in W, kW or without a unit (treated as W).",
-          "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it above what the array can physically deliver — for example 15–20 kW for a 10 kWp bifacial array that can briefly reach around 14 kW. Largest stored maximum: {max_stored}; changing the limit does not remove stored maxima.",
+          "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it a little above what the installation can physically deliver, so a single bad reading cannot darken the whole picture. Changing the limit does not remove stored maxima. Largest stored maximum: {max_stored}.\n\nExample: a 10 kWp bifacial array can briefly reach around 14 kW under ideal conditions; 15–20 kW would be a good limit.",
           "stale_after": "A warning appears if the sensor stops reporting for this long. An idle battery or dark, rainy days can leave the sensor without new readings for days."
         }
       },
@@ -39,12 +39,12 @@
         "data_description": {
           "azimuth_min": "0° = north, 90° = east, 180° = south, 270° = west.",
           "azimuth_max": "End of the arc; 360° is the full circle.",
-          "elevation_min": "Bottom edge of the measurement window; 0° is the horizon. PV modules often still deliver some power just before sunrise or after sunset - so around -10° makes sense. Go down to -90° when the sensor also reports at night."
+          "elevation_min": "Bottom edge of the measurement window; 0° is the horizon. PV modules often still deliver some power just before sunrise or after sunset - so around -10° makes sense. Go down to -90° if readings the sensor reports at night should appear in the picture."
         }
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the bounds that narrow it are set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
+        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is how many degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the bounds that narrow it are set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is the number of degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived (the longer side aims at {target_px} px, {max_scale}× cap), and every option shows its real size and the memory it needs.\n\nChanging the grid moves the stored values into the new bins: a finer grid moves each occupied cell into one of several new ones - dotted until measurements fill in, nothing lost - and a coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
+        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -84,14 +84,14 @@
       },
       "image": {
         "title": "Image",
-        "description": "How the heatmap will look. The labels take effect immediately. Sun path shows the astronomical day from the start; Automatic and Off keep the whole grid until measurements arrive, then Automatic follows them. Both can be changed later under Configure - Adjust image.",
+        "description": "How the heatmap will look. The labels take effect immediately. The **Sun path** crop shows the astronomical day from the start; **Automatic** and **Off** keep the whole grid until measurements arrive - then **Automatic** follows them. Labels and crop can be changed later under **Configure → Adjust image**.",
         "data": {
           "labels": "Azimuth labels",
           "crop": "Crop"
         },
         "data_description": {
-          "labels": "What the azimuth ticks say: nothing, degrees, or compass letters (the letters follow the instance language: {bearings}).",
-          "crop": "Auto follows usable positive measurements after the import (a map of only 0 W values stays full); sun shows the astronomical day; off keeps the whole grid."
+          "labels": "Degrees run clockwise: north 0°, east 90°, south 180°, west 270°. The compass letters follow the language selected in Home Assistant (not the profile language): {bearings}.",
+          "crop": "**Automatic** follows usable positive measurements after the import (a map of only 0 W values stays full); **Sun path** shows the astronomical day; **Off** keeps the whole grid."
         }
       }
     },
@@ -108,7 +108,7 @@
     "step": {
       "init": {
         "title": "Spot of Shade settings",
-        "description": "Import, export or reset data, and adjust how the image is drawn.",
+        "description": "Adjust the image, import or export data, or reset it.",
         "menu_options": {
           "import_history": "Import recorder history",
           "import_csv": "Import CSV",
@@ -178,8 +178,8 @@
           "crop_elevation_max": "Crop to (elevation)"
         },
         "data_description": {
-          "labels": "Degrees are language neutral. The compass letters follow the instance language (the language of the installation, not the one in your profile): this instance shows {bearings}.",
-          "crop": "Automatic follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays fully framed. Sun path shows only that arc: from the horizon to its highest point. Manual uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
+          "labels": "Degrees are language neutral. The compass letters follow the language selected in Home Assistant (not the profile language): this instance shows {bearings}.",
+          "crop": "**Automatic** follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays fully framed. **Sun path** shows only that arc: from the horizon to its highest point. **Manual** uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
