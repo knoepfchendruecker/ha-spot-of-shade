@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Import history",
-        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the long-term statistics when enabled.\n\nThe import runs in the background; progress and result appear on the status sensor and in a notification. You can repeat it later from this service's options.",
+        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the long-term statistics when enabled.\n\nThe import runs in the background. The status sensor shows **Importing** while it runs, and the heatmap fills in as values arrive. When it finishes, a notification summarizes the import; detailed progress and the full import record are in the diagnostics download. Most imports finish within a few minutes, and very large imports can take longer. You can repeat it later from this service's options.",
         "data": {
           "import_now": "Import now",
           "start": "Start date",

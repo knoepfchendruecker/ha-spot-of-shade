@@ -116,10 +116,11 @@ Shade* opens the setup. Most steps can keep their defaults.
    year back and let the import run. Otherwise skip it; the picture then grows
    from live measurements alone.
 4. **Wait for the picture.** The service and its image exist when setup
-   finishes. An import runs in the background, refreshes the image as it goes,
-   and reports its progress and result in the diagnostics download and in a
-   notification. A year of long-term statistics usually takes one to two
-   minutes.
+   finishes. An import runs in the background and refreshes the image as it
+   goes. The status sensor shows *Importing* while it runs; when it finishes, a
+   notification summarizes the import, and the diagnostics download has
+   detailed progress and the full import record. Most imports finish within a
+   few minutes; very large imports can take longer.
 
 Long-term statistics hold one value per hour, so an imported year starts as a
 coarse, sometimes patchy band along the sun's path. Live measurements fill

@@ -183,6 +183,23 @@ def test_retention_placeholders(monkeypatch) -> None:
     assert unknown["retention_date"] == "-"
 
 
+def test_last_import_timestamp_is_local() -> None:
+    from zoneinfo import ZoneInfo
+
+    from custom_components.spot_of_shade import config_flow
+
+    previous = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Berlin"))
+    try:
+        finished = "2026-12-19T09:52:06.822951+00:00"
+        assert config_flow._format_finished(finished, "de") == "19.12.2026, 10:52"
+        assert config_flow._format_finished(finished, "en") == "2026-12-19, 10:52"
+        assert config_flow._format_finished(None, "de") == "-"
+        assert config_flow._format_finished("not a timestamp", "en") == "-"
+    finally:
+        dt_util.set_default_time_zone(previous)
+
+
 def test_classify_measurement() -> None:
     ingest = backfill.Ingest(
         grid=Grid(),

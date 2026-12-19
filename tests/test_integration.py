@@ -497,6 +497,30 @@ async def test_the_import_steps_keep_their_own_switch(hass: HomeAssistant) -> No
     assert CONF_SPREAD_GAPS not in keys
 
 
+async def test_import_history_form_formats_last_completion(hass: HomeAssistant) -> None:
+    from zoneinfo import ZoneInfo
+
+    from custom_components.spot_of_shade.stats import ImportRecord
+
+    entry = await _setup_entry(hass)
+    previous = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Berlin"))
+    try:
+        hass.config.language = "de"
+        entry.runtime_data.data.stats.last_import = ImportRecord(
+            kind="history",
+            duration=1.0,
+            finished="2026-12-19T09:52:06.822951+00:00",
+        )
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {"next_step_id": "import_history"}
+        )
+        assert result["description_placeholders"]["last"] == "19.12.2026, 10:52"
+    finally:
+        dt_util.set_default_time_zone(previous)
+
+
 async def test_options_menu(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
