@@ -516,7 +516,7 @@ async def test_import_history_form_formats_last_completion(hass: HomeAssistant) 
         result = await hass.config_entries.options.async_configure(
             flow["flow_id"], {"next_step_id": "import_history"}
         )
-        assert result["description_placeholders"]["last"] == "19.12.2026, 10:52"
+        assert result["description_placeholders"]["last"] == "2026-12-19, 10:52"
     finally:
         dt_util.set_default_time_zone(previous)
 

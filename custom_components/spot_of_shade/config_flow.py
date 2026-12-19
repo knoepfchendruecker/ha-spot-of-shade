@@ -214,37 +214,27 @@ def _bin_options(
     return options
 
 
-def _format_date(value: date, language: str) -> str:
-    """A calendar date for the UI; German uses day.month.year."""
-    if language.lower().startswith("de"):
-        return value.strftime("%d.%m.%Y")
-    return value.isoformat()
-
-
-def _retention_placeholders(hass: Any, language: str) -> dict[str, str]:
-    """The configured recorder retention as days and as a date."""
+def _retention_placeholders(hass: Any) -> dict[str, str]:
+    """The configured recorder retention as days and as an ISO date."""
     days = purge_keep_days(hass)
     if days is None:
         return {"retention_days": "-", "retention_date": "-"}
     return {
         "retention_days": str(days),
-        "retention_date": _format_date(
-            dt_util.now().date() - timedelta(days=days), language
-        ),
+        "retention_date": (
+            dt_util.now().date() - timedelta(days=days)
+        ).isoformat(),
     }
 
 
-def _format_finished(value: str | None, language: str) -> str:
-    """The last import completion in local time, without seconds or zone."""
+def _format_finished(value: str | None) -> str:
+    """The last import completion in local time, as a neutral ISO date and time."""
     if not value:
         return "-"
     parsed = dt_util.parse_datetime(value)
     if parsed is None:
         return "-"
-    local = dt_util.as_local(parsed)
-    if language.lower().startswith("de"):
-        return local.strftime("%d.%m.%Y, %H:%M")
-    return local.strftime("%Y-%m-%d, %H:%M")
+    return dt_util.as_local(parsed).strftime("%Y-%m-%d, %H:%M")
 
 
 class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -802,9 +792,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                     ): BooleanSelector(),
                 }
             ),
-            description_placeholders=_retention_placeholders(
-                self.hass, self.hass.config.language
-            ),
+            description_placeholders=_retention_placeholders(self.hass),
         )
 
     # -- reconfigure ----------------------------------------------------------
@@ -1039,12 +1027,8 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
             else:
                 return self.async_abort(reason="import_started")
         last = runtime.data.stats.last_import
-        placeholders = _retention_placeholders(
-            self.hass, self.hass.config.language
-        )
-        placeholders["last"] = _format_finished(
-            last.finished if last else None, self.hass.config.language
-        )
+        placeholders = _retention_placeholders(self.hass)
+        placeholders["last"] = _format_finished(last.finished if last else None)
         return self.async_show_form(
             step_id="import_history",
             data_schema=vol.Schema(
