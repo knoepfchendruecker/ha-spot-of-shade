@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- dialog copy explains the image labels and crop options, grid changes, upper
+  limit and night readings more plainly, and dates in the import dialogs follow
+  the instance language
+
 - import dialogs describe the status sensor, image refresh, completion summary
   and diagnostics download accurately, and the recorder import shows the last
   completion as local date and time instead of a raw ISO timestamp

@@ -14,7 +14,7 @@
         "data_description": {
           "name": "Erscheint am Gerät und im Dashboard.",
           "power_sensor": "Leistung in W, kW oder ohne Einheit (gilt als W).",
-          "max_power": "Optionales Limit in W (0 = unbegrenzt) gegen unrealistische Ausreißer bei neuen oder importierten Messwerten. Setze es oberhalb der physisch möglichen Leistung — zum Beispiel 15–20 kW bei einer 10-kWp-Anlage mit bifazialen Panels, die kurzzeitig etwa 14 kW liefern kann. Größtes gespeichertes Maximum: {max_stored}; eine Änderung des Limits entfernt gespeicherte Maxima nicht.",
+          "max_power": "Optionales Limit in W (0 = unbegrenzt) gegen unrealistische Ausreißer bei neuen oder importierten Messwerten. Setze es etwas oberhalb der physisch möglichen Leistung, damit ein einzelner Messfehler nicht das gesamte Bild verdunkelt. Eine Änderung des Limits entfernt keine bereits gespeicherten Maxima. Größtes gespeichertes Maximum: {max_stored}.\n\nBeispiel: Eine 10-kWp-Anlage mit bifazialen Panels kann unter Idealbedingungen kurzzeitig etwa 14 kW liefern; 15–20 kW wären dann ein gutes Limit.",
           "stale_after": "Ein Warnhinweis erscheint, wenn der Sensor sich so lange nicht gemeldet hat. Ein Akku im Leerlauf oder dunkle, verregnete Tage können dazu führen, dass der Sensor tagelang keine Werte liefert."
         }
       },
@@ -39,12 +39,12 @@
         "data_description": {
           "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
           "azimuth_max": "Ende des Bogens; 360° ist der volle Kreis.",
-          "elevation_min": "Unterkante des Messfensters; 0° ist der Horizont. PV-Module liefern oft auch kurz vor Sonnenaufgang oder nach Sonnenuntergang noch Leistung; dann sind etwa -10° sinnvoll. Stelle bis zu -90° ein, wenn der Sensor auch nachts Werte meldet."
+          "elevation_min": "Unterkante des Messfensters; 0° ist der Horizont. PV-Module liefern oft auch kurz vor Sonnenaufgang oder nach Sonnenuntergang noch Leistung; dann sind etwa -10° sinnvoll. Stelle bis zu -90° ein, wenn Werte, die der Sensor nachts meldet, im Bild landen sollen."
         }
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den benötigten Arbeitsspeicher.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; die Grenzen, die es einschränken, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
+        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; die Grenzen, die es einschränken, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite ist die Gradzahl, die ein Bildpunkt abdeckt: größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor ist abgeleitet (die längere Seite zielt auf {target_px} px, Kappung {max_scale}-fach), und jede Option zeigt ihre echte Größe und den benötigten Arbeitsspeicher.\n\nDas Ändern des Rasters verschiebt die gespeicherten Werte in die neuen Bins: ein feineres Raster verschiebt jede belegte Zelle in eine von mehreren neuen - gepunktet, bis Messwerte nachrücken, nichts geht verloren - und ein gröberes fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
+        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Größere Bins überbrücken träge Sensoren, kleinere erhalten Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -84,14 +84,14 @@
       },
       "image": {
         "title": "Bild",
-        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort. Sonnenbahn zeigt von Anfang an den astronomischen Tag; Automatisch und Aus lassen das volle Raster stehen, bis Messwerte da sind - danach folgt Automatisch den Messwerten. Beides lässt sich später unter Konfigurieren - Bild anpassen ändern.",
+        "description": "Wie die Heatmap aussehen soll. Die Beschriftung wirkt sofort. Der Zuschnitt **Sonnenbahn** zeigt von Anfang an den astronomischen Tag; **Automatisch** und **Aus** lassen das volle Raster stehen, bis Messwerte da sind - danach folgt **Automatisch** den Messwerten. Beschriftung und Zuschnitt lassen sich später unter **Konfigurieren → Bild anpassen** ändern.",
         "data": {
           "labels": "Azimut-Beschriftung",
           "crop": "Zuschnitt"
         },
         "data_description": {
-          "labels": "Was die Azimut-Ticks sagen: nichts, Gradzahlen oder Himmelsrichtungen (die Himmelsrichtungen folgen der Instanzsprache: {bearings}).",
-          "crop": "Automatisch folgt nach dem Import den nutzbaren positiven Messwerten (eine Karte mit ausschließlich 0-W-Werten bleibt im vollen Raster); Sonnenbahn zeigt den astronomischen Tag; Aus behält das volle Raster."
+          "labels": "Gradzahlen laufen im Uhrzeigersinn: Norden 0°, Osten 90°, Süden 180°, Westen 270°. Die Himmelsrichtungen folgen der in Home Assistant eingestellten Sprache (nicht der Profilsprache): {bearings}.",
+          "crop": "**Automatisch** folgt nach dem Import den nutzbaren positiven Messwerten (eine Karte mit ausschließlich 0-W-Werten bleibt im vollen Raster); **Sonnenbahn** zeigt den astronomischen Tag; **Aus** behält das volle Raster."
         }
       }
     },
@@ -108,7 +108,7 @@
     "step": {
       "init": {
         "title": "Spot-of-Shade-Einstellungen",
-        "description": "Daten importieren, exportieren oder löschen und das Bild einstellen.",
+        "description": "Das Bild einstellen, Daten importieren, exportieren oder löschen.",
         "menu_options": {
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
@@ -178,8 +178,8 @@
           "crop_elevation_max": "Zuschnitt bis (Elevation)"
         },
         "data_description": {
-          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der Instanzsprache (der Sprache der Installation, nicht der des eigenen Profils): diese Instanz zeigt {bearings}.",
-          "crop": "Automatisch folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. Sonnenbahn zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. Manuell verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der in Home Assistant eingestellten Sprache (nicht der Profilsprache): diese Instanz zeigt {bearings}.",
+          "crop": "**Automatisch** folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. **Sonnenbahn** zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. **Manuell** verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
