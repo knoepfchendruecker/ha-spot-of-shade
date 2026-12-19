@@ -65,7 +65,6 @@ PLACEHOLDER_PATTERNS = (
     re.compile(r"^-?\d+([.,]\d+)?°$"),  # degrees
     re.compile(r"^\d+×\d+$"),  # pixel size
     re.compile(r"^\d{4}-\d{2}-\d{2}$"),  # ISO date
-    re.compile(r"^\d{2}\.\d{2}\.\d{4}$"),  # German date
     re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:+.]+$"),  # ISO datetime
     re.compile(r"^-$"),  # unknown
     # download link: absolute in the dialog, relative without a known url
@@ -176,15 +175,12 @@ def test_retention_placeholders(monkeypatch) -> None:
     fixed = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
     monkeypatch.setattr(config_flow.dt_util, "now", lambda: fixed)
     monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: 10)
-    placeholders = _retention_placeholders(None, "de")
+    placeholders = _retention_placeholders(None)
     assert placeholders["retention_days"] == "10"
-    assert placeholders["retention_date"] == "09.12.2026"
-
-    english = _retention_placeholders(None, "en")
-    assert english["retention_date"] == "2026-12-09"
+    assert placeholders["retention_date"] == "2026-12-09"
 
     monkeypatch.setattr(config_flow, "purge_keep_days", lambda _hass: None)
-    unknown = _retention_placeholders(None, "de")
+    unknown = _retention_placeholders(None)
     assert unknown["retention_days"] == "-"
     assert unknown["retention_date"] == "-"
 
@@ -198,10 +194,9 @@ def test_last_import_timestamp_is_local() -> None:
     dt_util.set_default_time_zone(ZoneInfo("Europe/Berlin"))
     try:
         finished = "2026-12-19T09:52:06.822951+00:00"
-        assert config_flow._format_finished(finished, "de") == "19.12.2026, 10:52"
-        assert config_flow._format_finished(finished, "en") == "2026-12-19, 10:52"
-        assert config_flow._format_finished(None, "de") == "-"
-        assert config_flow._format_finished("not a timestamp", "en") == "-"
+        assert config_flow._format_finished(finished) == "2026-12-19, 10:52"
+        assert config_flow._format_finished(None) == "-"
+        assert config_flow._format_finished("not a timestamp") == "-"
     finally:
         dt_util.set_default_time_zone(previous)
 

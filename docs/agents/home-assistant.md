@@ -56,6 +56,13 @@ looks the way it does.
 - **No prose inside placeholders.** Flow texts and notifications belong in the
   translations; placeholders carry data only (entity id, number, date, `120×32`,
   `-`, download link). `tests/test_features.py` enforces that with patterns.
+- **Dates in flow descriptions stay neutral ISO** (`YYYY-MM-DD` and
+  `YYYY-MM-DD, HH:MM` in the instance time zone). The frontend inserts
+  description placeholders verbatim: it localizes labels and date pickers per
+  user profile, but not dates inside placeholder text. The profile's
+  `date_format` lives in frontend user data and flows carry no user id, so
+  `hass.config.language` would show an unexpected locale in mixed-language
+  profiles. Image labels and notifications remain instance-language by design.
 - `async_show_form` sends only `step_id` and `description_placeholders`; the
   frontend formats the translated description client side with formatjs. After
   deploying new flow texts a stale browser tab keeps showing the old strings
