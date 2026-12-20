@@ -305,7 +305,11 @@ class Heatmap:
                     continue
                 # A measured 0 W pixel must stay distinguishable from "no data";
                 # when every measurement is 0 W (wanted == 0) it stays at 1 too.
-                scaled = 0 if wanted == 0 else round(MAX_BRIGHTNESS * value / wanted)
+                scaled = (
+                    0
+                    if wanted == 0
+                    else math.floor(MAX_BRIGHTNESS * value / wanted + 0.5)
+                )
                 buffer[target_base + column] = min(MAX_BRIGHTNESS, max(1, scaled))
         return bytes(buffer)
 
