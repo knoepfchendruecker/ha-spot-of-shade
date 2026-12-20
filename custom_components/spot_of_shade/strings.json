@@ -203,7 +203,7 @@
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
       "csv_exported": "Written to {path}. Download: {download}",
-      "horizon_exported": "Written to {path}: {measured} azimuth buckets with production, {empty} without. Download: {download}",
+      "horizon_exported": "Written to {path}: {measured} azimuth buckets with usable measurements, {empty} without. Download: {download}",
       "export_failed": "Export failed; see the log for details.",
       "data_reset": "All measurements were deleted. The map starts over with the next value of the sensor.",
       "reset_empty": "There was no data to delete.",
