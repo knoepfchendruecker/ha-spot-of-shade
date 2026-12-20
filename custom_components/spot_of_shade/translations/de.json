@@ -404,11 +404,11 @@
           "name": "Pfad",
           "description": "Wohin die Datei geschrieben wird, relativ zum Konfigurationsordner. Standard: spot_of_shade/exports/NAME-horizon.txt"
         },
-        "share": {
+        "band_share": {
           "name": "Bandanteil",
           "description": "Ab diesem Anteil an der hellsten Zelle im selben Höhenband gilt eine Zelle als produzierend. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn oberhalb der Spitzengrenze, Streulicht inklusive. Wirksam ist der größte aus diesem Anteil, 2 % des mittleren Bands und der Spitzengrenze."
         },
-        "peak": {
+        "peak_floor": {
           "name": "Spitzengrenze",
           "description": "Zusätzlich muss eine Zelle diesen Anteil einer gegen Ausreißer gesicherten Referenz nahe der hellsten Zelle der Anlage erreichen. Die Grenze schneidet die schwächsten Zellen ab, keine falschen: auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne einige Prozent, und das ist echte Erzeugung. Der Export beschreibt den Produktionsbeginn, nicht die Silhouette vor dem Paneel, liegt dort also bewusst tiefer. Die Grenze wirkt global; eine auf die Rückseite begrenzte wurde verworfen, weil sich die Ausrichtung nicht eindeutig angeben lässt und der Wert, den sie verbergen würde, nicht falsch ist."
         }
