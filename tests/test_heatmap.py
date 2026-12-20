@@ -197,6 +197,15 @@ def test_brightness_is_normalised_to_reference() -> None:
     assert pixels[pixel_index(heatmap, 0, 0)] == 0
 
 
+def test_brightness_rounds_halves_up() -> None:
+    """A half grey level follows the half-away-from-zero rule like watts."""
+    heatmap = Heatmap.empty(Grid())
+    heatmap.add(180, 20, 510)
+    heatmap.add(90, 40, 101)  # 255 * 101 / 510 = 50.5
+    pixels = heatmap.brightness()
+    assert pixels[pixel_index(heatmap, 90, 40)] == 51
+
+
 def test_brightness_rows_are_flipped() -> None:
     grid = Grid()
     heatmap = Heatmap.empty(grid)
