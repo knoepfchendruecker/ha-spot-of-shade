@@ -1704,10 +1704,12 @@ if (typeof customElements !== "undefined") {
 
 export {
   apiVersionState,
+  BEARINGS,
   cellAt,
   cellReading,
   entitySignature,
   labelsMode,
   readingFromState,
   sourceAge,
+  STRINGS,
 };
