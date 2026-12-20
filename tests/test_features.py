@@ -1456,7 +1456,10 @@ def test_crop_help_mentions_measured_zero_in_every_language() -> None:
 
 def test_the_attachment_name_is_safe_for_the_header() -> None:
     """The header gets a cleaned name; the file on disk keeps its own."""
-    from custom_components.spot_of_shade.http import attachment_name
+    from custom_components.spot_of_shade.http import (
+        attachment_name,
+        content_disposition,
+    )
 
     assert attachment_name("ost-2026-11-29.csv") == "ost-2026-11-29.csv"
     assert attachment_name("küste.csv") == "küste.csv"
@@ -1464,6 +1467,14 @@ def test_the_attachment_name_is_safe_for_the_header() -> None:
     assert attachment_name("a\nb.csv") == "ab.csv"
     assert attachment_name("a\\b.csv") == "ab.csv"
     assert attachment_name('"\n') == "spot_of_shade-export"
+
+    assert (
+        content_disposition("ost-2026-11-29.csv")
+        == 'attachment; filename="ost-2026-11-29.csv"'
+    )
+    assert content_disposition("küste.csv") == (
+        'attachment; filename="kuste.csv"; filename*=UTF-8\'\'k%C3%BCste.csv'
+    )
 
 
 def test_the_download_link_opts_out_of_the_frontend_router(monkeypatch) -> None:
