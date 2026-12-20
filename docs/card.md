@@ -12,7 +12,7 @@ notifications, the app and the watch.
 ## Adding the card
 
 1. *Settings → Dashboards → Resources → Add resource*: URL
-   `/spot_of_shade/spot-of-shade-card.js?v=0.3.2`, type **JavaScript module**.
+   `/spot_of_shade/spot-of-shade-card.js?v=0.1.0`, type **JavaScript module**.
    Increase the query after an update; the browser caches the file.
 2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
 
