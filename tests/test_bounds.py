@@ -50,7 +50,8 @@ def test_covering_arc_handles_the_wrap(points, expected) -> None:
 
 def _heatmap(*cells: tuple[float, float, int], grid: Grid | None = None) -> Heatmap:
     grid = grid or Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-10, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-10, elevation_max=90,
+            cell_size=1
     )
     heatmap = Heatmap(
         grid=grid, maxima=[NO_VALUE] * grid.size, counts=[0] * grid.size
@@ -94,7 +95,7 @@ def test_the_suggested_arc_keeps_the_outermost_column() -> None:
         azimuth_min=extent.azimuth_min,
         azimuth_max=extent.azimuth_max,
         elevation_min=-5,
-        bin_size=1,
+        cell_size=1,
     )
     assert grid.contains(180, 30)
     assert grid.contains(190, 30)
@@ -112,7 +113,8 @@ def test_measure_ignores_what_the_sensor_never_saw() -> None:
 def test_measure_sees_power_below_the_horizon() -> None:
     """Deep below the horizon no panel produces: power there means a battery."""
     deep = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=1
     )
     extent = bounds.measure(
         _heatmap((180, 30, 500), (180, 10, 400), (180, -30, 200), grid=deep)
@@ -126,7 +128,8 @@ def test_measure_sees_power_below_the_horizon() -> None:
 def test_twilight_is_not_night() -> None:
     """Every array produces down to the horizon; only deeper means a battery."""
     deep = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=1
     )
     extent = bounds.measure(
         _heatmap((180, 30, 500), (180, -9, 300), grid=deep)
@@ -140,7 +143,8 @@ def test_twilight_is_not_night() -> None:
 def test_the_night_level_sits_at_minus_ten(elevation: float, night: bool) -> None:
     """The cut itself, not just a value either side of it."""
     deep = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=1
     )
     extent = bounds.measure(_heatmap((180, 30, 500), (180, elevation, 400), grid=deep))
     assert extent is not None
@@ -150,7 +154,8 @@ def test_the_night_level_sits_at_minus_ten(elevation: float, night: bool) -> Non
 def test_a_battery_that_only_reports_at_dusk_is_not_pv() -> None:
     """No cell above the horizon: nothing ever saw the sun, whatever the share."""
     deep = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=1
     )
     extent = bounds.measure(
         _heatmap((250, -2, 400), (255, -6, 300), grid=deep)
@@ -163,7 +168,7 @@ def test_a_battery_that_only_reports_at_dusk_is_not_pv() -> None:
 def test_measure_reports_a_clipped_side() -> None:
     """A used cell on the bound means the current frame may cut data off."""
     grid = Grid(
-        azimuth_min=20, azimuth_span=40, elevation_min=0, elevation_max=90, bin_size=1
+        azimuth_min=20, azimuth_span=40, elevation_min=0, elevation_max=90, cell_size=1
     )
     extent = bounds.measure(_heatmap((20, 10, 500), (59, 20, 400), grid=grid))
     assert extent is not None
@@ -177,7 +182,7 @@ def test_measure_of_an_empty_map_is_none() -> None:
 
 def test_suggest_prefers_the_sun_path_for_a_pv_sensor() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, cell_size=1
     )
     suggestion = bounds.suggest(
         latitude=BERLIN, extent=bounds.measure(_heatmap((180, 30, 500))), grid=grid
@@ -193,7 +198,8 @@ def test_suggest_prefers_the_sun_path_for_a_pv_sensor() -> None:
 
 def test_suggest_keeps_the_measured_box_for_a_night_sensor() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=1
     )
     extent = bounds.measure(_heatmap((180, 30, 500), (180, -40, 400), grid=grid))
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
@@ -204,7 +210,7 @@ def test_suggest_keeps_the_measured_box_for_a_night_sensor() -> None:
 
 def test_suggest_widens_only_when_the_bottom_is_clipped() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, cell_size=1
     )
     # one used cell in the bottom row: the current bound sits on the data. The
     # day cell keeps the sensor pv, otherwise it would take the mixed branch and
@@ -218,7 +224,7 @@ def test_suggest_widens_only_when_the_bottom_is_clipped() -> None:
 
 def test_suggest_keeps_the_dusk_band_when_nothing_is_clipped() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, cell_size=1
     )
     extent = bounds.measure(_heatmap((180, 20, 500), grid=grid))
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
@@ -232,7 +238,8 @@ def test_suggest_does_not_offer_the_whole_sky_for_a_forecast() -> None:
     handing back the grid's -90.
     """
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=5
     )
     extent = bounds.measure(
         _heatmap((180, 40, 500), (180, 20, 400), (185, -9, 300), grid=grid)
@@ -246,7 +253,8 @@ def test_suggest_does_not_offer_the_whole_sky_for_a_forecast() -> None:
 def test_suggest_keeps_a_night_margin_on_a_full_sky_grid() -> None:
     """A panel on the full grid still gets the dusk band, but not the whole sky."""
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=5
     )
     extent = bounds.measure(_heatmap((180, 40, 500), (180, 20, 400), grid=grid))
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
@@ -257,7 +265,8 @@ def test_suggest_keeps_a_night_margin_on_a_full_sky_grid() -> None:
 def test_suggest_keeps_a_full_circle_whole() -> None:
     """Padding must not turn "0 to 360" into a sliver over north."""
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=5
     )
     extent = bounds.Extent(
         azimuth_min=0,
@@ -275,7 +284,7 @@ def test_suggest_keeps_a_full_circle_whole() -> None:
 
 def test_measure_marks_a_full_circle() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, cell_size=5
     )
     heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
     for azimuth in range(0, 360, 10):
@@ -292,7 +301,7 @@ def test_measure_marks_a_full_circle() -> None:
 
 def test_suggest_without_data_uses_the_sun_path() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, cell_size=1
     )
     suggestion = bounds.suggest(latitude=BERLIN, extent=None, grid=grid)
     assert suggestion.kind == "unknown"
@@ -320,7 +329,7 @@ def test_suggestion_serializes_for_the_status_sensor() -> None:
 
 def _pv_grid() -> Grid:
     return Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-5, elevation_max=90, cell_size=5
     )
 
 
@@ -346,8 +355,8 @@ def test_auto_window_follows_a_populated_box() -> None:
     assert 55 <= end <= 60
     # the top follows the sun, not the grid
     assert window.rows is not None
-    top = grid.elevation_min + (window.rows[1] + 1) * grid.bin_size
-    assert top <= bounds.sun_top(BERLIN) + 2 * grid.bin_size
+    top = grid.elevation_min + (window.rows[1] + 1) * grid.cell_size
+    assert top <= bounds.sun_top(BERLIN) + 2 * grid.cell_size
 
 
 def test_auto_window_keeps_the_sun_path_when_the_data_is_thin() -> None:
@@ -360,15 +369,16 @@ def test_auto_window_keeps_the_sun_path_when_the_data_is_thin() -> None:
     window = bounds.auto_window(extent=extent, latitude=BERLIN, grid=grid)
     assert window.columns is not None
     start, end = window.columns
-    first = grid.azimuth_min + start * grid.bin_size
-    last = grid.azimuth_min + (end + 1) * grid.bin_size
-    assert first <= arc.azimuth_min + grid.bin_size
+    first = grid.azimuth_min + start * grid.cell_size
+    last = grid.azimuth_min + (end + 1) * grid.cell_size
+    assert first <= arc.azimuth_min + grid.cell_size
     assert last >= arc.azimuth_max
 
 
 def test_auto_window_keeps_the_full_azimuth_of_a_night_sensor() -> None:
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=5
     )
     heatmap = _fill(grid, range(0, 360, 10), 20)
     night = _fill(grid, range(0, 360, 10), -20)
@@ -392,7 +402,8 @@ def test_auto_window_keeps_the_azimuth_of_a_narrow_night_arc() -> None:
     sensor non-PV; the rows still lose the empty sky.
     """
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=5
     )
     heatmap = _fill(grid, [340, 345, 350, 355, 0, 5, 10, 15], -20)
     extent = bounds.measure(heatmap)
@@ -465,7 +476,7 @@ def test_arc_wider_than_a_wrapping_grid_means_no_crop() -> None:
         azimuth_span=120,
         elevation_min=-5,
         elevation_max=90,
-        bin_size=5,
+        cell_size=5,
     )
     assert bounds._cells_between(grid, 45, 315) is None
     extent = bounds.measure(_fill(grid, range(305, 360, 5), 20))
@@ -481,7 +492,7 @@ def test_arc_covering_a_short_grid_means_no_crop() -> None:
         azimuth_span=100,
         elevation_min=-5,
         elevation_max=90,
-        bin_size=5,
+        cell_size=5,
     )
     assert bounds._cells_between(grid, 45, 315) is None
 
@@ -517,7 +528,7 @@ def test_the_grid_anchor_follows_the_hemisphere() -> None:
     assert bounds.azimuth_anchor(0.0) == 0
     # equal bounds mean the full circle, whichever end it starts at
     assert Grid.from_bounds(
-        azimuth_min=180, azimuth_max=180, elevation_min=-90, bin_size=1
+        azimuth_min=180, azimuth_max=180, elevation_min=-90, cell_size=1
     ).azimuth_span == 360
 
 
@@ -529,13 +540,14 @@ def test_sun_window_shows_the_astronomical_day() -> None:
     assert window.columns is not None
     assert window.rows is not None
     # day only: the bottom row is the horizon, not the grid's own bottom
-    assert grid.elevation_min + window.rows[0] * grid.bin_size >= -grid.bin_size
+    assert grid.elevation_min + window.rows[0] * grid.cell_size >= -grid.cell_size
 
 
 def test_sun_window_crops_even_a_night_sensor() -> None:
     """Someone who asks for the sun path may hide the night band on purpose."""
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=5
     )
     heatmap = _fill(grid, range(0, 360, 10), 20)
     night = _fill(grid, range(0, 360, 10), -20)
@@ -572,7 +584,7 @@ def test_a_southern_sun_window_crops_rows_but_not_columns() -> None:
 def test_an_anchored_southern_grid_crops_the_sun_window() -> None:
     """On a grid that starts at south the mirrored arc is one straight run."""
     grid = Grid.from_bounds(
-        azimuth_min=180, azimuth_max=180, elevation_min=-90, bin_size=5
+        azimuth_min=180, azimuth_max=180, elevation_min=-90, cell_size=5
     )
     window = bounds.window_for(
         "sun", extent=None, latitude=-34.0, grid=grid, manual=None
@@ -606,7 +618,7 @@ def test_window_details_reports_a_restricted_grid_without_crop() -> None:
         azimuth_span=120,
         elevation_min=-5,
         elevation_max=90,
-        bin_size=5,
+        cell_size=5,
     )
     details = bounds.window_details(grid, bounds.Window())
     assert details["azimuth_min"] == 300
@@ -632,7 +644,8 @@ def test_the_classification_is_reproducible_from_the_published_counts() -> None:
     of `is_pv`. The counts are published so that cannot happen.
     """
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-90, elevation_max=90,
+            cell_size=1
     )
     cells = [(azimuth, -30, 200) for azimuth in range(51)]
     cells += [(azimuth, 30, 500) for azimuth in range(360)]
@@ -656,7 +669,7 @@ def test_window_details_clamps_a_narrow_final_column_to_the_grid_arc() -> None:
         azimuth_span=10,
         elevation_min=0,
         elevation_max=90,
-        bin_size=3,
+        cell_size=3,
     )
     details = bounds.window_details(grid, bounds.Window(columns=(3, 3)))
 

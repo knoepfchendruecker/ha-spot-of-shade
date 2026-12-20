@@ -308,14 +308,14 @@ class Window:
 def _column_of(grid: Grid, azimuth: float) -> int:
     return min(
         grid.columns - 1,
-        max(0, int(((azimuth - grid.azimuth_min) % 360) // grid.bin_size)),
+        max(0, int(((azimuth - grid.azimuth_min) % 360) // grid.cell_size)),
     )
 
 
 def _row_of(grid: Grid, elevation: float) -> int:
     return min(
         grid.rows - 1,
-        max(0, int((elevation - grid.elevation_min) // grid.bin_size)),
+        max(0, int((elevation - grid.elevation_min) // grid.cell_size)),
     )
 
 
@@ -347,8 +347,8 @@ def _cells_between(
     if len(usable) != 1:
         return None
     start, end = usable[0]
-    first = max(0, int(start // grid.bin_size) - 1)
-    last = min(grid.columns - 1, int((end - 1) // grid.bin_size) + 1)
+    first = max(0, int(start // grid.cell_size) - 1)
+    last = min(grid.columns - 1, int((end - 1) // grid.cell_size) + 1)
     if last < first:
         return None
     return first, last
@@ -429,10 +429,10 @@ def window_details(grid: Grid, window: Window) -> dict[str, int | bool]:
     """The window in degrees and cells, for the status sensor and the flows."""
     if window.columns:
         first, last = window.columns
-        azimuth_min = (grid.azimuth_min + first * grid.bin_size) % 360
+        azimuth_min = (grid.azimuth_min + first * grid.cell_size) % 360
         # a span not divisible by the bin leaves a narrower final column; never
         # report degrees beyond the grid's own arc
-        end = min((last + 1) * grid.bin_size, grid.azimuth_span)
+        end = min((last + 1) * grid.cell_size, grid.azimuth_span)
         azimuth_max = (grid.azimuth_min + end) % 360 or 360
         columns = last - first + 1
     else:
@@ -443,9 +443,9 @@ def window_details(grid: Grid, window: Window) -> dict[str, int | bool]:
         columns = grid.columns
     if window.rows:
         first, last = window.rows
-        elevation_min = grid.elevation_min + first * grid.bin_size
+        elevation_min = grid.elevation_min + first * grid.cell_size
         elevation_max = min(
-            grid.elevation_max, grid.elevation_min + (last + 1) * grid.bin_size
+            grid.elevation_max, grid.elevation_min + (last + 1) * grid.cell_size
         )
         rows = last - first + 1
     else:

@@ -27,20 +27,20 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.spot_of_shade import backfill, font, messages
 from custom_components.spot_of_shade.config_flow import (
-    _bin_options,
+    _cell_options,
     _retention_placeholders,
     recommended_scale,
 )
 from custom_components.spot_of_shade.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
-    CONF_BIN_SIZE,
+    CONF_CELL_SIZE,
     CONF_ELEVATION_MIN,
+    CONF_IMAGE_SCALE,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
-    CONF_SCALE,
     DEFAULT_ELEVATION_MIN,
     DOMAIN,
 )
@@ -54,8 +54,8 @@ ENTRY_DATA = {
     CONF_AZIMUTH_MIN: 0,
     CONF_AZIMUTH_MAX: 360,
     CONF_ELEVATION_MIN: -5,
-    CONF_BIN_SIZE: 1,
-    CONF_SCALE: 1,
+    CONF_CELL_SIZE: 1,
+    CONF_IMAGE_SCALE: 1,
 }
 BERLIN = {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}
 
@@ -132,12 +132,12 @@ def test_recommended_scale() -> None:
 def test_every_bin_renders_about_the_same_width() -> None:
     """A coarser bin must not render smaller - that would invite finer bins."""
     widths = []
-    for bin_size in range(1, 6):
+    for cell_size in range(1, 6):
         grid = Grid.from_bounds(
             azimuth_min=0,
             azimuth_max=350,
             elevation_min=-5,
-            bin_size=bin_size,
+            cell_size=cell_size,
         )
         factor = recommended_scale(grid.columns, grid.rows)
         widths.append(image_size(grid.columns, grid.rows, factor)[0])
@@ -151,20 +151,20 @@ def test_selector_labels_carry_size_and_memory() -> None:
         azimuth_min=0,
         azimuth_max=360,
         elevation_min=DEFAULT_ELEVATION_MIN,
-        bin_size=1,
+        cell_size=1,
     )
-    bins = {option["value"]: option["label"] for option in _bin_options(grid)}
+    bins = {option["value"]: option["label"] for option in _cell_options(grid)}
     # 360 columns need a factor of 2 to reach the target side
     assert bins["1"] == "1° – 726×380 px · 4.7 MB"
     # 120 columns need 6 - the factor is not the user's choice any more
     assert bins["3"] == "3° – 726×398 px · 0.5 MB"
     # labels change the line below the picture, and the label says so
-    none = {option["value"]: option["label"] for option in _bin_options(grid, "none")}
+    none = {option["value"]: option["label"] for option in _cell_options(grid, "none")}
     assert none["1"] == "1° – 726×368 px · 4.7 MB"
     # German shows a decimal comma in the memory figure
     german = {
         option["value"]: option["label"]
-        for option in _bin_options(grid, "degrees", "de")
+        for option in _cell_options(grid, "degrees", "de")
     }
     assert german["1"] == "1° – 726×380 px · 4,7 MB"
 
@@ -436,7 +436,7 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
     _assert_data_only(result["description_placeholders"], result["step_id"])
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "3"}
+        result["flow_id"], {CONF_CELL_SIZE: "3"}
     )
     assert result["step_id"] == "history"
     _assert_data_only(result["description_placeholders"], result["step_id"])
@@ -445,9 +445,9 @@ async def test_flow_placeholders_carry_data_only(hass: HomeAssistant) -> None:
         result["flow_id"], {"import_now": False}
     )
     assert result["type"] == "create_entry"
-    assert result["data"][CONF_BIN_SIZE] == 3
+    assert result["data"][CONF_CELL_SIZE] == 3
     # the factor follows from the grid: 120 columns at 3 degrees
-    assert result["data"][CONF_SCALE] == 6
+    assert result["data"][CONF_IMAGE_SCALE] == 6
 
 
 async def test_image_step_shows_the_letters_the_instance_renders(
@@ -488,8 +488,8 @@ async def test_resolution_defaults_follow_the_recommendation(
     )
 
     # 1° grid without recorder data, factor 2 for a 360 column image
-    assert result["data"][CONF_BIN_SIZE] == 1
-    assert result["data"][CONF_SCALE] == 2
+    assert result["data"][CONF_CELL_SIZE] == 1
+    assert result["data"][CONF_IMAGE_SCALE] == 2
 
 
 async def test_csv_download_view(hass: HomeAssistant, hass_client) -> None:
@@ -704,7 +704,7 @@ def test_step_placeholders_match_the_code() -> None:
                 "median",
                 "jump",
                 "recommendation",
-                "stored_bin",
+                "stored_cell_size",
                 "target_px",
                 "max_scale",
             },

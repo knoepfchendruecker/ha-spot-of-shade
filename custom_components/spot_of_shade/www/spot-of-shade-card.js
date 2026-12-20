@@ -7,7 +7,7 @@
  */
 
 const CARD_VERSION = "0.1.0";
-const API_VERSION = 1;
+const API_VERSION = 2;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
 const READING_MODES = ["none", "latest", "max", "both"];
@@ -64,7 +64,7 @@ const STRINGS = {
     noMarker: (entity) =>
       `The entity ${entity} carries no Spot of Shade marker.`,
     apiTooOld:
-      "The integration is too old for this card (card API ≥ 1 required).",
+      "The integration is too old for this card (card API ≥ 2 required).",
     apiTooNew:
       "This card is too old for the installed integration (newer card API).",
     uncompressable: "This browser cannot decompress the payload.",
@@ -119,7 +119,7 @@ const STRINGS = {
     noMarker: (entity) =>
       `Die Entität ${entity} trägt keine Spot-of-Shade-Kennung.`,
     apiTooOld:
-      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 1 nötig).",
+      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 2 nötig).",
     apiTooNew:
       "Diese Karte ist zu alt für die installierte Integration (neuere Karten-API).",
     uncompressable: "Dieser Browser kann die Daten nicht entpacken.",
@@ -196,8 +196,8 @@ function cellAt(grid, azimuth, elevation) {
   const az = ((round(azimuth) % 360) + 360) % 360;
   const offset = ((az - grid.azimuth_min) % 360 + 360) % 360;
   if (offset >= grid.azimuth_span) return null;
-  const column = Math.floor(offset / grid.bin_size);
-  const row = Math.floor((el - grid.elevation_min) / grid.bin_size);
+  const column = Math.floor(offset / grid.cell_size);
+  const row = Math.floor((el - grid.elevation_min) / grid.cell_size);
   if (row >= grid.rows) return null;
   return row * grid.columns + column;
 }
@@ -928,7 +928,7 @@ class SpotOfShadeCard extends HTMLElementBase {
 
   _latestReading() {
     const status = this._hass?.states?.[this._config.entity];
-    const source = status?.attributes?.source_sensor;
+    const source = status?.attributes?.power_sensor;
     if (!source) return { watt: null, age: null, stale: false };
     const state = this._hass?.states?.[source];
     if (!state) return { watt: null, age: null, stale: false };
@@ -1233,7 +1233,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (view.elevation_min > 0 || view.elevation_max < 0) return;
     // The line sits in the middle of the row that holds 0°, like the image: on
     // a bin edge it would vanish between the two neighbouring rows.
-    const row = Math.floor((0 - view.elevation_min) / grid.bin_size);
+    const row = Math.floor((0 - view.elevation_min) / grid.cell_size);
     if (row < 0 || row >= view.rows) return;
     const y = Math.round(y0 + (view.rows - 1 - row + 0.5) * cell) + 0.5;
     const plotW = cell * view.columns;
@@ -1290,8 +1290,8 @@ class SpotOfShadeCard extends HTMLElementBase {
         const storageCol = view.column0 + col;
         const azimuth =
           (grid.azimuth_min +
-            storageCol * grid.bin_size +
-            (grid.bin_size - 1) / 2) %
+            storageCol * grid.cell_size +
+            (grid.cell_size - 1) / 2) %
           360;
         const elevation = profile[Math.round(azimuth) % 360];
         if (elevation === null || elevation === undefined) {
@@ -1452,14 +1452,14 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (reading === null) {
       body = s.noMeasurement;
     } else {
-      const offset = (grid.bin_size - 1) / 2;
+      const offset = (grid.cell_size - 1) / 2;
       const azimuth =
         (grid.azimuth_min +
-          (plot.window.column0 + col) * grid.bin_size +
+          (plot.window.column0 + col) * grid.cell_size +
           offset) %
         360;
       const elevation =
-        grid.elevation_min + storageRow * grid.bin_size + offset;
+        grid.elevation_min + storageRow * grid.cell_size + offset;
       body =
         `${formatter.format(reading.watt)} W · ` +
         `${s.samples(formatter.format(reading.count))} · ` +

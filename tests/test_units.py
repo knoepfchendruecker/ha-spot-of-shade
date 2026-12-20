@@ -182,7 +182,7 @@ async def test_the_store_ignores_every_damaged_payload(hass) -> None:
 
 
 async def test_the_store_remaps_and_restores_stats(hass) -> None:
-    stored_grid = Grid(bin_size=2)
+    stored_grid = Grid(cell_size=2)
     heat = data_module.Heatmap.empty(stored_grid)
     heat.add(180, 20, 500)
     stored = {
@@ -193,7 +193,7 @@ async def test_the_store_remaps_and_restores_stats(hass) -> None:
         },
         "stats": {"samples": 7},
     }
-    model, store = await _loaded(hass, stored, Grid(bin_size=1))
+    model, store = await _loaded(hass, stored, Grid(cell_size=1))
     assert model.heatmap.filled_cells == 1
     assert model.stats.samples == 7
 
@@ -203,7 +203,7 @@ async def test_regrid_reset_and_analysis(hass) -> None:
     store = _Store()
     model._store = store
     assert model.regrid(Grid()) is False
-    assert model.regrid(Grid(bin_size=3)) is True
+    assert model.regrid(Grid(cell_size=3)) is True
     assert model.pixel_version == 1
     assert model.reset() is False
     model.record_analysis({"sample_count": 1})
@@ -424,7 +424,7 @@ async def test_import_csv_counts_outside_and_over_limit(hass, tmp_path) -> None:
     runtime = SimpleNamespace(
         hass=hass,
         grid=Grid.from_bounds(
-            azimuth_min=0, azimuth_max=180, elevation_min=-5, bin_size=1
+            azimuth_min=0, azimuth_max=180, elevation_min=-5, cell_size=1
         ),
         sun=SimpleNamespace(at=lambda at: (180, 30)),
         add_measurement=lambda *args, **kwargs: True,

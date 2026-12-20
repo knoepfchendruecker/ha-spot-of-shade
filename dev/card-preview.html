@@ -56,12 +56,12 @@
   <script type="module">
     import "../custom_components/spot_of_shade/www/spot-of-shade-card.js";
 
-    const BIN = 3;
+    const CELL_SIZE = 3;
     const AZ_MIN = 0;
     const ELEV_MIN = -20;
     const ELEV_MAX = 90;
-    const COLUMNS = 360 / BIN;
-    const ROWS = Math.ceil((ELEV_MAX - ELEV_MIN) / BIN);
+    const COLUMNS = 360 / CELL_SIZE;
+    const ROWS = Math.ceil((ELEV_MAX - ELEV_MIN) / CELL_SIZE);
     const CELLS = COLUMNS * ROWS;
 
     function envelope(azimuth, high) {
@@ -74,9 +74,9 @@
       const maxima = new Uint32Array(CELLS);
       const counts = new Uint16Array(CELLS);
       for (let row = 0; row < ROWS; row += 1) {
-        const elevation = ELEV_MIN + (row + 0.5) * BIN;
+        const elevation = ELEV_MIN + (row + 0.5) * CELL_SIZE;
         for (let col = 0; col < COLUMNS; col += 1) {
-          const azimuth = AZ_MIN + (col + 0.5) * BIN;
+          const azimuth = AZ_MIN + (col + 0.5) * CELL_SIZE;
           const high = envelope(azimuth, 64);
           const low = envelope(azimuth, 18) ?? 0;
           if (high === null || elevation < low || elevation > high) continue;
@@ -130,7 +130,7 @@
     const { maxima, counts } = build();
     const reference = maxima.reduce((best, value) => Math.max(best, value), 0);
     const payload = {
-      api_version: 1,
+      api_version: 2,
       entry_id: "preview",
       title: "BKW Solar Input (preview)",
       status_entity: "sensor.preview_status",
@@ -140,7 +140,7 @@
         azimuth_span: 360,
         elevation_min: ELEV_MIN,
         elevation_max: ELEV_MAX,
-        bin_size: BIN,
+        cell_size: CELL_SIZE,
         columns: COLUMNS,
         rows: ROWS,
       },
@@ -149,10 +149,10 @@
         azimuth_max: 310,
         elevation_min: -5,
         elevation_max: 70,
-        column0: Math.floor((50 - AZ_MIN) / BIN),
-        row0: Math.floor((-5 - ELEV_MIN) / BIN),
-        columns: Math.floor(260 / BIN),
-        rows: Math.ceil(75 / BIN),
+        column0: Math.floor((50 - AZ_MIN) / CELL_SIZE),
+        row0: Math.floor((-5 - ELEV_MIN) / CELL_SIZE),
+        columns: Math.floor(260 / CELL_SIZE),
+        rows: Math.ceil(75 / CELL_SIZE),
         cropped: true,
       },
       values: {
@@ -186,7 +186,7 @@
         "sensor.preview_status": {
           attributes: {
             entry_id: "preview",
-            source_sensor: "sensor.preview_power",
+            power_sensor: "sensor.preview_power",
             max_power: 0,
           },
         },

@@ -47,7 +47,7 @@ from .const import (
     ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
-    CONF_BIN_SIZE,
+    CONF_CELL_SIZE,
     CONF_CONFIRM,
     CONF_CROP,
     CONF_CROP_AZIMUTH_MAX,
@@ -57,6 +57,7 @@ from .const import (
     CONF_ELEVATION_MIN,
     CONF_FILE,
     CONF_FILL_ONLY,
+    CONF_IMAGE_SCALE,
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
     CONF_LABELS,
@@ -65,7 +66,6 @@ from .const import (
     CONF_NAME,
     CONF_POWER_SENSOR,
     CONF_RESET_FIRST,
-    CONF_SCALE,
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_STALE_AFTER,
@@ -76,7 +76,7 @@ from .const import (
     CROP_SUN,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
-    DEFAULT_BIN_SIZE,
+    DEFAULT_CELL_SIZE,
     DEFAULT_CROP,
     DEFAULT_ELEVATION_MIN,
     DEFAULT_FILL_ONLY,
@@ -98,7 +98,7 @@ from .const import (
     TARGET_IMAGE_SIDE,
 )
 from .errors import BackfillError
-from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
+from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid
 from .http import download_link, markdown_text
 from .image import view_for
 from .model import SpotOfShadeConfig, stale_after_hours
@@ -134,6 +134,15 @@ def _as_int(value: Any, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _clamped_cell_size(value: Any) -> int:
+    """A stored cell width clamped into the offered range for repair flows."""
+    try:
+        size = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_CELL_SIZE
+    return min(MAX_CELL_SIZE, max(MIN_CELL_SIZE, size))
 
 
 def _one_year_ago() -> str:
@@ -186,17 +195,17 @@ def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int,
 BYTES_PER_CELL = 72
 
 
-def _bin_options(
+def _cell_options(
     grid: Grid, labels: str = DEFAULT_LABELS, language: str = "en"
 ) -> list[SelectOptionDict]:
-    """One option per bin, labelled with the size and memory it really costs.
+    """One option per cell width, labelled with the size and memory it costs.
 
     The factor follows from the grid, so the numbers are the final ones - the old
-    form printed sizes for the preselected bin while the user could pick another.
+    form printed sizes for the preselected width while the user could pick another.
     """
     options: list[SelectOptionDict] = []
-    for size in range(MIN_BIN_SIZE, MAX_BIN_SIZE + 1):
-        candidate = replace(grid, bin_size=size)
+    for size in range(MIN_CELL_SIZE, MAX_CELL_SIZE + 1):
+        candidate = replace(grid, cell_size=size)
         factor = recommended_scale(candidate.columns, candidate.rows)
         width, height = _image_size(
             candidate.columns, candidate.rows, factor, labels
@@ -296,36 +305,40 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             self._analysis = None
         return self._analysis
 
-    def _measured_bin_size(self, analysis: SamplingAnalysis | None) -> int:
+    def _measured_cell_size(self, analysis: SamplingAnalysis | None) -> int:
         """What the measured cadence suggests, independent of stored config."""
         if analysis is not None and analysis.recommendation is not None:
             return analysis.recommendation
         if analysis is not None and analysis.median_interval:
             return static_recommendation(analysis.median_interval)
-        return DEFAULT_BIN_SIZE
+        return DEFAULT_CELL_SIZE
 
-    def _preselected_bin_size(
+    def _preselected_cell_size(
         self, defaults: dict[str, Any], measured: int
     ) -> int:
         """The value the selector starts with: the stored one when reconfiguring.
 
         The reconfigure text names that value as preselected ("the currently used
-        grid ({stored_bin}°)"), while the recommendation it prints is only a
+        grid ({stored_cell_size}°)"), while the recommendation it prints is only a
         measurement. A reconfigure visit is often about a different setting - the
         sensor, the location, the picture, the crop - and this dialog comes along;
         a new grid would then be applied by a Submit nobody meant as a grid change,
         and a regrid reshapes the stored data.
         """
-        if defaults.get(CONF_BIN_SIZE) is not None:
-            return _as_int(defaults.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE)
+        if defaults.get(CONF_CELL_SIZE) is not None:
+            return _clamped_cell_size(defaults.get(CONF_CELL_SIZE))
         if self._reconfiguring:
             # the same source the sentence quotes, so the two cannot drift
-            return self._stored_bin_size()
+            return self._stored_cell_size()
         return measured
 
-    def _grid_for(self, defaults: dict[str, Any], bin_size: int) -> Grid:
+    def _grid_for(self, defaults: dict[str, Any], cell_size: int) -> Grid:
         return SpotOfShadeConfig.from_dict(
-            {**defaults, **self._collected, CONF_BIN_SIZE: bin_size}
+            {
+                **defaults,
+                **self._collected,
+                CONF_CELL_SIZE: _clamped_cell_size(cell_size),
+            }
         ).grid
 
     def _async_finish(self) -> ConfigFlowResult:
@@ -588,7 +601,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         if suggestion is None:
             latitude = self._latitude(defaults)
             grid = self._grid_for(
-                defaults, int(defaults.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE))
+                defaults, _clamped_cell_size(defaults.get(CONF_CELL_SIZE))
             )
             suggestion = bounds.suggest(
                 latitude=latitude, extent=None, grid=grid
@@ -621,19 +634,21 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         defaults = self._merged()
         analysis = await self._async_load_analysis()
         if user_input is not None:
-            self._collected[CONF_BIN_SIZE] = _as_int(
-                user_input.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
+            self._collected[CONF_CELL_SIZE] = _clamped_cell_size(
+                user_input.get(CONF_CELL_SIZE)
             )
             # the scaling factor is not a question: it follows from the grid, so
             # that the picture reaches a readable width
-            grid = self._grid_for(self._merged(), self._collected[CONF_BIN_SIZE])
-            self._collected[CONF_SCALE] = recommended_scale(grid.columns, grid.rows)
+            grid = self._grid_for(self._merged(), self._collected[CONF_CELL_SIZE])
+            self._collected[CONF_IMAGE_SCALE] = recommended_scale(
+                grid.columns, grid.rows
+            )
             if self._reconfiguring:
                 return self._async_finish()
             return await self.async_step_history()
 
-        measured = self._measured_bin_size(analysis)
-        selected = self._preselected_bin_size(defaults, measured)
+        measured = self._measured_cell_size(analysis)
+        selected = self._preselected_cell_size(defaults, measured)
         grid = self._grid_for(defaults, selected)
         placeholders = {
             "sensor": self._collected.get(CONF_POWER_SENSOR, "-"),
@@ -655,19 +670,19 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             "max_scale": str(MAX_SCALE),
         }
         if step_id == STEP_RECONFIGURE_RESOLUTION:
-            # only this step's text writes {stored_bin}; a future step routed
+            # only this step's text writes {stored_cell_size}; a future step routed
             # through here must not reach for a reconfigure entry that may not
             # exist
-            placeholders["stored_bin"] = str(self._stored_bin_size())
+            placeholders["stored_cell_size"] = str(self._stored_cell_size())
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema(
                 {
                     vol.Optional(
-                        CONF_BIN_SIZE, default=str(selected)
+                        CONF_CELL_SIZE, default=str(selected)
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=_bin_options(
+                            options=_cell_options(
                                 grid, self._labels(), self.hass.config.language
                             ),
                             mode=SelectSelectorMode.LIST,
@@ -685,15 +700,15 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             return DEFAULT_LABELS
         return labels
 
-    def _stored_bin_size(self) -> int:
-        """Bin width the stored data was recorded with."""
+    def _stored_cell_size(self) -> int:
+        """Cell width the stored data was recorded with."""
         runtime: SpotOfShadeRuntime | None = getattr(
             self._get_reconfigure_entry(), "runtime_data", None
         )
         if runtime is not None:
-            return runtime.data.heatmap.grid.bin_size
-        return _as_int(
-            self._get_reconfigure_entry().data.get(CONF_BIN_SIZE), DEFAULT_BIN_SIZE
+            return runtime.data.heatmap.grid.cell_size
+        return _clamped_cell_size(
+            self._get_reconfigure_entry().data.get(CONF_CELL_SIZE)
         )
 
     # -- step 5: picture -------------------------------------------------------
@@ -909,7 +924,7 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
         # "Current size" is the size of the saved image, not a preview of the
         # submitted labels - a rejected submission did not change either
         size = _image_size(
-            view.columns, view.rows, runtime.config.scale, runtime.config.labels
+            view.columns, view.rows, runtime.config.image_scale, runtime.config.labels
         )
         return self.async_show_form(
             step_id="image",

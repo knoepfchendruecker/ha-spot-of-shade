@@ -9,19 +9,19 @@ from typing import TYPE_CHECKING, Any
 from .const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
-    CONF_BIN_SIZE,
+    CONF_CELL_SIZE,
     CONF_CROP,
     CONF_CROP_AZIMUTH_MAX,
     CONF_CROP_AZIMUTH_MIN,
     CONF_CROP_ELEVATION_MAX,
     CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
+    CONF_IMAGE_SCALE,
     CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_POWER_SENSOR,
-    CONF_SCALE,
     CONF_STALE_AFTER,
     CROP_AUTO,
     CROP_MANUAL,
@@ -29,7 +29,7 @@ from .const import (
     CROP_SUN,
     DEFAULT_AZIMUTH_MAX,
     DEFAULT_AZIMUTH_MIN,
-    DEFAULT_BIN_SIZE,
+    DEFAULT_CELL_SIZE,
     DEFAULT_CROP,
     DEFAULT_CROP_AZIMUTH_MAX,
     DEFAULT_CROP_AZIMUTH_MIN,
@@ -46,7 +46,7 @@ from .const import (
     MIN_SCALE,
     STALE_AFTER_CHOICES,
 )
-from .heatmap import MAX_BIN_SIZE, MIN_BIN_SIZE, Grid
+from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid
 from .png import encodable_scale
 
 if TYPE_CHECKING:
@@ -92,7 +92,7 @@ class SpotOfShadeConfig:
     latitude: float | None
     longitude: float | None
     grid: Grid
-    scale: int
+    image_scale: int
     labels: str
     crop: str
     crop_azimuth_min: int
@@ -111,7 +111,7 @@ class SpotOfShadeConfig:
             azimuth_min=int(data.get(CONF_AZIMUTH_MIN, DEFAULT_AZIMUTH_MIN)),
             azimuth_max=int(data.get(CONF_AZIMUTH_MAX, DEFAULT_AZIMUTH_MAX)),
             elevation_min=int(data.get(CONF_ELEVATION_MIN, DEFAULT_ELEVATION_MIN)),
-            bin_size=int(data.get(CONF_BIN_SIZE, DEFAULT_BIN_SIZE)),
+            cell_size=int(data.get(CONF_CELL_SIZE, DEFAULT_CELL_SIZE)),
             elevation_max=ELEVATION_TOP,
         )
         crop = str(data.get(CONF_CROP, DEFAULT_CROP))
@@ -146,10 +146,10 @@ class SpotOfShadeConfig:
             latitude=None if latitude is None else float(latitude),
             longitude=None if longitude is None else float(longitude),
             grid=grid,
-            scale=min(
+            image_scale=min(
                 min(
                     MAX_SCALE,
-                    max(MIN_SCALE, int(data.get(CONF_SCALE, DEFAULT_SCALE))),
+                    max(MIN_SCALE, int(data.get(CONF_IMAGE_SCALE, DEFAULT_SCALE))),
                 ),
                 # a hand-edited factor must still produce a picture the writer
                 # accepts; a factor the flow derives is always below this
@@ -166,8 +166,8 @@ class SpotOfShadeConfig:
             CONF_AZIMUTH_MIN: self.grid.azimuth_min,
             CONF_AZIMUTH_MAX: self.grid.azimuth_max,
             CONF_ELEVATION_MIN: self.grid.elevation_min,
-            CONF_BIN_SIZE: self.grid.bin_size,
-            CONF_SCALE: self.scale,
+            CONF_CELL_SIZE: self.grid.cell_size,
+            CONF_IMAGE_SCALE: self.image_scale,
         }
         if self.latitude is not None and self.longitude is not None:
             data[CONF_LOCATION] = {
@@ -177,7 +177,7 @@ class SpotOfShadeConfig:
         return data
 
     @staticmethod
-    def validate_bin_size(value: int) -> int:
-        if not MIN_BIN_SIZE <= value <= MAX_BIN_SIZE:
-            raise ValueError(f"bin size must be {MIN_BIN_SIZE}..{MAX_BIN_SIZE}")
+    def validate_cell_size(value: int) -> int:
+        if not MIN_CELL_SIZE <= value <= MAX_CELL_SIZE:
+            raise ValueError(f"cell size must be {MIN_CELL_SIZE}..{MAX_CELL_SIZE}")
         return value

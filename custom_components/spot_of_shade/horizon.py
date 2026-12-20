@@ -183,7 +183,7 @@ def _scan(
         # centre `coordinates()` reports (that one is for regridding)
         elevation = min(
             grid.elevation_min
-            + (index // grid.columns) * grid.bin_size,
+            + (index // grid.columns) * grid.cell_size,
             grid.elevation_max,
         )
         if elevation < seen.get(bucket, 999.0):

@@ -6,7 +6,7 @@ from spot_of_shade import horizon
 from spot_of_shade.heatmap import NO_VALUE, Grid, Heatmap
 
 GRID = Grid(
-    azimuth_min=0, azimuth_span=360, elevation_min=0, elevation_max=90, bin_size=1
+    azimuth_min=0, azimuth_span=360, elevation_min=0, elevation_max=90, cell_size=1
 )
 
 
@@ -76,7 +76,7 @@ def test_the_median_filter_drops_a_single_outlier() -> None:
 def test_the_horizon_is_the_cells_lower_bound() -> None:
     """A producing cell [20, 25) means the sun got above 20, not above 22."""
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=0, elevation_max=90, bin_size=5
+        azimuth_min=0, azimuth_span=360, elevation_min=0, elevation_max=90, cell_size=5
     )
     heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
     for elevation in range(20, 60, 5):
@@ -179,7 +179,8 @@ def test_one_stuck_spike_does_not_lift_its_band() -> None:
 def test_a_horizon_never_goes_below_the_horizon() -> None:
     """A panel produces a little below 0 degrees; the file must not say -1."""
     grid = Grid(
-        azimuth_min=0, azimuth_span=360, elevation_min=-10, elevation_max=90, bin_size=1
+        azimuth_min=0, azimuth_span=360, elevation_min=-10, elevation_max=90,
+            cell_size=1
     )
     heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
     for elevation in range(-4, 30, 2):

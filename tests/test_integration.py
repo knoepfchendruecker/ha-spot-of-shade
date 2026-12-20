@@ -36,7 +36,7 @@ from custom_components.spot_of_shade.const import (
     ATTR_ENTRY_ID,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
-    CONF_BIN_SIZE,
+    CONF_CELL_SIZE,
     CONF_CONFIRM,
     CONF_CROP,
     CONF_CROP_AZIMUTH_MAX,
@@ -44,13 +44,13 @@ from custom_components.spot_of_shade.const import (
     CONF_CROP_ELEVATION_MAX,
     CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
+    CONF_IMAGE_SCALE,
     CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
     CONF_PATH,
     CONF_POWER_SENSOR,
-    CONF_SCALE,
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_STALE_AFTER,
@@ -67,8 +67,8 @@ ENTRY_DATA = {
     CONF_AZIMUTH_MIN: 0,
     CONF_AZIMUTH_MAX: 360,
     CONF_ELEVATION_MIN: -5,
-    CONF_BIN_SIZE: 1,
-    CONF_SCALE: 1,
+    CONF_CELL_SIZE: 1,
+    CONF_IMAGE_SCALE: 1,
     CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32},
 }
 
@@ -245,10 +245,10 @@ async def test_image_renders_png(hass: HomeAssistant) -> None:
     assert scaled != payload
 
 
-def _preselected_bin(result: dict) -> str:
+def _preselected_cell_size(result: dict) -> str:
     """The value the grid selector starts with."""
     for marker in result["data_schema"].schema:
-        if getattr(marker, "schema", None) == CONF_BIN_SIZE:
+        if getattr(marker, "schema", None) == CONF_CELL_SIZE:
             default = getattr(marker, "default", None)
             return default() if callable(default) else default
     raise AssertionError("the form has no grid selector")
@@ -293,12 +293,12 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     # without recorder data the recommendation falls back to one degree
     assert result["description_placeholders"]["recommendation"] == "1°"
     # and a new service starts with it: there is no stored grid to keep
-    assert _preselected_bin(result) == "1"
+    assert _preselected_cell_size(result) == "1"
     # no data is stored yet, so the text must not talk about a stored grid
-    assert "stored_bin" not in result["description_placeholders"]
+    assert "stored_cell_size" not in result["description_placeholders"]
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "2"}
+        result["flow_id"], {CONF_CELL_SIZE: "2"}
     )
     assert result["step_id"] == "history"
 
@@ -307,7 +307,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     )
     assert result["type"] == "create_entry"
     assert result["title"] == "Ost"
-    assert result["data"][CONF_BIN_SIZE] == 2
+    assert result["data"][CONF_CELL_SIZE] == 2
     assert result["data"][CONF_POWER_SENSOR] == "sensor.pv"
     assert result["data"][CONF_LABELS] == "bearings"
     assert result["data"][CONF_CROP] == "sun"
@@ -339,7 +339,7 @@ async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "1"}
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"import_now": False}
@@ -367,7 +367,7 @@ async def test_a_new_entry_south_of_the_equator_starts_at_south(
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "1"}
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"import_now": False}
@@ -400,7 +400,7 @@ async def test_reconfigure_keeps_a_stored_anchor(hass: HomeAssistant) -> None:
     assert _selector_default(result, CONF_AZIMUTH_MAX) == 360
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "1"}
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
     )
     assert result["reason"] == "reconfigure_successful"
     assert result["description_placeholders"] == {"name": "Ost"}
@@ -431,7 +431,7 @@ async def test_reconfigure_anchors_a_legacy_southern_entry(
     assert _selector_default(result, CONF_AZIMUTH_MAX) == 180
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "1"}
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
     )
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
@@ -489,7 +489,7 @@ async def test_the_import_steps_keep_their_own_switch(hass: HomeAssistant) -> No
         wizard["flow_id"], {CONF_LABELS: "degrees", CONF_CROP: "auto"}
     )
     wizard = await hass.config_entries.flow.async_configure(
-        wizard["flow_id"], {CONF_BIN_SIZE: "2"}
+        wizard["flow_id"], {CONF_CELL_SIZE: "2"}
     )
     assert wizard["step_id"] == "history"
     keys = set(wizard["data_schema"].schema)
@@ -759,19 +759,19 @@ async def test_regrid_on_configuration_change(
     await runtime.data.async_save()
 
     new_data = dict(ENTRY_DATA)
-    new_data[CONF_BIN_SIZE] = 3
+    new_data[CONF_CELL_SIZE] = 3
     hass.config_entries.async_update_entry(entry, data=new_data)
     await hass.async_block_till_done()
 
     for _ in range(50):
         current = entry.runtime_data
-        if current is not None and current.data.heatmap.grid.bin_size == 3:
+        if current is not None and current.data.heatmap.grid.cell_size == 3:
             break
         await hass.async_block_till_done()
 
     runtime = entry.runtime_data
     assert entry.state is ConfigEntryState.LOADED
-    assert runtime.data.heatmap.grid.bin_size == 3
+    assert runtime.data.heatmap.grid.cell_size == 3
     assert runtime.data.heatmap.filled_cells == 1
     assert runtime.data.heatmap.reference == 700
 
@@ -962,7 +962,7 @@ async def test_reconfigure_preselects_the_stored_silence(
         },
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "1"}
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
     )
     assert result["reason"] == "reconfigure_successful"
     # the flow asks the update listener to reload; let it finish before teardown
@@ -1113,10 +1113,10 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
         },
     )
     assert result["step_id"] == "reconfigure_resolution"
-    assert result["description_placeholders"]["stored_bin"] == "1"
+    assert result["description_placeholders"]["stored_cell_size"] == "1"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "3"}
+        result["flow_id"], {CONF_CELL_SIZE: "3"}
     )
     assert result["type"] == "abort"
     assert result["reason"] == "reconfigure_successful"
@@ -1125,15 +1125,15 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
 
     for _ in range(50):
         runtime = entry.runtime_data
-        if runtime is not None and runtime.data.heatmap.grid.bin_size == 3:
+        if runtime is not None and runtime.data.heatmap.grid.cell_size == 3:
             break
         await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.data[CONF_BIN_SIZE] == 3
+    assert entry.data[CONF_CELL_SIZE] == 3
     # the factor is derived: 120 columns at 3 degrees need 6x
-    assert entry.runtime_data.config.scale == 6
-    assert entry.runtime_data.data.heatmap.grid.bin_size == 3
+    assert entry.runtime_data.config.image_scale == 6
+    assert entry.runtime_data.data.heatmap.grid.cell_size == 3
 
 
 async def test_backfilled_measurement_keeps_its_timestamp(hass: HomeAssistant) -> None:
@@ -1292,7 +1292,7 @@ async def test_corrupt_storage_starts_with_an_empty_heatmap(
                             "azimuth_span": 360,
                             "elevation_min": -5,
                             "elevation_max": 90,
-                            "bin_size": 1,
+                            "cell_size": 1,
                         },
                         "payload": "definitely not zlib",
                     },
@@ -1837,7 +1837,7 @@ async def test_reconfigure_reports_the_measured_recommendation(
     from custom_components.spot_of_shade.sampling import SamplingAnalysis
 
     data = dict(ENTRY_DATA)
-    data[CONF_BIN_SIZE] = 3
+    data[CONF_CELL_SIZE] = 3
     entry = await _setup_entry(hass, data)
 
     async def fake_analysis(hass_, config, days=None):
@@ -1865,10 +1865,10 @@ async def test_reconfigure_reports_the_measured_recommendation(
     assert result["step_id"] == "reconfigure_resolution"
     placeholders = result["description_placeholders"]
     assert placeholders["recommendation"] == "1°"  # measured
-    assert placeholders["stored_bin"] == "3"  # still what the data is stored in
+    assert placeholders["stored_cell_size"] == "3"  # still what the data is stored in
     # the selector starts with the grid in use, not with the recommendation: a
     # submit that changes nothing must not regrid a running installation
-    assert _preselected_bin(result) == "3"
+    assert _preselected_cell_size(result) == "3"
 
 
 async def test_reset_is_refused_while_an_import_runs(hass: HomeAssistant) -> None:
@@ -2153,7 +2153,7 @@ async def test_reconfigure_updates_the_entry_title(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "2"}
+        result["flow_id"], {CONF_CELL_SIZE: "2"}
     )
 
     await hass.async_block_till_done()
@@ -2805,15 +2805,15 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     )
 
     # the measurement itself, inside the band
-    row = (30 - grid.elevation_min) // grid.bin_size
-    column = (180 - grid.azimuth_min) % 360 // grid.bin_size
+    row = (30 - grid.elevation_min) // grid.cell_size
+    column = (180 - grid.azimuth_min) % 360 // grid.cell_size
     flipped = grid.rows - 1 - row
     index = (IMAGE_MARGIN + flipped * scale) * width + IMAGE_MARGIN + column * scale
     assert pixels[index] == 255
 
     # the horizon is the only elevation mark: a dashed line at 0 degrees, plus a
     # mark in both margins so the row can be followed out of the picture
-    horizon_row = grid.rows - 1 - (0 - grid.elevation_min) // grid.bin_size
+    horizon_row = grid.rows - 1 - (0 - grid.elevation_min) // grid.cell_size
     y = IMAGE_MARGIN + horizon_row * scale + scale // 2
     assert pixels[y * width] == HORIZON_GREY
     assert pixels[y * width + width - 1] == HORIZON_GREY
@@ -2830,11 +2830,11 @@ async def test_image_has_a_frame_and_a_horizon_tick(hass: HomeAssistant) -> None
     painted = sum(1 for value in inside if value == HORIZON_GREY)
     assert 0 < painted < len(inside)
     # ... and it never covers one: the cell on the horizon keeps its value
-    horizon_column = (170 - grid.azimuth_min) % 360 // grid.bin_size
+    horizon_column = (170 - grid.azimuth_min) % 360 // grid.cell_size
     assert inside[horizon_column * scale + scale // 2] == 255
 
     # azimuth tick in the bottom margin
-    tick_column = (30 - grid.azimuth_min) % 360 // grid.bin_size
+    tick_column = (30 - grid.azimuth_min) % 360 // grid.cell_size
     x = IMAGE_MARGIN + tick_column * scale + scale // 2
     assert pixels[(IMAGE_MARGIN + grid.rows * scale) * width + x] == TICK_GREY
 
@@ -4467,7 +4467,7 @@ async def test_diagnostics_round_the_location(hass: HomeAssistant) -> None:
     assert "13.32149" not in text
 
 
-async def test_non_finite_bin_size_is_a_setup_error(hass: HomeAssistant) -> None:
+async def test_non_finite_cell_size_is_a_setup_error(hass: HomeAssistant) -> None:
     """JSON can carry Infinity; the conversion must not escape as OverflowError."""
     from homeassistant.exceptions import ConfigEntryError
 
@@ -4475,7 +4475,7 @@ async def test_non_finite_bin_size_is_a_setup_error(hass: HomeAssistant) -> None
 
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={**ENTRY_DATA, CONF_BIN_SIZE: float("inf")},
+        data={**ENTRY_DATA, CONF_CELL_SIZE: float("inf")},
         title="Ost",
         entry_id="inf",
     )
@@ -5297,7 +5297,7 @@ async def test_the_history_step_can_request_an_import(hass: HomeAssistant) -> No
         result["flow_id"], {CONF_LABELS: "none", CONF_CROP: "auto"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_BIN_SIZE: "1"}
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
     )
     assert result["step_id"] == "history"
     result = await hass.config_entries.flow.async_configure(
@@ -5326,6 +5326,35 @@ async def test_invalid_stored_labels_and_crop_fall_back(hass: HomeAssistant) -> 
     # the garbage labels/crop must not disturb the reconfigure flow
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "reconfigure_resolution"
+
+
+async def test_reconfigure_survives_an_out_of_range_stored_cell_size(
+    hass: HomeAssistant,
+) -> None:
+    """A hand-edited cell width must not crash the repair flow."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**ENTRY_DATA, CONF_CELL_SIZE: 9},
+        title="Ost",
+        entry_id="bad-cell-size",
+    )
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["type"] == "form"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "location"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == "form"
+    assert result["step_id"] == "bounds"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == "form"
+    assert result["step_id"] == "reconfigure_resolution"
+    assert _preselected_cell_size(result) == "5"
 
 
 async def test_options_exports_report_write_errors(
@@ -5569,9 +5598,9 @@ async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> No
         enough_data=True,
         median_interval=300,
     )
-    assert flow._measured_bin_size(analysis) == config_flow.static_recommendation(300)
+    assert flow._measured_cell_size(analysis) == config_flow.static_recommendation(300)
     # no stored bin size in the defaults: the runtime's grid is preselected
-    assert flow._preselected_bin_size({}, 1) == 1
+    assert flow._preselected_cell_size({}, 1) == 1
     # the bounds description falls back to the home location
     placeholders = flow._bounds_placeholders({})
     assert "azimuth" in placeholders
@@ -5586,7 +5615,7 @@ async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> No
     flow._get_reconfigure_entry = lambda: SimpleNamespace(
         data={}, runtime_data=None
     )
-    assert flow._stored_bin_size() == 1
+    assert flow._stored_cell_size() == 1
 
     # the wizard validates before storing, so a garbage value only arrives in
     # a direct call - the fallbacks still hold
@@ -5774,7 +5803,7 @@ async def test_card_heatmap_payload(
     assert message["success"], message
     result = message["result"]
 
-    assert result["api_version"] == 1
+    assert result["api_version"] == 2
     assert result["entry_id"] == entry.entry_id
     assert result["title"] == "Ost"
     assert result["status_entity"] and result["status_entity"].endswith("_status")
@@ -5783,7 +5812,7 @@ async def test_card_heatmap_payload(
     assert result["values"]["cells"] == (
         result["grid"]["columns"] * result["grid"]["rows"]
     )
-    assert result["grid"]["bin_size"] == 1
+    assert result["grid"]["cell_size"] == 1
     assert result["window"]["columns"] == result["grid"]["columns"]
     assert result["window"]["rows"] == result["grid"]["rows"]
     assert result["window_reference"] == 500

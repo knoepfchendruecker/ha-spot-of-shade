@@ -356,8 +356,8 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   usable pairs fall back to the static rule of thumb on the median, which one
   interval still supports (`sampling.static_recommendation`).
 - The recommendation shown in the flow is the *measured* one
-  (`_measured_bin_size`); the stored bin size only preselects the selector
-  (`_preselected_bin_size`). Never let stored config masquerade as a measurement -
+  (`_measured_cell_size`); the stored bin size only preselects the selector
+  (`_preselected_cell_size`). Never let stored config masquerade as a measurement -
   and never the reverse: a reconfigure visit is often about a different setting
   (sensor, location, picture, crop), the grid dialog comes along, and a preselected
   recommendation would regrid the stored data on a Submit nobody meant as a change.

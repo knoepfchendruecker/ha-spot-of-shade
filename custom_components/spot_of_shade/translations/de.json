@@ -46,20 +46,20 @@
         "title": "Auflösung",
         "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; den Messbereich, der es einschränkt, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
         "data": {
-          "bin_size": "Raster-Auflösung"
+          "cell_size": "Raster-Auflösung"
         },
         "data_description": {
-          "bin_size": "Breite eines Bildpunkts in Grad."
+          "cell_size": "Breite eines Bildpunkts in Grad."
         }
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
+        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_cell_size}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
         "data": {
-          "bin_size": "Raster-Auflösung"
+          "cell_size": "Raster-Auflösung"
         },
         "data_description": {
-          "bin_size": "Breite eines Bildpunkts in Grad."
+          "cell_size": "Breite eines Bildpunkts in Grad."
         }
       },
       "history": {
