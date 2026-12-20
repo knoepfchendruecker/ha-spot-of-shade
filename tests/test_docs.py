@@ -172,3 +172,25 @@ def test_no_renamed_local_paths_in_agent_notes() -> None:
         text = path.read_text(encoding="utf-8")
         for needle in stale:
             assert needle not in text, f"{path.relative_to(ROOT)} still names {needle}"
+
+
+def test_card_version_matches_docs_cache_buster() -> None:
+    """The documented ?v= value must follow the card's CARD_VERSION."""
+    card = (
+        ROOT
+        / "custom_components"
+        / "spot_of_shade"
+        / "www"
+        / "spot-of-shade-card.js"
+    )
+    match = re.search(
+        r'const CARD_VERSION = "([^"]+)";', card.read_text(encoding="utf-8")
+    )
+    assert match
+    version = match.group(1)
+    for doc in (README, ROOT / "docs" / "card.md"):
+        queries = re.findall(
+            r"spot-of-shade-card\.js\?v=([^`\s]+)",
+            doc.read_text(encoding="utf-8"),
+        )
+        assert queries == [version], (doc.name, queries)
