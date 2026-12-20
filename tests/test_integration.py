@@ -3618,6 +3618,56 @@ async def test_the_statistics_metadata_unit_is_validated(
     assert caught.value.translation_key == "unit_unknown"
 
 
+async def test_statistics_import_uses_the_metadata_unit_after_a_unit_change(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """Old long-term statistics stay in their metadata unit, not the live unit."""
+    from homeassistant.components import recorder as recorder_module
+
+    from custom_components.spot_of_shade import backfill, recorder
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    hass.states.async_set(
+        "sensor.pv", "1.2", {"unit_of_measurement": "kW", "state_class": "measurement"}
+    )
+    runtime.data.reset()
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def no_raw(hass_, entity_id, start, end):
+        return []
+
+    async def two_hours(hass_, statistic_id, start, end):
+        return [
+            {
+                "start": day.replace(hour=10),
+                "end": day.replace(hour=11),
+                "max": 500,
+            }
+        ]
+
+    class FakeInstance:
+        async def async_add_executor_job(self, func, *args):
+            return func(*args)
+
+    monkeypatch.setattr(recorder_module, "get_instance", lambda hass_: FakeInstance())
+    monkeypatch.setattr(recorder, "_query_statistic_unit", lambda hass_, entity_id: "W")
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", no_raw)
+    monkeypatch.setattr(backfill, "async_statistics", two_hours)
+
+    await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=False,
+    )
+    assert runtime.data.heatmap.reference == 500
+
+
 @pytest.mark.parametrize(
     "payload",
     [

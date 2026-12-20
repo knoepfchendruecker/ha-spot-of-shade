@@ -211,6 +211,22 @@ async def test_async_unit_factor_prefers_the_state(monkeypatch) -> None:
     assert await recorder.async_unit_factor(state_with("42", None), "sensor.pv") == 1.0
 
 
+async def test_async_unit_factor_prefers_the_statistics_metadata(monkeypatch) -> None:
+    """Statistics keep their metadata unit when the live sensor changes units."""
+    import homeassistant.components.recorder as ha_recorder
+
+    monkeypatch.setattr(ha_recorder, "get_instance", lambda hass: _Instance())
+    monkeypatch.setattr(recorder, "_query_statistic_unit", lambda hass, entity_id: "W")
+    live_kw = SimpleNamespace(
+        states=SimpleNamespace(
+            get=lambda entity_id: SimpleNamespace(
+                state="1.2", attributes={"unit_of_measurement": "kW"}
+            )
+        )
+    )
+    assert await recorder.async_unit_factor(live_kw, "sensor.pv") == 1.0
+
+
 async def test_async_unit_factor_falls_back_to_the_metadata(monkeypatch) -> None:
     import homeassistant.components.recorder as ha_recorder
 
