@@ -111,6 +111,9 @@ const STRINGS = {
       readingsLatest: "Latest value",
       readingsMax: "Maximum",
       readingsBoth: "Both",
+      solar: "Solar (warm)",
+      magma: "Magma (vivid)",
+      viridis: "Viridis (green-yellow)",
       gray: "Greyscale",
     },
   },
@@ -167,6 +170,9 @@ const STRINGS = {
       readingsLatest: "Letzter Wert",
       readingsMax: "Maximum",
       readingsBoth: "Beides",
+      solar: "Solar (warm)",
+      magma: "Magma (kräftig)",
+      viridis: "Viridis (grün-gelb)",
       gray: "Graustufen",
     },
   },
@@ -186,6 +192,10 @@ function strings(hass) {
 // Pure helpers: no DOM, no `this`, so `tests/js` can exercise them with deno.
 // Everything that paints or listens stays on the element and is checked in a
 // browser instead.
+
+function brightnessOf(share, mode) {
+  return mode === "linear" ? share : Math.sqrt(share);
+}
 
 function cellAt(grid, azimuth, elevation) {
   if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) return null;
@@ -499,7 +509,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
     this._config = {
       palette: "solar",
-      scale: "sqrt",
+      brightness: "sqrt",
       crop: "auto",
       labels: "auto",
       show_sun: true,
@@ -1022,14 +1032,12 @@ class SpotOfShadeCard extends HTMLElementBase {
   _gradient(name) {
     const stops = PALETTES[name] || PALETTES.solar;
     // the bar has to show the same mapping the cells use: a value at x of the
-    // scale is painted at x (linear) or sqrt(x) (the default)
+    // curve is painted at x (linear) or sqrt(x) (the default)
     const steps = 12;
     const parts = [];
     for (let step = 0; step <= steps; step += 1) {
       const share = step / steps;
-      const scaled =
-        (this._config.scale === "linear" ? share : Math.sqrt(share)) *
-        (stops.length - 1);
+      const scaled = brightnessOf(share, this._config.brightness) * (stops.length - 1);
       const index = Math.min(stops.length - 2, Math.floor(scaled));
       const fraction = scaled - index;
       const rgb = [0, 1, 2].map((channel) =>
@@ -1178,7 +1186,7 @@ class SpotOfShadeCard extends HTMLElementBase {
         // A measured 0 W cell is a real value: it gets the palette's lowest
         // shade, opaque, while "never measured" stays transparent.
         const share = reference > 0 ? Math.min(1, maximum / reference) : 0;
-        const t = this._config.scale === "linear" ? share : Math.sqrt(share);
+        const t = brightnessOf(share, this._config.brightness);
         const slot = Math.min(255, Math.round(t * 255));
         const at = (row * view.columns + col) * 4;
         pixels[at] = lut[slot * 3];
@@ -1535,13 +1543,13 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
         <input type="text" name="title"></div>
       <div class="row"><label>${s.palette}</label>
         <select name="palette">
-          <option value="solar">Solar</option>
-          <option value="magma">Magma</option>
-          <option value="viridis">Viridis</option>
+          <option value="solar">${s.solar}</option>
+          <option value="magma">${s.magma}</option>
+          <option value="viridis">${s.viridis}</option>
           <option value="gray">${s.gray}</option>
         </select></div>
       <div class="row"><label>${s.brightness}</label>
-        <select name="scale"><option value="sqrt">${s.sqrt}</option>
+        <select name="brightness"><option value="sqrt">${s.sqrt}</option>
           <option value="linear">${s.linear}</option></select></div>
       <div class="row"><label>${s.crop}</label>
         <select name="crop"><option value="auto">${s.auto}</option>
@@ -1619,7 +1627,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     set("entity", this._config.entity || "");
     set("title", this._config.title || "");
     set("palette", this._config.palette || "solar");
-    set("scale", this._config.scale || "sqrt");
+    set("brightness", this._config.brightness || "sqrt");
     set("crop", this._config.crop || "auto");
     set("labels", LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto");
     set(
@@ -1649,7 +1657,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
       entity: read("entity"),
       title: read("title") || undefined,
       palette: read("palette"),
-      scale: read("scale"),
+      brightness: read("brightness"),
       crop: read("crop"),
       labels: read("labels"),
       readings: read("readings"),
@@ -1705,6 +1713,7 @@ if (typeof customElements !== "undefined") {
 export {
   apiVersionState,
   BEARINGS,
+  brightnessOf,
   cellAt,
   cellReading,
   entitySignature,
