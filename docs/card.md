@@ -21,7 +21,7 @@ type: custom:spot-of-shade-card
 entity: sensor.east_status
 title: East
 palette: solar          # solar | magma | viridis | gray
-scale: sqrt             # linear | sqrt
+brightness: sqrt        # linear | sqrt
 crop: auto              # auto (the service's window) | full
 labels: auto            # auto (the service's setting) | none | degrees | bearings
 show_sun: true
@@ -34,8 +34,8 @@ readings: both          # none | latest | max | both
 `entity` is the service's **status** sensor; the card gets the entry ID from its
 `entry_id` attribute. The visual editor offers the same fields.
 
-`scale` maps a cell's share of the reference to brightness: `sqrt` lifts the
-low values so faint cells stay visible, `linear` maps them proportionally.
+`brightness` maps a cell's share of the reference to brightness: `sqrt` lifts
+the low values so faint cells stay visible, `linear` maps them proportionally.
 
 In a sections view, leave the card at `rows: auto` or give it enough rows: its
 height follows its width and the window's aspect, so a small fixed row count

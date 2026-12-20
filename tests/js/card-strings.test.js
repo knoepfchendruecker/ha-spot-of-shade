@@ -11,6 +11,7 @@ const SAME_IN_BOTH = new Set([
   "editor.linear",
   "editor.palette",
   "editor.readingsMax",
+  "editor.solar",
 ]);
 
 function leaves(tree, path = "") {

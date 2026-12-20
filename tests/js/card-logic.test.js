@@ -4,6 +4,7 @@
 
 import {
   apiVersionState,
+  brightnessOf,
   cellAt,
   cellReading,
   entitySignature,
@@ -37,6 +38,12 @@ const GRID = {
   rows: 51,
   columns: 180,
 };
+
+Deno.test("brightnessOf applies linear, sqrt and the sqrt fallback", () => {
+  equal(brightnessOf(0.25, "linear"), 0.25, "linear");
+  equal(brightnessOf(0.25, "sqrt"), 0.5, "sqrt");
+  equal(brightnessOf(0.25, "gamma"), 0.5, "unknown mode falls back to sqrt");
+});
 
 Deno.test("cellAt maps azimuth and elevation to a row-major index", () => {
   equal(cellAt(GRID, 10, 10), 10 * 180 + 5, "10° / 10°");
