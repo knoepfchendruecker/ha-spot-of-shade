@@ -17,9 +17,10 @@ from __future__ import annotations
 import asyncio
 import itertools
 import logging
+import math
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from datetime import time as dt_time
 from pathlib import Path
@@ -109,13 +110,151 @@ def slugify(value: str) -> str:
     return slug or "spot-of-shade"
 
 
+def _line_cells(
+    azimuth0: float,
+    elevation0: float,
+    azimuth1: float,
+    elevation1: float,
+) -> Iterator[tuple[int, int, float]]:
+    """Yield the rounded cells a straight segment crosses and its entry fraction.
+
+    The sun moves smoothly; between two short samples its path is close enough to
+    a line. Walking the cell boundaries of that line instead of sampling at a
+    fixed time step guarantees every crossed cell is visited, however briefly the
+    sun stayed in it. Labels are the rounded whole degrees the grid bins on;
+    azimuth is returned modulo 360 and elevation as the unwrapped label.
+    """
+    delta = (azimuth1 - azimuth0 + 180.0) % 360.0 - 180.0
+    start_azimuth = azimuth0
+    delta_azimuth = delta
+    delta_elevation = elevation1 - elevation0
+    azimuth_label = math.floor(start_azimuth + 0.5)
+    elevation_label = math.floor(elevation0 + 0.5)
+    if delta_azimuth > 0:
+        azimuth_step = 1
+    elif delta_azimuth < 0:
+        azimuth_step = -1
+    else:
+        azimuth_step = 0
+    if delta_elevation > 0:
+        elevation_step = 1
+    elif delta_elevation < 0:
+        elevation_step = -1
+    else:
+        elevation_step = 0
+    edge = 1e-12
+    entry = 0.0
+    while True:
+        yield azimuth_label % 360, elevation_label, entry
+        if azimuth_step > 0:
+            next_azimuth = (
+                azimuth_label + 0.5 - start_azimuth
+            ) / delta_azimuth
+        elif azimuth_step < 0:
+            next_azimuth = (
+                azimuth_label - 0.5 - start_azimuth
+            ) / delta_azimuth
+        else:
+            next_azimuth = math.inf
+        if elevation_step > 0:
+            next_elevation = (
+                elevation_label + 0.5 - elevation0
+            ) / delta_elevation
+        elif elevation_step < 0:
+            next_elevation = (
+                elevation_label - 0.5 - elevation0
+            ) / delta_elevation
+        else:
+            next_elevation = math.inf
+        next_entry = min(next_azimuth, next_elevation)
+        if next_entry >= 1.0 - edge:
+            break
+        if azimuth_step and next_azimuth <= next_entry + edge:
+            azimuth_label += azimuth_step
+        if elevation_step and next_elevation <= next_entry + edge:
+            elevation_label += elevation_step
+        entry = max(0.0, next_entry)
+
+
+def _walk_cells(
+    grid: Grid,
+    sun: Callable[[datetime], tuple[float, float]],
+    start: datetime,
+    stop: datetime,
+    *,
+    above_horizon: bool,
+) -> Iterator[tuple[datetime, int, int]]:
+    """Yield every rounded grid cell the sun crosses between start and stop.
+
+    ``moment`` is when the cell is entered (start itself for the first cell).
+    Samples between the two endpoints keep the straight cell walk close to the
+    sun's curve; a cell entered only at ``stop`` is left to the next sample.
+    With ``above_horizon`` the walk is clipped where elevation drops below 0.
+    """
+    start_azimuth, start_elevation = sun(start)
+    stop_azimuth, stop_elevation = sun(stop)
+    duration = stop - start
+    travel = max(
+        abs((stop_azimuth - start_azimuth + 180) % 360 - 180),
+        abs(stop_elevation - start_elevation),
+    )
+    base_steps = math.ceil(duration / LTS_SPREAD_STEP)
+    cell_steps = math.ceil(travel / max(0.5 * grid.cell_size, 0.1))
+    steps = max(1, base_steps, cell_steps)
+    previous_azimuth, previous_elevation = start_azimuth, start_elevation
+    previous_moment = start
+    for index in range(1, steps + 1):
+        moment = stop if index == steps else start + duration * (index / steps)
+        if index == steps:
+            next_azimuth, next_elevation = stop_azimuth, stop_elevation
+        else:
+            next_azimuth, next_elevation = sun(moment)
+        low = 0.0
+        high = 1.0
+        if above_horizon:
+            if previous_elevation < 0:
+                if next_elevation <= 0:
+                    previous_azimuth = next_azimuth
+                    previous_elevation = next_elevation
+                    previous_moment = moment
+                    continue
+                low = -previous_elevation / (
+                    next_elevation - previous_elevation
+                )
+            elif next_elevation < 0:
+                high = previous_elevation / (
+                    previous_elevation - next_elevation
+                )
+        if low < high:
+            delta = (
+                next_azimuth - previous_azimuth + 180
+            ) % 360 - 180
+            rise = next_elevation - previous_elevation
+            segment_azimuth = previous_azimuth + delta * low
+            segment_elevation = previous_elevation + rise * low
+            endpoint_azimuth = previous_azimuth + delta * high
+            endpoint_elevation = previous_elevation + rise * high
+            for label_azimuth, label_elevation, fraction in _line_cells(
+                segment_azimuth,
+                segment_elevation,
+                endpoint_azimuth,
+                endpoint_elevation,
+            ):
+                entering = low + fraction * (high - low)
+                at = previous_moment + (moment - previous_moment) * entering
+                yield at, label_azimuth, label_elevation
+        previous_azimuth = next_azimuth
+        previous_elevation = next_elevation
+        previous_moment = moment
+
+
 @dataclass(frozen=True)
 class Ingest:
     """Everything an import needs to place a measurement, without the runtime.
 
-    Passing the four primitives instead of the runtime keeps this module free of
-    the runtime's other responsibilities and lets a test build an ingest with a
-    plain grid and a fake sink.
+    Passing these fields instead of the runtime keeps this module free of the
+    runtime's other responsibilities and lets a test build an ingest with a plain
+    grid and a fake sink.
     """
 
     grid: Grid
@@ -126,10 +265,77 @@ class Ingest:
     #: writes empty cells: an hourly value spread into a band must not raise the
     #: maximum of a finer measurement, which would make the picture look coarser.
     filled: Callable[[int], bool] | None = None
+    #: cells this ingest wrote when they were empty, with the highest value
+    #: written there so far (direct sample or spread estimate).  Within one CSV
+    #: import these compete by maximum; cells that held data before stay
+    #: protected by ``filled``.
+    _owned: dict[int, float] = field(
+        default_factory=dict, repr=False, compare=False
+    )
 
-    def _empty(self, cell: int | None) -> bool:
-        """Whether an estimated value may write this cell."""
-        return cell is not None and (self.filled is None or not self.filled(cell))
+    def merge_csv_sample(
+        self,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
+        """Write a direct CSV sample, competing in cells that were empty."""
+        cell = self.grid.cell(azimuth, elevation)
+        if cell is None:
+            return False
+        owned = cell in self._owned
+        had_data = False if owned or self.filled is None else self.filled(cell)
+        if not self.add(azimuth, elevation, watt, at=at):
+            return False
+        if self.filled is not None and (owned or not had_data):
+            self._owned[cell] = max(self._owned.get(cell, -math.inf), watt)
+        return True
+
+    def merge_raw_measurement(
+        self,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
+        """Write a direct recorder measurement that hourly estimates leave alone."""
+        if not self.add(azimuth, elevation, watt, at=at):
+            return False
+        cell = self.grid.cell(azimuth, elevation)
+        if self.filled is not None and cell is not None:
+            # fine measurement: no later hourly estimate may raise it
+            self._owned.pop(cell, None)
+        return True
+
+    def _write_estimate(
+        self,
+        cell: int,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
+        """Write a spread estimate; cells this ingest owns compete by maximum."""
+        if self.filled is not None:
+            previous = self._owned.get(cell)
+            if previous is None:
+                if self.filled(cell):
+                    # the cell held data before the import or was written by a
+                    # path outside this ingest
+                    return False
+            elif watt <= previous:
+                return False
+        if self.add(azimuth, elevation, watt, at=at):
+            if self.filled is not None:
+                self._owned[cell] = max(
+                    self._owned.get(cell, -math.inf), watt
+                )
+            return True
+        return False
 
     def classify(self, azimuth: float, elevation: float, watt: float) -> str:
         """Why a measurement is taken or dropped: ok, outside or limit."""
@@ -158,32 +364,39 @@ class Ingest:
         # so a row that only touches occupied cells is neither outside nor over
         # the limit
         reached = verdict == "ok"
-        if reached and self.add(azimuth, elevation, watt, at=start):
+        cell = self.grid.cell(azimuth, elevation)
+        if reached and self.merge_csv_sample(
+            azimuth, elevation, watt, at=start
+        ):
             written = 1
         if end is None or end <= start:
             return written, arc, verdict
+        if watt <= 0:
+            # a zero watt sample is a real dot, but spreading it would invent
+            # dark cells that never recover where no higher estimate reaches
+            return written, arc, ("ok" if reached else verdict)
 
         seen: set[int] = set()
-        cell = self.grid.cell(azimuth, elevation)
         if cell is not None:
             seen.add(cell)
         stop = min(end, start + SPREAD_LIMIT)
-        moment = start
-        while moment + LTS_SPREAD_STEP < stop:
-            moment += LTS_SPREAD_STEP
-            azimuth, elevation = self.sun(moment)
-            if elevation < 0:
-                continue
-            cell = self.grid.cell(azimuth, elevation)
+        if stop <= start:
+            return written, arc, ("ok" if reached else verdict)
+        for at, label_azimuth, label_elevation in _walk_cells(
+            self.grid, self.sun, start, stop, above_horizon=True
+        ):
+            azimuth_value = float(label_azimuth)
+            elevation_value = float(label_elevation)
+            cell = self.grid.cell(azimuth_value, elevation_value)
             if cell is None or cell in seen:
                 continue
             seen.add(cell)
-            if self.classify(azimuth, elevation, watt) != "ok":
+            if self.classify(azimuth_value, elevation_value, watt) != "ok":
                 continue
             reached = True
-            if not self._empty(cell):
-                continue
-            if self.add(azimuth, elevation, watt, at=moment):
+            if self._write_estimate(
+                cell, azimuth_value, elevation_value, watt, at=at
+            ):
                 written += 1
                 arc += 1
         return written, arc, ("ok" if reached else verdict)
@@ -211,33 +424,39 @@ class Ingest:
             verdict = self.classify(azimuth, elevation, watt)
             if verdict != "ok":
                 return 0, verdict, 0
-            if not self._empty(self.grid.cell(azimuth, elevation)):
+            cell = self.grid.cell(azimuth, elevation)
+            if cell is None:
                 return 0, "ok", 1
-            self.add(azimuth, elevation, watt)
-            return 1, "ok", 0
+            if self._write_estimate(cell, azimuth, elevation, watt):
+                return 1, "ok", 0
+            return 0, "ok", 1
 
         seen: set[int] = set()
         written = 0
         skipped = 0
         verdict = "outside"
         reached = False
-        moment = hour_start
-        while moment < hour_start + timedelta(hours=1):
-            azimuth, elevation = self.sun(moment)
+        for _at, label_azimuth, label_elevation in _walk_cells(
+            self.grid,
+            self.sun,
+            hour_start,
+            hour_start + timedelta(hours=1),
+            above_horizon=False,
+        ):
+            azimuth = float(label_azimuth)
+            elevation = float(label_elevation)
             cell = self.grid.cell(azimuth, elevation)
             if cell is not None and cell not in seen:
                 seen.add(cell)
                 cell_verdict = self.classify(azimuth, elevation, watt)
                 if cell_verdict == "ok":
                     reached = True
-                    if not self._empty(cell):
-                        skipped += 1
-                        continue
-                    if self.add(azimuth, elevation, watt):
+                    if self._write_estimate(cell, azimuth, elevation, watt):
                         written += 1
+                    else:
+                        skipped += 1
                 else:
                     verdict = cell_verdict
-            moment += LTS_SPREAD_STEP
         if reached:
             verdict = "ok"
         return written, verdict, skipped
@@ -378,7 +597,7 @@ async def async_import_history(
             if verdict == "limit":
                 raw_limit += 1
                 continue
-            if runtime.add_measurement(azimuth, elevation, watt, at=stamp):
+            if ingest.merge_raw_measurement(azimuth, elevation, watt, at=stamp):
                 raw_merged += 1
             else:
                 raw_unusable += 1
@@ -534,7 +753,7 @@ async def async_import_csv(
                 outside += 1
             elif verdict == "limit":
                 over_limit += 1
-            elif runtime.add_measurement(
+            elif ingest.merge_csv_sample(
                 row.azimuth, row.elevation, row.watt, at=row.at
             ):
                 accepted += 1

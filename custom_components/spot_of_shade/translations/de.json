@@ -77,8 +77,8 @@
           "import_now": "Ausschalten, um den Import zu überspringen.",
           "start": "Standard ist ein Jahr zurück; der Tag beginnt um 00:00 in der Zeitzone der Instanz.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Langzeitstatistiken (gröber: ein Wert je Stunde).",
-          "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
-          "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "spread_hours": "Verteilt jeden Stundenwert über den Sonnenbogen der Stunde, zu der er gehört, also vom Stundenbeginn bis zur nächsten vollen Stunde. Aus: nur eine Zelle zur Stundenmitte. Die Werte sind Schätzungen; gilt nur für Werte aus den Langzeitstatistiken.",
+          "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen und direkte Recorder-Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -131,8 +131,8 @@
         "data_description": {
           "start": "Tag, ab dem importiert wird, ab 00:00 in der Zeitzone der Instanz; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber: ein Wert je Stunde).",
-          "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
-          "fill_only": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält - sonst sieht ein grober Stundenwert auf einem feineren Raster stufig aus. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "spread_hours": "Verteilt jeden Stundenwert über den Sonnenbogen der Stunde, zu der er gehört, also vom Stundenbeginn bis zur nächsten vollen Stunde. Aus: nur eine Zelle zur Stundenmitte. Die Werte sind Schätzungen; gilt nur für Werte aus den Langzeitstatistiken.",
+          "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen und direkte Recorder-Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -147,8 +147,8 @@
         },
         "data_description": {
           "file": "CSV-Datei in einer der drei oben genannten Formen; Werte in Watt.",
-          "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
-          "fill_only": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält - so bleibt ein feineres Messraster erhalten. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Sonnenbogen bis zum nächsten Zeitstempel, maximal eine Stunde und nur über dem Horizont. Die Werte sind dann Schätzungen. Aus: Jeder Wert wird nur in der Zelle seiner eigenen Sonnenposition gespeichert. Für Zeilen mit Positionsangabe hat die Option keine Wirkung.",
+          "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -322,11 +322,11 @@
         },
         "spread_hours": {
           "name": "Stundenwerte verteilen",
-          "description": "Verteilt jeden Stundenwert über den Bogen der Sonne in dieser Stunde. Gilt nur für Werte aus den Langzeitstatistiken."
+          "description": "Verteilt jeden Stundenwert als Schätzung über den Sonnenbogen der Stunde, zu der er gehört, also vom Stundenbeginn bis zur nächsten vollen Stunde. Aus: nur eine Zelle zur Stundenmitte. Gilt nur für Werte aus den Langzeitstatistiken."
         },
         "fill_only": {
           "name": "Nur leere Zellen füllen",
-          "description": "Schätzwerte aus den Langzeitstatistiken heben keine Zelle an, die schon Daten enthält."
+          "description": "Schätzwerte füllen nur, was vor dem Import leer war; feinere Messungen und direkte Recorder-Messungen bleiben geschützt."
         },
         "reset_first": {
           "name": "Vorhandene Daten löschen",
@@ -352,11 +352,11 @@
         },
         "spread_gaps": {
           "name": "Lücken zwischen Werten füllen",
-          "description": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel."
+          "description": "Verteilt jeden Wert mit Zeitstempel als Schätzung über den Sonnenbogen bis zum nächsten Zeitstempel, maximal eine Stunde und nur über dem Horizont. Für Zeilen mit Positionsangabe ohne Wirkung."
         },
         "fill_only": {
           "name": "Nur leere Zellen füllen",
-          "description": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält."
+          "description": "Schätzwerte füllen nur, was vor dem Import leer war; feinere Messungen bleiben geschützt."
         }
       }
     },
