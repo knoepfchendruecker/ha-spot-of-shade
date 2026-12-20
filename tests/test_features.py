@@ -365,6 +365,175 @@ def test_a_spread_arc_leaves_occupied_cells_alone() -> None:
     assert arc > 5
 
 
+def test_a_higher_spread_estimate_replaces_an_earlier_one_but_not_a_measurement(
+) -> None:
+    """Spread estimates compete by maximum; a measured cell stays protected."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=360,
+        elevation_min=0,
+        elevation_max=90,
+        cell_size=1,
+    )
+    heatmap = Heatmap.empty(grid)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+
+    def sun(moment):
+        minutes = (moment - start).total_seconds() / 60
+        return (180.0 + minutes / 2, 30.0)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    measured_azimuth, measured_elevation = sun(start + timedelta(minutes=6))
+    measured = grid.cell(measured_azimuth, measured_elevation)
+    assert measured is not None
+    heatmap.add(measured_azimuth, measured_elevation, 100)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun,
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    ingest.merge_span(start, start + timedelta(minutes=10), 10.0)
+    ingest.merge_span(start, start + timedelta(minutes=10), 500.0)
+
+    arc = {
+        grid.cell(*sun(start + timedelta(minutes=minute)))
+        for minute in range(11)
+    } - {None}
+    for cell in arc:
+        if cell == measured:
+            assert heatmap.maxima[cell] == 100
+            assert heatmap.counts[cell] == 1
+        else:
+            assert heatmap.maxima[cell] == 500
+
+
+def test_a_zero_watt_sample_does_not_spread_into_empty_cells() -> None:
+    """A measured 0 W stays a dot; spreading it would invent dark cells."""
+    grid = Grid()
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    added: list[float] = []
+
+    def sun(moment):
+        minutes = (moment - start).total_seconds() / 60
+        return (180.0 + minutes / 2, 30.0)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun,
+        add=lambda azimuth, elevation, watt, **kwargs: added.append(watt)
+        or True,
+    )
+    written, arc, verdict = ingest.merge_span(
+        start, start + timedelta(minutes=10), 0.0
+    )
+    assert (written, arc, verdict) == (1, 0, "ok")
+    assert added == [0.0]
+
+
+def test_a_ten_minute_gap_covers_every_cell_at_the_summer_noon() -> None:
+    """Two-minute samples skip cells near the zenith on a one-degree grid."""
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    grid = Grid()
+    start = datetime(2026, 6, 21, 11, 0, tzinfo=dt_util.UTC)
+    end = start + timedelta(minutes=10)
+    added: set[int] = set()
+
+    def add(azimuth, elevation, watt, *, at=None):
+        index = grid.cell(azimuth, elevation)
+        if index is not None:
+            added.add(index)
+        return True
+
+    ingest = backfill.Ingest(grid=grid, sun=sun.at, add=add)
+    ingest.merge_span(start, end, 600.0)
+
+    expected: set[int] = set()
+    moment = start
+    while moment < end:
+        azimuth, elevation = sun.at(moment)
+        if elevation >= 0:
+            index = grid.cell(azimuth, elevation)
+            if index is not None:
+                expected.add(index)
+        moment += timedelta(seconds=1)
+    assert added == expected
+
+
+def test_a_measurement_inside_a_spread_arc_stays_protected() -> None:
+    """A measured row within the same import is not raised by a later spread."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    end = start + timedelta(minutes=10)
+
+    def sun(moment):
+        minutes = (moment - start).total_seconds() / 60
+        return (180.0 + minutes / 2, 30.0)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun,
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    ingest.merge_span(start, end, 100.0)
+    measured_at = start + timedelta(minutes=5)
+    measured_azimuth, measured_elevation = sun(measured_at)
+    measured = grid.cell(measured_azimuth, measured_elevation)
+    assert measured is not None
+    ingest.merge_span(measured_at, None, 300.0)
+    assert heatmap.maxima[measured] == 300
+    assert heatmap.counts[measured] == 2
+    ingest.merge_span(start, end, 500.0)
+    assert heatmap.maxima[measured] == 300
+    assert heatmap.counts[measured] == 2
+
+
+def test_an_hourly_arc_covers_every_cell_at_the_summer_noon() -> None:
+    """The hourly spread must not skip cells on a one-degree grid either."""
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    grid = Grid()
+    hour = datetime(2026, 6, 21, 11, 0, tzinfo=dt_util.UTC)
+    added: set[int] = set()
+
+    def add(azimuth, elevation, watt, *, at=None):
+        index = grid.cell(azimuth, elevation)
+        if index is not None:
+            added.add(index)
+        return True
+
+    ingest = backfill.Ingest(grid=grid, sun=sun.at, add=add)
+    written, verdict, _skipped = ingest.merge_hour(hour, 600.0, spread=True)
+    assert verdict == "ok"
+    assert written == len(added)
+
+    expected: set[int] = set()
+    moment = hour
+    while moment < hour + timedelta(hours=1):
+        azimuth, elevation = sun.at(moment)
+        if elevation >= 0:
+            index = grid.cell(azimuth, elevation)
+            if index is not None:
+                expected.add(index)
+        moment += timedelta(seconds=1)
+    assert added == expected
+
+
 def test_a_row_that_only_reaches_occupied_cells_is_not_outside() -> None:
     """The anchor's own verdict must not label the whole row outside.
 

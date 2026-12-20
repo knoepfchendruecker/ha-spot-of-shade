@@ -26,18 +26,22 @@ time and is mostly disk I/O: on a small virtual machine with an SSD, a
 one-year import took 9–20 s without *spread hourly values*.
 
 Spreading works on the hourly long-term statistics. It walks each hourly value
-in two-minute steps along the sun's path, whether the cells it reaches are
-finally written or already filled and skipped. Its cost therefore follows mainly
-the number of hourly values; the grid resolution changes how many cells each
-hour touches, not how many sun positions are computed. In a test with 8,524
-hourly values and 79,994 raw states, the import took 170 s; it reported 20,039
-written statistics cells and 142,491 skipped because they were already filled.
-Without spreading, the statistics contribute one point per hour; a faster
-machine finishes the same work sooner.
+along the sun's path in time samples of at most two minutes, visiting every grid
+cell the sun crosses between them, whether the cells are finally written or
+already filled and skipped. Its cost therefore follows mainly the number of
+hourly values; a finer grid adds more cells per arc and can need more samples.
+In a test with 8,524 hourly values and 79,994 raw states, the import took 170 s;
+it reported 20,039 written statistics cells and 142,491 skipped because they
+were already filled. Without spreading, the statistics contribute one point per
+hour; a faster machine finishes the same work sooner.
 
 A CSV is cheaper per row when it carries positions (about 160,000 rows take
 15 s in earlier tests) and costs a sun position per row when it carries only
 timestamps: 17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on.
+That spread visits every grid cell between two timestamped samples, so a
+10-minute series up to the one-hour gap limit leaves no black cells on the sun's
+arc even near the summer noon; measured 0 W samples stay single dots instead of
+painting dark arcs.
 
 | Source | Range | Accuracy |
 | --- | --- | --- |
@@ -132,9 +136,12 @@ recorder states are placed exactly where they were recorded, and a CSV row eithe
 carries its position or gets it from its timestamp.
 
 **Fill empty cells only** (`fill_only`, on by default) applies to both estimates:
-the hourly arc and the `spread_gaps` arc write only into cells that hold no data
-yet, so a coarse value can never raise a finer measurement and make a detailed
-picture look stepped. Maxima only ever grow, so an estimate cannot lower a
+the hourly arc and the `spread_gaps` arc leave cells that already held data before
+the import and cells that receive a measured sample untouched, so a coarse value
+can never raise a finer measurement and make a detailed picture look stepped.
+Within one CSV import, a later higher `spread_gaps` estimate may replace an
+earlier spread estimate in the same cell; hourly estimates keep the first value
+written to a cell. Maxima only ever grow, so an estimate cannot lower a
 measurement - it can only raise one, which is exactly what turned a fine gradient
 stepped. Turn it off only if you want the old behaviour, in which a coarser value
 may brighten measured cells.

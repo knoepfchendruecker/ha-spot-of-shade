@@ -621,6 +621,66 @@ async def test_csv_import_can_fill_the_gaps_between_samples(
     assert record.to_dict()["counts"]["csv"]["cells_written"] == filled
 
 
+async def test_csv_spread_covers_a_ten_minute_arc_and_does_not_spread_zero(
+    hass: HomeAssistant,
+) -> None:
+    """A 10-minute Chronograf-style row set on a 1 degree grid.
+
+    The arc between 11:00 and 11:10 must cover every cell the sun crossed; the
+    0 W row at 11:10 is a measured dot, not a dark arc towards 11:20.
+    """
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    start = datetime(2026, 6, 21, 11, 0, tzinfo=dt_util.UTC)
+    middle = start + timedelta(minutes=10)
+    end = start + timedelta(minutes=20)
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "ten-minutes.csv"
+    lines = []
+    moment = start
+    while moment <= end:
+        for minute in range(10):
+            row_time = moment + timedelta(minutes=minute)
+            if row_time > end:
+                break
+            if row_time in (start, middle, end):
+                watt = 0 if row_time == middle else 500
+                lines.append(f'"{row_time.isoformat()}","{watt}"')
+            else:
+                lines.append(f'"{row_time.isoformat()}",')
+        moment += timedelta(minutes=10)
+    source.write_text(
+        '"time","W.mean_value"\n' + "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+    await runtime.start_import_csv(
+        source, spread_gaps=True, fill_only=True, reset_first=True
+    )
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    heatmap = runtime.data.heatmap
+    expected: set[int] = set()
+    sample = start
+    while sample < middle:
+        index = runtime.grid.cell(*runtime.sun.at(sample))
+        if index is not None:
+            expected.add(index)
+        sample += timedelta(seconds=1)
+    for point in (middle, end):
+        index = runtime.grid.cell(*runtime.sun.at(point))
+        assert index is not None
+        expected.add(index)
+    actual = {index for index, count in enumerate(heatmap.counts) if count}
+    assert actual == expected
+
+
 async def test_the_import_never_paints_below_the_horizon(
     hass: HomeAssistant,
 ) -> None:
