@@ -681,6 +681,50 @@ async def test_csv_spread_covers_a_ten_minute_arc_and_does_not_spread_zero(
     assert actual == expected
 
 
+async def test_csv_direct_low_sample_does_not_block_later_higher_spread(
+    hass: HomeAssistant,
+) -> None:
+    """A low direct 41 W sample must not freeze cell 190/53 at 41 W."""
+    entry = await _setup_entry(
+        hass,
+        {
+            **ENTRY_DATA,
+            CONF_LOCATION: {"latitude": 49.0239, "longitude": 8.3908},
+            CONF_ELEVATION_MIN: -90,
+        },
+    )
+    runtime = entry.runtime_data
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "april-days.csv"
+    source.write_text(
+        '"2026-04-21T13:41:00+02:00","36"\n'
+        '"2026-04-21T13:51:00+02:00","41"\n'
+        '"2026-04-21T14:01:00+02:00","63"\n'
+        '"2026-04-22T13:42:00+02:00","695"\n'
+        '"2026-04-22T13:52:00+02:00","720"\n'
+        '"2026-04-23T13:43:00+02:00","713"\n'
+        '"2026-04-23T13:53:00+02:00","726"\n',
+        encoding="utf-8",
+    )
+
+    await runtime.start_import_csv(
+        source, spread_gaps=True, fill_only=True, reset_first=True
+    )
+    await hass.async_block_till_done()
+    for _ in range(100):
+        if not runtime.import_running:
+            break
+        await hass.async_block_till_done()
+    await hass.async_block_till_done()
+
+    heatmap = runtime.data.heatmap
+    target = runtime.grid.cell(190, 53)
+    assert target is not None
+    assert heatmap.maxima[target] == 713
+    assert heatmap.counts[target] == 4
+
+
 async def test_the_import_never_paints_below_the_horizon(
     hass: HomeAssistant,
 ) -> None:

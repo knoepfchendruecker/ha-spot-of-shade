@@ -5,9 +5,10 @@
 - spread arcs from CSV timestamps and hourly statistics visit every grid cell the
   sun crosses between short time samples, up to the one-hour gap limit, instead
   of skipping cells near the summer noon on a one-degree grid; with `fill_only`
-  on, a later higher CSV spread estimate replaces an earlier estimate from the
-  same import while measured and pre-existing cells stay protected, and a
-  measured 0 W sample no longer spreads dark cells along its arc
+  on, direct CSV samples and spread estimates from the same import compete by
+  maximum in cells that were empty at the start while cells that held data
+  before the import stay protected, and a measured 0 W sample no longer spreads
+  dark cells along its arc
 
 - **breaking:** the card option `scale` is now `brightness`, the action fields
   `share` and `peak` are now `band_share` and `peak_floor`, the status attribute

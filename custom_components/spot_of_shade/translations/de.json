@@ -148,7 +148,7 @@
         "data_description": {
           "file": "CSV-Datei in einer der drei oben genannten Formen; Werte in Watt.",
           "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
-          "fill_only": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält - so bleibt ein feineres Messraster erhalten. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "fill_only": "Der gefüllte Bogen lässt Zellen unangetastet, die schon vor dem Import Daten enthielten - so bleibt ein vorhandenes feineres Messraster erhalten. Innerhalb eines Imports konkurrieren direkte Messwerte und Schätzwerte des Bogens per Maximum. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -356,7 +356,7 @@
         },
         "fill_only": {
           "name": "Nur leere Zellen füllen",
-          "description": "Der gefüllte Bogen hebt keine Zelle an, die schon Daten enthält."
+          "description": "Der gefüllte Bogen lässt Zellen unangetastet, die schon vor dem Import Daten enthielten; innerhalb eines Imports konkurrieren direkte Messwerte und Schätzwerte des Bogens per Maximum."
         }
       }
     },

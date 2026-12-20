@@ -41,7 +41,10 @@ timestamps: 17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on.
 That spread visits every grid cell between two timestamped samples, so a
 10-minute series up to the one-hour gap limit leaves no black cells on the sun's
 arc even near the summer noon; measured 0 W samples stay single dots instead of
-painting dark arcs.
+painting dark arcs. It never extrapolates past the first or last timestamped row
+of a day: a source without early-morning or late-evening values therefore leaves
+black cells near the horizon even where the sun was already up, because those
+samples simply are not in the source.
 
 | Source | Range | Accuracy |
 | --- | --- | --- |
@@ -137,14 +140,15 @@ carries its position or gets it from its timestamp.
 
 **Fill empty cells only** (`fill_only`, on by default) applies to both estimates:
 the hourly arc and the `spread_gaps` arc leave cells that already held data before
-the import and cells that receive a measured sample untouched, so a coarse value
-can never raise a finer measurement and make a detailed picture look stepped.
-Within one CSV import, a later higher `spread_gaps` estimate may replace an
-earlier spread estimate in the same cell; hourly estimates keep the first value
-written to a cell. Maxima only ever grow, so an estimate cannot lower a
-measurement - it can only raise one, which is exactly what turned a fine gradient
-stepped. Turn it off only if you want the old behaviour, in which a coarser value
-may brighten measured cells.
+the import untouched, so a coarse value can never raise an existing finer
+measurement and make a detailed picture look stepped. Within one CSV import,
+direct samples and `spread_gaps` estimates from that same import compete by
+maximum in cells that were empty at the start; a low sample on one day therefore
+does not block a higher spread value from another day. Hourly estimates keep the
+first value written to a cell. Maxima only ever grow, so an estimate cannot lower
+a measurement - it can only raise one, which is exactly what turned a fine
+gradient stepped. Turn it off only if you want the old behaviour, in which a
+coarser value may brighten cells that already held data.
 
 The switches are a per-import choice, not a stored setting: they sit in the history
 step of the wizard, in *Configure → Import recorder history*, and as

@@ -367,7 +367,7 @@ def test_a_spread_arc_leaves_occupied_cells_alone() -> None:
 
 def test_a_higher_spread_estimate_replaces_an_earlier_one_but_not_a_measurement(
 ) -> None:
-    """Spread estimates compete by maximum; a measured cell stays protected."""
+    """Spread estimates compete by maximum; a pre-existing cell stays protected."""
     from custom_components.spot_of_shade.heatmap import Heatmap
 
     grid = Grid(
@@ -436,6 +436,39 @@ def test_a_zero_watt_sample_does_not_spread_into_empty_cells() -> None:
     assert added == [0.0]
 
 
+def test_a_direct_zero_sample_does_not_block_a_later_spread_in_the_import() -> None:
+    """A direct 0 W dot inside an empty map may still be raised by later data."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    end = start + timedelta(minutes=10)
+
+    def sun(moment):
+        minutes = (moment - start).total_seconds() / 60
+        return (180.0 + minutes / 2, 30.0)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun,
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    measured_at = start + timedelta(minutes=5)
+    measured = grid.cell(*sun(measured_at))
+    assert measured is not None
+    ingest.merge_span(measured_at, None, 0.0)
+    assert heatmap.maxima[measured] == 0
+    assert heatmap.counts[measured] == 1
+    ingest.merge_span(start, end, 500.0)
+    assert heatmap.maxima[measured] == 500
+    assert heatmap.counts[measured] == 2
+
+
 def test_a_ten_minute_gap_covers_every_cell_at_the_summer_noon() -> None:
     """Two-minute samples skip cells near the zenith on a one-degree grid."""
     from custom_components.spot_of_shade.sunpos import SunPositioner
@@ -467,8 +500,8 @@ def test_a_ten_minute_gap_covers_every_cell_at_the_summer_noon() -> None:
     assert added == expected
 
 
-def test_a_measurement_inside_a_spread_arc_stays_protected() -> None:
-    """A measured row within the same import is not raised by a later spread."""
+def test_a_measurement_inside_a_spread_arc_competes_within_the_import() -> None:
+    """Direct samples and spreads of one import compete by maximum."""
     from custom_components.spot_of_shade.heatmap import Heatmap
 
     grid = Grid()
@@ -498,8 +531,56 @@ def test_a_measurement_inside_a_spread_arc_stays_protected() -> None:
     assert heatmap.maxima[measured] == 300
     assert heatmap.counts[measured] == 2
     ingest.merge_span(start, end, 500.0)
-    assert heatmap.maxima[measured] == 300
-    assert heatmap.counts[measured] == 2
+    assert heatmap.maxima[measured] == 500
+    assert heatmap.counts[measured] == 3
+
+
+def test_a_direct_low_sample_does_not_block_a_later_spread_in_the_import() -> None:
+    """The reported 190/53 case: a low direct sample must not freeze the cell."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+    from custom_components.spot_of_shade.sunpos import SunPositioner
+
+    grid = Grid(azimuth_min=0, azimuth_span=360, elevation_min=-10)
+    heatmap = Heatmap.empty(grid)
+    sun = SunPositioner(49.0238907357441, 8.390753040293932, 40)
+    target = grid.cell(190, 53)
+    assert target is not None
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun.at,
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    # 2026-04-21 local 13:41 and 13:51 (+02): 36 W spread reaches 190/53,
+    # then the direct 41 W sample lands in it.
+    ingest.merge_span(
+        datetime(2026, 4, 21, 11, 41, tzinfo=dt_util.UTC),
+        datetime(2026, 4, 21, 11, 51, tzinfo=dt_util.UTC),
+        36.0,
+    )
+    ingest.merge_span(
+        datetime(2026, 4, 21, 11, 51, tzinfo=dt_util.UTC),
+        datetime(2026, 4, 21, 12, 1, tzinfo=dt_util.UTC),
+        41.0,
+    )
+    assert heatmap.maxima[target] == 41
+    # The next days spread 695 W and 713 W across the same cell.
+    ingest.merge_span(
+        datetime(2026, 4, 22, 11, 42, tzinfo=dt_util.UTC),
+        datetime(2026, 4, 22, 11, 52, tzinfo=dt_util.UTC),
+        695.0,
+    )
+    ingest.merge_span(
+        datetime(2026, 4, 23, 11, 43, tzinfo=dt_util.UTC),
+        datetime(2026, 4, 23, 11, 53, tzinfo=dt_util.UTC),
+        713.0,
+    )
+    assert heatmap.maxima[target] == 713
+    assert heatmap.counts[target] == 4
 
 
 def test_an_hourly_arc_covers_every_cell_at_the_summer_noon() -> None:

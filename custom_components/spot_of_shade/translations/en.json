@@ -148,7 +148,7 @@
         "data_description": {
           "file": "CSV file in one of the three shapes described above; values in watts.",
           "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
-          "fill_only": "The filled arc does not raise a cell that already holds data, so a finer grid survives the import. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "The filled arc leaves cells that already held data before the import untouched, so an existing finer grid survives. Within one import, direct samples and spread estimates compete by maximum. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole image instead of mixing with old values."
         }
       },
@@ -356,7 +356,7 @@
         },
         "fill_only": {
           "name": "Fill empty cells only",
-          "description": "The filled arc does not raise a cell that already holds data."
+          "description": "The filled arc leaves cells that already held data before the import untouched; direct samples and spread estimates within one import compete by maximum."
         }
       }
     },

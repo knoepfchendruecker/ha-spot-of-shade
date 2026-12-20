@@ -47,12 +47,12 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   by default (`fill_only`): `Heatmap.add` only raises maxima, so a coarse estimate
   would otherwise lift a finer measurement and make the picture look stepped (the
   measured on the reference installation exactly that: a 15-minute CSV gradient turned coarse after an
-  hourly import). Cells that held data before the import or received a measured
-  sample stay protected. Within one CSV import, a later higher `spread_gaps`
-  estimate may replace an earlier spread estimate in the same cell; hourly
-  statistics estimates do not compete across hours. A real measurement is always
-  written, whichever switch is on. A measured 0 W sample stays a dot and is never
-  spread.
+  hourly import). Cells that held data before the import stay protected. Within
+  one CSV import, direct samples and `spread_gaps` estimates from that import
+  compete by maximum in cells that were empty at the start, so the order of
+  rows and days cannot freeze a low sample; hourly statistics estimates do not
+  compete across hours. A real measurement is always written, whichever switch
+  is on. A measured 0 W sample stays a dot and never spreads along its own arc.
   All five actions are admin-only: the imports because `reset_first` can erase
   data, `export_csv` and `export_horizon` because the caller names the file it
   writes, and `reset` by nature.

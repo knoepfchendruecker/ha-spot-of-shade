@@ -265,16 +265,35 @@ class Ingest:
     #: writes empty cells: an hourly value spread into a band must not raise the
     #: maximum of a finer measurement, which would make the picture look coarser.
     filled: Callable[[int], bool] | None = None
-    #: cells written by spread estimates in this ingest, with the highest value
-    #: written so far.  A later, higher estimate may replace an earlier estimate;
-    #: measured cells stay protected by ``filled``.
-    _estimated: dict[int, float] = field(
+    #: cells this ingest wrote when they were empty, with the highest value
+    #: written there so far (direct sample or spread estimate).  Within one CSV
+    #: import these compete by maximum; cells that held data before stay
+    #: protected by ``filled``.
+    _owned: dict[int, float] = field(
         default_factory=dict, repr=False, compare=False
     )
 
     def _empty(self, cell: int | None) -> bool:
         """Whether an estimated value may write this cell."""
         return cell is not None and (self.filled is None or not self.filled(cell))
+
+    def _write_measurement(
+        self,
+        cell: int,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
+        """Write a direct sample, tracking cells that were empty before us."""
+        owned = cell in self._owned
+        had_data = False if owned or self.filled is None else self.filled(cell)
+        if not self.add(azimuth, elevation, watt, at=at):
+            return False
+        if self.filled is not None and (owned or not had_data):
+            self._owned[cell] = max(self._owned.get(cell, -math.inf), watt)
+        return True
 
     def _write_estimate(
         self,
@@ -285,15 +304,21 @@ class Ingest:
         *,
         at: datetime | None = None,
     ) -> bool:
-        """Write a spread estimate; among estimates the maximum wins."""
-        if self.filled is not None and self.filled(cell):
-            previous = self._estimated.get(cell)
-            if previous is None or watt <= previous:
-                # the cell held data before, or a measured sample landed in it,
-                # or an earlier estimate is already at least as high
+        """Write a spread estimate; cells this ingest owns compete by maximum."""
+        if self.filled is not None:
+            previous = self._owned.get(cell)
+            if previous is None:
+                if self.filled(cell):
+                    # the cell held data before the import or was written by a
+                    # path outside this ingest
+                    return False
+            elif watt <= previous:
                 return False
         if self.add(azimuth, elevation, watt, at=at):
-            self._estimated[cell] = max(self._estimated.get(cell, -math.inf), watt)
+            if self.filled is not None:
+                self._owned[cell] = max(
+                    self._owned.get(cell, -math.inf), watt
+                )
             return True
         return False
 
@@ -325,11 +350,10 @@ class Ingest:
         # the limit
         reached = verdict == "ok"
         cell = self.grid.cell(azimuth, elevation)
-        if reached and self.add(azimuth, elevation, watt, at=start):
+        if reached and cell is not None and self._write_measurement(
+            cell, azimuth, elevation, watt, at=start
+        ):
             written = 1
-            if cell is not None:
-                # this cell is now a measured cell, not an estimate
-                self._estimated.pop(cell, None)
         if end is None or end <= start:
             return written, arc, verdict
         if watt <= 0:
