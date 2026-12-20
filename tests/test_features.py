@@ -600,7 +600,7 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
 def test_services_yaml_matches_the_service_schemas() -> None:
     import pathlib
 
-    import voluptuous as vol
+    import probatio as vol
     import yaml
 
     from custom_components.spot_of_shade import services
@@ -650,7 +650,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
             if key == "entry_id" or default is vol.UNDEFINED:
                 continue
             if callable(default):
-                # probatio (HA's voluptuous) hands defaults out as factories
+                # probatio hands defaults out as factories
                 default = default()
             given = (schema[name]["fields"][key] or {}).get("default")
             assert given == default, (
