@@ -77,6 +77,9 @@
   silence warning more plainly, and the compass hint names the letters the
   instance actually renders
 
+- the card editor lists Spot of Shade services by their names without the
+  trailing "Status" of the status sensor, while still selecting that sensor
+
 ## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 
 These builds only ever ran on my own instance, so this is one block rather than a

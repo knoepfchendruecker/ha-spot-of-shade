@@ -253,10 +253,15 @@ function sourceAge(reported, now = Date.now()) {
   return Math.max(0, (now - at) / 1000);
 }
 
+function entityOptionLabel(entity, states) {
+  const name = states?.[entity]?.attributes?.friendly_name || entity;
+  // the status sensor's entity name is "Status" in both shipped languages
+  const suffix = " Status";
+  return name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
+}
+
 function entitySignature(current, entities, states) {
-  const names = entities.map(
-    (entity) => states?.[entity]?.attributes?.friendly_name || entity
-  );
+  const names = entities.map((entity) => entityOptionLabel(entity, states));
   return [current || "", ...entities, ...names].join("\u0000");
 }
 
@@ -1604,8 +1609,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     for (const entity of entities) {
       const option = document.createElement("option");
       option.value = entity;
-      option.textContent =
-        this._hass.states[entity]?.attributes?.friendly_name || entity;
+      option.textContent = entityOptionLabel(entity, this._hass.states);
       select.append(option);
     }
     if (current && !entities.includes(current)) {
@@ -1716,6 +1720,7 @@ export {
   brightnessOf,
   cellAt,
   cellReading,
+  entityOptionLabel,
   entitySignature,
   labelsMode,
   readingFromState,

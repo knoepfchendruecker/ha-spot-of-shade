@@ -7,6 +7,7 @@ import {
   brightnessOf,
   cellAt,
   cellReading,
+  entityOptionLabel,
   entitySignature,
   labelsMode,
   readingFromState,
@@ -165,6 +166,22 @@ Deno.test("sourceAge turns the report time into seconds", () => {
   equal(sourceAge(reported, at - 10_000), 0, "a future stamp does not go negative");
   equal(sourceAge("not a date", at), null, "unparsable");
   equal(sourceAge(null, at), null, "missing");
+});
+
+Deno.test("entityOptionLabel drops the trailing Status suffix", () => {
+  const states = {
+    "sensor.a": { attributes: { friendly_name: "BKW Solar Input Status" } },
+    "sensor.b": { attributes: { friendly_name: "Test Spec" } },
+    "sensor.c": { attributes: { friendly_name: "Status Monitor" } },
+  };
+  equal(
+    entityOptionLabel("sensor.a", states),
+    "BKW Solar Input",
+    "status sensor label",
+  );
+  equal(entityOptionLabel("sensor.b", states), "Test Spec", "plain name");
+  equal(entityOptionLabel("sensor.c", states), "Status Monitor", "prefix kept");
+  equal(entityOptionLabel("sensor.missing", states), "sensor.missing", "fallback");
 });
 
 Deno.test("entitySignature moves only when the list, a name or the selection does", () => {

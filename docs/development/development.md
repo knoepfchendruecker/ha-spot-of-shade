@@ -123,8 +123,9 @@ and `de` (selected by the **user's** language, `uiLanguage()`; editor labels,
 select options, the stats line, the tooltip, the error texts and the compass
 letters - never inline German or English), the card section of `README.md`, and
 the `_paint*` methods when the option changes the picture. The arithmetic is
-tested: `cellAt`, `readingFromState`, `labelsMode`, `sourceAge` and
-`entitySignature` are exported and covered by `tests/js` (Deno). The same folder
+tested: `cellAt`, `readingFromState`, `labelsMode`, `sourceAge`,
+`entityOptionLabel` and `entitySignature` are exported and covered by `tests/js`
+(Deno). The same folder
 checks `STRINGS` for matching keys and function arguments in both languages and
 pins the intentionally identical entries in `tests/js/card-strings.test.js`.
 Everything that paints or listens - canvas, tooltip, editor, layout - has no
