@@ -96,6 +96,7 @@ ones a reviewer checks first:
 | Grid, codec, renderer, crop, horizon, sampler, store, known limits | `docs/development/invariants.md` |
 | Config/options/reconfigure flows, entities, recorder, events, store mechanics | `docs/development/home-assistant.md` |
 | Environment, architecture map, contract tests, brand assets, dependencies, API research, change and PR checklists | `docs/development/development.md` |
+| User-facing German/English terms and rejected variants | [Glossary](docs/development/glossary.md) |
 | Test harness, fixtures, regression rules | `tests/AGENTS.md` |
 | Installation, configuration, actions, user-facing limits | `README.md` |
 | How the picture works, imports, horizon, data, troubleshooting, limits | `README.md` → `docs/` |
@@ -126,7 +127,8 @@ English instance shows dot decimals to a German user.
 
 Product prose is English: code, comments, docstrings, tests, `README.md`,
 `docs/`, CHANGELOG and GitHub. The repository carries no German prose outside
-`translations/de.json`.
+`translations/de.json` and the terminology table in
+[the glossary](docs/development/glossary.md).
 
 Home Assistant renamed services to **actions**: the *call* is an action
 (English "action", German "Aktion"), while the configured instance is a
@@ -134,6 +136,9 @@ Home Assistant renamed services to **actions**: the *call* is an action
 word from `integration_type: service` in `manifest.json` - the label the
 integrations page and its add button show - and `DeviceEntryType.SERVICE` in
 `entity.py`, the type badge of the device; the texts the frontend renders use
-it too. Code identifiers keep `service` where Home Assistant does. `de.json` keeps established English terms where the UI uses
-them (Bins, Device Class, Recorder, Azimut-Buckets, Download, Limit) and
-describes a metaphor instead of translating it.
+it too. Code identifiers keep `service` where Home Assistant does.
+
+Settled user-facing terms, the words kept in English in `de.json`, rejected
+variants and the copy-review steps live in
+[the glossary](docs/development/glossary.md). Read it before adding or changing
+user-visible text, and update it when the owner settles a term.

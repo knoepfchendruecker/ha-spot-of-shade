@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- German copy explains coarser and finer grids without "Bins" and reports
+  horizon export sections with usable measurements instead of production
+
 - the README marks its installation steps so the Home Assistant Marketplace can
   hide them from the repository page, while GitHub keeps showing them
 
