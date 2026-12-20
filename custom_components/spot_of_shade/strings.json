@@ -29,7 +29,7 @@
         }
       },
       "bounds": {
-        "title": "Bounds",
+        "title": "Measurement range",
         "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
         "data": {
           "azimuth_min": "Azimuth from",
@@ -44,7 +44,7 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is how many degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the bounds that narrow it are set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
+        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the measurement range that narrows it is set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: larger bins bridge slow sensors, smaller ones keep detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
+        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
           "bin_size": "Grid resolution"
         },
@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Import history",
-        "description": "Optionally read the existing measurements once. Raw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the long-term statistics when enabled.\n\nThe import runs in the background. The status sensor shows **Importing** while it runs, and the heatmap fills in as values arrive. When it finishes, a notification summarizes the import; detailed progress and the full import record are in the diagnostics download. Most imports finish within a few minutes, and very large imports can take longer. You can repeat it later from this service's options.",
+        "description": "Optionally read the existing measurements once. The recorder keeps raw data for **{retention_days} days**, so it reaches back to about **{retention_date}**. Anything older comes from the long-term statistics when enabled.\n\nThe import runs in the background. The status sensor shows **Importing** while it runs, and the heatmap fills in as values arrive. When it finishes, a notification summarizes the import; detailed progress and the full import record are in the diagnostics download. Most imports finish within a few minutes, and very large imports can take longer. You can repeat it later from this service's options.",
         "data": {
           "import_now": "Import now",
           "start": "Start date",
@@ -120,7 +120,7 @@
       },
       "import_history": {
         "title": "Import recorder history",
-        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\nRaw data reaches back only as far as the recorder keeps it: `purge_keep_days` is **{retention_days} days**, so about back to **{retention_date}**. Anything older comes from the long-term statistics when enabled.",
+        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\nThe recorder keeps raw data for **{retention_days} days**, so it reaches back to about **{retention_date}**. Anything older comes from the long-term statistics when enabled.",
         "data": {
           "start": "Start date",
           "include_lts": "Use long-term statistics",
@@ -181,7 +181,7 @@
           "labels": "Degrees are language neutral. The compass letters follow the language selected in Home Assistant (not the profile language): this instance shows {bearings}.",
           "crop": "**Automatic** follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays fully framed. **Sun path** shows only that arc: from the horizon to its highest point. **Manual** uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle.",
-          "crop_azimuth_max": "Where the arc stops, exclusive like the bounds step; 360 is the full circle.",
+          "crop_azimuth_max": "Where the arc stops, exclusive like the measurement range step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
           "crop_elevation_max": "Highest elevation the image shows; above the sun's own maximum there is nothing to see."
         }
@@ -203,7 +203,7 @@
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
       "csv_exported": "Written to {path}. Download: {download}",
-      "horizon_exported": "Written to {path}: {measured} azimuth buckets with usable measurements, {empty} without. Download: {download}",
+      "horizon_exported": "Written to {path}: {measured} azimuth sections with usable measurements, {empty} without. Download: {download}",
       "export_failed": "Export failed; see the log for details.",
       "data_reset": "All measurements were deleted. The map starts over with the next value of the sensor.",
       "reset_empty": "There was no data to delete.",

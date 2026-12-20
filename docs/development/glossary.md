@@ -9,8 +9,10 @@ product documentation stay English.
 | Configured instance | Dienst | service | Not "Service" or "Eintrag" in user copy. Code identifiers keep `entry` and `service` where Home Assistant uses them. |
 | Action call | Aktion | action | Not "Service" for the call itself. |
 | Heatmap | Heatmap | heatmap | Not "Wärmebild" or "Wärmekarte". |
-| Grid | Raster, Rasterbreite; field Raster-Auflösung | grid, grid width, grid resolution | Do not write "Bin" or "Bins" in German; say coarser and finer grids. English copy may say bins. |
-| Azimuth sections in the horizon export | Azimut-Abschnitte mit auswertbaren Messwerten | azimuth buckets with usable measurements | "Messwerte" means values that pass the horizon threshold, not every or only positive value. Do not write "Produktion" in the export summary or "Buckets" in German. |
+| Grid | Raster, Rasterbreite; field Raster-Auflösung | grid, grid width, grid resolution | Do not write "bin" or "bucket" in user copy in either language; say grid width, cell size, or azimuth section. |
+| Cell size | Zellgröße, Rasterbreite | cell size, grid width | Degrees per cell; see Grid. Do not write bin or bucket in user copy. |
+| Elevation | Höhenwinkel | elevation | German copy uses "Höhenwinkel", not "Elevation". Code identifiers keep `elevation`. |
+| Azimuth sections in the horizon export | Azimut-Abschnitte mit auswertbaren Messwerten | azimuth sections with usable measurements | "Messwerte" means values that pass the horizon threshold, not every or only positive value. Do not write "Produktion" in the export summary, or "buckets" in either language. |
 | Sun lines | Sonnenbahn, Sonnenwenden-Bahnen, Horizont | sun path, solstice paths, horizon | |
 | Azimuth labels | Azimut-Beschriftung; Keine, Gradzahlen, Himmelsrichtungen | azimuth labels; none, degrees, compass letters | Use "Keine" for the none mode, not "Aus". |
 | Card readings | Werte an der aktuellen Sonnenposition, Zuletzt, Maximum hier, Beides | readings at the current sun position, latest, maximum here, both | In the editor the option is "Maximum" because the option label already names the position. |

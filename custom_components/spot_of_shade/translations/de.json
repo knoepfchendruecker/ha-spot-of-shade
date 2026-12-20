@@ -20,7 +20,7 @@
       },
       "location": {
         "title": "Sonnenstand",
-        "description": "Azimut und Elevation werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
+        "description": "Azimut und Höhenwinkel werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
         "data": {
           "location": "Standort der Anlage"
         },
@@ -29,12 +29,12 @@
         }
       },
       "bounds": {
-        "title": "Grenzen",
-        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Die Elevation endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Elevation ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
+        "title": "Messbereich",
+        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Der Höhenwinkel endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Höhenwinkel ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",
-          "elevation_min": "Elevation bis herunter"
+          "elevation_min": "Höhenwinkel bis"
         },
         "data_description": {
           "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
@@ -44,7 +44,7 @@
       },
       "resolution": {
         "title": "Auflösung",
-        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; die Grenzen, die es einschränken, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
+        "description": "Über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}** - unten vorausgewählt; bei weniger als {min_values} Werten ist sie eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nFaustregel: jede Minute → 1°, alle fünf Minuten → 2–3°, ab zehn Minuten → 3–5°.\n\nDas Raster ist der volle Kreis; den Messbereich, der es einschränkt, stellst du später unter Neu konfigurieren ein. Die Größen gelten vor dem Zuschnitt; die Bild-Option schneidet den ungenutzten Teil weg.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -54,7 +54,7 @@
       },
       "reconfigure_resolution": {
         "title": "Auflösung",
-        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb der Grenzen werden verworfen.",
+        "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_bin}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
         "data": {
           "bin_size": "Raster-Auflösung"
         },
@@ -64,7 +64,7 @@
       },
       "history": {
         "title": "Historie importieren",
-        "description": "Optional vorhandene Messwerte einmalig einlesen. Rohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund. Der Status-Sensor zeigt währenddessen **Importiert**, und die Heatmap füllt sich mit den eintreffenden Werten. Wenn er fertig ist, fasst eine Benachrichtigung den Import zusammen; ausführliche Fortschrittsdaten und der vollständige Importbericht stehen in den heruntergeladenen Diagnosedaten. Die meisten Importe sind in wenigen Minuten fertig, sehr große Importe können länger dauern. Über die Optionen des Dienstes lässt er sich später wiederholen.",
+        "description": "Optional vorhandene Messwerte einmalig einlesen. Der Recorder behält Rohdaten **{retention_days} Tage**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.\n\nDer Import läuft im Hintergrund. Der Status-Sensor zeigt währenddessen **Importiert**, und die Heatmap füllt sich mit den eintreffenden Werten. Wenn er fertig ist, fasst eine Benachrichtigung den Import zusammen; ausführliche Fortschrittsdaten und der vollständige Importbericht stehen in den heruntergeladenen Diagnosedaten. Die meisten Importe sind in wenigen Minuten fertig, sehr große Importe können länger dauern. Über die Optionen des Dienstes lässt er sich später wiederholen.",
         "data": {
           "import_now": "Jetzt importieren",
           "start": "Startzeitpunkt",
@@ -97,7 +97,7 @@
     },
     "error": {
       "invalid_unit": "Der Sensor meldet eine Einheit, die Spot of Shade nicht unterstützt. Nutze W, kW oder einen Sensor ohne Einheit (gilt als W).",
-      "invalid_elevation": "Die untere Elevationsgrenze muss unter 90° liegen."
+      "invalid_elevation": "Die untere Höhenwinkelgrenze muss unter 90° liegen."
     },
     "abort": {
       "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
@@ -120,7 +120,7 @@
       },
       "import_history": {
         "title": "Recorder-Historie importieren",
-        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nRohdaten reichen nur so weit zurück, wie der Recorder sie aufbewahrt: `purge_keep_days` steht auf **{retention_days} Tagen**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.",
+        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nDer Recorder behält Rohdaten **{retention_days} Tage**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.",
         "data": {
           "start": "Startzeitpunkt",
           "include_lts": "Langzeitstatistiken nutzen",
@@ -138,7 +138,7 @@
       },
       "import_csv": {
         "title": "CSV importieren",
-        "description": "Dateiinhalt, eine von drei Formen je Zeile: `Zeitstempel,Watt`, `Zeitstempel,Azimut,Elevation,Watt` oder `Azimut,Elevation,Watt`; fehlt die Position, wird sie aus dem Zeitstempel gerechnet. Eine Kopfzeile ist erlaubt. Werte sind Watt ohne Einheit - ein kW-Export muss vorher umgerechnet werden. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
+        "description": "Dateiinhalt, eine von drei Formen je Zeile: `Zeitstempel,Watt`, `Zeitstempel,Azimut,Höhenwinkel,Watt` oder `Azimut,Höhenwinkel,Watt`; fehlt die Position, wird sie aus dem Zeitstempel gerechnet. Eine Kopfzeile ist erlaubt. Werte sind Watt ohne Einheit - ein kW-Export muss vorher umgerechnet werden. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei",
           "spread_gaps": "Lücken zwischen Werten füllen",
@@ -174,16 +174,16 @@
           "crop": "Zuschnitt",
           "crop_azimuth_min": "Zuschnitt ab (Azimut)",
           "crop_azimuth_max": "Zuschnitt bis (Azimut)",
-          "crop_elevation_min": "Zuschnitt ab (Elevation)",
-          "crop_elevation_max": "Zuschnitt bis (Elevation)"
+          "crop_elevation_min": "Zuschnitt ab (Höhenwinkel)",
+          "crop_elevation_max": "Zuschnitt bis (Höhenwinkel)"
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der in Home Assistant eingestellten Sprache (nicht der Profilsprache): diese Instanz zeigt {bearings}.",
-          "crop": "**Automatisch** folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. **Sonnenbahn** zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. **Manuell** verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; die Elevation wird weiterhin zugeschnitten.",
+          "crop": "**Automatisch** folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. **Sonnenbahn** zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. **Manuell** verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; der Höhenwinkel wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
-          "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Grenzen-Schritt; 360 ist der volle Kreis.",
-          "crop_elevation_min": "Tiefste Elevation im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
-          "crop_elevation_max": "Höchste Elevation im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
+          "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Messbereich-Schritt; 360 ist der volle Kreis.",
+          "crop_elevation_min": "Tiefster Höhenwinkel im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
+          "crop_elevation_max": "Höchster Höhenwinkel im Bild; über dem Sonnenhöchststand gibt es nichts zu sehen."
         }
       }
     },
@@ -194,7 +194,7 @@
       "already_running": "Es läuft bereits ein Import.",
       "file_missing": "Die Datei existiert nicht.",
       "file_unreadable": "Die Datei konnte nicht gelesen werden.",
-      "crop_range": "Die höchste Elevation muss über der niedrigsten liegen.",
+      "crop_range": "Der höchste Höhenwinkel muss über dem niedrigsten liegen.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
       "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
@@ -268,7 +268,7 @@
       "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW."
     },
     "empty_file": {
-      "message": "Die Datei enthält keine brauchbare Zeile (Zeitstempel,Watt / Zeitstempel,Azimut,Elevation,Watt / Azimut,Elevation,Watt)."
+      "message": "Die Datei enthält keine brauchbare Zeile (Zeitstempel,Watt / Zeitstempel,Azimut,Höhenwinkel,Watt / Azimut,Höhenwinkel,Watt)."
     },
     "file_unreadable": {
       "message": "Die Datei konnte nicht als Text gelesen werden."
@@ -283,7 +283,7 @@
       "message": "Der Pfad ist ein Verzeichnis, keine Datei"
     },
     "compare_empty": {
-      "message": "Die Vergleichsdatei enthält keine brauchbare Zeile mit Azimut und Elevation."
+      "message": "Die Vergleichsdatei enthält keine brauchbare Zeile mit Azimut und Höhenwinkel."
     },
     "compare_no_overlap": {
       "message": "Die Vergleichsdatei hat keinen Azimut mit der Schätzung gemeinsam, es gibt nichts zu vergleichen."
@@ -398,7 +398,7 @@
         },
         "compare": {
           "name": "Vergleichsdatei",
-          "description": "Optionale vorhandene Horizontdatei - je Zeile ein Azimut/Elevations-Paar, durch Tab oder Leerzeichen getrennt (die horizon.txt-Form), relativ zum Konfigurationsordner. Leere Zeilen und Zeilen mit # oder ; werden übersprungen, Azimute auf ganze Grad gerundet; die Datei wird gelesen, bevor der Export die Zieldatei ersetzt."
+          "description": "Optionale vorhandene Horizontdatei - je Zeile ein Azimut/Höhenwinkel-Paar, durch Tab oder Leerzeichen getrennt (die horizon.txt-Form), relativ zum Konfigurationsordner. Leere Zeilen und Zeilen mit # oder ; werden übersprungen, Azimute auf ganze Grad gerundet; die Datei wird gelesen, bevor der Export die Zieldatei ersetzt."
         },
         "path": {
           "name": "Pfad",
