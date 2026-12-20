@@ -203,8 +203,9 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 
 - edit code with the `edit` tool (it enforces a unique match) or with a script that
   asserts `text.count(old) == 1`; then read `git diff` before committing
-- `scripts/check.sh` before every commit - the steps typed by hand are the ones that
-  get skipped
+- `scripts/check.sh` runs from the pre-commit hook on every commit; run it
+  manually when no commit follows immediately (before a PR update or merge),
+  and use focused tests while iterating
 - a behaviour change that does not move the test count is suspicious
 - when a text states a number that also exists as a constant, derive it with a
   placeholder or drop it; do not write it twice
@@ -212,8 +213,9 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 ## Pull request checklist
 
 - branch from `main`, keep the change scoped, and open a PR only when asked
-- `scripts/check.sh` before commit and again before merge; docs changes need
-  the structural checks (`tests/test_docs.py`), not a live run
+- the pre-commit hook runs `scripts/check.sh` on every commit; run it again
+  before updating the PR and before merge; docs changes need the structural
+  checks (`tests/test_docs.py`), not a live run
 - before opening or substantially updating a PR, fetch the current base and
   merge `origin/main` into the feature branch; resolve conflicts locally, then
   rerun `scripts/check.sh` and every affected live scenario on the merged head.
