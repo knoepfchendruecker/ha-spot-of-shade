@@ -253,15 +253,17 @@ function sourceAge(reported, now = Date.now()) {
   return Math.max(0, (now - at) / 1000);
 }
 
-function entityOptionLabel(entity, states) {
-  const name = states?.[entity]?.attributes?.friendly_name || entity;
-  // the status sensor's entity name is "Status" in both shipped languages
-  const suffix = " Status";
-  return name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
+function entityOptionLabel(entity, hass) {
+  const entry = hass?.entities?.[entity];
+  const device = entry?.device_id ? hass?.devices?.[entry.device_id] : null;
+  const deviceName = device?.name_by_user?.trim() || device?.name?.trim();
+  if (deviceName) return deviceName;
+  const friendly = hass?.states?.[entity]?.attributes?.friendly_name?.trim();
+  return friendly || entity;
 }
 
-function entitySignature(current, entities, states) {
-  const names = entities.map((entity) => entityOptionLabel(entity, states));
+function entitySignature(current, entities, hass) {
+  const names = entities.map((entity) => entityOptionLabel(entity, hass));
   return [current || "", ...entities, ...names].join("\u0000");
 }
 
@@ -1602,14 +1604,14 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     // HA pushes a new `hass` on every state change. Rebuilding the options
     // closes an open dropdown, so only a change in the list, a name or the
     // selection may rebuild it.
-    const signature = entitySignature(current, entities, this._hass?.states);
+    const signature = entitySignature(current, entities, this._hass);
     if (signature === this._entitySignature) return;
     this._entitySignature = signature;
     select.innerHTML = "";
     for (const entity of entities) {
       const option = document.createElement("option");
       option.value = entity;
-      option.textContent = entityOptionLabel(entity, this._hass.states);
+      option.textContent = entityOptionLabel(entity, this._hass);
       select.append(option);
     }
     if (current && !entities.includes(current)) {
