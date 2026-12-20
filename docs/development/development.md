@@ -212,7 +212,8 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 
 ## Pull request checklist
 
-- branch from `main`, keep the change scoped, and open a PR only when asked
+- branch from `main`, keep the change scoped, and open a pull request once
+  the change is ready for review
 - the pre-commit hook runs `scripts/check.sh` on every commit; run it again
   before updating the PR and before merge; docs changes need the structural
   checks (`tests/test_docs.py`), not a live run
