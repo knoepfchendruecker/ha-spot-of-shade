@@ -73,20 +73,20 @@ data:
 | `entry_id` | yes | – | ID of a loaded Spot of Shade service |
 | `path` | no | `…/spot_of_shade/exports/<name>-horizon.txt` | Path inside the config directory, not a directory; replaced in place |
 | `compare` | no | none | Path inside the config directory to a horizon file with overlapping azimuths |
-| `share` | no | `25` | float, `0.5`–`50` (%) |
-| `peak` | no | `10` | float, `0`–`30` (%) |
+| `band_share` | no | `25` | float, `0.5`–`50` (%) |
+| `peak_floor` | no | `10` | float, `0`–`30` (%) |
 
 ```yaml
 # estimate the production-onset curve from the measurements and write it as
 # "azimuth<TAB>elevation" per 5 degrees. `path` is where a forecast reads it,
-# `compare` an existing horizon file in that same shape, `share` the band share
-# and `peak` the peak floor
+# `compare` an existing horizon file in that same shape, `band_share` the band
+# share and `peak_floor` the peak floor
 action: spot_of_shade.export_horizon
 data:
   entry_id: 01JABCDEF...
   path: spot_of_shade/exports/horizon-example.txt
   compare: custom_components/open_meteo_solar_forecast/horizon.txt
-  # share: 25 (the default) follows direct sunlight; 3 is the onset curve
+  # band_share: 25 (the default) follows direct sunlight; 3 is the onset curve
 ```
 
 ## `spot_of_shade.reset`

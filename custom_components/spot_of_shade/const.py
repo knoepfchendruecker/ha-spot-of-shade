@@ -67,8 +67,8 @@ DEFAULT_CROP: Final = CROP_AUTO
 DEFAULT_CROP_AZIMUTH_MIN: Final = 0
 DEFAULT_CROP_AZIMUTH_MAX: Final = 360
 CONF_COMPARE: Final = "compare"
-CONF_PEAK: Final = "peak"
-CONF_SHARE: Final = "share"
+CONF_PEAK_FLOOR: Final = "peak_floor"
+CONF_BAND_SHARE: Final = "band_share"
 #: what the azimuth ticks say: nothing, degrees, or compass letters in the
 #: instance language (German names east "Ost", so its letter is O, not E)
 CONF_LABELS: Final = "labels"

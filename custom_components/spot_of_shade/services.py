@@ -28,14 +28,14 @@ from . import horizon
 from .backfill import parse_start
 from .const import (
     ATTR_ENTRY_ID,
+    CONF_BAND_SHARE,
     CONF_COMPARE,
     CONF_CONFIRM,
     CONF_FILL_ONLY,
     CONF_INCLUDE_LTS,
     CONF_PATH,
-    CONF_PEAK,
+    CONF_PEAK_FLOOR,
     CONF_RESET_FIRST,
-    CONF_SHARE,
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_START,
@@ -85,13 +85,13 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
         # the schema injects the default before the handler sees the call, so
         # this number has to be the real one - a fallback in the handler below
         # never runs
-        vol.Optional(CONF_SHARE, default=horizon.THRESHOLD_SHARE * 100): vol.All(
+        vol.Optional(CONF_BAND_SHARE, default=horizon.THRESHOLD_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0.5, max=50)
         ),
         # 30 % was measured to empty a real bucket here (the western gap under the
         # trees), so the schema stops where the global floor starts eating light
         # that is genuinely produced
-        vol.Optional(CONF_PEAK, default=horizon.PEAK_SHARE * 100): vol.All(
+        vol.Optional(CONF_PEAK_FLOOR, default=horizon.PEAK_SHARE * 100): vol.All(
             vol.Coerce(float), vol.Range(min=0, max=30)
         ),
     }
@@ -244,8 +244,8 @@ async def _export_horizon(
         call.data.get(CONF_COMPARE),
         call.data.get(CONF_PATH),
     )
-    share = call.data[CONF_SHARE] / 100
-    peak = call.data[CONF_PEAK] / 100
+    share = call.data[CONF_BAND_SHARE] / 100
+    peak = call.data[CONF_PEAK_FLOOR] / 100
     try:
         summary = await runtime.async_export_horizon(
             compare, destination=destination, share=share, peak=peak

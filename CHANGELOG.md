@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **breaking:** the card option `scale` is now `brightness`, the action fields
+  `share` and `peak` are now `band_share` and `peak_floor`, the status attribute
+  `source_sensor` is now `power_sensor`, grid and image settings use `cell_size`
+  and `image_scale`, and the card API version is 2
+
 - German copy explains coarser and finer grids without "Bins" and reports
   horizon export sections with usable measurements instead of production
 

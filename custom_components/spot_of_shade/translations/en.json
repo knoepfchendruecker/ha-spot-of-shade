@@ -404,11 +404,11 @@
           "name": "Path",
           "description": "Where to write the file, relative to the config folder. Default: spot_of_shade/exports/NAME-horizon.txt"
         },
-        "share": {
+        "band_share": {
           "name": "Band share",
           "description": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset above the peak floor, diffuse light included. The effective threshold is the largest of this share, 2 % of the median band and the peak floor."
         },
-        "peak": {
+        "peak_floor": {
           "name": "Peak floor",
           "description": "A cell must also reach this share of a spike-proofed reference near the array's brightest cell. The floor trims the faintest cells, not false ones: on a bifacial array the rear side produces a few percent at low sun, and that production is real. The export describes the production onset, not the silhouette in front of the panel, so it sits lower there on purpose. The floor is global; a directional one was rejected because a panel orientation is ambiguous to state and the reading it would hide is not wrong."
         }

@@ -15,7 +15,7 @@ components, and both are needed:
   height: diffuse sky light alone gives 10–20 % of the local clear sky, so the
   default **25 %** measures direct sunlight and 3 % gives the onset — but only
   *above* the peak floor, which is the next point.
-- **relative to the array's own best cell** (default **10 %**, `peak`). It trims the
+- **relative to the array's own best cell** (default **10 %**, `peak_floor`). It trims the
   faintest cells, not wrong ones. On a bifacial array the rear side delivers a few
   percent when the sun is just above the horizon, and in a band that an obstacle
   shades completely that rear-side light *is* the band's reference — so the
