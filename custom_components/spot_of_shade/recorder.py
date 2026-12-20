@@ -232,14 +232,42 @@ async def async_collect_timestamps(
     return sorted(stamps)
 
 
-async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
-    """Factor that turns the sensor's unit into watts.
+async def _async_statistics_unit_factor(
+    hass: HomeAssistant, entity_id: str
+) -> float | None:
+    """Factor for long-term statistics from the statistics metadata, if any."""
+    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
 
-    A usable unitless sensor reports watts (factor 1) like on the live path. A
-    sensor that is missing or unavailable without a unit falls back to the unit
-    stored in the statistics metadata; refuses to guess, because guessing would
-    store kilowatts as watts.
+    try:
+        instance = get_instance(hass)
+    except (AttributeError, KeyError, TypeError):
+        return None
+    unit = await instance.async_add_executor_job(
+        _query_statistic_unit, hass, entity_id
+    )
+    if unit is None:
+        return None
+    if not unit_is_supported(unit):
+        raise BackfillError("unit_unknown", entity=entity_id)
+    factor = unit_factor(unit)
+    if factor is None:  # pragma: no cover - unit_is_supported already refused
+        raise BackfillError("unit_unknown", entity=entity_id)
+    return factor
+
+
+async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
+    """Factor that turns long-term statistics values into watts.
+
+    Statistics stay in the unit recorded in their metadata even when the sensor's
+    current unit later changes, so that unit wins when both exist. Without
+    statistics metadata the live state supplies the unit; a usable unitless
+    sensor reports watts (factor 1) like on the live path. Refuses to guess,
+    because guessing would store kilowatts as watts.
     """
+    factor = await _async_statistics_unit_factor(hass, entity_id)
+    if factor is not None:
+        return factor
+
     state = hass.states.get(entity_id)
     unit = None if state is None else state.attributes.get("unit_of_measurement")
     if unit is not None:
@@ -252,18 +280,7 @@ async def async_unit_factor(hass: HomeAssistant, entity_id: str) -> float:
     if state is not None and state.state not in UNUSABLE_STATES:
         # An available sensor without a unit is unitless by definition: watts.
         return 1.0
-
-    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
-
-    metadata = await get_instance(hass).async_add_executor_job(
-        _query_statistic_unit, hass, entity_id
-    )
-    if metadata is None or not unit_is_supported(metadata):
-        raise BackfillError("unit_unknown", entity=entity_id)
-    factor = unit_factor(metadata)
-    if factor is None:  # pragma: no cover - unit_is_supported already refused
-        raise BackfillError("unit_unknown", entity=entity_id)
-    return factor
+    raise BackfillError("unit_unknown", entity=entity_id)
 
 
 def _query_statistic_unit(
