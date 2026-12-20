@@ -360,6 +360,24 @@ def test_a_spike_in_a_narrow_top_band_does_not_raise_the_peak_floor() -> None:
     assert estimated.elevation_at(120) == 20
 
 
+def test_a_cell_straddling_a_bucket_edge_counts_from_its_centre() -> None:
+    """At 2 degree cells a cell from 4 to 6 degrees belongs to the 5 degree bucket."""
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=360,
+        elevation_min=0,
+        elevation_max=90,
+        cell_size=2,
+    )
+    index = grid.cell(4, 20)
+    assert index is not None
+    heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
+    heatmap.maxima[index] = 625
+    heatmap.counts[index] = 1
+    estimated = horizon.estimate(heatmap, share=0.25, peak=0.10)
+    assert estimated.elevation_at(5) == 20.0
+
+
 def test_parse_rounds_half_degrees_like_the_grid() -> None:
     """A compare file must land in the bucket the heatmap bins the angle into."""
     assert horizon.parse("180.5\t10\n") == {181: 10}

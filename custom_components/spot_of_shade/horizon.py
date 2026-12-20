@@ -177,13 +177,16 @@ def _scan(
     for index, value in enumerate(heatmap.maxima):
         if heatmap.counts[index] <= 0:
             continue  # the sun was never here in the recorded period
-        azimuth, _centre = grid.coordinates(index)
+        row, column = divmod(index, grid.columns)
+        width = min(grid.cell_size, grid.azimuth_span - column * grid.cell_size)
+        azimuth = (
+            grid.azimuth_min + column * grid.cell_size + width / 2
+        ) % 360
         bucket = int(azimuth // step) * step
-        # the horizon is where the sun got above: the cell's lower bound, not the
-        # centre `coordinates()` reports (that one is for regridding)
+        # the horizon is where the sun got above: the cell's lower bound, not its
+        # centre in azimuth
         elevation = min(
-            grid.elevation_min
-            + (index // grid.columns) * grid.cell_size,
+            grid.elevation_min + row * grid.cell_size,
             grid.elevation_max,
         )
         if elevation < seen.get(bucket, 999.0):

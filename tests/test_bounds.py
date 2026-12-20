@@ -20,6 +20,12 @@ def test_sun_arc_for_berlin() -> None:
     assert arc.azimuth_max - arc.azimuth_min == arc.span
 
 
+def test_sun_arc_does_not_raise_if_the_limit_is_raised(monkeypatch) -> None:
+    """The acos argument is clamped even if a later PATH_LIMIT change reaches it."""
+    monkeypatch.setattr(bounds, "PATH_LIMIT", 70)
+    assert bounds.sun_arc(68) is None
+
+
 def test_sun_arc_gives_up_where_it_cannot_help() -> None:
     """Tropics and polar circles: every azimuth is possible, so no restriction."""
     assert bounds.sun_arc(0) is None

@@ -68,6 +68,7 @@ class Sampler:
         self.last_position: tuple[float, float] | None = None
         #: the unit that made the sensor unusable, None while conversion works
         self.unsupported_unit: str | None = None
+        self._reported_units: set[str] = set()
         self.last_seen: datetime | None = None
         self._last_reported: datetime | None = None
 
@@ -111,7 +112,7 @@ class Sampler:
             # unit flag must not keep its old repair issue alive next to them
             self.unsupported_unit = None
             return False
-        watt = power_to_watts(state)
+        watt = power_to_watts(state, self._reported_units)
         if watt is None:
             unit = state.attributes.get("unit_of_measurement")
             # only a unit problem is worth a repair issue; a non-numeric state is

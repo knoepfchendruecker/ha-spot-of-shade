@@ -22,10 +22,6 @@ _UNIT_FACTORS: dict[str, float] = {
     "kW": 1000.0,
 }
 
-#: units already reported, so a sensor stuck on an unsupported unit logs once
-_REPORTED_UNITS: set[str] = set()
-
-
 def unit_is_supported(unit: str | None) -> bool:
     """True for units Spot of Shade converts on its own."""
     return unit is None or unit in ACCEPTED_POWER_UNITS or unit in _UNIT_FACTORS
@@ -42,7 +38,9 @@ def unit_factor(unit: str | None) -> float | None:
     return _UNIT_FACTORS.get(unit)
 
 
-def power_to_watts(state: State | None) -> float | None:
+def power_to_watts(
+    state: State | None, reported_units: set[str] | None = None
+) -> float | None:
     """Return the state as watts, None if it is not a usable number or unit.
 
     An unsupported unit is refused instead of assumed to be watts: a sensor that
@@ -53,8 +51,9 @@ def power_to_watts(state: State | None) -> float | None:
         return None
     unit: str | None = state.attributes.get("unit_of_measurement")
     if not unit_is_supported(unit):
-        if unit is not None and unit not in _REPORTED_UNITS:
-            _REPORTED_UNITS.add(unit)
+        reported = reported_units if reported_units is not None else set()
+        if unit is not None and unit not in reported:
+            reported.add(unit)
             _LOGGER.warning(
                 "Ignoring %s: %r is not a power unit Spot of Shade can convert",
                 state.entity_id,
