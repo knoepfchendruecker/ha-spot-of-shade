@@ -181,7 +181,7 @@ stable, and older releases get no new fallbacks or tests.
 
 ## External documentation and API research
 
-Prefer current primary sources over memory:
+Prefer current primary sources over recollection:
 
 | Resource | Use |
 | --- | --- |
@@ -201,8 +201,8 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 
 ## Change checklist
 
-- edit code with the `edit` tool (it enforces a unique match) or with a script that
-  asserts `text.count(old) == 1`; then read `git diff` before committing
+- keep edits targeted: use an editor, or a script that asserts
+  `text.count(old) == 1`; then read `git diff` before committing
 - `scripts/check.sh` before every commit - the steps typed by hand are the ones that
   get skipped
 - a behaviour change that does not move the test count is suspicious
@@ -234,7 +234,7 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
   and PR description against one another in an independent human or automated
   review; identify missing implementation, unsupported or stale claims, and
   missing test evidence before requesting final review
-- merge only on explicit instruction; GitHub deletes the head branch on merge
+- a maintainer merges after review; GitHub deletes the head branch on merge
 
 ## Release
 
