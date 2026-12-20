@@ -168,51 +168,98 @@ Deno.test("sourceAge turns the report time into seconds", () => {
   equal(sourceAge(null, at), null, "missing");
 });
 
-Deno.test("entityOptionLabel drops the trailing Status suffix", () => {
-  const states = {
-    "sensor.a": { attributes: { friendly_name: "BKW Solar Input Status" } },
-    "sensor.b": { attributes: { friendly_name: "Test Spec" } },
-    "sensor.c": { attributes: { friendly_name: "Status Monitor" } },
+Deno.test("entityOptionLabel uses the service device name", () => {
+  const hass = {
+    entities: {
+      "sensor.a": { device_id: "dev-a" },
+      "sensor.b": { device_id: "dev-b" },
+      "sensor.c": { device_id: "dev-c" },
+      "sensor.d": { device_id: "dev-missing" },
+    },
+    devices: {
+      "dev-a": { name: "BKW Solar Input" },
+      "dev-b": { name: "BKW Solar Input", name_by_user: "Balcony" },
+      "dev-c": { name: "Test Spec", name_by_user: "   " },
+    },
+    states: {
+      "sensor.a": { attributes: { friendly_name: "BKW Solar Input Status" } },
+      "sensor.b": { attributes: { friendly_name: "BKW Solar Input Status" } },
+      "sensor.c": { attributes: { friendly_name: "Test Spec Status" } },
+      "sensor.d": { attributes: { friendly_name: "Fallback Name" } },
+    },
   };
+  equal(entityOptionLabel("sensor.a", hass), "BKW Solar Input", "device name");
+  equal(entityOptionLabel("sensor.b", hass), "Balcony", "user device name");
   equal(
-    entityOptionLabel("sensor.a", states),
-    "BKW Solar Input",
-    "status sensor label",
+    entityOptionLabel("sensor.c", hass),
+    "Test Spec",
+    "blank user name falls back to device name",
   );
-  equal(entityOptionLabel("sensor.b", states), "Test Spec", "plain name");
-  equal(entityOptionLabel("sensor.c", states), "Status Monitor", "prefix kept");
-  equal(entityOptionLabel("sensor.missing", states), "sensor.missing", "fallback");
+  equal(
+    entityOptionLabel("sensor.d", hass),
+    "Fallback Name",
+    "missing device falls back to friendly name",
+  );
+  equal(
+    entityOptionLabel("sensor.missing", hass),
+    "sensor.missing",
+    "missing entity falls back to id",
+  );
+  equal(
+    entityOptionLabel("sensor.x", {
+      states: { "sensor.x": { attributes: { friendly_name: "  " } } },
+    }),
+    "sensor.x",
+    "blank friendly name falls back to id",
+  );
 });
 
 Deno.test("entitySignature moves only when the list, a name or the selection does", () => {
-  const states = {
-    "sensor.a": { attributes: { friendly_name: "East" } },
-    "sensor.b": { attributes: { friendly_name: "West" } },
+  const hass = {
+    states: {
+      "sensor.a": { attributes: { friendly_name: "East" } },
+      "sensor.b": { attributes: { friendly_name: "West" } },
+    },
   };
-  const base = entitySignature("sensor.a", ["sensor.a", "sensor.b"], states);
+  const base = entitySignature("sensor.a", ["sensor.a", "sensor.b"], hass);
 
-  if (base !== entitySignature("sensor.a", ["sensor.a", "sensor.b"], states)) {
+  if (base !== entitySignature("sensor.a", ["sensor.a", "sensor.b"], hass)) {
     throw new Error("identical inputs must give the same signature");
   }
   if (
     entitySignature("sensor.a", ["sensor.a", "sensor.b"], {
-      ...states,
-      "sensor.a": { attributes: { friendly_name: "East roof" } },
+      ...hass,
+      states: {
+        ...hass.states,
+        "sensor.a": { attributes: { friendly_name: "East roof" } },
+      },
     }) === base
   ) {
     throw new Error("a renamed entity must change the signature");
   }
-  if (entitySignature("sensor.a", ["sensor.a"], states) === base) {
+  if (
+    entitySignature("sensor.a", ["sensor.a", "sensor.b"], {
+      ...hass,
+      entities: { "sensor.a": { device_id: "dev-a" } },
+      devices: { "dev-a": { name: "East", name_by_user: "Balcony" } },
+    }) === base
+  ) {
+    throw new Error("a renamed device must change the signature");
+  }
+  if (entitySignature("sensor.a", ["sensor.a"], hass) === base) {
     throw new Error("a removed entity must change the signature");
   }
-  if (entitySignature("sensor.b", ["sensor.a", "sensor.b"], states) === base) {
+  if (entitySignature("sensor.b", ["sensor.a", "sensor.b"], hass) === base) {
     throw new Error("a different selection must change the signature");
   }
 
-  const missing = entitySignature("sensor.a", ["sensor.a", "sensor.c"], states);
+  const missing = entitySignature("sensor.a", ["sensor.a", "sensor.c"], hass);
   const appeared = entitySignature("sensor.a", ["sensor.a", "sensor.c"], {
-    ...states,
-    "sensor.c": { attributes: { friendly_name: "North" } },
+    ...hass,
+    states: {
+      ...hass.states,
+      "sensor.c": { attributes: { friendly_name: "North" } },
+    },
   });
   if (missing === appeared) {
     throw new Error("a name that appears later must change the signature");

@@ -91,8 +91,9 @@
   silence warning more plainly, and the compass hint names the letters the
   instance actually renders
 
-- the card editor lists Spot of Shade services by their names without the
-  trailing "Status" of the status sensor, while still selecting that sensor
+- the card editor lists Spot of Shade services by their service names from the
+  device registry, preferring a user-renamed device and falling back to the
+  entity name, while still selecting the status sensor
 
 ## Pre-release (2026-11-22 … 2026-12-06, builds 0.1.0–0.2.0)
 
