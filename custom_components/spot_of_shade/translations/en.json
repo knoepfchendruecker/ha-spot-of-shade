@@ -78,7 +78,7 @@
           "start": "Defaults to one year ago; the day starts at 00:00 in the instance's time zone.",
           "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
-          "fill_only": "Hourly estimates from the long-term statistics leave cells untouched that held data before the import or received a direct recorder measurement; within one import they compete by maximum. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements and direct recorder measurements protected. Off: estimates may also raise existing values.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -132,7 +132,7 @@
           "start": "Day the import starts, from 00:00 in the instance's time zone; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
-          "fill_only": "Hourly estimates from the long-term statistics leave cells untouched that held data before the import or received a direct recorder measurement; within one import they compete by maximum. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements and direct recorder measurements protected. Off: estimates may also raise existing values.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -148,7 +148,7 @@
         "data_description": {
           "file": "CSV file in one of the three shapes described above; values in watts.",
           "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
-          "fill_only": "The filled arc leaves cells that already held data before the import untouched, so an existing finer grid survives. Within one import, direct samples and spread estimates compete by maximum. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements protected. Off: estimates may also raise existing values.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole image instead of mixing with old values."
         }
       },
@@ -326,7 +326,7 @@
         },
         "fill_only": {
           "name": "Fill empty cells only",
-          "description": "Hourly estimates from the long-term statistics leave cells untouched that held data before the import or received a direct recorder measurement; within one import they compete by maximum."
+          "description": "Estimates only fill cells that were empty before the import; finer measurements and direct recorder measurements stay protected."
         },
         "reset_first": {
           "name": "Delete existing data",
@@ -356,7 +356,7 @@
         },
         "fill_only": {
           "name": "Fill empty cells only",
-          "description": "The filled arc leaves cells that already held data before the import untouched; direct samples and spread estimates within one import compete by maximum."
+          "description": "Estimates only fill cells that were empty before the import; finer measurements stay protected."
         }
       }
     },

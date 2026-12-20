@@ -78,7 +78,7 @@
           "start": "Standard ist ein Jahr zurück; der Tag beginnt um 00:00 in der Zeitzone der Instanz.",
           "include_lts": "Füllt Zeiträume ohne Rohdaten aus den Langzeitstatistiken (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
-          "fill_only": "Schätzwerte aus den Langzeitstatistiken lassen Zellen unangetastet, die schon vor dem Import Daten enthielten oder von einer direkten Recorder-Messung geschrieben wurden; innerhalb eines Imports konkurrieren sie per Maximum. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen und direkte Recorder-Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -132,7 +132,7 @@
           "start": "Tag, ab dem importiert wird, ab 00:00 in der Zeitzone der Instanz; ältere Daten bleiben unberührt.",
           "include_lts": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Bogen, den die Sonne in dieser Stunde zurückgelegt hat, statt einen einzelnen Punkt zu setzen - der helle Streifen bleibt zusammenhängend. Eine Schätzung; gilt nur für Werte aus den Langzeitstatistiken.",
-          "fill_only": "Schätzwerte aus den Langzeitstatistiken lassen Zellen unangetastet, die schon vor dem Import Daten enthielten oder von einer direkten Recorder-Messung geschrieben wurden; innerhalb eines Imports konkurrieren sie per Maximum. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen und direkte Recorder-Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
           "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
@@ -148,7 +148,7 @@
         "data_description": {
           "file": "CSV-Datei in einer der drei oben genannten Formen; Werte in Watt.",
           "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Bogen bis zum nächsten, höchstens eine Stunde, und nur über dem Horizont. Aus bleiben einzelne Punkte. Eine Schätzung, und sinnlos für Dateien ohne Zeitstempel.",
-          "fill_only": "Der gefüllte Bogen lässt Zellen unangetastet, die schon vor dem Import Daten enthielten - so bleibt ein vorhandenes feineres Messraster erhalten. Innerhalb eines Imports konkurrieren direkte Messwerte und Schätzwerte des Bogens per Maximum. Aus: auch belegte Zellen werden angehoben, soweit der neue Wert größer ist.",
+          "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
           "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
@@ -326,7 +326,7 @@
         },
         "fill_only": {
           "name": "Nur leere Zellen füllen",
-          "description": "Schätzwerte aus den Langzeitstatistiken lassen Zellen unangetastet, die schon vor dem Import Daten enthielten oder von einer direkten Recorder-Messung geschrieben wurden; innerhalb eines Imports konkurrieren sie per Maximum."
+          "description": "Schätzwerte füllen nur, was vor dem Import leer war; feinere Messungen und direkte Recorder-Messungen bleiben geschützt."
         },
         "reset_first": {
           "name": "Vorhandene Daten löschen",
@@ -356,7 +356,7 @@
         },
         "fill_only": {
           "name": "Nur leere Zellen füllen",
-          "description": "Der gefüllte Bogen lässt Zellen unangetastet, die schon vor dem Import Daten enthielten; innerhalb eines Imports konkurrieren direkte Messwerte und Schätzwerte des Bogens per Maximum."
+          "description": "Schätzwerte füllen nur, was vor dem Import leer war; feinere Messungen bleiben geschützt."
         }
       }
     },
