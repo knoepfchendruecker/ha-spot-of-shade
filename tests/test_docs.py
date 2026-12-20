@@ -55,6 +55,29 @@ def _slugs(text: str) -> set[str]:
     return anchors
 
 
+MARKETPLACE_MARKER = re.compile(
+    r"^\s*<!--\s*ha-marketplace:exclude-(start|end)\s*-->\s*$"
+)
+
+
+def _marketplace_readme(text: str) -> str:
+    """Apply the Marketplace exclusion markers, ignoring markers in fences."""
+    kept: list[str] = []
+    in_fence = False
+    excluded = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence:
+            match = MARKETPLACE_MARKER.match(line)
+            if match:
+                excluded = match.group(1) == "start"
+                continue
+        if not excluded:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def test_the_root_agent_notes_stay_an_index() -> None:
     text = AGENTS.read_text(encoding="utf-8")
     assert text.count("\n") <= AGENTS_MAX_LINES
@@ -63,6 +86,46 @@ def test_the_root_agent_notes_stay_an_index() -> None:
 
 def test_the_readme_stays_a_user_entry_point() -> None:
     assert README.read_text(encoding="utf-8").count("\n") <= README_MAX_LINES
+
+
+def test_readme_marketplace_markers_are_paired() -> None:
+    text = _without_fences(README.read_text(encoding="utf-8"))
+    lines = text.splitlines()
+    tags = [
+        match.group(1)
+        for line in lines
+        if (match := MARKETPLACE_MARKER.match(line))
+    ]
+    marker_lines = [line for line in lines if "ha-marketplace:" in line]
+    assert len(marker_lines) == len(tags)
+    assert tags
+    assert tags == ["start", "end"] * (len(tags) // 2)
+
+
+def test_marketplace_readme_hides_installation_and_keeps_anchors() -> None:
+    visible = _marketplace_readme(README.read_text(encoding="utf-8"))
+    assert "## Installation and removal" not in visible
+    assert "### Manual" not in visible
+    for heading in (
+        "# Spot of Shade",
+        "## Choosing a sensor",
+        "## Quick start",
+        "## Configuration reference",
+        "## Options",
+        "## Actions",
+        "## Entities",
+        "## Card",
+        "## Documentation",
+        "## Licence",
+    ):
+        assert heading in visible
+    anchors = _slugs(visible)
+    for target in LINK.findall(_without_fences(visible)):
+        target = target.strip().strip("<>").split(" ")[0]
+        if target.startswith("#"):
+            assert target[1:] in anchors, (
+                f"README links to missing Marketplace anchor {target}"
+            )
 
 
 def test_markdown_code_fences_are_balanced() -> None:

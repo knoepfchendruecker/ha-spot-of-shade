@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- the README marks its installation steps so the Home Assistant Marketplace can
+  hide them from the repository page, while GitHub keeps showing them
+
 - dialog copy explains the image labels and crop options, grid changes, upper
   limit and night readings more plainly; dates in the import dialogs use neutral
   ISO-style dates and times
