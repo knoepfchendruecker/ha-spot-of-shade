@@ -27,7 +27,7 @@ scripts/check.sh                # both suites, the card tests, ruff, mypy, white
 The automated suite runs against the harness pinned in `requirements_test.txt`;
 current stable is checked on the reference instance, and `hacs.json` names the
 install floor. Environment detail, the architecture map and the dependency
-policy are in `docs/agents/development.md`.
+policy are in `docs/development/development.md`.
 
 ## Workflow
 
@@ -68,7 +68,7 @@ policy are in `docs/agents/development.md`.
 
 ## Core invariants
 
-The full list with rationale is in `docs/agents/invariants.md`; these are the
+The full list with rationale is in `docs/development/invariants.md`; these are the
 ones a reviewer checks first:
 
 - Sun position only from astral, never from `sun.sun` attributes.
@@ -93,13 +93,13 @@ ones a reviewer checks first:
 
 | Task | Read |
 | --- | --- |
-| Grid, codec, renderer, crop, horizon, sampler, store, known limits | `docs/agents/invariants.md` |
-| Config/options/reconfigure flows, entities, recorder, events, store mechanics | `docs/agents/home-assistant.md` |
-| Environment, architecture map, contract tests, brand assets, dependencies, API research, change and PR checklists | `docs/agents/development.md` |
+| Grid, codec, renderer, crop, horizon, sampler, store, known limits | `docs/development/invariants.md` |
+| Config/options/reconfigure flows, entities, recorder, events, store mechanics | `docs/development/home-assistant.md` |
+| Environment, architecture map, contract tests, brand assets, dependencies, API research, change and PR checklists | `docs/development/development.md` |
 | Test harness, fixtures, regression rules | `tests/AGENTS.md` |
 | Installation, configuration, actions, user-facing limits | `README.md` |
 | How the picture works, imports, horizon, data, troubleshooting, limits | `README.md` → `docs/` |
-| Release preparation (version, changelog, tag) | `CHANGELOG.md`, `docs/agents/development.md` |
+| Release preparation (version, changelog, tag) | `CHANGELOG.md`, `docs/development/development.md` |
 
 ## Language and terminology
 
