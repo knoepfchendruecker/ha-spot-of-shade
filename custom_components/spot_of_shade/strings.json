@@ -77,7 +77,7 @@
           "import_now": "Turn off to skip the import.",
           "start": "Defaults to one year ago; the day starts at 00:00 in the instance's time zone.",
           "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
-          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of occupying only a cell at the hour's midpoint. This keeps the bright band continuous. These values are estimates; applies only to values from long-term statistics.",
           "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements and direct recorder measurements protected. Off: estimates may also raise existing values.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
@@ -131,7 +131,7 @@
         "data_description": {
           "start": "Day the import starts, from 00:00 in the instance's time zone; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
-          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
+          "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of occupying only a cell at the hour's midpoint. This keeps the bright band continuous. These values are estimates; applies only to values from long-term statistics.",
           "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements and direct recorder measurements protected. Off: estimates may also raise existing values.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
@@ -147,7 +147,7 @@
         },
         "data_description": {
           "file": "CSV file in one of the three shapes described above; values in watts.",
-          "spread_gaps": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps.",
+          "spread_gaps": "Spreads each timestamped value along the sun's path up to the next timestamp, at most one hour and only above the horizon. These values are estimates. Off: each value is stored only in the cell of its own sun position. Has no effect on rows that already carry a position.",
           "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements protected. Off: estimates may also raise existing values.",
           "reset_first": "Empties the heatmap before the import, so a file becomes the whole image instead of mixing with old values."
         }
@@ -322,7 +322,7 @@
         },
         "spread_hours": {
           "name": "Spread hourly values",
-          "description": "Spreads each hourly value over the arc the sun covered in that hour. Only applies to values from long-term statistics."
+          "description": "Spreads each hourly value as an estimate over the arc the sun covered in that hour. Applies only to values from long-term statistics."
         },
         "fill_only": {
           "name": "Fill empty cells only",
@@ -352,7 +352,7 @@
         },
         "spread_gaps": {
           "name": "Fill gaps between samples",
-          "description": "Spreads each timestamped value over the arc up to the next one, at most an hour, and only above the horizon. Off, every value is a single dot. An estimate, and pointless for files without timestamps."
+          "description": "Spreads each timestamped value as an estimate along the sun's path up to the next timestamp, at most one hour and only above the horizon. Has no effect on rows that already carry a position."
         },
         "fill_only": {
           "name": "Fill empty cells only",
