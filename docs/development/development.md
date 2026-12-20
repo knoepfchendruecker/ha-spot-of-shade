@@ -115,7 +115,7 @@ written down in two files - and neither was visible to a behavioural test, becau
 the code ran and quietly read `None`. A scan catches the whole class; a test per case
 catches one instance.
 
-**The card is outside these scans.** Its options live in these places, and a
+**The card is outside the Python scans.** Its options live in these places, and a
 missing one shows up only in a browser: the defaults in the card's `setConfig()`,
 the editor markup in `SpotOfShadeCardEditor._template()`, `_render()` (current
 values), `_changed()` (read back), the `STRINGS` and `BEARINGS` tables for `en`
@@ -124,9 +124,11 @@ select options, the stats line, the tooltip, the error texts and the compass
 letters - never inline German or English), the card section of `README.md`, and
 the `_paint*` methods when the option changes the picture. The arithmetic is
 tested: `cellAt`, `readingFromState`, `labelsMode`, `sourceAge` and
-`entitySignature` are exported and covered by `tests/js` (Deno). Everything that paints or listens
-- canvas, tooltip, editor, layout - has no test, so look at the card in a
-browser after touching it.
+`entitySignature` are exported and covered by `tests/js` (Deno). The same folder
+checks `STRINGS` for matching keys and function arguments in both languages and
+pins the intentionally identical entries in `tests/js/card-strings.test.js`.
+Everything that paints or listens - canvas, tooltip, editor, layout - has no
+test, so look at the card in a browser after touching it.
 
 ## README for the Marketplace
 
