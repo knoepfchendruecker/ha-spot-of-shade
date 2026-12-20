@@ -350,7 +350,6 @@ def test_every_service_field_has_a_name_in_every_language() -> None:
 
 #: strings that are identical in both languages on purpose
 SAME_IN_BOTH = {
-    ("config", "step", "user", "data", "name"),  # "Name"
     ("entity", "image", "heatmap", "name"),  # "Heatmap"
     ("entity", "sensor", "status", "name"),  # "Status"
 }

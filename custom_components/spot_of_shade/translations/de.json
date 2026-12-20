@@ -3,10 +3,10 @@
     "flow_title": "Spot of Shade – PV-Heatmap",
     "step": {
       "user": {
-        "title": "PV-System",
+        "title": "Spot-of-Shade-Dienst",
         "description": "Ein Dienst pro Bild, ein Sensor pro Dienst. Wähle einen Summensensor, um die ganze Anlage in einem Bild abzubilden, oder lege eigene Dienste an, um einzelne Sensoren getrennt darzustellen (PV-Strings, Akku, Wechselrichter, Netzbezug, Einspeisung, Vorhersage). Denselben Sensor kannst du in mehreren Diensten verwenden, etwa für unterschiedliche Raster oder Ausschnitte.",
         "data": {
-          "name": "Name",
+          "name": "Name des Dienstes",
           "power_sensor": "Leistungssensor",
           "max_power": "Obergrenze",
           "stale_after": "Warnung bei Inaktivität"

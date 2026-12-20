@@ -3,10 +3,10 @@
     "flow_title": "Spot of Shade – PV heatmap",
     "step": {
       "user": {
-        "title": "PV system",
+        "title": "Spot of Shade service",
         "description": "One service per image, one sensor per service. Pick a summing sensor to show the whole array in one image, or add separate services to show individual sensors, each on its own image (PV strings, battery, inverter, grid import, export, forecast). You can use the same sensor in several services, e.g. for different grids or crops.",
         "data": {
-          "name": "Name",
+          "name": "Service name",
           "power_sensor": "Power sensor",
           "max_power": "Upper limit",
           "stale_after": "Inactivity warning"
