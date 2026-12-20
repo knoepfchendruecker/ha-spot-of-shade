@@ -68,6 +68,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "integration_version": runtime.version,
         "config": _config_with_rounded_location(config),
+        "labels": config.labels,
         "crop": crop,
         "location": {
             **_rounded_location(latitude, longitude),

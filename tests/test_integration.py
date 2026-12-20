@@ -3351,7 +3351,7 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
     # diagnostics first, the way a real instance loads it (default_config at
     # boot); either order registers, but this mirrors production
     assert await async_setup_component(hass, "diagnostics", {})
-    entry = await _setup_entry(hass)
+    entry = await _setup_entry(hass, {**ENTRY_DATA, CONF_LABELS: "bearings"})
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
     runtime.async_refresh_suggestion()
@@ -3367,6 +3367,7 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
         "data_version",
         "domain",
     }
+    assert payload["labels"] == "bearings"
     assert payload["suggestion"] is not None
     # the suggestion's inputs: "why mixed", "why this floor", "why cropped"
     assert payload["extent"]["is_pv"] is True
