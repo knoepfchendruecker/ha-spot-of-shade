@@ -469,6 +469,62 @@ def test_a_direct_zero_sample_does_not_block_a_later_spread_in_the_import() -> N
     assert heatmap.counts[measured] == 2
 
 
+@pytest.mark.parametrize("spread", [True, False])
+def test_hourly_estimates_compete_by_max_in_one_import(spread: bool) -> None:
+    """An earlier hour must not freeze a cell against a higher later hour."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+    hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=lambda _moment: (180.0, 30.0),
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    cell = grid.cell(180.0, 30.0)
+    assert cell is not None
+    assert ingest.merge_hour(hour, 100.0, spread=spread) == (1, "ok", 0)
+    assert ingest.merge_hour(hour, 300.0, spread=spread) == (1, "ok", 0)
+    assert heatmap.maxima[cell] == 300
+    assert heatmap.counts[cell] == 2
+    assert ingest.merge_hour(hour, 200.0, spread=spread) == (0, "ok", 1)
+    assert heatmap.maxima[cell] == 300
+    assert heatmap.counts[cell] == 2
+
+
+def test_raw_measurements_are_protected_from_hourly_estimates() -> None:
+    """A direct recorder value stays protected even after an estimate existed."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid()
+    heatmap = Heatmap.empty(grid)
+    hour = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=lambda _moment: (180.0, 30.0),
+        add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    cell = grid.cell(180.0, 30.0)
+    assert cell is not None
+    assert ingest.merge_hour(hour, 100.0, spread=True) == (1, "ok", 0)
+    assert ingest.merge_raw_measurement(180.0, 30.0, 200.0)
+    assert heatmap.maxima[cell] == 200
+    assert ingest.merge_hour(hour, 500.0, spread=True) == (0, "ok", 1)
+    assert heatmap.maxima[cell] == 200
+    assert heatmap.counts[cell] == 2
+
+
 def test_a_ten_minute_gap_covers_every_cell_at_the_summer_noon() -> None:
     """Two-minute samples skip cells near the zenith on a one-degree grid."""
     from custom_components.spot_of_shade.sunpos import SunPositioner

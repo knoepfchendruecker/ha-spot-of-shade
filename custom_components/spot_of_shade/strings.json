@@ -78,7 +78,7 @@
           "start": "Defaults to one year ago; the day starts at 00:00 in the instance's time zone.",
           "include_lts": "Fills periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
-          "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Hourly estimates from the long-term statistics leave cells untouched that held data before the import or received a direct recorder measurement; within one import they compete by maximum. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -132,7 +132,7 @@
           "start": "Day the import starts, from 00:00 in the instance's time zone; older data is left untouched.",
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the arc the sun covered in that hour instead of a single dot, so the bright band stays continuous. An estimate; applies only to values from long-term statistics.",
-          "fill_only": "Estimates from the long-term statistics do not raise a cell that already holds data; otherwise a coarse hourly value makes a finer grid look stepped. Off: occupied cells are raised as well, as far as the new value is larger.",
+          "fill_only": "Hourly estimates from the long-term statistics leave cells untouched that held data before the import or received a direct recorder measurement; within one import they compete by maximum. Off: occupied cells are raised as well, as far as the new value is larger.",
           "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
@@ -326,7 +326,7 @@
         },
         "fill_only": {
           "name": "Fill empty cells only",
-          "description": "Estimates from the long-term statistics do not raise a cell that already holds data."
+          "description": "Hourly estimates from the long-term statistics leave cells untouched that held data before the import or received a direct recorder measurement; within one import they compete by maximum."
         },
         "reset_first": {
           "name": "Delete existing data",

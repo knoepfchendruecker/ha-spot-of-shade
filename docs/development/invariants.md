@@ -37,22 +37,25 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
 - Hourly statistics values are spread along the arc of their hour by default
   and documented as an estimate; switchable per import. Between time samples of
   at most two minutes the walk visits every grid cell the sun crosses, so a
-  one-degree grid has no skipped cells near the summer noon. Each cell is written
-  at most once per hour; the import record reports these as
-  `counts.lts.hours_written` and `counts.lts.cells_written` (plus
-  `filled_skipped` for cells skipped by `fill_only`) - with `fill_only` off
-  `cells_written` equals the cells touched, with it on it is the smaller number
-  of cells that were still empty.
-  Estimates — the hourly arc and the `spread_gaps` arc — fill **empty cells only**
-  by default (`fill_only`): `Heatmap.add` only raises maxima, so a coarse estimate
-  would otherwise lift a finer measurement and make the picture look stepped (the
-  measured on the reference installation exactly that: a 15-minute CSV gradient turned coarse after an
-  hourly import). Cells that held data before the import stay protected. Within
-  one CSV import, direct samples and `spread_gaps` estimates from that import
-  compete by maximum in cells that were empty at the start, so the order of
-  rows and days cannot freeze a low sample; hourly statistics estimates do not
-  compete across hours. A real measurement is always written, whichever switch
-  is on. A measured 0 W sample stays a dot and never spreads along its own arc.
+  one-degree grid has no skipped cells near the summer noon. Each cell is visited
+  at most once per hour; the import record reports `counts.lts.hours_written`,
+  `counts.lts.cells_written` as accepted writes (including higher replacements
+  of earlier hourly estimates) and `filled_skipped` for cells blocked by
+  `fill_only` or not higher than an existing estimate. With `fill_only` off
+  every touched cell is written as before.
+  Estimates — the hourly arc, single hour points and the `spread_gaps` arc — fill
+  **empty cells only** by default (`fill_only`): `Heatmap.add` only raises
+  maxima, so a coarse estimate would otherwise lift a finer measurement and make
+  the picture look stepped (the measured on the reference installation exactly
+  that: a 15-minute CSV gradient turned coarse after an hourly import). Cells
+  that held data before the import stay protected. Within one import, estimates
+  and direct CSV samples compete by maximum in cells that were empty at
+  the start: direct CSV samples with `spread_gaps` estimates, and hourly
+  statistics estimates with each other, so the order of rows, days and hours
+  cannot freeze a low value. Direct recorder measurements written in the same
+  history import stay protected from hourly estimates. A real measurement is
+  always written, whichever switch is on. A measured 0 W sample stays a dot and
+  never spreads along its own arc.
   All five actions are admin-only: the imports because `reset_first` can erase
   data, `export_csv` and `export_horizon` because the caller names the file it
   writes, and `reset` by nature.

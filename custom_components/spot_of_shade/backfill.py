@@ -273,26 +273,41 @@ class Ingest:
         default_factory=dict, repr=False, compare=False
     )
 
-    def _empty(self, cell: int | None) -> bool:
-        """Whether an estimated value may write this cell."""
-        return cell is not None and (self.filled is None or not self.filled(cell))
-
-    def _write_measurement(
+    def merge_csv_sample(
         self,
-        cell: int,
         azimuth: float,
         elevation: float,
         watt: float,
         *,
         at: datetime | None = None,
     ) -> bool:
-        """Write a direct sample, tracking cells that were empty before us."""
+        """Write a direct CSV sample, competing in cells that were empty."""
+        cell = self.grid.cell(azimuth, elevation)
+        if cell is None:
+            return False
         owned = cell in self._owned
         had_data = False if owned or self.filled is None else self.filled(cell)
         if not self.add(azimuth, elevation, watt, at=at):
             return False
         if self.filled is not None and (owned or not had_data):
             self._owned[cell] = max(self._owned.get(cell, -math.inf), watt)
+        return True
+
+    def merge_raw_measurement(
+        self,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
+        """Write a direct recorder measurement that hourly estimates leave alone."""
+        if not self.add(azimuth, elevation, watt, at=at):
+            return False
+        cell = self.grid.cell(azimuth, elevation)
+        if self.filled is not None and cell is not None:
+            # fine measurement: no later hourly estimate may raise it
+            self._owned.pop(cell, None)
         return True
 
     def _write_estimate(
@@ -350,8 +365,8 @@ class Ingest:
         # the limit
         reached = verdict == "ok"
         cell = self.grid.cell(azimuth, elevation)
-        if reached and cell is not None and self._write_measurement(
-            cell, azimuth, elevation, watt, at=start
+        if reached and self.merge_csv_sample(
+            azimuth, elevation, watt, at=start
         ):
             written = 1
         if end is None or end <= start:
@@ -409,10 +424,12 @@ class Ingest:
             verdict = self.classify(azimuth, elevation, watt)
             if verdict != "ok":
                 return 0, verdict, 0
-            if not self._empty(self.grid.cell(azimuth, elevation)):
+            cell = self.grid.cell(azimuth, elevation)
+            if cell is None:
                 return 0, "ok", 1
-            self.add(azimuth, elevation, watt)
-            return 1, "ok", 0
+            if self._write_estimate(cell, azimuth, elevation, watt):
+                return 1, "ok", 0
+            return 0, "ok", 1
 
         seen: set[int] = set()
         written = 0
@@ -434,11 +451,10 @@ class Ingest:
                 cell_verdict = self.classify(azimuth, elevation, watt)
                 if cell_verdict == "ok":
                     reached = True
-                    if not self._empty(cell):
-                        skipped += 1
-                        continue
-                    if self.add(azimuth, elevation, watt):
+                    if self._write_estimate(cell, azimuth, elevation, watt):
                         written += 1
+                    else:
+                        skipped += 1
                 else:
                     verdict = cell_verdict
         if reached:
@@ -581,7 +597,7 @@ async def async_import_history(
             if verdict == "limit":
                 raw_limit += 1
                 continue
-            if runtime.add_measurement(azimuth, elevation, watt, at=stamp):
+            if ingest.merge_raw_measurement(azimuth, elevation, watt, at=stamp):
                 raw_merged += 1
             else:
                 raw_unusable += 1
@@ -737,7 +753,7 @@ async def async_import_csv(
                 outside += 1
             elif verdict == "limit":
                 over_limit += 1
-            elif runtime.add_measurement(
+            elif ingest.merge_csv_sample(
                 row.azimuth, row.elevation, row.watt, at=row.at
             ):
                 accepted += 1

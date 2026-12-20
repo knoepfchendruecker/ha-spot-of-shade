@@ -1721,10 +1721,10 @@ async def test_lts_spread_uses_the_hour_midpoint(
         result["counts"]["lts"]["cells_written"]
         > result["counts"]["lts"]["hours_written"]
     )
-    # each cell is written once per hour, so writes and filled cells agree
+    # cells, not hours; the later higher hour rewrote an overlapping cell
     assert (
         runtime.data.heatmap.filled_cells
-        == result["counts"]["lts"]["cells_written"]
+        < result["counts"]["lts"]["cells_written"]
     )
     # Spread cells are estimates: they must not become last_sample or keep the
     # liveness clock fresh.

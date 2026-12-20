@@ -28,12 +28,13 @@ one-year import took 9–20 s without *spread hourly values*.
 Spreading works on the hourly long-term statistics. It walks each hourly value
 along the sun's path in time samples of at most two minutes, visiting every grid
 cell the sun crosses between them, whether the cells are finally written or
-already filled and skipped. Its cost therefore follows mainly the number of
-hourly values; a finer grid adds more cells per arc and can need more samples.
-In a test with 8,524 hourly values and 79,994 raw states, the import took 170 s;
-it reported 20,039 written statistics cells and 142,491 skipped because they
-were already filled. Without spreading, the statistics contribute one point per
-hour; a faster machine finishes the same work sooner.
+already filled or lower and skipped. Its cost therefore follows mainly the
+number of hourly values; a finer grid adds more cells per arc and can need more
+samples. In a test with 8,524 hourly values and 79,994 raw states, the import
+took 170 s; it reported 20,039 written statistics cells and 142,491 skipped
+because they were filled or already at least as high. Without spreading, the
+statistics contribute one point per hour; a faster machine finishes the same
+work sooner.
 
 A CSV is cheaper per row when it carries positions (about 160,000 rows take
 15 s in earlier tests) and costs a sun position per row when it carries only
@@ -71,9 +72,10 @@ A grid below the recommendation gives a finer picture where the sensor measured,
 and more black pixels where it did not. If those still bother after a year, import
 the history again with **spread hourly values** on: the import lays each hour's
 value over the arc of that hour, and with *fill empty cells only* (the default) no
-cell that already holds data is touched. A CSV export of this integration and a
-re-import does **not** help there - the export carries positions, not timestamps,
-and without timestamps nothing is spread. What that leaves is an estimate, reported
+cell that held data before the import is touched; hourly estimates within the
+same import compete by maximum. A CSV export of this integration and a re-import
+does **not** help there - the export carries positions, not timestamps, and
+without timestamps nothing is spread. What that leaves is an estimate, reported
 as `spread_cells` in the import result.
 
 Per one-day window the import prefers the raw states and falls back to the
@@ -141,14 +143,16 @@ carries its position or gets it from its timestamp.
 **Fill empty cells only** (`fill_only`, on by default) applies to both estimates:
 the hourly arc and the `spread_gaps` arc leave cells that already held data before
 the import untouched, so a coarse value can never raise an existing finer
-measurement and make a detailed picture look stepped. Within one CSV import,
-direct samples and `spread_gaps` estimates from that same import compete by
-maximum in cells that were empty at the start; a low sample on one day therefore
-does not block a higher spread value from another day. Hourly estimates keep the
-first value written to a cell. Maxima only ever grow, so an estimate cannot lower
-a measurement - it can only raise one, which is exactly what turned a fine
-gradient stepped. Turn it off only if you want the old behaviour, in which a
-coarser value may brighten cells that already held data.
+measurement and make a detailed picture look stepped. Within one import,
+estimates and direct CSV samples compete by maximum in cells that were empty at
+the start: direct CSV samples with `spread_gaps` estimates, and hourly
+statistics estimates (spread arcs or single hour points) with each other. A low
+value on one day or hour therefore does not block a higher estimate from another.
+Direct recorder measurements written in the same history import stay protected
+from hourly estimates. Maxima only ever grow, so an estimate cannot lower a
+measurement - it can only raise one, which is exactly what turned a fine gradient
+stepped. Turn it off only if you want the old behaviour, in which a coarser value
+may brighten cells that already held data.
 
 The switches are a per-import choice, not a stored setting: they sit in the history
 step of the wizard, in *Configure → Import recorder history*, and as
