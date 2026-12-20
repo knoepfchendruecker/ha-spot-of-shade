@@ -40,9 +40,9 @@ else is here in the diagnostics download.
 
 The service's three-dot menu in *Settings → Devices & services* offers **Download
 diagnostics**: one JSON with the configuration, the grid and its counters, the
-last import, the cadence analysis, the crop mode with its manual bounds, the
-measured box the suggestion rests on, the suggestion, the resulting window and the
-location the sun path was computed for.
+last import, the cadence analysis, the azimuth label mode, the crop mode with its
+manual bounds, the measured box the suggestion rests on, the suggestion, the
+resulting window and the location the sun path was computed for.
 It does **not** contain the pixel matrix. It is the first thing to look at when the
 picture is not cut as expected or an import seems to have done nothing — and it
 still works while the status sensor says `sensor_missing`.
