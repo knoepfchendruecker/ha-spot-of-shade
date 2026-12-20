@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import shutil
 from collections.abc import Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -17,6 +19,18 @@ from .heatmap import Grid, Heatmap, round_watt
 from .stats import ImportRecord, SampleRecord, Stats
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _backup_unreadable_store(path: Path) -> Path:
+    """Copy an unreadable store aside with a timestamped name."""
+    stamp = dt_util.utcnow().strftime("%Y%m%dT%H%M%S%f")
+    backup = path.with_name(f"{path.name}.unreadable.{stamp}")
+    counter = 1
+    while backup.exists():
+        backup = path.with_name(f"{path.name}.unreadable.{stamp}-{counter}")
+        counter += 1
+    shutil.copy2(path, backup)
+    return backup
 
 
 class SpotOfShadeData:
@@ -64,6 +78,22 @@ class SpotOfShadeData:
             maxima, counts = decode(encoded, stored_grid.size)
             heatmap = Heatmap.from_arrays(stored_grid, maxima, counts)
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as err:
+            store_path = getattr(self._store, "path", None)
+            if store_path is not None:
+                try:
+                    backup = await self.hass.async_add_executor_job(
+                        _backup_unreadable_store, Path(store_path)
+                    )
+                except OSError:
+                    _LOGGER.warning(
+                        "Could not back up unreadable Spot of Shade data %s",
+                        store_path,
+                        exc_info=True,
+                    )
+                else:
+                    _LOGGER.warning(
+                        "Backed up unreadable Spot of Shade data to %s", backup
+                    )
             _LOGGER.warning("Ignoring unreadable Spot of Shade data: %s", err)
             return
 

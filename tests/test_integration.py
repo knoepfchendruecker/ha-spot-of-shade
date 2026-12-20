@@ -3700,29 +3700,38 @@ async def test_statistics_import_uses_the_metadata_unit_after_a_unit_change(
     ],
 )
 async def test_a_malformed_store_payload_starts_empty(
-    hass: HomeAssistant, payload
+    hass: HomeAssistant, hass_storage, payload
 ) -> None:
     """A shape the codec does not expect must not abort the whole setup."""
     import json
 
-    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
+    store_key = "spot_of_shade.testentry"
+    stored = {
+        "version": 1,
+        "minor_version": 1,
+        "key": store_key,
+        "data": {"data": payload, "stats": {"samples": 1}},
+    }
+    hass_storage[store_key] = stored
+    store_file = Path(hass.config.path(".storage", store_key))
     store_file.parent.mkdir(parents=True, exist_ok=True)
-    store_file.write_text(
-        json.dumps(
-            {
-                "version": 1,
-                "minor_version": 1,
-                "key": "spot_of_shade.testentry",
-                "data": {"data": payload, "stats": {"samples": 1e309}},
-            }
-        ),
-        encoding="utf-8",
-    )
+    original = json.dumps(stored).encode()
+    store_file.write_bytes(original)
 
-    entry = await _setup_entry(hass)
-    assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.data.heatmap.filled_cells == 0
-    assert entry.runtime_data.data.stats.samples == 0
+    try:
+        entry = await _setup_entry(hass)
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.runtime_data.data.heatmap.filled_cells == 0
+        assert entry.runtime_data.data.stats.samples == 0
+        backups = sorted(
+            store_file.parent.glob(f"{store_key}.unreadable.*")
+        )
+        assert len(backups) == 1
+        assert backups[0].read_bytes() == original
+    finally:
+        for backup in store_file.parent.glob(f"{store_key}.unreadable.*"):
+            backup.unlink(missing_ok=True)
+        store_file.unlink(missing_ok=True)
 
 
 async def test_a_token_reads_the_file_it_was_issued_for(

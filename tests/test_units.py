@@ -99,6 +99,32 @@ def test_power_to_watts_refuses_unknown_input() -> None:
     assert values.power_to_watts(_power_state("2", None)) == 2.0
 
 
+def test_unreadable_store_backups_do_not_overwrite_each_other(
+    tmp_path, monkeypatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from custom_components.spot_of_shade import data as data_module
+
+    fixed = datetime(2026, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
+
+    class FakeTime:
+        @staticmethod
+        def utcnow():
+            return fixed
+
+    monkeypatch.setattr(data_module, "dt_util", FakeTime)
+    path = tmp_path / "spot_of_shade.test"
+    path.write_text("not a heatmap", encoding="utf-8")
+
+    first = data_module._backup_unreadable_store(path)
+    second = data_module._backup_unreadable_store(path)
+
+    assert first != second
+    assert first.read_text(encoding="utf-8") == "not a heatmap"
+    assert second.read_text(encoding="utf-8") == "not a heatmap"
+
+
 def test_state_timestamp_reads_every_shape() -> None:
     assert values.state_timestamp({"timestamp": NOW}) == NOW
     assert values.state_timestamp({"last_changed": int(NOW.timestamp())}) == NOW
