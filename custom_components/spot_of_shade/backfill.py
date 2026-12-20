@@ -620,7 +620,14 @@ async def async_import_csv(
 
 
 def _read_text(path: Path) -> str:
-    return path.read_text(encoding="utf-8-sig")
+    raw = path.read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        _LOGGER.warning(
+            "Reading %s as Windows-1252; the file is not valid UTF-8", path
+        )
+        return raw.decode("cp1252")
 
 
 def store_uploaded_file(hass: HomeAssistant, upload_id: str, name: str) -> Path:
