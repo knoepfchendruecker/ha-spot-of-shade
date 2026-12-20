@@ -31,7 +31,8 @@ tests run without Home Assistant.
   requires identical placeholder sets across the three files, and rejects a
   German string that is still English unless `SAME_IN_BOTH` lists it.
 - `tests/test_docs.py` keeps the agent and user documentation honest: size
-  budgets, resolvable relative links, balanced code fences, no stale local paths.
+  budgets, resolvable relative links, balanced code fences, no stale local paths,
+  paired Marketplace exclusion markers, and a self-contained Marketplace README.
 - `tests/js/` holds the Lovelace card's logic tests (`deno test --no-lock
   tests/js`). They import the card module, which defines its elements only
   when `customElements` exists, so the arithmetic runs without a DOM.

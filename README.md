@@ -66,6 +66,7 @@ You can also plot other data against the sun's position instead of a calendar:
 Signed battery sensors need a small template per direction; see
 [How the picture works](docs/how-it-works.md).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (custom repository)
@@ -98,6 +99,7 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 2. Remove the integration: in the Marketplace open **Spot of Shade** and uninstall it,
    or delete `custom_components/spot_of_shade` from `/config`.
 3. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Quick start
 
