@@ -1217,6 +1217,27 @@ async def test_backfill_fills_only_the_hours_without_raw_data(
     assert runtime.data.heatmap.filled_cells == 5
 
 
+async def test_csv_import_reads_windows_1252(hass: HomeAssistant, caplog) -> None:
+    """A German Excel CSV with umlaut bytes must not fail as unreadable."""
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    path = Path(hass.config.path("spot_of_shade", "imports", "windows-1252.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"S\xfcd;Elevation;Watt\n180;30;420\n")
+
+    with caplog.at_level("WARNING", logger="custom_components.spot_of_shade.backfill"):
+        await runtime.start_import_csv(path)
+        for _ in range(100):
+            await hass.async_block_till_done()
+            if not runtime.import_running:
+                break
+
+    assert "Windows-1252" in caplog.text
+    index = runtime.data.heatmap.grid.cell(180, 30)
+    assert index is not None
+    assert runtime.data.heatmap.maxima[index] == 420
+
+
 async def test_failed_csv_import_persists_what_was_merged(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
