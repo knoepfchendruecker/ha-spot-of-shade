@@ -10,7 +10,9 @@ minutes and only for its own config entry.
 from __future__ import annotations
 
 import html
+import unicodedata
 from pathlib import Path
+from urllib.parse import quote
 
 from aiohttp import hdrs, web
 from homeassistant.components.http import HomeAssistantView  # type: ignore[attr-defined]
@@ -68,6 +70,24 @@ def attachment_name(filename: str) -> str:
     return cleaned or f"{DOMAIN}-export"
 
 
+def content_disposition(filename: str) -> str:
+    """Attachment header with an ASCII fallback and an RFC 5987 UTF-8 name."""
+    name = attachment_name(filename)
+    ascii_name = unicodedata.normalize("NFKD", name).encode(
+        "ascii", "ignore"
+    ).decode("ascii")
+    fallback = "".join(
+        char if (char.isalnum() or char in "._-") else "-" for char in ascii_name
+    ).strip("-.")
+    fallback = fallback or f"{DOMAIN}-export"
+    if fallback == name:
+        return f'attachment; filename="{name}"'
+    return (
+        f'attachment; filename="{fallback}"; '
+        f"filename*=UTF-8''{quote(name, safe='')}"
+    )
+
+
 def absolute_url(hass: HomeAssistant, url: str) -> str:
     """A relative download path as an absolute url.
 
@@ -117,9 +137,7 @@ class SpotOfShadeExportView(HomeAssistantView):
             content_type=ticket.content_type,
             charset="utf-8",
             headers={
-                hdrs.CONTENT_DISPOSITION: (
-                    f'attachment; filename="{attachment_name(filename)}"'
-                ),
+                hdrs.CONTENT_DISPOSITION: content_disposition(filename),
                 hdrs.CACHE_CONTROL: "no-store",
             },
         )
