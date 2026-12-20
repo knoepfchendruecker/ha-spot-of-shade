@@ -457,3 +457,25 @@ def test_every_download_placeholder_uses_the_helper() -> None:
                 assert isinstance(value, ast.Call), ast.dump(value)
                 assert _name(value.func) == "download_link", ast.dump(value.func)
     assert found == 2
+
+
+def test_no_direct_voluptuous_imports() -> None:
+    """The product validates with probatio; nothing imports the shim name."""
+    roots = (PACKAGE, Path(__file__).resolve().parent)
+    offenders: list[str] = []
+    for root in roots:
+        for path in sorted(root.glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    modules = [node.module]
+                else:
+                    continue
+                offenders += [
+                    f"{path.name}:{node.lineno}"
+                    for module in modules
+                    if module.split(".")[0] == "voluptuous"
+                ]
+    assert not offenders, offenders

@@ -2112,7 +2112,7 @@ async def test_counter_only_changes_do_not_rotate_the_image(
 
 
 async def test_service_requires_a_start_date(hass: HomeAssistant) -> None:
-    import voluptuous as vol
+    import probatio as vol
 
     await _setup_entry(hass)
     with pytest.raises(vol.Invalid):
