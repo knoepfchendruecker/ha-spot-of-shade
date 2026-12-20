@@ -75,7 +75,8 @@ def sun_arc(latitude: float) -> SunArc | None:
         # midnight sun / polar night, or close enough that the grazing moments
         # decide the extremes
         return None
-    offset = degrees(acos(sin(radians(AXIAL_TILT)) / cos(radians(lat))))
+    ratio = sin(radians(AXIAL_TILT)) / cos(radians(lat))
+    offset = degrees(acos(max(-1.0, min(1.0, ratio))))
     if offset <= ARC_PADDING:
         # the sun misses only a sliver over north; a padded arc would wrap into
         # that sliver and claim to be a 6 degree restriction of the full circle

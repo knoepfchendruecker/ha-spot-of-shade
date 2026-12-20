@@ -22,17 +22,6 @@ from custom_components.spot_of_shade.sunpos import SunPositioner
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture(autouse=True)
-def _restore_reported_units():
-    """`values` remembers refused units process-wide; do not leak them."""
-    from custom_components.spot_of_shade import values as values_module
-
-    before = set(values_module._REPORTED_UNITS)
-    yield
-    values_module._REPORTED_UNITS.clear()
-    values_module._REPORTED_UNITS.update(before)
-
-
 # -- messages ----------------------------------------------------------------
 
 
@@ -87,16 +76,16 @@ def _power_state(state: str, unit: str | None) -> SimpleNamespace:
 
 
 def test_power_to_watts_refuses_unknown_input() -> None:
-    values._REPORTED_UNITS.clear()
-    assert values.power_to_watts(None) is None
-    assert values.power_to_watts(_power_state("1.5", "MW")) is None
+    reported: set[str] = set()
+    assert values.power_to_watts(None, reported) is None
+    assert values.power_to_watts(_power_state("1.5", "MW"), reported) is None
     # the warning is not repeated for a unit already reported
-    assert values.power_to_watts(_power_state("1.5", "MW")) is None
-    assert "MW" in values._REPORTED_UNITS
-    assert values.power_to_watts(_power_state("many", "W")) is None
-    assert values.power_to_watts(_power_state("nan", "W")) is None
-    assert values.power_to_watts(_power_state("2", "kW")) == 2000.0
-    assert values.power_to_watts(_power_state("2", None)) == 2.0
+    assert values.power_to_watts(_power_state("1.5", "MW"), reported) is None
+    assert "MW" in reported
+    assert values.power_to_watts(_power_state("many", "W"), reported) is None
+    assert values.power_to_watts(_power_state("nan", "W"), reported) is None
+    assert values.power_to_watts(_power_state("2", "kW"), reported) == 2000.0
+    assert values.power_to_watts(_power_state("2", None), reported) == 2.0
 
 
 def test_unreadable_store_backups_do_not_overwrite_each_other(
