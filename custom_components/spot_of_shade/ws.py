@@ -266,10 +266,10 @@ async def ws_sun(
     azimuth, elevation = runtime.sun.at(now)
     # the frontend never receives `last_reported` (the compressed state carries
     # only last_changed/last_updated), so the card's freshness gate reads it here
-    source_sensor = runtime.config.power_sensor
-    source_state = hass.states.get(source_sensor)
+    power_sensor = runtime.config.power_sensor
+    source_state = hass.states.get(power_sensor)
     reported = None
-    if source_state is not None and _may_read(connection, (source_sensor,)):
+    if source_state is not None and _may_read(connection, (power_sensor,)):
         reported = source_state.last_reported.isoformat()
     connection.send_result(
         msg["id"],

@@ -84,21 +84,21 @@ class SpotOfShadeStatusSensor(SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self._runtime.data
         grid = data.grid
-        # Keep the card contract (entry_id, source_sensor, max_power) at the
+        # Keep the card contract (entry_id, power_sensor, max_power) at the
         # top; the rest is grouped for everyday reading. Deeper diagnostics
         # (analysis, last import, suggestion, window, progress) live in the
         # diagnostics download, not in this sensor.
         return {
             "version": self._runtime.version,
             "entry_id": self._runtime.entry.entry_id,
-            "source_sensor": self._runtime.config.power_sensor,
+            "power_sensor": self._runtime.config.power_sensor,
             "max_power": self._runtime.config.max_power,
             "grid": {
                 "azimuth_min": grid.azimuth_min,
                 "azimuth_span": grid.azimuth_span,
                 "elevation_min": grid.elevation_min,
                 "elevation_max": grid.elevation_max,
-                "bin_size": grid.bin_size,
+                "cell_size": grid.cell_size,
                 "columns": grid.columns,
                 "rows": grid.rows,
             },

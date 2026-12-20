@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 
 from .heatmap import Grid, round_degrees
 
-CANDIDATE_BIN_SIZES: tuple[int, ...] = (1, 2, 3, 4, 5)
+CANDIDATE_CELL_SIZES: tuple[int, ...] = (1, 2, 3, 4, 5)
 MIN_SAMPLES = 20
 #: A gap is the cadence when it is not far beyond the typical one: at most twice
 #: the median, never below the old 30 minute tolerance (a fast sensor with a
@@ -59,10 +59,10 @@ class SamplingAnalysis:
     window_start: datetime | None = None
     window_end: datetime | None = None
 
-    def coverage_at(self, bin_size: int | None) -> float | None:
-        if not self.coverage or bin_size is None:
+    def coverage_at(self, cell_size: int | None) -> float | None:
+        if not self.coverage or cell_size is None:
             return None
-        return self.coverage.get(bin_size)
+        return self.coverage.get(cell_size)
 
     def coverage_text(self) -> str:
         if not self.coverage:
@@ -132,7 +132,7 @@ def analyze(
     position: Callable[[datetime], tuple[float, float]],
     grid: Grid,
     *,
-    candidates: Sequence[int] = CANDIDATE_BIN_SIZES,
+    candidates: Sequence[int] = CANDIDATE_CELL_SIZES,
 ) -> SamplingAnalysis:
     """Measure the cadence and simulate how much of the path each bin covers."""
     ordered = sorted({stamp for stamp in timestamps if stamp is not None})
@@ -185,7 +185,7 @@ def analyze(
     # One or two pairs are not a percentile; the caller then falls back to the
     # static rule of thumb on the median, which a single interval still supports.
     recommendation = (
-        recommend_bin_size(azimuth_p95, elevation_p95)
+        recommend_cell_size(azimuth_p95, elevation_p95)
         if len(azimuth_jumps) >= MIN_JUMPS
         else None
     )
@@ -199,7 +199,7 @@ def analyze(
     length = (window_end - window_start).total_seconds()
     if enough_data and length > 0:
         step = max(PATH_STEP_SECONDS, length / MAX_PATH_STEPS)
-        grids = {size: replace(grid, bin_size=size) for size in candidates}
+        grids = {size: replace(grid, cell_size=size) for size in candidates}
         sample_cells: dict[int, set[int]] = {
             size: {
                 cell
@@ -243,7 +243,7 @@ def analyze(
     )
 
 
-def recommend_bin_size(
+def recommend_cell_size(
     azimuth_p95: float | None, elevation_p95: float | None = None
 ) -> int:
     """Smallest bin that still catches the gap between two measurements.
@@ -255,13 +255,13 @@ def recommend_bin_size(
     """
     worst = max(azimuth_p95 or 0.0, elevation_p95 or 0.0)
     return min(
-        CANDIDATE_BIN_SIZES[-1],
-        max(CANDIDATE_BIN_SIZES[0], math.ceil(worst - EPSILON)),
+        CANDIDATE_CELL_SIZES[-1],
+        max(CANDIDATE_CELL_SIZES[0], math.ceil(worst - EPSILON)),
     )
 
 
 
-def azimuth_gap_for(bin_size: int, seconds: float | None) -> float:
+def azimuth_gap_for(seconds: float | None) -> float:
     """Rough azimuth travelled within ``seconds`` (mean 15°/h)."""
     if not seconds:
         return 0.0
@@ -272,7 +272,7 @@ def static_recommendation(seconds: float | None) -> int:
     """Fallback without recorder data: the mean travel per measurement."""
     if not seconds:
         return 3
-    return recommend_bin_size(azimuth_gap_for(1, seconds))
+    return recommend_cell_size(azimuth_gap_for(seconds))
 
 
 def describe_grid(grid: Grid) -> str:

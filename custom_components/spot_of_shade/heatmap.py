@@ -6,7 +6,7 @@ tested without Home Assistant being installed.
 Semantics (see README): the grid spans an azimuth arc starting at
 ``azimuth_min`` and running eastward (increasing, wrapping at 360) up to
 ``azimuth_min + azimuth_span``; elevation runs from ``elevation_min`` up to
-``elevation_max`` (always 90).  Both axes are divided into ``bin_size`` wide
+``elevation_max`` (always 90).  Both axes are divided into ``cell_size`` wide
 bins, anchored at the lower bound.  Every cell stores the maximum power that
 was observed for it and how many samples landed in it.  Cell ``-1`` (i.e.
 ``NO_VALUE`` in ``maxima``) means "never seen" and is drawn black.
@@ -22,8 +22,8 @@ from typing import Any, Final
 NO_VALUE: Final = -1
 ELEVATION_TOP: Final = 90
 ELEVATION_BOTTOM_ALLOWED: Final = -90
-MIN_BIN_SIZE: Final = 1
-MAX_BIN_SIZE: Final = 5
+MIN_CELL_SIZE: Final = 1
+MAX_CELL_SIZE: Final = 5
 MAX_BRIGHTNESS: Final = 255
 MAX_COUNT: Final = 65535
 #: highest maximum the storage format can hold; values above it are rejected
@@ -53,7 +53,7 @@ class Grid:
     azimuth_span: int = 360
     elevation_min: int = -5
     elevation_max: int = ELEVATION_TOP
-    bin_size: int = 1
+    cell_size: int = 1
 
     def __post_init__(self) -> None:
         if not 0 <= self.azimuth_min < 360:
@@ -67,9 +67,10 @@ class Grid:
             )
         if self.elevation_max > ELEVATION_TOP:
             raise ValueError(f"elevation_max must be <= {ELEVATION_TOP}")
-        if not MIN_BIN_SIZE <= self.bin_size <= MAX_BIN_SIZE:
+        if not MIN_CELL_SIZE <= self.cell_size <= MAX_CELL_SIZE:
             raise ValueError(
-                f"bin_size must be {MIN_BIN_SIZE}..{MAX_BIN_SIZE}, got {self.bin_size}"
+                f"cell_size must be {MIN_CELL_SIZE}..{MAX_CELL_SIZE}, "
+                f"got {self.cell_size}"
             )
 
     # -- construction ---------------------------------------------------------
@@ -80,7 +81,7 @@ class Grid:
         azimuth_min: int,
         azimuth_max: int,
         elevation_min: int,
-        bin_size: int,
+        cell_size: int,
         elevation_max: int = ELEVATION_TOP,
     ) -> Grid:
         """Build a grid from the user facing bounds (``azimuth_max`` = end)."""
@@ -97,7 +98,7 @@ class Grid:
             azimuth_span=span,
             elevation_min=elevation_min,
             elevation_max=elevation_max,
-            bin_size=bin_size,
+            cell_size=cell_size,
         )
 
     def as_dict(self) -> dict[str, int]:
@@ -106,7 +107,7 @@ class Grid:
             "azimuth_span": self.azimuth_span,
             "elevation_min": self.elevation_min,
             "elevation_max": self.elevation_max,
-            "bin_size": self.bin_size,
+            "cell_size": self.cell_size,
         }
 
     @classmethod
@@ -116,21 +117,21 @@ class Grid:
             azimuth_span=int(data["azimuth_span"]),
             elevation_min=int(data["elevation_min"]),
             elevation_max=int(data.get("elevation_max", ELEVATION_TOP)),
-            bin_size=int(data.get("bin_size", MIN_BIN_SIZE)),
+            cell_size=int(data.get("cell_size", MIN_CELL_SIZE)),
         )
 
     # -- geometry -------------------------------------------------------------
     @property
     def columns(self) -> int:
         """Number of azimuth bins (image width at scale 1)."""
-        return max(1, math.ceil(self.azimuth_span / self.bin_size))
+        return max(1, math.ceil(self.azimuth_span / self.cell_size))
 
     @property
     def rows(self) -> int:
         """Number of elevation bins (image height at scale 1)."""
         return max(
             1,
-            math.floor((self.elevation_max - self.elevation_min) / self.bin_size) + 1,
+            math.floor((self.elevation_max - self.elevation_min) / self.cell_size) + 1,
         )
 
     @property
@@ -153,8 +154,8 @@ class Grid:
         offset = (azimuth_rounded - self.azimuth_min) % 360
         if offset >= self.azimuth_span:
             return None
-        column = int(offset // self.bin_size)
-        row = int((elevation_rounded - self.elevation_min) // self.bin_size)
+        column = int(offset // self.cell_size)
+        row = int((elevation_rounded - self.elevation_min) // self.cell_size)
         if row >= self.rows:  # defensive: impossible with the checks above
             return None
         return row * self.columns + column
@@ -170,11 +171,11 @@ class Grid:
         # (bin - 1) / 2 keeps the point inside the cell after the half-away-from-
         # zero rounding: a true centre of a 1 degree cell (c + 0.5) would round
         # into the next cell and shift the whole heatmap on every regrid.
-        extent = (self.bin_size - 1) / 2
-        offset = column * self.bin_size + extent
+        extent = (self.cell_size - 1) / 2
+        offset = column * self.cell_size + extent
         offset = min(offset, max(0, self.azimuth_span - 1))
         azimuth = (self.azimuth_min + offset) % 360
-        elevation = self.elevation_min + row * self.bin_size + extent
+        elevation = self.elevation_min + row * self.cell_size + extent
         elevation = min(elevation, self.elevation_max)
         return round(azimuth, 2), round(elevation, 2)
 
@@ -185,9 +186,9 @@ class Grid:
         measurement rounding unchanged, a centre does not.
         """
         row, column = divmod(index, self.columns)
-        azimuth = (self.azimuth_min + column * self.bin_size) % 360
+        azimuth = (self.azimuth_min + column * self.cell_size) % 360
         elevation = min(
-            self.elevation_min + row * self.bin_size, self.elevation_max
+            self.elevation_min + row * self.cell_size, self.elevation_max
         )
         return azimuth, elevation
 

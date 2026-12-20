@@ -10,7 +10,7 @@ from spot_of_shade.sampling import (
     analyze,
     azimuth_gap_for,
     format_seconds,
-    recommend_bin_size,
+    recommend_cell_size,
     static_recommendation,
 )
 
@@ -63,7 +63,7 @@ def test_fifteen_minute_sensor_needs_coarse_bins() -> None:
     assert analysis.recommendation == 4
 
 
-def test_steep_elevation_change_raises_the_bin_size() -> None:
+def test_steep_elevation_change_raises_the_cell_size() -> None:
     """A path that climbs fast needs coarse bins even if the azimuth is calm."""
 
     def position(moment: datetime) -> tuple[float, float]:
@@ -87,15 +87,15 @@ def test_coverage_is_reported_per_candidate() -> None:
     assert all(0 <= share <= 1 for share in analysis.coverage.values())
 
 
-def test_recommend_bin_size() -> None:
-    assert recommend_bin_size(None) == 1
-    assert recommend_bin_size(0.25) == 1
-    assert recommend_bin_size(1.0) == 1
-    assert recommend_bin_size(1.01) == 2
-    assert recommend_bin_size(1.25) == 2
-    assert recommend_bin_size(3.75) == 4
-    assert recommend_bin_size(40) == 5
-    assert recommend_bin_size(0.4, 2.2) == 3
+def test_recommend_cell_size() -> None:
+    assert recommend_cell_size(None) == 1
+    assert recommend_cell_size(0.25) == 1
+    assert recommend_cell_size(1.0) == 1
+    assert recommend_cell_size(1.01) == 2
+    assert recommend_cell_size(1.25) == 2
+    assert recommend_cell_size(3.75) == 4
+    assert recommend_cell_size(40) == 5
+    assert recommend_cell_size(0.4, 2.2) == 3
 
 
 def test_few_samples_lose_the_coverage_not_the_cadence() -> None:
@@ -153,8 +153,8 @@ def test_static_fallback() -> None:
 
 
 def test_azimuth_gap_helper() -> None:
-    assert azimuth_gap_for(1, 60) == 0.25
-    assert azimuth_gap_for(1, 900) == 3.75
+    assert azimuth_gap_for(60) == 0.25
+    assert azimuth_gap_for(900) == 3.75
 
 
 def test_an_hourly_sensor_is_measured() -> None:

@@ -80,7 +80,7 @@ def test_bearings_names_the_letters_a_language_renders() -> None:
 
 
 @pytest.mark.parametrize(
-    ("bin_size", "scale", "labels", "expected"),
+    ("cell_size", "scale", "labels", "expected"),
     [
         (2, 4, "degrees", 30),  # 60 px spacing, 50 px needed
         (5, 8, "degrees", 60),  # 48 px spacing, 50 px needed - widen once
@@ -89,9 +89,9 @@ def test_bearings_names_the_letters_a_language_renders() -> None:
     ],
 )
 def test_label_step_widens_until_the_labels_fit(
-    bin_size: int, scale: int, labels: str, expected: int
+    cell_size: int, scale: int, labels: str, expected: int
 ) -> None:
-    assert font.label_step(bin_size, scale, labels) == expected
+    assert font.label_step(cell_size, scale, labels) == expected
 
 
 def test_fits_knows_the_glyphs() -> None:

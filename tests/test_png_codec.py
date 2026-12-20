@@ -113,7 +113,7 @@ def test_decode_rejects_a_truncated_stream() -> None:
         azimuth_span=2,
         elevation_min=0,
         elevation_max=1,
-        bin_size=1,
+        cell_size=1,
     )
     payload = encode([1, 2, -1, 3], [1, 2, 0, 4])
     raw = base64.b64decode(payload)
@@ -146,7 +146,7 @@ def test_decode_tells_zlib_how_much_output_it_may_produce(monkeypatch) -> None:
         azimuth_span=2,
         elevation_min=0,
         elevation_max=1,
-        bin_size=1,
+        cell_size=1,
     )
     decode(encode([1, 2, -1, 3], [1, 2, 0, 4]), grid.size)
     assert seen["max_length"] == grid.size * 6 + 1
@@ -161,7 +161,7 @@ def test_decode_stops_a_payload_that_expands_past_the_expected_size() -> None:
         azimuth_span=2,
         elevation_min=0,
         elevation_max=1,
-        bin_size=1,
+        cell_size=1,
     )
     expected = grid.size * 6
     oversized = base64.b64encode(zlib.compress(b"\x00" * (expected * 1000))).decode()

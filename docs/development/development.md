@@ -30,7 +30,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
 | `services.py` | the five actions, their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
-| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries the card fields such as `entry_id`, `source_sensor`, `max_power` and `version` plus compact `grid`/`stats` groups; deep details such as `suggestion` and `window` live in the diagnostics download so the picture can be checked without decoding the PNG) |
+| `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries the card fields such as `entry_id`, `power_sensor`, `max_power` and `version` plus compact `grid`/`stats` groups; deep details such as `suggestion` and `window` live in the diagnostics download so the picture can be checked without decoding the PNG) |
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | signed CSV download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes) |
 | `ws.py` | read-only WebSocket API for the Lovelace card: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `CARD_API_VERSION` gates the contract |

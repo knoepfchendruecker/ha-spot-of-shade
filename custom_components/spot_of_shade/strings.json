@@ -46,20 +46,20 @@
         "title": "Resolution",
         "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the measurement range that narrows it is set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
         "data": {
-          "bin_size": "Grid resolution"
+          "cell_size": "Grid resolution"
         },
         "data_description": {
-          "bin_size": "Width of one pixel in degrees."
+          "cell_size": "Width of one pixel in degrees."
         }
       },
       "reconfigure_resolution": {
         "title": "Resolution",
-        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_bin}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
+        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_cell_size}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
-          "bin_size": "Grid resolution"
+          "cell_size": "Grid resolution"
         },
         "data_description": {
-          "bin_size": "Width of one pixel in degrees."
+          "cell_size": "Width of one pixel in degrees."
         }
       },
       "history": {

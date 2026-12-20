@@ -49,7 +49,7 @@ class View:
     rows: int
     azimuth_min: int
     elevation_min: int
-    bin_size: int
+    cell_size: int
     column0: int = 0
     row0: int = 0
 
@@ -71,9 +71,9 @@ def view_for(grid: Grid, window: object | None) -> View:
     return View(
         columns=c1 - c0 + 1,
         rows=r1 - r0 + 1,
-        azimuth_min=(grid.azimuth_min + c0 * grid.bin_size) % 360,
-        elevation_min=grid.elevation_min + r0 * grid.bin_size,
-        bin_size=grid.bin_size,
+        azimuth_min=(grid.azimuth_min + c0 * grid.cell_size) % 360,
+        elevation_min=grid.elevation_min + r0 * grid.cell_size,
+        cell_size=grid.cell_size,
         column0=c0,
         row0=r0,
     )
@@ -196,7 +196,7 @@ class SpotOfShadeHeatmapImage(ImageEntity):
     async def async_image(self) -> bytes | None:
         """Render (or return the cached) PNG."""
         version = self._runtime.data.pixel_version
-        scale = self._runtime.config.scale
+        scale = self._runtime.config.image_scale
         labels = self._runtime.config.labels
         # the system language can change without a reload, so it belongs in the key
         language = self.hass.config.language
@@ -293,9 +293,9 @@ def _draw_horizon(buffer: bytearray, view: View, scale: int, width: int) -> None
     puts the highest elevation in row 0 while the grid stores row 0 at
     ``elevation_min``, so the row is flipped like everywhere else here.
     """
-    if not view.elevation_min <= 0 <= view.elevation_min + view.rows * view.bin_size:
+    if not view.elevation_min <= 0 <= view.elevation_min + view.rows * view.cell_size:
         return
-    row = (0 - view.elevation_min) // view.bin_size
+    row = (0 - view.elevation_min) // view.cell_size
     if not 0 <= row < view.rows:
         return
     y = IMAGE_MARGIN + (view.rows - 1 - row) * scale + scale // 2
@@ -323,7 +323,7 @@ def _draw_azimuth_ticks(
 ) -> None:
     """Every 30 degrees with numbers, every 45 with compass letters."""
     step = (
-        font.label_step(view.bin_size, scale, labels) if labels != LABELS_NONE else 30
+        font.label_step(view.cell_size, scale, labels) if labels != LABELS_NONE else 30
     )
     top = IMAGE_MARGIN + view.rows * scale
     text_scale = font.label_scale(scale)
@@ -338,7 +338,7 @@ def _draw_azimuth_ticks(
     # below drop every label whose x sits left of one already drawn.
     ticks: list[tuple[int, int]] = []
     for azimuth in range(0, 360, step):
-        column = (azimuth - view.azimuth_min) % 360 // view.bin_size
+        column = (azimuth - view.azimuth_min) % 360 // view.cell_size
         if 0 <= column < view.columns:
             ticks.append((column, azimuth))
     ticks.sort()
@@ -360,7 +360,7 @@ def _draw_azimuth_ticks(
             continue
         wanted = x - text_width // 2
         left = min(max(1, wanted), width - text_width - 1)
-        spacing = max(1, step * scale // view.bin_size)
+        spacing = max(1, step * scale // view.cell_size)
         if abs(left - wanted) > spacing // 2:
             # pushed so far that it no longer sits under its own tick
             continue

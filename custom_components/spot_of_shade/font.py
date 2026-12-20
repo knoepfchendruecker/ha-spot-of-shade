@@ -74,7 +74,7 @@ def label_height(scale: int, labels: str) -> int:
     return LABEL_PAD + text_height(label_scale(scale)) + 3
 
 
-def label_step(bin_size: int, scale: int, labels: str) -> int:
+def label_step(cell_size: int, scale: int, labels: str) -> int:
     """Degrees between two labelled ticks, widened until the labels fit.
 
     Ticks and labels use the same step: dropping every other label while the
@@ -84,7 +84,7 @@ def label_step(bin_size: int, scale: int, labels: str) -> int:
     sample = "NW" if labels == LABELS_BEARINGS else "330\u00b0"
     needed = text_width(sample, label_scale(scale)) + 4
     step = base
-    while step < 360 and step * scale / bin_size < needed:
+    while step < 360 and step * scale / cell_size < needed:
         step += base
     return step
 

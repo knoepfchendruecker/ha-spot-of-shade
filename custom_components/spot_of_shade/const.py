@@ -10,7 +10,7 @@ MANUFACTURER: Final = "Spot of Shade"
 
 #: contract version of the WebSocket payload the Lovelace card reads; bump only
 #: for a breaking change, never for an additive field
-CARD_API_VERSION: Final = 1
+CARD_API_VERSION: Final = 2
 
 # --- config entry keys -------------------------------------------------------
 CONF_NAME: Final = "name"
@@ -20,8 +20,8 @@ CONF_LOCATION: Final = "location"
 CONF_AZIMUTH_MIN: Final = "azimuth_min"
 CONF_AZIMUTH_MAX: Final = "azimuth_max"
 CONF_ELEVATION_MIN: Final = "elevation_min"
-CONF_BIN_SIZE: Final = "bin_size"
-CONF_SCALE: Final = "scale"
+CONF_CELL_SIZE: Final = "cell_size"
+CONF_IMAGE_SCALE: Final = "image_scale"
 CONF_INITIAL_IMPORT: Final = "initial_import"
 CONF_INCLUDE_LTS: Final = "include_lts"
 CONF_START: Final = "start"
@@ -38,7 +38,7 @@ CONF_STALE_AFTER: Final = "stale_after"
 DEFAULT_AZIMUTH_MIN: Final = 0
 DEFAULT_AZIMUTH_MAX: Final = 360
 DEFAULT_ELEVATION_MIN: Final = -90  # a battery reports at night
-DEFAULT_BIN_SIZE: Final = 1
+DEFAULT_CELL_SIZE: Final = 1
 DEFAULT_SCALE: Final = 1
 DEFAULT_MAX_POWER: Final = 0
 DEFAULT_INCLUDE_LTS: Final = True

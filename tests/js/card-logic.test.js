@@ -31,7 +31,7 @@ function equal(actual, expected, message) {
 const GRID = {
   azimuth_min: 0,
   azimuth_span: 360,
-  bin_size: 2,
+  cell_size: 2,
   elevation_min: -10,
   elevation_max: 90,
   rows: 51,
@@ -196,10 +196,11 @@ Deno.test("entitySignature moves only when the list, a name or the selection doe
 });
 
 Deno.test("apiVersionState accepts only the known card API version", () => {
-  equal(apiVersionState(1), "ok", "version 1");
+  equal(apiVersionState(2), "ok", "version 2");
+  equal(apiVersionState(1), "old", "older than this card");
   equal(apiVersionState(0), "old", "missing/old");
   equal(apiVersionState(undefined), "old", "undefined");
-  equal(apiVersionState(2), "new", "newer than this card");
+  equal(apiVersionState(3), "new", "newer than this card");
 });
 
 Deno.test("cellReading keeps a measured zero and drops never-measured cells", () => {
