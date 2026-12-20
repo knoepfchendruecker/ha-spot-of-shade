@@ -67,7 +67,7 @@ Signed battery sensors need a small template per direction; see
 [How the picture works](docs/how-it-works.md).
 
 <!-- ha-marketplace:exclude-start -->
-## Installation
+## Installation and removal
 
 ### Marketplace (custom repository)
 

@@ -104,7 +104,7 @@ def test_readme_marketplace_markers_are_paired() -> None:
 
 def test_marketplace_readme_hides_installation_and_keeps_anchors() -> None:
     visible = _marketplace_readme(README.read_text(encoding="utf-8"))
-    assert "## Installation" not in visible
+    assert "## Installation and removal" not in visible
     assert "### Manual" not in visible
     for heading in (
         "# Spot of Shade",

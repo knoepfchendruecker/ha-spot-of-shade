@@ -135,8 +135,9 @@ from Home Assistant 2026.12, drops sections between
 `<!-- ha-marketplace:exclude-start -->` and `<!-- ha-marketplace:exclude-end -->`.
 GitHub hides HTML comments and older Home Assistant versions show the whole
 README, so the markers only take effect in Home Assistant 2026.12 and later.
-`## Installation` is marked
-that way because the Marketplace supplies its own install button.
+`## Installation and removal` is marked
+that way because the Marketplace supplies its own install button and uninstall
+control.
 `tests/test_docs.py` keeps the markers paired, ignores markers inside code
 fences, and checks that the visible README keeps its entry points and internal
 anchors.
