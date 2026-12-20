@@ -5,7 +5,7 @@ Read this for any change under `tests/` or when adding a regression test.
 ## Two environments
 
 The commands are canonical in
-[`docs/agents/development.md`](../docs/agents/development.md#environment-and-commands).
+[`docs/development/development.md`](../docs/development/development.md#environment-and-commands).
 The Home Assistant harness only exists in `.venv-ha`
 (`pytest-homeassistant-custom-component` pins Home Assistant itself); the logic
 tests run without Home Assistant.

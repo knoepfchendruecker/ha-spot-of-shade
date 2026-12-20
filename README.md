@@ -264,7 +264,7 @@ All options and behaviour are in [The card](docs/card.md).
 | Data, storage, and diagnostics | [Data](docs/data.md) |
 | Troubleshooting | [Troubleshooting](docs/troubleshooting.md) |
 | Notes and limits | [Notes and limits](docs/notes-and-limits.md) |
-| Development, tests, and release | [Development](docs/agents/development.md) |
+| Development, tests, and release | [Development](docs/development/development.md) |
 
 ## Licence
 
