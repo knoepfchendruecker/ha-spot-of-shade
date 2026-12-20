@@ -98,7 +98,9 @@ series database gives: a single complete timestamp column is easy to produce, wh
 a second column immediately raises the question of how it interacts with a grouping
 (a `mean()` across azimuth, elevation and watt would be meaningless). A header line
 is allowed, as is an optional timestamp in front of the triple; delimiters may be
-`,` `;` or a tab, and a decimal comma is understood.
+`,` `;` or a tab, and a decimal comma is understood. Files are read as UTF-8
+(with or without BOM), falling back to Windows-1252 for exports from German
+Excel.
 
 A timestamp row with three more numbers is always read as *azimuth, elevation,
 watt* — column order matters, so a `watt, azimuth, elevation` export must be
