@@ -45,7 +45,7 @@ def markdown_text(value: str) -> str:
     return html.escape(value).translate(str.maketrans(table))
 
 
-def download_link(hass: HomeAssistant, path: str, url: str) -> str:
+def download_link(hass: HomeAssistant, filename: str, url: str) -> str:
     """An HTML link the config flow dialog cannot turn into a route change.
 
     The frontend intercepts every click on a same-origin anchor without a
@@ -55,7 +55,8 @@ def download_link(hass: HomeAssistant, path: str, url: str) -> str:
     ``noopener`` for ``target="_blank"`` since 2021, so none is set here.
     """
     target = html.escape(absolute_url(hass, url), quote=True)
-    return f'<a href="{target}" target="_blank">{markdown_text(Path(path).name)}</a>'
+    label = markdown_text(Path(filename).name)
+    return f'<a href="{target}" target="_blank">{label}</a>'
 
 
 def attachment_name(filename: str) -> str:
@@ -126,7 +127,7 @@ class SpotOfShadeCardView(HomeAssistantView):
 
 
 class SpotOfShadeExportView(HomeAssistantView):
-    """Serve the current heatmap as a CSV attachment."""
+    """Serve the export a download ticket was issued for as an attachment."""
 
     name = "api:spot_of_shade:export"
     url = f"/api/{DOMAIN}/export/{{entry_id}}"

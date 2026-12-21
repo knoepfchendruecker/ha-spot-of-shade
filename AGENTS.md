@@ -89,7 +89,8 @@ ones a reviewer checks first:
   the standing value.
 - Units are converted, never guessed; a negative value is stored as a measured
   0 W.
-- Imports validate before any reset; the five actions are admin-only.
+- Imports validate before any reset; the three actions (`import_history`,
+  `export_csv`, `export_horizon`) are admin-only. Exports write no files.
 
 ## Reference map
 

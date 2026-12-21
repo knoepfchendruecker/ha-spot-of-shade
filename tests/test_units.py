@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -368,15 +369,25 @@ def test_ingest_merge_span_stops_at_the_gap() -> None:
     assert (written, arc, verdict) == (0, 0, "outside")
 
 
-def test_copying_an_upload_gets_a_unique_name(hass, tmp_path) -> None:
+def test_copying_an_upload_lands_in_the_temp_directory(tmp_path) -> None:
+    import tempfile
+
     from custom_components.spot_of_shade.backfill import _copy_upload
 
     source = tmp_path / "upload.csv"
     source.write_text("180,30,500\n", encoding="utf-8")
-    target = _copy_upload(hass, source, "Ost Dach", "abcd-1234")
-    assert target.exists()
-    assert target.name.startswith("ost-dach-")
-    assert target.name.endswith("abcd1234.csv")
+    first = _copy_upload(source)
+    second = _copy_upload(source)
+    try:
+        assert first.exists() and second.exists()
+        assert first != second
+        assert first.name.startswith("spot_of_shade-import-")
+        assert first.name.endswith(".csv")
+        assert first.resolve().parent == Path(tempfile.gettempdir()).resolve()
+        assert first.read_text(encoding="utf-8") == "180,30,500\n"
+    finally:
+        first.unlink(missing_ok=True)
+        second.unlink(missing_ok=True)
 
 
 

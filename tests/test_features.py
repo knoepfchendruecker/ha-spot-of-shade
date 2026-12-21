@@ -875,8 +875,9 @@ async def test_csv_download_view(hass: HomeAssistant, hass_client) -> None:
     hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
     await hass.async_block_till_done()
 
-    path, url = await runtime.async_export_csv()
-    assert path.endswith(".csv")
+    filename, url = await runtime.async_export_csv()
+    assert filename == "ost-heatmap.csv"
+    assert "/" not in filename
 
     client = await hass_client()
     response = await client.get(url)
@@ -984,9 +985,7 @@ def test_services_yaml_matches_the_service_schemas() -> None:
     from custom_components.spot_of_shade.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
-        SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,
-        SERVICE_RESET,
     )
 
     schema = yaml.safe_load(
@@ -996,17 +995,13 @@ def test_services_yaml_matches_the_service_schemas() -> None:
     )
     declared = {
         "import_history": services.SERVICE_SCHEMA_IMPORT_HISTORY,
-        "import_csv": services.SERVICE_SCHEMA_IMPORT_CSV,
         "export_csv": services.SERVICE_SCHEMA_EXPORT_CSV,
         "export_horizon": services.SERVICE_SCHEMA_HORIZON,
-        "reset": services.SERVICE_SCHEMA_RESET,
     }
     assert set(schema) == {
         SERVICE_IMPORT_HISTORY,
-        SERVICE_IMPORT_CSV,
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
-        SERVICE_RESET,
     }
     for name, service_schema in declared.items():
         fields = set(schema[name].get("fields") or {})
@@ -1091,7 +1086,7 @@ def test_step_placeholders_match_the_code() -> None:
             "init": set(),
             "import_history": {"last", "retention_days", "retention_date"},
             "import_csv": set(),
-            "export_horizon": {"path", "share", "peak"},
+            "export_horizon": set(),
             "reset": {"filled"},
             "image": {"size"},
         },
@@ -1864,7 +1859,7 @@ def test_the_download_link_opts_out_of_the_frontend_router(monkeypatch) -> None:
         lambda hass, url: "https://haus.example/api/spot_of_shade/export/x?token=a&b=1",
     )
     link = http_module.download_link(
-        None, "/config/spot_of_shade/exports/a&b.csv", "/api/spot_of_shade/export/x"
+        None, "a&b.csv", "/api/spot_of_shade/export/x"
     )
     assert link == (
         '<a href="https://haus.example/api/spot_of_shade/export/x?token=a&amp;b=1"'

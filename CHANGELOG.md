@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **breaking:** exports are downloads only. The settings menu and the
+  `export_csv` and `export_horizon` actions return a ten-minute download link
+  and never write a file; `path` and `compare` are gone, and the actions no
+  longer return a path. The horizon dialog and action take the same `band_share`
+  and `peak_floor` thresholds, shown as sliders in the UI. To save an export,
+  fetch its link with a client such as Home Assistant's Downloader integration
+  (a separate integration the user has to add and configure). Downloads are
+  named `<service>-heatmap.csv` and `<service>-horizon.txt`; collisions are the
+  client's job. Both actions return `url` and `filename`; `export_horizon` also
+  reports `measured_sections`, `empty_sections` and `thin_sections`, and the
+  result dialog names sections with little data below the reported value. The
+  former `notched_*` fields are removed. Existing files under
+  `/config/spot_of_shade/` are not touched.
+
+- **breaking:** the path-based `import_csv` action and the `reset` action are
+  removed. CSV import remains available as a browser upload in the settings
+  menu, and reset remains there with its confirmation. An uploaded CSV is
+  copied to the process temp directory and removed in every outcome, so no copy
+  is kept under `/config`.
+
 - the integration serves the Lovelace card with `Cache-Control: no-cache` and
   ETag/Last-Modified revalidation instead of a 31-day browser cache, so card
   updates arrive on a normal reload; the documented resource URL carries the

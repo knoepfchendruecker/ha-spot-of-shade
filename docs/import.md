@@ -92,14 +92,12 @@ rejected values for long-term statistics; parsed and derived rows, written and
 spread cells and rejected rows for CSV. Long term statistics exist only for sensors with a
 `state_class`.
 
-Uploads are copied to `/config/spot_of_shade/imports/` while the import runs (the file
-name carries a slice of the upload id, so two uploads never collide) and the copy
-is removed once it succeeded; a failed or cancelled import keeps it for
-diagnosis. Files
-you place in that folder yourself are never touched, so they can be imported with
-the action (below) and stay where they are. Exports accumulate in
-`/config/spot_of_shade/exports/` under a generated name, kept deliberately; an export
-with a fixed `path` replaces that file instead.
+An uploaded CSV is copied to the process's temporary directory while the import
+runs and removed afterwards, whether the import succeeds, fails or is cancelled.
+Nothing is copied into the config directory. For diagnosis, the original file
+stays with the user and the import record in diagnostics keeps the counts and
+error. There is no path-based CSV import action; local files are chosen through
+the browser upload in the service's settings menu.
 
 ## Import a CSV
 

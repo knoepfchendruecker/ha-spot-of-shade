@@ -94,8 +94,8 @@ Marketplace path; the schemas use `probatio`, which older versions do not ship.
 
 1. *Settings → Devices & services → Spot of Shade*, open the service's three-dot menu and
    delete it. That also deletes the stored heatmap
-   (`.storage/spot_of_shade.<entry_id>`); exported files under `/config/spot_of_shade/`
-   stay where they are.
+   (`.storage/spot_of_shade.<entry_id>`). The integration writes no export files;
+   files you saved yourself, for example through Downloader, stay where they are.
 2. Remove the integration: in the Marketplace open **Spot of Shade** and uninstall it,
    or delete `custom_components/spot_of_shade` from `/config`.
 3. Restart Home Assistant.
@@ -191,9 +191,9 @@ to save memory — the picture is cropped anyway. Changing the grid remaps the
 stored data: every occupied cell moves by its centre into one cell of the new
 grid — a finer grid leaves its neighbours empty until measurements fill them, a
 coarser one merges cells and loses detail (see [Notes and limits](docs/notes-and-limits.md)).
-Cells outside the new bounds are dropped. The export writes the file to
-`/config/spot_of_shade/exports/` and offers a ten-minute download link, so no file
-editor is needed to get the data out.
+Cells outside the new bounds are dropped. Exports are downloads: the integration
+returns a ten-minute link and never writes an export file, so no file editor is
+needed to get the data out.
 
 ### Options
 
@@ -210,20 +210,22 @@ in the dialog itself.
   `timestamp,azimuth,elevation,watt`, or `azimuth,elevation,watt` file, with
   optional gap filling and fill-empty/delete-first behaviour; see
   [Importing history](docs/import.md#import-a-csv).
-* **Export CSV** — write the current heatmap to `/config/spot_of_shade/exports/`
-  with a timestamped name and ten-minute download link, or a fixed `path`; see
-  [Data](docs/data.md).
-* **Export horizon** — write the production-onset curve to
-  `/config/spot_of_shade/exports/<name>-horizon.txt`, with adjustable thresholds
-  on `spot_of_shade.export_horizon`; see [Horizon export](docs/horizon.md).
+* **Export CSV** — offer the current heatmap as a CSV download with a ten-minute
+  link; no file is written; see [Data](docs/data.md).
+* **Export horizon** — estimate the production-onset curve with adjustable band
+  share and peak floor and offer it as a download; see
+  [Horizon export](docs/horizon.md).
 * **Reset data** — *Really delete* empties the heatmap and restarts the counters;
   see [Notes and limits](docs/notes-and-limits.md).
 
 ## Actions
 
-Five admin-only actions run the same operations as the service menu:
-`import_history`, `import_csv`, `export_csv`, `export_horizon`, and `reset`.
-See [Actions](docs/actions.md) for their parameters and YAML examples.
+Three admin-only actions cover automations: `import_history`, `export_csv`, and
+`export_horizon`. The export actions return ten-minute download links and write
+no files. See [Actions](docs/actions.md) for their parameters, YAML examples,
+and how to save a link with Home Assistant's Downloader integration. Downloader
+is separate and must be added and configured by the user first; Spot of Shade
+does not install it.
 
 ## Entities
 

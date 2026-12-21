@@ -11,18 +11,20 @@ never clamped or counted. The sample counter saturates at 65 535 per cell;
 further valid measurements are still accepted: a higher maximum is stored and
 the global sample statistics keep counting.
 
-An export from the UI, or an action call without `path`, is named
-`<service>-<timestamp>-<id>.csv`: the entry id keeps two services with the same name
-apart, the timestamp and a random suffix keep two exports within one second from
-overwriting each other, and the download link serves exactly that file, not a
-fresh snapshot. With `path`, the export writes to that file and replaces it — that
-is the form an automation wants.
+An export from the UI or an action returns a ten-minute download link and writes
+no file. The CSV download is named `<service>-heatmap.csv` and the production
+onset is `<service>-horizon.txt`, both from the slug of the service name. There
+is no timestamp, entry id or random suffix in the name; a client that downloads
+the same name again resolves the collision itself, for example with a browser's
+`(1)` suffix or by passing a filename to Downloader. The link serves exactly the
+snapshot it was issued for, not a fresh one. One link per service is valid at a
+time; the next export replaces it.
 
-`export_horizon` writes `/config/spot_of_shade/exports/<name>-horizon.txt` (the
-service's name, not the entry id) unless a `path` is given. The file is meant to sit at a fixed place that a forecast reads,
-so it is replaced in place on every run; the action and the settings menu both
-return a ten-minute download link for it. One link per service is valid at a time -
-the next export replaces it.
+Nothing is stored in the config directory. A client that wants a file, for
+example a forecast that reads a fixed horizon path, downloads the link and
+stores it itself; see [Actions](actions.md). A daily or weekly export adds
+nothing while the heatmap has not gained meaningful measurements, so treat
+exports as long-term snapshots and regenerate them deliberately.
 
 The last import is a nested record: `kind` plus `duration` and `finished`, a
 `window` for recorder history (or `file` and optional `row_times` for a CSV with

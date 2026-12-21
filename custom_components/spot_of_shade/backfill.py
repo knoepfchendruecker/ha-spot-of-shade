@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import logging
 import math
+import os
+import shutil
+import tempfile
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -27,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import IMPORT_SUBDIR
+from .const import DOMAIN
 from .csvimport import Row, parse_rows
 from .errors import BackfillError
 from .heatmap import Grid
@@ -1132,38 +1135,28 @@ def _read_text(path: Path) -> str:
         return raw.decode("cp1252")
 
 
-def store_uploaded_file(hass: HomeAssistant, upload_id: str, name: str) -> Path:
-    """Copy an uploaded file out of the upload store - run this in the executor.
+def store_uploaded_file(hass: HomeAssistant, upload_id: str) -> Path:
+    """Copy an uploaded file into the process temp directory - run in the executor.
 
     ``process_uploaded_file`` removes the upload when its context ends and its
     teardown must not run in the event loop, so the whole context lives inside
-    this synchronous function.
+    this synchronous function.  The copy never lands in the config directory:
+    it exists only while the import runs and the importer removes it whatever
+    the outcome.
     """
     from homeassistant.components.file_upload import (
         process_uploaded_file,
     )
 
     with process_uploaded_file(hass, upload_id) as source:
-        return _copy_upload(hass, source, name, upload_id)
+        return _copy_upload(source)
 
 
-def _copy_upload(
-    hass: HomeAssistant, source: Path, name: str, upload_id: str
-) -> Path:
-    """Copy an upload next to the imports.
-
-    The name carries a slice of the upload id: two uploads within the same second
-    must not resolve to the same file, otherwise the first import would delete the
-    second one's data when it cleans up.
-    """
-    import shutil
-
-    directory = Path(hass.config.path(*IMPORT_SUBDIR))
-    suffix = upload_id.replace("-", "")[:8] or "import"
-    target = (
-        directory / f"{slugify(name)}-{dt_util.utcnow():%Y%m%d-%H%M%S}-{suffix}.csv"
-    )
-    directory.mkdir(parents=True, exist_ok=True)
+def _copy_upload(source: Path) -> Path:
+    """Copy an upload to a unique temporary CSV file."""
+    handle, name = tempfile.mkstemp(prefix=f"{DOMAIN}-import-", suffix=".csv")
+    os.close(handle)
+    target = Path(name)
     try:
         shutil.copyfile(source, target)
     except OSError:

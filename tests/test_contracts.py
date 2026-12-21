@@ -223,7 +223,7 @@ def test_every_key_a_service_reads_is_in_its_schema() -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     registered = _registered_services(tree)
-    assert len(registered) >= 5, f"the scan found {sorted(registered)}"
+    assert len(registered) >= 3, f"the scan found {sorted(registered)}"
 
     problems: list[str] = []
     for service, (implementation, keys) in registered.items():

@@ -19,12 +19,3 @@ class BackfillError(HomeAssistantError):
         super().__init__(translation_key)
         self.translation_key = translation_key
         self.placeholders = placeholders
-
-
-class HorizonError(BackfillError):
-    """The horizon export cannot run, carrying a translation key.
-
-    A subclass on purpose: the service layer turns a ``BackfillError`` into a
-    translated service error, and both are the same kind of failure - a call
-    that cannot run for a reason the user has to see.
-    """
