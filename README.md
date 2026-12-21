@@ -37,9 +37,20 @@ lower December solstice path. The [worked
 example](docs/how-it-works.md#example-forecast-pv-input-and-battery-output)
 explains the shading behind the pattern.*
 
-The underlying image is black where nothing has been measured yet, and gets
-brighter the more power the installation delivered at that sun position. It is
-a standard `image` entity, so any card that displays an image will work:
+The heatmap is also available as a standard `image` entity, described under
+[The image entity](#the-image-entity).
+
+## The image entity
+
+![The grey-scale image entity of a solar forecast with compass labels below the picture](docs/images/image-entity-solar-forecast.png)
+
+*The standard image entity of a solar forecast: fixed grey-scale cells and
+compass labels, without the interactive card's colours, sun marker or hover
+details.*
+
+The image is black where nothing has been measured yet, and gets brighter the
+more power the installation delivered at that sun position. It is a standard
+`image` entity, so any card that displays an image will work:
 
 ```yaml
 type: image

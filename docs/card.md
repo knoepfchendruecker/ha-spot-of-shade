@@ -6,13 +6,8 @@ behind a cell, the sun's path and its current position, the range between the
 June and December solstices, and an optional readout of the latest value and
 the stored maximum at the current position.
 
-It does not replace the heatmap image, which stays the picture for
-notifications, the app and the watch.
-
-![The grey-scale image entity of a solar forecast with compass labels below the picture](images/image-entity-solar-forecast.png)
-
-*The standard image entity of a solar forecast: fixed grey-scale cells and
-compass labels, without the card's colours, sun marker or hover details.*
+It does not replace the [heatmap image](../README.md#the-image-entity), which
+stays the picture for notifications, the app and the watch.
 
 ## Adding the card
 

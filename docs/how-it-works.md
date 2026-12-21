@@ -53,26 +53,9 @@ was discharged.
 ## Example: forecast, PV input and battery output
 
 The three cards below come from one installation: a two-panel balcony solar
-system (BKW in the card titles) at latitude 49°, with the panels facing
-south-west and tilted about 30°. They show what a forecast expects, what the
+system (BKW in the card titles). They show what a forecast expects, what the
 panels actually deliver, and what the inverter supplies after the battery. The
 patterns belong to this site, not to every installation.
-
-The obstacles around the panels differ by azimuth:
-
-| Azimuth | Obstruction | Effect on the picture |
-| --- | --- | --- |
-| below about 150°, to the east | a house wall, then several trees | blocks the low morning sun |
-| about 160 to 170° | mostly open sky | measurements reach close to the horizon |
-| around 180° | a deciduous tree, with a building a little to its right | the crown gives a soft boundary, the building a sharp edge |
-| from about 230° | deciduous trees; the sun sets behind the building and the trees | a soft shadow that changes with the seasons |
-
-The broadleaf trees lose their leaves in autumn. More sunlight can then
-theoretically reach the panels, but the sun is lower at the same time. The
-crowns therefore do not form a fixed edge: their shadow differs through the
-year and appears as a soft, seasonally changing area in the stored maxima.
-
-### What a forecast expects
 
 ![The Solar Forecast card: expected production by sun position](images/card-solar-forecast.png)
 
@@ -80,46 +63,58 @@ year and appears as a soft, seasonally changing area in the stored maxima.
 production by sun position. The orange dot is the sun at capture time, low on
 the December solstice path.*
 
-The forecast picture shows expected production rather than measurements.
-Comparing it with the measured PV input shows where the real site differs:
-shading shifts and narrows the bright part of the measured picture.
-
-### What the panels deliver
-
 ![The BKW PV Input card: measured production shaped by shading](images/card-bkw-pv-input.png)
 
-*The measured PV input: stored maxima over time, not the output of one day. The
-orange dot marks the sun near the lower December solstice path at capture time;
-the summer band remains stored.*
-
-The measured picture shows actual production before the battery. The opening
-towards 160 to 170° explains why measurements reach so far down towards the
-horizon there. Elsewhere the obstacles shape the bright area: the wall and
-trees on the eastern side, the soft crowns around 180° and from about 230°, and
-the building's sharp edge. The bright band is shifted and cut short compared
-with the forecast, and the generated power goes into storage.
-
-### What the inverter supplies after the battery
+*The measured PV input before the battery: stored maxima over time, not the
+output of one day. The orange dot marks the sun near the lower December solstice
+path at capture time; the summer band remains stored.*
 
 ![The BKW Inverter Output card in the viridis palette with compass bearings](images/card-bkw-inverter-output.png)
 
-*The inverter's AC output for the same installation, in the viridis palette and
-with compass bearings. The dot on the sky is the sun at capture time; the dashed
-line is the horizon.*
+*The inverter's AC output after the battery, in the viridis palette and with
+compass bearings. The dot on the sky is the sun at capture time; the dashed line
+is the horizon.*
 
-This card shows what the inverter releases after the battery. In summer, once
-the battery is full at azimuth 200 to 220°, the output reaches the upper, June
-solstice edge. From about 220 to 240° the south-west shading takes over. The
-battery stays full, but the inverter receives only diffuse light and lowers its
-output noticeably. Around 250 to 270° the battery switches to discharging and
-supplies the inverter with as much power as the household is using, up to
-800 W.
+### Reading the cards together
 
-That discharge curve lies below the horizon, at night. In summer it follows
-the night towards midnight; in winter the shorter charge and the early sunset
-leave only a few hours. The screenshots were taken at the December solstice, so
-the sun sits near the lower solstice path, but the stored maxima in the pictures
+The forecast card shows what the forecast expects rather than what the panels
+produced. The PV input card shows what the panels actually deliver before the
+battery: compared with the forecast, the bright band is shifted and narrowed.
+The inverter output card shows what reaches the household after storage. Read it
+together with the PV input card: both show the same site and the same shading,
+but the battery sits between them.
+
+In summer the inverter output follows the upper, June solstice edge once the
+battery is full at azimuth 200 to 220°. From about 220 to 240° the south-west
+shading visible in the PV input card takes over. The battery stays full, but the
+panels receive only diffuse light and the inverter lowers its output noticeably.
+Around 250 to 270° the battery switches to discharging and supplies the inverter
+with as much power as the household is using, up to 800 W.
+
+That discharge curve lies below the horizon, at night. In summer it follows the
+night towards midnight; in winter the shorter charge and the early sunset leave
+only a few hours. The screenshots were taken at the December solstice, so the
+sun sits near the lower solstice path, but the stored maxima in the pictures
 still include the summer band and the night-time discharge.
+
+### The site behind the patterns
+
+The installation sits at latitude 49°, with its two panels facing south-west and
+tilted about 30°. Obstacles around the panels differ by azimuth:
+
+* below about 150°, to the east: a house wall, then several trees; they block the
+  low morning sun.
+* about 160 to 170°: mostly open sky, so measurements reach close to the horizon
+  there.
+* around 180°: a deciduous tree, with a building a little to its right; the
+  crown gives a soft boundary, the building a sharp edge.
+* from about 230°: deciduous trees, with the sun setting behind the building and
+  the trees; a soft shadow that changes with the seasons.
+
+The broadleaf trees lose their leaves in autumn. More sunlight can then
+theoretically reach the panels, but the sun is lower at the same time. The
+crowns therefore do not form a fixed edge: their shadow differs through the year
+and appears as a soft, seasonally changing area in the stored maxima.
 
 ## Power from voltage and current
 
