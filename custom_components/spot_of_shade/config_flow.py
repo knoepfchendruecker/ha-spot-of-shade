@@ -386,7 +386,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             return self.async_abort(
                 reason="reconfigure_successful",
-                description_placeholders={"name": config.name},
+                description_placeholders=_with_name(config.name),
             )
         return self.async_create_entry(title=config.name, data=data)
 

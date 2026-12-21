@@ -2448,6 +2448,8 @@ async def test_reconfigure_updates_the_entry_title(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CELL_SIZE: "2"}
     )
+    assert result["reason"] == "reconfigure_successful"
+    assert result["description_placeholders"] == {"name": "West"}
 
     await hass.async_block_till_done()
     assert entry.title == "West"
