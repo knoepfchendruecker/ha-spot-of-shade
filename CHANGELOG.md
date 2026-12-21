@@ -12,7 +12,8 @@
   names the Heatmap after reset, labels dates "Startdatum" and aligns action
   labels with the options dialogs. The band-share help states its purpose, and
   the resolution and measurement-range descriptions are shorter and split into
-  paragraphs in both languages
+  paragraphs in both languages. The resolution dialog also explains that a cell
+  is the heatmap's logical pixel and may render as several screen pixels
 
 - **breaking:** exports are downloads only. The settings menu and the
   `export_csv` and `export_horizon` actions return a ten-minute download link

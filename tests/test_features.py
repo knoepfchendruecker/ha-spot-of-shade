@@ -1143,7 +1143,9 @@ def test_german_copy_uses_clear_terms() -> None:
                 yield from strings(item)
 
     text = "\n".join(strings(data))
-    assert "Bildpunkt" not in text
+    explanation = "logische Bildpunkt der Heatmap"
+    assert explanation in text
+    assert "Bildpunkt" not in text.replace(explanation, "")
     assert "produzierend" not in text
     assert data["entity"]["sensor"]["status"]["state"]["importing"] == "Import läuft"
 
