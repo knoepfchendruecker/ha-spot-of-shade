@@ -449,13 +449,23 @@ def test_every_download_placeholder_uses_the_helper() -> None:
     tree = ast.parse(CONFIG_FLOW.read_text(encoding="utf-8"))
     found = 0
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Dict):
-            continue
-        for key, value in zip(node.keys, node.values, strict=True):
-            if isinstance(key, ast.Constant) and key.value == "download":
-                found += 1
-                assert isinstance(value, ast.Call), ast.dump(value)
-                assert _name(value.func) == "download_link", ast.dump(value.func)
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values, strict=True):
+                if isinstance(key, ast.Constant) and key.value == "download":
+                    found += 1
+                    assert isinstance(value, ast.Call), ast.dump(value)
+                    assert _name(value.func) == "download_link", ast.dump(value.func)
+        if (
+            isinstance(node, ast.Call)
+            and _name(node.func) == "_with_name"
+        ):
+            for keyword in node.keywords:
+                if keyword.arg == "download":
+                    found += 1
+                    assert isinstance(keyword.value, ast.Call), ast.dump(keyword.value)
+                    assert _name(keyword.value.func) == "download_link", ast.dump(
+                        keyword.value.func
+                    )
     assert found == 2
 
 

@@ -28,8 +28,32 @@
           "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
         }
       },
+      "reconfigure_location": {
+        "title": "{name}: Sonnenstand",
+        "description": "Azimut und Höhenwinkel werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
+        "data": {
+          "location": "Standort der Anlage"
+        },
+        "data_description": {
+          "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
+        }
+      },
       "bounds": {
         "title": "Messbereich",
+        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Der Höhenwinkel endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Höhenwinkel ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
+        "data": {
+          "azimuth_min": "Azimut von",
+          "azimuth_max": "Azimut bis",
+          "elevation_min": "Höhenwinkel bis"
+        },
+        "data_description": {
+          "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
+          "azimuth_max": "Ende des Bogens; 360° ist der volle Kreis.",
+          "elevation_min": "Unterkante des Messfensters; 0° ist der Horizont. PV-Module liefern oft auch kurz vor Sonnenaufgang oder nach Sonnenuntergang noch Leistung; dann sind etwa -10° sinnvoll. Stelle bis zu -90° ein, wenn Werte, die der Sensor nachts meldet, im Bild landen sollen."
+        }
+      },
+      "reconfigure_bounds": {
+        "title": "{name}: Messbereich",
         "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Der Höhenwinkel endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Höhenwinkel ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
         "data": {
           "azimuth_min": "Azimut von",
@@ -53,7 +77,7 @@
         }
       },
       "reconfigure_resolution": {
-        "title": "Auflösung",
+        "title": "{name}: Auflösung",
         "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_cell_size}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
         "data": {
           "cell_size": "Raster-Auflösung"
@@ -108,7 +132,7 @@
     "step": {
       "init": {
         "title": "Spot-of-Shade-Einstellungen",
-        "description": "Das Bild einstellen, Daten importieren, exportieren oder löschen.",
+        "description": "Einstellungen und Daten für {name}. Das Bild einstellen, Daten importieren, exportieren oder löschen.",
         "menu_options": {
           "import_history": "Recorder-Historie importieren",
           "import_csv": "CSV importieren",
@@ -119,8 +143,8 @@
         }
       },
       "import_history": {
-        "title": "Recorder-Historie importieren",
-        "description": "Liest die Historie ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nDer Recorder behält Rohdaten **{retention_days} Tage**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.",
+        "title": "{name}: Recorder-Historie importieren",
+        "description": "Liest die Historie von {name} ab dem gewählten Tag erneut ein und führt sie per Maximum zusammen. Zuletzt abgeschlossen: {last}.\n\nDer Recorder behält Rohdaten **{retention_days} Tage**, also etwa bis **{retention_date}**. Älteres kommt aus den Langzeitstatistiken, sofern die Option eingeschaltet ist.",
         "data": {
           "start": "Startzeitpunkt",
           "include_lts": "Langzeitstatistiken nutzen",
@@ -133,12 +157,12 @@
           "include_lts": "Zeiträume ohne Rohdaten aus den Langzeitstatistiken füllen (gröber: ein Wert je Stunde).",
           "spread_hours": "Verteilt jeden Stundenwert über den Sonnenbogen der Stunde, zu der er gehört, also vom Stundenbeginn bis zur nächsten vollen Stunde. Aus: nur eine Zelle zur Stundenmitte. Die Werte sind Schätzungen; gilt nur für Werte aus den Langzeitstatistiken.",
           "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen und direkte Recorder-Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
-          "reset_first": "Leert die Heatmap vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
+          "reset_first": "Leert die Heatmap von {name} vor dem Import, damit keine Werte aus einem gröberen Raster heller bleiben als die neuen."
         }
       },
       "import_csv": {
-        "title": "CSV importieren",
-        "description": "Dateiinhalt, eine von drei Formen je Zeile: `Zeitstempel,Watt`, `Zeitstempel,Azimut,Höhenwinkel,Watt` oder `Azimut,Höhenwinkel,Watt`; fehlt die Position, wird sie aus dem Zeitstempel gerechnet. Eine Kopfzeile ist erlaubt. Werte sind Watt ohne Einheit - ein kW-Export muss vorher umgerechnet werden. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
+        "title": "{name}: CSV importieren",
+        "description": "Importiert eine CSV-Datei in {name}. Dateiinhalt, eine von drei Formen je Zeile: `Zeitstempel,Watt`, `Zeitstempel,Azimut,Höhenwinkel,Watt` oder `Azimut,Höhenwinkel,Watt`; fehlt die Position, wird sie aus dem Zeitstempel gerechnet. Eine Kopfzeile ist erlaubt. Werte sind Watt ohne Einheit - ein kW-Export muss vorher umgerechnet werden. Werte werden per Maximum zusammengeführt: ein zweiter Import ändert das Bild nie, die Zähler je Zelle zählen aber jede Zusammenführung mit.",
         "data": {
           "file": "CSV-Datei",
           "spread_gaps": "Lücken zwischen Werten füllen",
@@ -149,12 +173,12 @@
           "file": "CSV-Datei in einer der drei oben genannten Formen; Werte in Watt.",
           "spread_gaps": "Verteilt jeden Wert mit Zeitstempel über den Sonnenbogen bis zum nächsten Zeitstempel, maximal eine Stunde und nur über dem Horizont. Die Werte sind dann Schätzungen. Aus: Jeder Wert wird nur in der Zelle seiner eigenen Sonnenposition gespeichert. Für Zeilen mit Positionsangabe hat die Option keine Wirkung.",
           "fill_only": "Schätzwerte füllen nur, was vor dem Import leer war. So bleiben feinere Messungen geschützt. Aus: Schätzwerte dürfen auch vorhandene Werte erhöhen.",
-          "reset_first": "Leert die Heatmap vor dem Import, damit eine Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
+          "reset_first": "Leert die Heatmap von {name} vor dem Import, damit die Datei das ganze Bild ergibt statt sich mit alten Werten zu mischen."
         }
       },
       "export_horizon": {
-        "title": "Horizont exportieren",
-        "description": "Schätzt den Produktionsbeginn aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht, und der Link gilt zehn Minuten.\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
+        "title": "{name}: Horizont exportieren",
+        "description": "Schätzt den Produktionsbeginn für {name} aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht, und der Link gilt zehn Minuten.\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
         "data": {
           "band_share": "Bandanteil",
           "peak_floor": "Spitzengrenze"
@@ -165,17 +189,17 @@
         }
       },
       "reset": {
-        "title": "Daten zurücksetzen",
-        "description": "{filled} Bildpunkte enthalten Daten. Zurücksetzen löscht alle Messwerte dieses Dienstes (das Bild wird schwarz).",
+        "title": "{name}: Daten zurücksetzen",
+        "description": "{filled} Bildpunkte von {name} enthalten Daten. Zurücksetzen löscht alle Messwerte (das Bild wird schwarz).",
         "data": {
           "confirm": "Wirklich löschen"
         },
         "data_description": {
-          "confirm": "Alle Messwerte dieses Dienstes löschen."
+          "confirm": "Alle Messwerte von {name} löschen."
         }
       },
       "image": {
-        "title": "Bild",
+        "title": "{name}: Bild",
         "description": "Wie die Heatmap gezeichnet wird. Der Zuschnitt betrifft nur das Bild, nie die gespeicherten Daten: ein größeres Fenster holt zurück, was abgeschnitten war.\n\nAktuelle Größe: {size} px.",
         "data": {
           "labels": "Azimut-Beschriftung",
@@ -209,14 +233,14 @@
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "abort": {
-      "import_started": "Der Import läuft im Hintergrund.",
-      "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
-      "csv_exported": "CSV bereit. Download (zehn Minuten gültig): {download}",
-      "horizon_exported": "Horizont: {measured} Azimut-Abschnitte mit auswertbaren Messwerten, {empty} ohne. In {thin} Abschnitten wurde unterhalb des gemeldeten Werts nicht oder kaum gemessen. Download: {download}",
-      "data_reset": "Alle Messwerte wurden gelöscht. Die Karte beginnt wieder mit dem nächsten Wert des Sensors.",
-      "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
-      "reset_cancelled": "Es wurde nichts gelöscht.",
-      "entry_not_loaded": "Der Dienst ist nicht geladen."
+      "import_started": "Der Import für {name} läuft im Hintergrund.",
+      "csv_import_started": "Der CSV-Import für {name} läuft im Hintergrund.",
+      "csv_exported": "CSV für {name} bereit. Download (zehn Minuten gültig): {download}",
+      "horizon_exported": "Horizont für {name}: {measured} Azimut-Abschnitte mit auswertbaren Messwerten, {empty} ohne. In {thin} Abschnitten wurde unterhalb des gemeldeten Werts nicht oder kaum gemessen. Download: {download}",
+      "data_reset": "Alle Messwerte von {name} wurden gelöscht. Die Karte beginnt wieder mit dem nächsten Wert des Sensors.",
+      "reset_empty": "Für {name} waren keine Daten zum Löschen vorhanden.",
+      "reset_cancelled": "Für {name} wurde nichts gelöscht.",
+      "entry_not_loaded": "Der Dienst {name} ist nicht geladen."
     }
   },
   "entity": {

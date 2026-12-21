@@ -395,7 +395,7 @@ async def test_reconfigure_keeps_a_stored_anchor(hass: HomeAssistant) -> None:
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["step_id"] == "bounds"
+    assert result["step_id"] == "reconfigure_bounds"
     # the form shows what is stored, not what the hemisphere would suggest
     assert _selector_default(result, CONF_AZIMUTH_MIN) == 0
     assert _selector_default(result, CONF_AZIMUTH_MAX) == 360
@@ -426,7 +426,7 @@ async def test_reconfigure_anchors_a_legacy_southern_entry(
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["step_id"] == "bounds"
+    assert result["step_id"] == "reconfigure_bounds"
     # an entry without stored bounds is offered the anchor
     assert _selector_default(result, CONF_AZIMUTH_MIN) == 180
     assert _selector_default(result, CONF_AZIMUTH_MAX) == 180
@@ -518,6 +518,7 @@ async def test_import_history_form_formats_last_completion(hass: HomeAssistant) 
             flow["flow_id"], {"next_step_id": "import_history"}
         )
         assert result["description_placeholders"]["last"] == "2026-12-19, 10:52"
+        assert result["description_placeholders"]["name"] == "Ost"
     finally:
         dt_util.set_default_time_zone(previous)
 
@@ -526,6 +527,7 @@ async def test_options_menu(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "menu"
+    assert result["description_placeholders"] == {"name": "Ost"}
     assert set(result["menu_options"]) == {
         "image",
         "import_history",
@@ -534,6 +536,32 @@ async def test_options_menu(hass: HomeAssistant) -> None:
         "export_horizon",
         "reset",
     }
+
+
+async def test_options_dialogs_name_the_service(hass: HomeAssistant) -> None:
+    """Forms carry the config entry title, and cancelling reset names it."""
+    entry = await _setup_entry(hass)
+    hass.config_entries.async_update_entry(entry, title="Wohnung Ost")
+    await hass.async_block_till_done()
+
+    for step in ("image", "import_history", "import_csv", "export_horizon", "reset"):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {"next_step_id": step}
+        )
+        assert result["type"] == "form"
+        assert result["description_placeholders"]["name"] == "Wohnung Ost", step
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "reset"}
+    )
+    cancelled = await hass.config_entries.options.async_configure(
+        form["flow_id"], {CONF_CONFIRM: False}
+    )
+    assert cancelled["type"] == "abort"
+    assert cancelled["reason"] == "reset_cancelled"
+    assert cancelled["description_placeholders"] == {"name": "Wohnung Ost"}
 
 
 async def test_csv_import_derives_the_position_from_a_timestamp(
@@ -1174,6 +1202,7 @@ async def test_the_export_message_links_the_file_by_name(
         export["flow_id"], {"next_step_id": "export_csv"}
     )
     assert exported["reason"] == "csv_exported"
+    assert exported["description_placeholders"]["name"] == "Ost"
     download = exported["description_placeholders"]["download"]
     name = entry.runtime_data.exporter.ticket.filename
     assert download.startswith('<a href="https://haus.example/api/spot_of_shade/export/')
@@ -1198,17 +1227,23 @@ async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
     )
     assert exported["type"] == "abort"
     assert exported["reason"] == "csv_exported"
+    assert exported["description_placeholders"]["name"] == "Ost"
 
     reset = await hass.config_entries.options.async_init(entry.entry_id)
     form = await hass.config_entries.options.async_configure(
         reset["flow_id"], {"next_step_id": "reset"}
     )
     assert form["type"] == "form"
+    assert form["description_placeholders"] == {
+        "name": "Ost",
+        "filled": "1",
+    }
     done = await hass.config_entries.options.async_configure(
         form["flow_id"], {CONF_CONFIRM: True}  # type: ignore[dict-item]
     )
     assert done["type"] == "abort"
     assert done["reason"] == "data_reset"
+    assert done["description_placeholders"] == {"name": "Ost"}
     assert runtime.data.heatmap.filled_cells == 0
 
 
@@ -1290,9 +1325,12 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
-    assert result["step_id"] == "location"
+    assert result["step_id"] == "reconfigure_location"
+    assert result["description_placeholders"]["name"] == "Ost"
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "reconfigure_bounds"
+    assert result["description_placeholders"]["name"] == "Ost"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {
@@ -1302,6 +1340,7 @@ async def test_reconfigure_writes_data_and_lets_the_listener_reload(
         },
     )
     assert result["step_id"] == "reconfigure_resolution"
+    assert result["description_placeholders"]["name"] == "Ost"
     assert result["description_placeholders"]["stored_cell_size"] == "1"
 
     result = await hass.config_entries.flow.async_configure(
@@ -1910,6 +1949,7 @@ async def test_options_flow_aborts_when_the_entry_is_unloaded(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "abort"
     assert result["reason"] == "entry_not_loaded"
+    assert result["description_placeholders"] == {"name": "Ost"}
 
 
 async def test_upload_copy_is_removed_after_a_successful_import(
@@ -2397,11 +2437,19 @@ async def test_reconfigure_updates_the_entry_title(hass: HomeAssistant) -> None:
         result["flow_id"],
         {CONF_NAME: "West", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
+    assert result["step_id"] == "reconfigure_location"
+    assert result["description_placeholders"]["name"] == "West"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "reconfigure_bounds"
+    assert result["description_placeholders"]["name"] == "West"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "reconfigure_resolution"
+    assert result["description_placeholders"]["name"] == "West"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CELL_SIZE: "2"}
     )
+    assert result["reason"] == "reconfigure_successful"
+    assert result["description_placeholders"] == {"name": "West"}
 
     await hass.async_block_till_done()
     assert entry.title == "West"
@@ -3168,6 +3216,7 @@ async def test_options_step_can_set_the_crop(hass: HomeAssistant) -> None:
     )
     assert form["step_id"] == "image"
     placeholders = form["description_placeholders"]
+    assert placeholders["name"] == "Ost"
     assert placeholders["size"]
     assert placeholders["bearings"] == ", ".join(
         font.bearings(hass.config.language)
@@ -4510,11 +4559,13 @@ async def test_options_export_horizon_offers_the_form_and_a_download(
     assert done["type"] == "abort"
     assert done["reason"] == "horizon_exported"
     assert set(done["description_placeholders"]) == {
+        "name",
         "measured",
         "empty",
         "thin",
         "download",
     }
+    assert done["description_placeholders"]["name"] == "Ost"
     assert done["description_placeholders"]["measured"] == "1"
     assert done["description_placeholders"]["empty"] == "71"
     assert done["description_placeholders"]["thin"] == "72"
@@ -5148,9 +5199,9 @@ async def test_invalid_stored_labels_and_crop_fall_back(hass: HomeAssistant) -> 
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
-    assert result["step_id"] == "location"
+    assert result["step_id"] == "reconfigure_location"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["step_id"] == "bounds"
+    assert result["step_id"] == "reconfigure_bounds"
     # the garbage labels/crop must not disturb the reconfigure flow
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "reconfigure_resolution"
@@ -5175,10 +5226,10 @@ async def test_reconfigure_survives_an_out_of_range_stored_cell_size(
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
-    assert result["step_id"] == "location"
+    assert result["step_id"] == "reconfigure_location"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] == "form"
-    assert result["step_id"] == "bounds"
+    assert result["step_id"] == "reconfigure_bounds"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] == "form"
     assert result["step_id"] == "reconfigure_resolution"
@@ -5446,10 +5497,10 @@ async def test_a_reconfigure_without_a_location_keeps_following_home(
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
-    assert result["step_id"] == "location"
+    assert result["step_id"] == "reconfigure_location"
     # no location submitted: the entry keeps following Home Assistant's
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["step_id"] == "bounds"
+    assert result["step_id"] == "reconfigure_bounds"
 
 
 async def test_the_option_handlers_abort_on_import_errors(
