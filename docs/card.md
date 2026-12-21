@@ -12,11 +12,26 @@ stays the picture for notifications, the app and the watch.
 ## Adding the card
 
 1. *Settings → Dashboards → Resources → Add resource*: URL
-   `/spot_of_shade/spot-of-shade-card.js?v=0.1.1`, type **JavaScript module**.
-   The query names the card version (`CARD_VERSION`); the integration serves
-   the file with cache revalidation, so updates arrive on a normal reload
-   without changing the query.
-2. Add the card, or open the dashboard editor and pick **Spot of Shade**:
+   `/spot_of_shade/spot-of-shade-card.js`, type **JavaScript module**. The
+   integration serves the file with cache revalidation, so updates arrive on a
+   normal reload without editing the resource URL. A query string left on an
+   existing resource URL is harmless.
+2. Add the card, or open the dashboard editor and pick **Spot of Shade**. The
+   visual editor opens with the settings on the left and a preview on the right:
+
+![The Spot of Shade card configuration dialog: status sensor, title, palette, brightness curve, crop, azimuth labels, readings and overlays on the left, with a heatmap preview on the right](images/card-editor.png)
+
+*The visual editor. **Status sensor** is the only required field; **Show code
+editor** switches to the YAML view with the same options.*
+
+Choose the service's **status** sensor under **Status sensor**; the card gets
+the entry ID from its `entry_id` attribute. **Title** is optional. The remaining
+controls set the palette, brightness curve, crop, azimuth labels, readings at
+the current sun position, and which overlays to show. The preview beside the
+form shows the card with the current settings.
+
+To edit the card as YAML, open **Show code editor** in the visual editor or
+switch the dashboard editor to code view. The options are:
 
 ```yaml
 type: custom:spot-of-shade-card
@@ -32,9 +47,6 @@ show_legend: true
 show_stats: true
 readings: both          # none | latest | max | both
 ```
-
-`entity` is the service's **status** sensor; the card gets the entry ID from its
-`entry_id` attribute. The visual editor offers the same fields.
 
 `brightness` maps a cell's share of the reference to brightness: `sqrt` lifts
 the low values so faint cells stay visible, `linear` maps them proportionally.

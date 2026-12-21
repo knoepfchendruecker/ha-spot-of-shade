@@ -5786,10 +5786,10 @@ async def test_card_payload_size_for_a_one_degree_full_sky(
 async def test_the_card_resource_is_served_by_the_integration(
     hass: HomeAssistant, hass_client
 ) -> None:
-    """Card module must revalidate, and an unchanged file answers with 304."""
+    """Card module revalidates on its URL and a legacy query keeps working."""
     await _setup_entry(hass)
     client = await hass_client()
-    response = await client.get("/spot_of_shade/spot-of-shade-card.js?v=test")
+    response = await client.get("/spot_of_shade/spot-of-shade-card.js")
     assert response.status == 200
     assert response.content_type.startswith(
         ("text/javascript", "application/javascript")
@@ -5799,10 +5799,15 @@ async def test_the_card_resource_is_served_by_the_integration(
     etag = response.headers.get("ETag")
     assert etag
     revalidated = await client.get(
-        "/spot_of_shade/spot-of-shade-card.js?v=test",
+        "/spot_of_shade/spot-of-shade-card.js",
         headers={"If-None-Match": etag},
     )
     assert revalidated.status == 304
+    legacy = await client.get(
+        "/spot_of_shade/spot-of-shade-card.js?v=test",
+        headers={"If-None-Match": etag},
+    )
+    assert legacy.status == 304
 
 
 async def test_history_import_counts_unusable_and_limited_rows(
