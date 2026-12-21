@@ -1056,7 +1056,9 @@ def test_step_placeholders_match_the_code() -> None:
         "config": {
             "user": set(),
             "location": {"latitude", "longitude"},
+            "reconfigure_location": {"latitude", "longitude"},
             "bounds": {"azimuth", "elevation_min"},
+            "reconfigure_bounds": {"azimuth", "elevation_min"},
             "resolution": {
                 "days",
                 "values",
@@ -1083,11 +1085,11 @@ def test_step_placeholders_match_the_code() -> None:
             "history": {"retention_days", "retention_date"},
         },
         "options": {
-            "init": set(),
-            "import_history": {"last", "retention_days", "retention_date"},
-            "import_csv": set(),
-            "export_horizon": set(),
-            "reset": {"filled"},
+            "init": {"name"},
+            "import_history": {"name", "last", "retention_days", "retention_date"},
+            "import_csv": {"name"},
+            "export_horizon": {"name"},
+            "reset": {"filled", "name"},
             "image": {"size"},
         },
     }
@@ -1096,6 +1098,9 @@ def test_step_placeholders_match_the_code() -> None:
         ("config", "user"): {"max_power": {"max_stored"}},
         ("config", "image"): {"labels": {"bearings"}},
         ("options", "image"): {"labels": {"bearings"}},
+        ("options", "import_history"): {"reset_first": {"name"}},
+        ("options", "import_csv"): {"reset_first": {"name"}},
+        ("options", "reset"): {"confirm": {"name"}},
     }
 
     for section, steps in expected.items():
@@ -1886,3 +1891,65 @@ def test_both_exports_offer_a_download_placeholder() -> None:
         data = json.loads((base / name).read_text(encoding="utf-8"))
         for reason in ("csv_exported", "horizon_exported"):
             assert "{download}" in data["options"]["abort"][reason], (name, reason)
+
+
+def test_reconfigure_dialogs_reuse_the_base_fields_and_add_the_name() -> None:
+    """Only the title differs; copied fields must stay the source wording."""
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/spot_of_shade")
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        steps = json.loads((base / name).read_text(encoding="utf-8"))["config"]["step"]
+        for variant, source in (
+            ("reconfigure_location", "location"),
+            ("reconfigure_bounds", "bounds"),
+        ):
+            assert steps[variant]["title"] == f"{{name}}: {steps[source]['title']}", (
+                name,
+                variant,
+            )
+            for key in ("description", "data", "data_description"):
+                assert steps[variant][key] == steps[source][key], (name, variant, key)
+        assert steps["reconfigure_resolution"]["title"] == (
+            f"{{name}}: {steps['resolution']['title']}"
+        ), name
+
+
+def test_every_options_dialog_and_outcome_uses_the_service_name() -> None:
+    """Every settings dialog and outcome names the service it applies to."""
+    import json
+    import pathlib
+    import string
+
+    base = pathlib.Path("custom_components/spot_of_shade")
+
+    def fields(text: str) -> set[str]:
+        return {
+            value
+            for _, value, _, _ in string.Formatter().parse(text)
+            if value is not None
+        }
+
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((base / name).read_text(encoding="utf-8"))
+        options = data["options"]
+        init = options["step"]["init"]
+        # Home Assistant's options menu does not interpolate its title, but it
+        # does render placeholders in the description.
+        assert "{" not in init["title"], name
+        assert fields(init["description"]) == {"name"}, name
+        for step_id, step in options["step"].items():
+            if step_id == "init":
+                continue
+            assert fields(step["title"]) == {"name"}, (name, step_id)
+        for reason, message in options["abort"].items():
+            assert "{name}" in message, (name, reason)
+        for step_id in ("import_history", "import_csv"):
+            assert "{name}" in options["step"][step_id]["data_description"][
+                "reset_first"
+            ], (name, step_id)
+        reset = options["step"]["reset"]
+        assert "{name}" in reset["description"], name
+        assert "{name}" in reset["data_description"]["confirm"], name
+        assert fields(reset["description"]) == {"filled", "name"}, name

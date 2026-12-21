@@ -28,8 +28,32 @@
           "location": "Leave empty to use Home Assistant's coordinates."
         }
       },
+      "reconfigure_location": {
+        "title": "{name}: Sun position",
+        "description": "Azimuth and elevation are computed from Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the installation is somewhere else.",
+        "data": {
+          "location": "Installation location"
+        },
+        "data_description": {
+          "location": "Leave empty to use Home Assistant's coordinates."
+        }
+      },
       "bounds": {
         "title": "Measurement range",
+        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
+        "data": {
+          "azimuth_min": "Azimuth from",
+          "azimuth_max": "Azimuth to",
+          "elevation_min": "Elevation down to"
+        },
+        "data_description": {
+          "azimuth_min": "0° = north, 90° = east, 180° = south, 270° = west.",
+          "azimuth_max": "End of the arc; 360° is the full circle.",
+          "elevation_min": "Bottom edge of the measurement window; 0° is the horizon. PV modules often still deliver some power just before sunrise or after sunset - so around -10° makes sense. Go down to -90° if readings the sensor reports at night should appear in the picture."
+        }
+      },
+      "reconfigure_bounds": {
+        "title": "{name}: Measurement range",
         "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
         "data": {
           "azimuth_min": "Azimuth from",
@@ -53,7 +77,7 @@
         }
       },
       "reconfigure_resolution": {
-        "title": "Resolution",
+        "title": "{name}: Resolution",
         "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_cell_size}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
           "cell_size": "Grid resolution"
@@ -108,7 +132,7 @@
     "step": {
       "init": {
         "title": "Spot of Shade settings",
-        "description": "Adjust the image, import or export data, or reset it.",
+        "description": "Settings and data for {name}. Adjust the image, import or export data, or reset it.",
         "menu_options": {
           "import_history": "Import recorder history",
           "import_csv": "Import CSV",
@@ -119,8 +143,8 @@
         }
       },
       "import_history": {
-        "title": "Import recorder history",
-        "description": "Reads the history from the chosen day again and merges it by maximum. Last finished: {last}.\n\nThe recorder keeps raw data for **{retention_days} days**, so it reaches back to about **{retention_date}**. Anything older comes from the long-term statistics when enabled.",
+        "title": "{name}: Import recorder history",
+        "description": "Reads the history of {name} from the chosen day again and merges it by maximum. Last finished: {last}.\n\nThe recorder keeps raw data for **{retention_days} days**, so it reaches back to about **{retention_date}**. Anything older comes from the long-term statistics when enabled.",
         "data": {
           "start": "Start date",
           "include_lts": "Use long-term statistics",
@@ -133,12 +157,12 @@
           "include_lts": "Fill periods without raw data from the long-term statistics (coarser: one value per hour).",
           "spread_hours": "Spreads each hourly value over the sun's path from the start of its hour to the next full hour. Off: only one cell at the hour's midpoint. These values are estimates; applies only to values from long-term statistics.",
           "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements and direct recorder measurements protected. Off: estimates may also raise existing values.",
-          "reset_first": "Empties the heatmap before the import, so values from a coarser grid cannot stay brighter than the new ones."
+          "reset_first": "Empties the heatmap of {name} before the import, so values from a coarser grid cannot stay brighter than the new ones."
         }
       },
       "import_csv": {
-        "title": "Import CSV",
-        "description": "File content, one of three shapes per line: `timestamp,watt`, `timestamp,azimuth,elevation,watt` or `azimuth,elevation,watt`; where the position is missing it is computed from the timestamp. A header line is fine. Values are watts, without a unit suffix - a kW export must be converted first. Values are merged by maximum: repeating an import never changes the image, but the per-cell counters count every merge.",
+        "title": "{name}: Import CSV",
+        "description": "Imports a CSV file into {name}. File content, one of three shapes per line: `timestamp,watt`, `timestamp,azimuth,elevation,watt` or `azimuth,elevation,watt`; where the position is missing it is computed from the timestamp. A header line is fine. Values are watts, without a unit suffix - a kW export must be converted first. Values are merged by maximum: repeating an import never changes the image, but the per-cell counters count every merge.",
         "data": {
           "file": "CSV file",
           "spread_gaps": "Fill gaps between samples",
@@ -149,12 +173,12 @@
           "file": "CSV file in one of the three shapes described above; values in watts.",
           "spread_gaps": "Spreads each timestamped value along the sun's path up to the next timestamp, at most one hour and only above the horizon. These values are estimates. Off: each value is stored only in the cell of its own sun position. Has no effect on rows that already carry a position.",
           "fill_only": "Estimates only fill cells that were empty before the import. This keeps finer measurements protected. Off: estimates may also raise existing values.",
-          "reset_first": "Empties the heatmap before the import, so a file becomes the whole image instead of mixing with old values."
+          "reset_first": "Empties the heatmap of {name} before the import, so a file becomes the whole image instead of mixing with old values."
         }
       },
       "export_horizon": {
-        "title": "Export horizon",
-        "description": "Estimates the production onset from the current heatmap and offers the result as a download. The integration does not save the file, and the link is valid for ten minutes.\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
+        "title": "{name}: Export horizon",
+        "description": "Estimates the production onset for {name} from the current heatmap and offers the result as a download. The integration does not save the file, and the link is valid for ten minutes.\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
         "data": {
           "band_share": "Band share",
           "peak_floor": "Peak floor"
@@ -165,17 +189,17 @@
         }
       },
       "reset": {
-        "title": "Reset data",
-        "description": "{filled} cells hold data. Resetting deletes every measurement of this service (the image turns black).",
+        "title": "{name}: Reset data",
+        "description": "{filled} cells of {name} hold data. Resetting deletes every measurement (the image turns black).",
         "data": {
           "confirm": "Really delete"
         },
         "data_description": {
-          "confirm": "Delete every measurement of this service."
+          "confirm": "Delete every measurement of {name}."
         }
       },
       "image": {
-        "title": "Image",
+        "title": "{name}: Image",
         "description": "How the heatmap is drawn. The crop only affects the image, never the stored data: enlarging the window again brings back what it trimmed.\n\nCurrent size: {size} px.",
         "data": {
           "labels": "Azimuth labels",
@@ -209,14 +233,14 @@
       "invalid_start": "The start value could not be read as a date."
     },
     "abort": {
-      "import_started": "The import runs in the background.",
-      "csv_import_started": "The CSV import runs in the background.",
-      "csv_exported": "CSV ready. Download (valid for ten minutes): {download}",
-      "horizon_exported": "Horizon: {measured} azimuth sections with usable measurements, {empty} without. Little or no measurement exists below the reported value in {thin} sections. Download: {download}",
-      "data_reset": "All measurements were deleted. The map starts over with the next value of the sensor.",
-      "reset_empty": "There was no data to delete.",
-      "reset_cancelled": "Nothing was deleted.",
-      "entry_not_loaded": "The service is not loaded."
+      "import_started": "The import for {name} runs in the background.",
+      "csv_import_started": "The CSV import for {name} runs in the background.",
+      "csv_exported": "CSV for {name} ready. Download (valid for ten minutes): {download}",
+      "horizon_exported": "Horizon for {name}: {measured} azimuth sections with usable measurements, {empty} without. Little or no measurement exists below the reported value in {thin} sections. Download: {download}",
+      "data_reset": "All measurements of {name} were deleted. The map starts over with the next value of the sensor.",
+      "reset_empty": "There was no data to delete for {name}.",
+      "reset_cancelled": "Nothing was deleted from {name}.",
+      "entry_not_loaded": "The service {name} is not loaded."
     }
   },
   "entity": {
