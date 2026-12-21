@@ -160,65 +160,90 @@ points along the path, but the grid width still sets the cell size.
 ## Configuration reference
 
 The steps below explain the choices in the setup; the
-[quick start](#quick-start) shows the same path with the defaults.
-*Settings → Devices & services → Add integration → Spot of Shade*, five steps:
+[quick start](#quick-start) shows the same path with the defaults. Open
+*Settings → Devices & services → Add integration → Spot of Shade*.
 
-1. **PV system** — name, the power sensor, an optional upper limit, and how long
-   the sensor may stay silent before a repair appears. The picker only lists
-   power sensors (device class `power`, or unit `W`/`kW`). What a sensor covers
-   and how often it updates determine how sharp the heatmap becomes — see
-   [Choosing a sensor](#choosing-a-sensor). Measurements above the limit are
-   discarded; `0` means no limit. Set
-   it above what the installation can physically deliver (for example 15–20 kW
-   for a 10 kWp bifacial array, which can briefly reach around 14 kW) so a
-   single outlier cannot become the brightest cell and darken the whole picture.
-   A live value above the limit triggers one persistent warning notification that
-   disappears after 24 hours without another over-limit value; changing the
-   limit does not remove stored maxima. The
-   silence warning defaults to three days: the picture is a long-term record, not
-   an alarm. One day is the strict choice, a week or two suits a source that is
-   quiet by nature, and *never* turns the check off.
-2. **Sun position** — prefilled with Home Assistant's home coordinates. Change it
-   only if the panels stand somewhere else; azimuth and elevation are then
-   computed for that point, and the service keeps its own copy, so moving the
-   home location later does not shift an existing heatmap.
-3. **Image** — how the picture looks: the azimuth ticks (no labels, degrees, or
-   compass letters — German or English) and whether the picture is cropped to the
-   measured area. Both are presentation-only and can be changed in the
-   service's options later.
-4. **Resolution** — the step first reports the measured cadence: Spot of Shade reads
-   the sensor's history from the recorder (seven days, or less if the recorder
-   keeps less) and shows how many values it found, the median update interval and
-   how far the sun travels between two values (a gap far beyond the typical
-   interval counts as silence, not as the cadence, so a slow forecast or a
-   battery that idles still shows its real interval). That distance is what the
-   grid has to absorb, so the recommended grid width is preselected; below twenty
-   values the step calls the recommendation a rough guess. The only choice is the
-   grid width (1° to 5°): the scaling factor is the whole number that brings the
-   longer side closest to 720 px, so every grid width renders at about the same
-   size and the height follows the elevation range (a coarse grid hits the 20×
-   cap). Every option shows the real size and what its two cell arrays cost in
-   memory.
-5. **Import history** — optionally read the existing measurements once, starting
-   at a date one year back by default. The step shows how far the recorder
-   actually reaches. Can be skipped and repeated later from the service's options;
-   the sources and options are described in [Importing history](docs/import.md).
+### PV system
 
-Later changes go through the service's menu: **Reconfigure** re-runs the sensor,
-location, bounds, and resolution steps, and its *Bounds* step is where the grid
-lives; **Configure** holds the actions and
-the image settings (crop, labels), described under [Options](#options). A new
-service starts with the full range (0–360° azimuth, −90–90° elevation), because a
-battery reports at night and a bound that silently drops those measurements is a
-trap. South of the equator the full circle starts at south instead of north, so
-the sun's arc sits in the middle of the picture rather than on both edges — the
-grid keeps the same size, only its column order changes. Restrict the bounds only
-to save memory — the picture is cropped anyway. Changing the grid remaps the
-stored data: every occupied cell moves by its centre into one cell of the new
-grid — a finer grid leaves its neighbours empty until measurements fill them, a
-coarser one merges cells and loses detail (see [Notes and limits](docs/notes-and-limits.md)).
-Cells outside the new bounds are dropped. Exports return a ten-minute download
-link; the browser or a client saves the file.
+Name the service, choose the power sensor, and optionally set an upper limit
+and an inactivity warning. The picker only lists power sensors (device class
+`power`, or unit `W`/`kW`). What a sensor covers and how often it updates
+determine how sharp the heatmap becomes; see [Choosing a sensor](#choosing-a-sensor).
+
+**Upper limit.** Measurements above it are discarded; `0` means no limit. Set it
+above what the installation can physically deliver so a single outlier cannot
+become the brightest cell and darken the whole picture. For example, a 10 kWp
+bifacial array can briefly reach around 14 kW, so 15–20 kW suits it. A live
+value above the limit triggers one persistent warning notification that
+disappears after 24 hours without another over-limit value. Changing the limit
+does not remove stored maxima.
+
+**Inactivity warning.** Defaults to three days: the picture is a long-term
+record, not an alarm. One day is the strict choice, a week or two suits a source
+that is quiet by nature, and *Never* turns the check off.
+
+### Sun position
+
+Prefilled with Home Assistant's home coordinates. Change it only if the panels
+stand somewhere else; azimuth and elevation are then computed for that point,
+and the service keeps its own copy, so moving the home location later does not
+shift an existing heatmap.
+
+### Image
+
+How the picture looks: the azimuth ticks (no labels, degrees, or compass letters
+— German or English) and whether the picture is cropped to the measured area.
+Both are presentation-only and can be changed in the service's options later.
+
+### Resolution
+
+Spot of Shade reads the sensor's history from the recorder (seven days, or less
+if the recorder keeps less) and reports the number of values, the median update
+interval, and how far the sun travels between two values. A gap far beyond the
+typical interval counts as silence, not as the cadence, so a slow forecast or a
+battery that idles still shows its real interval.
+
+That distance is what the grid has to absorb, so the recommended grid width is
+preselected; below twenty values the recommendation is a rough guess. The only
+choice is the grid width (1° to 5°). The scaling factor is the whole number that
+brings the longer side closest to 720 px, so every grid width renders at about
+the same size and the height follows the elevation range (a coarse grid hits the
+20× cap). Every option shows its real size and what its two cell arrays cost in
+memory.
+
+### Import history
+
+Optionally read the existing measurements once, starting at a date one year back
+by default. The step shows how far the recorder actually reaches. It can be
+skipped and repeated later from the service's options; the sources and options
+are described in [Importing history](docs/import.md).
+
+### Changing settings
+
+**Reconfigure** in the service's menu re-runs the sensor, location, bounds, and
+resolution steps; its *Bounds* step is where the grid lives. **Configure** holds
+the actions and the image settings (crop, labels), described under
+[Options](#options).
+
+### Bounds and the grid
+
+A new service starts with the full range (0–360° azimuth, −90–90° elevation),
+because a battery reports at night and a bound that silently drops those
+measurements is a trap. South of the equator the full circle starts at south
+instead of north, so the sun's arc sits in the middle of the picture rather than
+on both edges — the grid keeps the same size, only its column order changes.
+Restrict the bounds only to save memory — the picture is cropped anyway.
+
+Changing the grid remaps the stored data. Every occupied cell moves by its centre
+into one cell of the new grid: a finer grid leaves its neighbours empty until
+measurements fill them, while a coarser one merges cells and loses detail (see
+[Notes and limits](docs/notes-and-limits.md)). Cells outside the new bounds are
+dropped.
+
+### Exports
+
+Exports return a ten-minute download link; the browser or a client saves the
+file.
 
 ### Options
 
@@ -256,7 +281,26 @@ service's entry ID, and how to save a link with Home Assistant's
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | `recording`, `importing`, `empty`, `sensor_missing` (gone from the registry), or `sensor_unavailable` (`unavailable`/`unknown`); attributes carry the integration version, the service's `entry_id`, the source sensor, its `max_power` discard limit, a compact `grid` and `stats` group (`filled_cells`, `samples`, `reference_watt`, `last_sample`). Deep diagnostics (cadence analysis, last import, suggestion, window, and progress) live in the diagnostics download. States and what to do are in [Troubleshooting](docs/troubleshooting.md) |
+| `sensor.<name>_status` | current state, counts and source information; details below |
+
+**Status sensor states**
+
+* `recording`: measurements are being recorded.
+* `importing`: an import is running (see [Importing history](docs/import.md)).
+* `empty`: waiting for first data after setup or reset.
+* `sensor_missing`: the source sensor is gone from the registry.
+* `sensor_unavailable`: the source sensor is `unavailable` or `unknown`. See
+  [Troubleshooting](docs/troubleshooting.md) for what to do.
+
+**Status sensor attributes**
+
+* `version`, `entry_id`, `power_sensor`, `max_power`: integration version,
+  service ID, source sensor and discard limit (`max_power`).
+* `grid`: compact description of the stored grid.
+* `stats`: `filled_cells`, `samples`, `reference_watt` and `last_sample`.
+
+Deep diagnostics (cadence analysis, last import, suggestion, window and
+progress) live in the diagnostics download. See [Troubleshooting](docs/troubleshooting.md).
 
 ## Card
 

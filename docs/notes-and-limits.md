@@ -4,12 +4,13 @@
   complete picture takes a year to grow back, and the recorder and long-term
   statistics can refill it.
 * A measured 0 W is a real value with a counter, but it does not build the
-  measured area behind `crop: auto`: a map containing only 0 W measurements
-  (or no positive usable cells) has no usable extent and stays fully framed.
+  measured area behind **Automatic** crop (`crop: auto`): a map containing only
+  0 W measurements (or no positive usable cells) has no usable extent and stays
+  fully framed.
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
-  two services rather than expecting a time series. Changing `max_power` only
-  affects new or imported readings; maxima already stored stay until reset or a
-  re-import. To remove one extreme outlier, export the CSV, delete the affected
+  two services rather than expecting a time series. Changing the **Upper limit**
+  (`max_power`) only affects new or imported readings; maxima already stored stay
+  until reset or a re-import. To remove one extreme outlier, export the CSV, delete the affected
   row (or correct its `watt` value), and import the edited file with *Delete
   existing data first*. The import reads `azimuth,elevation,watt` and ignores
   the exported `count` column, so the remaining cells keep their maxima and
@@ -31,16 +32,17 @@
 * Recorder retention applies to the raw part of an import. Raising
   `purge_keep_days` does not bring back values that were already purged, and a raw
   state history grown to a year is expensive to keep and expensive to shrink
-  again. For a year of history, import the long term statistics (accuracy drops to
-  one value per hour) or a CSV from a time series database, if you have one.
+  again. For a year of history, import the long-term statistics (accuracy drops
+  to one value per hour) or a CSV from a time series database, if you have one.
   Otherwise: have patience and wait a year for the image to fill.
 * A grid change does not resample the data. Every occupied cell moves by its
   centre into exactly one cell of the new grid: a **finer** grid leaves the
   neighbours empty, so the band turns dotted or checkered until new measurements
-  fill it — nothing is lost, and re-importing the long term statistics with
-  *spread hourly values along the sun path* refills it at once (`fill_only` keeps
-  the measured cells). A **coarser** grid merges cells and keeps the maximum of
-  each, which loses detail by design. Cells outside changed bounds are dropped.
+  fill it — nothing is lost. Re-importing the long-term statistics with **Spread
+  hourly values along the sun path** refills it at once; **Fill empty cells
+  only** (`fill_only`) keeps the measured cells protected. A **coarser** grid
+  merges cells and keeps the maximum of each, which loses detail by design. Cells
+  outside changed bounds are dropped.
 * A device that reports `unknown` or `unavailable` while it sleeps (a battery
   inverter at night, for example) makes the status sensor say
   `sensor_unavailable` until the first value comes back. That is not a fault;

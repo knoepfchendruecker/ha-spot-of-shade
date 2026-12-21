@@ -39,6 +39,9 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
 
+Implementation details and design rationale moved out of the user guides live in
+[internals](internals.md).
+
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
 registers the services once; `diagnostics.py` returns configuration, crop mode and
 bounds, counters, the last import, the cadence analysis, the measured box (`extent`), the
