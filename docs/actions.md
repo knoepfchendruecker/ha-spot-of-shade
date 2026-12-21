@@ -9,8 +9,8 @@ download the heatmap or horizon, and reset the data. Home Assistant shows
 Every action below takes the service's `entry_id`; see
 [Finding the service entry ID](#finding-the-service-entry-id).
 
-Exports never write a file. They return a download link valid for ten minutes.
-Storing that file is the caller's job, for example with Home Assistant's
+Exports return a download link valid for ten minutes. Saving the download is
+the caller's job, for example with Home Assistant's
 [Downloader](https://www.home-assistant.io/integrations/downloader/) integration
 or any other HTTP client. Downloader is a separate integration and is not
 installed or configured by Spot of Shade: add it under *Settings → Devices &
@@ -100,8 +100,9 @@ response_variable: horizon_export
 
 The action returns a URL with a short-lived token. Fetch it immediately; a
 second export before the first download retires the previous link. The example
-requires the Downloader integration to be installed and configured first. Its
-configured directory and overwrite behaviour stay under the user's control:
+requires the [Downloader](https://www.home-assistant.io/integrations/downloader/)
+integration to be installed and configured first. Its configured directory and
+overwrite behaviour stay under the user's control:
 
 ```yaml
 actions:
@@ -128,13 +129,13 @@ that fetches it. Downloader runs inside Home Assistant, so its network access
 decides; an external script uses its own. With no URL known to Home Assistant the
 action returns a relative path, which an external client has to resolve itself.
 
-## Return values
+## Response values
 
 `export_csv` and `export_horizon` support response values; `import_history`
 does not (Home Assistant rejects a `response_variable` for it). Inside a script
-or automation, `response_variable` is Home Assistant's standard way to store an
-action's response under a name for later steps. It has no effect outside that
-context and can be omitted when the result is not needed.
+or automation, `response_variable` stores those values under a name for later
+steps. It has no effect outside that context and can be omitted when the result
+is not needed.
 
 Both export actions return `url` and `filename`. `export_horizon` also counts the
 azimuth sections of the estimate. The counts cover the 72 sections from 0° to
@@ -149,14 +150,5 @@ three counts in the result dialog.
 | `empty_sections` | integer | Azimuth sections without usable measurements (horizon only) | Summary |
 | `thin_sections` | integer | Azimuth sections where little or no measurement exists below the reported value; the value may reflect missing data (horizon only) | Summary |
 
-No export returns a path; the integration writes no file.
-
 The meaning of the curve, its thresholds, and the file format are in
 [Horizon export](horizon.md).
-
-## Reset
-
-Resetting is done from the service's settings menu: **Reset data**, with
-*Really delete* confirmed. It empties the heatmap and restarts the counters.
-There is no reset action; `import_history` with `reset_first: true` is the
-automation form of clearing before a fresh import.

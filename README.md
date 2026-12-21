@@ -71,8 +71,12 @@ one panel into a grey veil over the array and making the picture coarser.
 
 PV inputs often report voltage and current instead of power. A template sensor
 can multiply the two for an input; one sensor and one service per input keep
-shading sharper than a single sensor that sums the array. See
-[Sensor helpers](docs/helpers.md#power-from-voltage-and-current).
+shading sharper than a single sensor that sums the array. A battery that reports
+charge and discharge in one signed value needs one helper per direction, each
+with its own service. See
+[Power from voltage and current](docs/helpers.md#power-from-voltage-and-current)
+and [Battery charge and discharge from one signed sensor](docs/helpers.md#battery-charge-and-discharge-from-one-signed-sensor)
+for the templates.
 
 You can also plot other data against the sun's position instead of a calendar:
 
@@ -87,9 +91,6 @@ You can also plot other data against the sun's position instead of a calendar:
 *A solar forecast service for the same installation: the pattern the forecast
 expects, not measured production. The orange dot again marks the sun at capture
 time near the December solstice.*
-
-Signed battery sensors need a small template per direction; see
-[Sensor helpers](docs/helpers.md#battery-charge-and-discharge-from-one-signed-sensor).
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation and removal
@@ -216,9 +217,8 @@ to save memory — the picture is cropped anyway. Changing the grid remaps the
 stored data: every occupied cell moves by its centre into one cell of the new
 grid — a finer grid leaves its neighbours empty until measurements fill them, a
 coarser one merges cells and loses detail (see [Notes and limits](docs/notes-and-limits.md)).
-Cells outside the new bounds are dropped. Exports are downloads: the integration
-returns a ten-minute link and never writes an export file, so no file editor is
-needed to get the data out.
+Cells outside the new bounds are dropped. Exports return a ten-minute download
+link; the browser or a client saves the file.
 
 ### Options
 
@@ -236,7 +236,7 @@ in the dialog itself.
   optional gap filling and fill-empty/delete-first behaviour; see
   [Importing history](docs/import.md#import-a-csv).
 * **Export CSV** — offer the current heatmap as a CSV download with a ten-minute
-  link; no file is written; see [Data](docs/data.md).
+  link; see [Data](docs/data.md).
 * **Export horizon** — estimate the production-onset curve with adjustable band
   share and peak floor and offer it as a download; see
   [Horizon export](docs/horizon.md).
@@ -246,11 +246,10 @@ in the dialog itself.
 ## Actions
 
 Three admin-only actions cover automations: `import_history`, `export_csv`, and
-`export_horizon`. The export actions return ten-minute download links and write
-no files. See [Actions](docs/actions.md) for their parameters, YAML examples,
-how to find the service's entry ID, and how to save a link with Home
-Assistant's Downloader integration. Downloader is separate and must be added
-and configured by the user first; Spot of Shade does not install it.
+`export_horizon`. The export actions return ten-minute download links. See
+[Actions](docs/actions.md) for their parameters, YAML examples, how to find the
+service's entry ID, and how to save a link with Home Assistant's
+[Downloader](https://www.home-assistant.io/integrations/downloader/) integration.
 
 ## Entities
 

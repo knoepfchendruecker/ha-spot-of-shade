@@ -3,10 +3,10 @@
 `export_horizon` estimates a curve of **production onset** per 5° of azimuth: the
 lowest elevation at which the array produced enough to count. The service's
 settings menu offers two sliders and a download; the action returns a ten-minute
-download link and takes the same two thresholds as optional parameters. No file
-is written by the integration. The action example and a Downloader recipe for
-saving the link are in [Actions](actions.md); the recipe requires the separate
-Downloader integration to be installed and configured by the user.
+download link and takes the same two thresholds as optional parameters. The
+action example and a Downloader recipe for saving the link are in
+[Actions](actions.md); the recipe requires the separate Downloader integration
+to be installed and configured by the user.
 
 The estimated curve has the form a standard horizon file expects: it describes
 the lower edge of the visible sky. This is the right representation for shading
