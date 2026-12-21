@@ -7,6 +7,7 @@
   "config_flow": true,
   "dependencies": [
     "file_upload",
+    "frontend",
     "http"
   ],
   "documentation": "https://github.com/knoepfchendruecker/ha-spot-of-shade",

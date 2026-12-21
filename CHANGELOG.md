@@ -28,9 +28,10 @@
   copied to the process temp directory and removed in every outcome, so no copy
   is kept under `/config`.
 
-- the integration serves the Lovelace card with `Cache-Control: no-cache` and
-  ETag/Last-Modified revalidation instead of a 31-day browser cache, so card
-  updates arrive on a normal reload
+- the integration registers the Lovelace card module with the frontend
+  automatically, so no dashboard resource has to be added. The module is served
+  with `Cache-Control: no-cache` and ETag/Last-Modified revalidation instead of
+  a 31-day browser cache, so card updates arrive on a normal reload
 
 - large CSV, recorder-history and spread imports compute their sun positions and
   arc geometry in short executor batches instead of on the event loop, so Home

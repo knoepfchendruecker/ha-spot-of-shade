@@ -1,6 +1,8 @@
 # Home Assistant test harness - 0.13.375 pins homeassistant==2026.10.4
 # and requires Python >= 3.14 (Home Assistant 2026.3+ moved to 3.14).
 pytest-homeassistant-custom-component==0.13.375
+# the manifest depends on frontend; match the pinned HA harness's frontend pin
+home-assistant-frontend==20260930.5
 # coverage is a view, not a gate: look at the branches a change left unrun
 pytest-cov==7.1.0
 # type checking uses this environment: the integration is typed against Home Assistant

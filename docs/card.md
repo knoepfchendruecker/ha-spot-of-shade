@@ -11,13 +11,8 @@ stays the picture for notifications, the app and the watch.
 
 ## Adding the card
 
-1. *Settings → Dashboards → Resources → Add resource*: URL
-   `/spot_of_shade/spot-of-shade-card.js`, type **JavaScript module**. The
-   integration serves the file with cache revalidation, so updates arrive on a
-   normal reload without editing the resource URL. A query string left on an
-   existing resource URL is harmless.
-2. Add the card, or open the dashboard editor and pick **Spot of Shade**. The
-   visual editor opens with the settings on the left and a preview on the right:
+Add the card, or open the dashboard editor and pick **Spot of Shade**. The
+visual editor opens with the settings on the left and a preview on the right:
 
 ![The Spot of Shade card configuration dialog: status sensor, title, palette, brightness curve, crop, azimuth labels, readings and overlays on the left, with a heatmap preview on the right](images/card-editor.png)
 

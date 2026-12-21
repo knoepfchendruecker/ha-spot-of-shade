@@ -11,6 +11,10 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from homeassistant.components.frontend import (
+    DATA_EXTRA_MODULE_URL,
+    add_extra_js_url,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -33,7 +37,7 @@ from .const import (
     DOMAIN,
 )
 from .errors import BackfillError
-from .http import SpotOfShadeCardView, SpotOfShadeExportView
+from .http import CARD_URL, SpotOfShadeCardView, SpotOfShadeExportView
 from .model import SpotOfShadeConfig
 from .runtime import SpotOfShadeRuntime
 from .services import async_register_services
@@ -56,6 +60,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """
     hass.http.register_view(SpotOfShadeExportView(hass))
     hass.http.register_view(SpotOfShadeCardView())
+    if DATA_EXTRA_MODULE_URL in hass.data:
+        add_extra_js_url(hass, CARD_URL)
+    else:
+        _LOGGER.debug("Frontend extra module manager unavailable; card not registered")
     async_register_services(hass)
     async_register_card_api(hass)
     return True
