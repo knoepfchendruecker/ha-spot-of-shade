@@ -2,13 +2,13 @@
 
 A heatmap of solar production by sun position, for Home Assistant.
 
-Every measurement from a power sensor is binned by the sun's azimuth and elevation
-at that moment, with each cell keeping the highest value it has ever seen. The
-result is a grey-scale image where the x-axis is azimuth, the y-axis is elevation,
-and brightness is power — a fingerprint of what the solar installation really
-delivers for each patch of sky, including the shadow of that tree to the
-south-west, the low winter sun, and the roof ridge that cuts off the morning
-light.
+Each measurement from a power sensor is placed in a cell for the sun's azimuth
+and elevation at that moment. Every cell keeps the highest value it has ever
+seen. The result is a grey-scale image where the x-axis is azimuth, the y-axis
+is elevation, and brightness is power — a fingerprint of what the solar
+installation really delivers for each patch of sky, including the shadow of
+that tree to the south-west, the low winter sun, and the roof ridge that cuts
+off the morning light.
 
 <p align="center">
   <img src="custom_components/spot_of_shade/brand/logo.png" alt="Spot of Shade logo" width="360">

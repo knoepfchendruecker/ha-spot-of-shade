@@ -175,8 +175,10 @@ def test_no_renamed_local_paths_in_agent_notes() -> None:
 
 
 def test_user_docs_avoid_retired_grid_terms() -> None:
-    """User-facing docs use cell/grid/section, not the retired bin/bucket."""
-    retired = re.compile(r"\b(?:bin|bins|bucket|buckets)\b", re.IGNORECASE)
+    """User-facing docs use cell/grid/section, not retired bin/bucket forms."""
+    retired = re.compile(
+        r"\b(?:bin(?:s|ned|ning)?|bucket(?:s|ed|ing)?)\b", re.IGNORECASE
+    )
     files = [README, *sorted((ROOT / "docs").glob("*.md"))]
     problems: list[str] = []
     for path in files:

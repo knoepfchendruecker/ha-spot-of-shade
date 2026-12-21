@@ -8,8 +8,9 @@ sun positions are computed, and why the picture looks the way it does.
 * Each new value of the sensor is recorded at the sun position of that moment,
   at most once per minute — faster values would land in the same cell and only
   inflate its counter.
-* Azimuth and elevation are rounded to whole degrees and then binned; azimuth
-  `360°` is `0°`. Only positions inside the configured bounds are accepted.
+* Azimuth and elevation are rounded to whole degrees and select the cell for
+  that sun position; azimuth `360°` is `0°`. Only positions inside the configured
+  bounds are accepted.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
   number of measurements (shown on the status sensor). Power in watts is
   rounded to whole watts, with halves away from zero.
