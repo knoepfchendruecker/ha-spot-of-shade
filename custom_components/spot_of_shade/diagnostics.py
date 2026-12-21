@@ -40,7 +40,7 @@ def _config_with_rounded_location(config: SpotOfShadeConfig) -> dict[str, Any]:
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry[SpotOfShadeRuntime]
 ) -> dict[str, Any]:
-    """Config, counters, the import history and the crop - not the pixel matrix.
+    """Config, counters, the import history and the crop - not the stored cells.
 
     The crop and the suggestion are here because "the picture is not cut" and
     "why does it propose -90" were the first questions this integration ever had

@@ -43,7 +43,7 @@ class SpotOfShadeData:
         # bumps only when a maximum changes, so the image does not rotate its
         # token for a counter that changed. Exceptions: record_import() forces one
         # refresh per finished import, and the analysis bumps it when it moves the
-        # crop without touching a pixel
+        # crop without changing a stored cell
         self.pixel_version = 0
         self.stats = Stats()
         # serialize_in_event_loop=False: the delayed save builds and compresses

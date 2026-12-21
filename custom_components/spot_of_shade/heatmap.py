@@ -303,7 +303,7 @@ class Heatmap:
                 value = self.maxima[source_base + column]
                 if value == NO_VALUE:
                     continue
-                # A measured 0 W pixel must stay distinguishable from "no data";
+                # A measured 0 W cell must stay distinguishable from "no data";
                 # when every measurement is 0 W (wanted == 0) it stays at 1 too.
                 scaled = (
                     0

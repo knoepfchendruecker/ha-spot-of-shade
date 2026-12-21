@@ -520,8 +520,8 @@ class SpotOfShadeRuntime:
         before = self.window
         self.async_refresh_suggestion()
         if self.window != before:
-            # the analysis can crop the picture without changing a pixel; the
-            # image listener only rotates its token on a version bump
+            # the analysis can crop the picture without changing a stored cell;
+            # the image listener only rotates its token on a version bump
             self.data.pixel_version += 1
         self.async_notify()
 

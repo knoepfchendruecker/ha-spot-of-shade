@@ -230,7 +230,7 @@ class Importer:
             self.progress = {"phase": "failed", "error": key}
             runtime.async_notify()
             await self._async_flush_partial()
-            # a failed import may still have merged pixels before it broke
+            # a failed import may still have merged cells before it broke
             runtime.async_refresh_suggestion()
             runtime.async_publish_image()
             await self.async_notify_user(
