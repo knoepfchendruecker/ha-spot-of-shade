@@ -29,9 +29,17 @@ light.
 
 ## What it looks like
 
-The image is black where nothing has been measured yet, and gets brighter the more
-power the installation delivered at that sun position. It is a standard `image`
-entity, so any card that displays an image will work:
+![The interactive card for BKW PV Input: measured power by sun position, with a colour legend and the sun near the lower solstice path](docs/images/card-bkw-pv-input.png)
+
+*The interactive card for a PV input. Bright cells are the highest measured
+power at that sun position; the orange dot is the sun at capture time, near the
+lower December solstice path. The [worked
+example](docs/how-it-works.md#example-forecast-pv-input-and-battery-output)
+explains the shading behind the pattern.*
+
+The underlying image is black where nothing has been measured yet, and gets
+brighter the more power the installation delivered at that sun position. It is
+a standard `image` entity, so any card that displays an image will work:
 
 ```yaml
 type: image
@@ -62,6 +70,12 @@ You can also plot other data against the sun's position instead of a calendar:
 * **Other power sensors** (battery charge or discharge, grid import) place
   household behaviour along the sun's path — making overnight off-peak EV
   charging visible after sunset.
+
+![The Solar Forecast card: expected production by sun position](docs/images/card-solar-forecast.png)
+
+*A solar forecast service for the same installation: the pattern the forecast
+expects, not measured production. The orange dot again marks the sun at capture
+time near the December solstice.*
 
 Signed battery sensors need a small template per direction; see
 [How the picture works](docs/how-it-works.md).
@@ -260,7 +274,7 @@ All options and behaviour are in [The card](docs/card.md).
 
 | Topic | Document |
 | --- | --- |
-| How values are placed, sensor helpers, and the sun position | [How the picture works](docs/how-it-works.md) |
+| How values are placed, an example site, sensor helpers, and the sun position | [How the picture works](docs/how-it-works.md) |
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |

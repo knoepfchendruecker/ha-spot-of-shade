@@ -9,6 +9,11 @@ the stored maximum at the current position.
 It does not replace the heatmap image, which stays the picture for
 notifications, the app and the watch.
 
+![The grey-scale image entity of a solar forecast with compass labels below the picture](images/image-entity-solar-forecast.png)
+
+*The standard image entity of a solar forecast: fixed grey-scale cells and
+compass labels, without the card's colours, sun marker or hover details.*
+
 ## Adding the card
 
 1. *Settings → Dashboards → Resources → Add resource*: URL
@@ -38,6 +43,10 @@ readings: both          # none | latest | max | both
 
 `brightness` maps a cell's share of the reference to brightness: `sqrt` lifts
 the low values so faint cells stay visible, `linear` maps them proportionally.
+
+The inverter output card in the [worked example](how-it-works.md#example-forecast-pv-input-and-battery-output)
+uses `palette: viridis` and `labels: bearings`; that section explains the
+battery and shading pattern behind it.
 
 In a sections view, leave the card at `rows: auto` or give it enough rows: its
 height follows its width and the window's aspect, so a small fixed row count
