@@ -114,7 +114,7 @@ fits its cadence.
 Azimuth and elevation are computed with `astral` at the moment of each
 measurement, for Home Assistant's coordinates (or the location you configured).
 That is the same calculation the `sun` integration uses, but without its
-2–4 minute refresh interval — which would be too coarse for one-degree bins.
+2–4 minute refresh interval — which would be too coarse for one-degree cells.
 Only latitude and longitude enter the angle. The observer's height above sea level
 would matter for sunrise and sunset times, which Spot of Shade does not compute — the
 service has no elevation field.
