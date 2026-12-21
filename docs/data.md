@@ -14,6 +14,18 @@ reads a fixed horizon path; see [Actions](actions.md). A daily or weekly export
 adds nothing while the heatmap has not gained meaningful measurements, so treat
 exports as long-term snapshots and regenerate them deliberately.
 
+## Status sensor
+
+The status sensor's attributes describe the service and its grid:
+
+* `version`, `entry_id`, `power_sensor`, `max_power`: integration version,
+  service ID, source sensor and discard limit (`max_power`).
+* `grid`: compact description of the stored grid.
+* `stats`: `filled_cells`, `samples`, `reference_watt` and `last_sample`.
+
+Deep diagnostics (cadence analysis, last import, suggestion, window and
+progress) are in the [diagnostics download](#download-diagnostics).
+
 ## Download diagnostics
 
 The service's three-dot menu in *Settings → Devices & services* offers **Download

@@ -42,7 +42,7 @@ panels actually deliver, and what the inverter supplies after the battery. The
 patterns belong to this site, not to every installation.
 
 On all three cards the dashed line is the horizon, the thin curves are the June
-and December solstice paths, and the orange-yellow dot is the sun at capture
+and December solstice paths, and the yellow dot is the sun at capture
 time. The screenshots were taken at the December solstice, so the dot sits near
 the lower path.
 

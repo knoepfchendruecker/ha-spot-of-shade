@@ -32,7 +32,7 @@ off the morning light.
 ![The interactive card for BKW PV Input: measured power by sun position, with a colour legend and the sun near the lower solstice path](docs/images/card-bkw-pv-input.png)
 
 *The interactive card for a PV input. Bright cells are the highest measured
-power at that sun position; the orange dot is the sun at capture time, near the
+power at that sun position; the yellow dot is the sun at capture time, near the
 lower December solstice path. The [worked
 example](docs/how-it-works.md#example-forecast-pv-input-and-battery-output)
 explains the shading behind the pattern.*
@@ -93,7 +93,7 @@ You can also plot other data against the sun's position instead of a calendar:
 ![The Solar Forecast card: expected production by sun position](docs/images/card-solar-forecast.png)
 
 *A solar forecast service for the same installation: the pattern the forecast
-expects, not measured production. The orange dot again marks the sun at capture
+expects, not measured production. The yellow dot again marks the sun at capture
 time near the December solstice.*
 
 <!-- ha-marketplace:exclude-start -->
@@ -239,11 +239,9 @@ instead of north, so the sun's arc sits in the middle of the picture rather than
 on both edges — the grid keeps the same size, only its column order changes.
 Restrict the bounds only to save memory — the picture is cropped anyway.
 
-Changing the grid remaps the stored data. Every occupied cell moves by its centre
-into one cell of the new grid: a finer grid leaves its neighbours empty until
-measurements fill them, while a coarser one merges cells and loses detail (see
-[Notes and limits](docs/notes-and-limits.md)). Cells outside the new bounds are
-dropped.
+Changing the grid remaps the stored data by cell centre: a finer grid leaves
+neighbours empty, a coarser one merges cells and loses detail, and cells outside
+new bounds are dropped. See [Notes and limits](docs/notes-and-limits.md).
 
 ### Exports
 
@@ -255,23 +253,12 @@ file.
 The settings menu of the service has six entries. Every field is also described
 in the dialog itself.
 
-* **Image** — azimuth ticks and crop mode with manual bounds; affects only the
-  picture, never the stored data. Details are in
-  [How the picture works](docs/how-it-works.md#image-settings).
-* **Import recorder history** — re-read the recorder from a chosen day, use
-  long-term statistics, spread hourly values, fill empty cells only, or delete
-  existing data first; see [Importing history](docs/import.md) for the switches.
-* **Import CSV** — merge an uploaded `timestamp,watt`,
-  `timestamp,azimuth,elevation,watt`, or `azimuth,elevation,watt` file, with
-  optional gap filling and fill-empty/delete-first behaviour; see
-  [Importing history](docs/import.md#import-a-csv).
-* **Export CSV** — offer the current heatmap as a CSV download with a ten-minute
-  link; see [Data](docs/data.md).
-* **Export horizon** — estimate the production-onset curve with adjustable band
-  share and peak floor and offer it as a download; see
-  [Horizon export](docs/horizon.md).
-* **Reset data** — *Really delete* empties the heatmap and restarts the counters;
-  see [Notes and limits](docs/notes-and-limits.md).
+* **Image** — ticks and crop; see [How the picture works](docs/how-it-works.md#image-settings).
+* **Import recorder history** — recorder or long-term statistics; see [Importing history](docs/import.md).
+* **Import CSV** — CSV merge with optional gap filling; see [Importing history](docs/import.md#import-a-csv).
+* **Export CSV** — current heatmap as CSV download; see [Data](docs/data.md).
+* **Export horizon** — production-onset curve with thresholds; see [Horizon export](docs/horizon.md).
+* **Reset data** — *Really delete* clears the heatmap; see [Notes and limits](docs/notes-and-limits.md).
 
 ## Actions
 
@@ -286,7 +273,7 @@ service's entry ID, and how to save a link with Home Assistant's
 | Entity | Meaning |
 | --- | --- |
 | `image.<name>_heatmap` | the heatmap |
-| `sensor.<name>_status` | current state, counts and source information; details below |
+| `sensor.<name>_status` | current state, counts and source information; states below, attributes in [Data](docs/data.md#status-sensor) |
 
 **Status sensor states**
 
@@ -296,16 +283,6 @@ service's entry ID, and how to save a link with Home Assistant's
 * `sensor_missing`: the source sensor is gone from the registry.
 * `sensor_unavailable`: the source sensor is `unavailable` or `unknown`. See
   [Troubleshooting](docs/troubleshooting.md) for what to do.
-
-**Status sensor attributes**
-
-* `version`, `entry_id`, `power_sensor`, `max_power`: integration version,
-  service ID, source sensor and discard limit (`max_power`).
-* `grid`: compact description of the stored grid.
-* `stats`: `filled_cells`, `samples`, `reference_watt` and `last_sample`.
-
-Deep diagnostics (cadence analysis, last import, suggestion, window and
-progress) live in the diagnostics download. See [Troubleshooting](docs/troubleshooting.md).
 
 ## Card
 
