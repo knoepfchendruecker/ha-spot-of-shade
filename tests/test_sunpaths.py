@@ -19,6 +19,29 @@ def _profile(sun: SunPositioner, day: date) -> list[float | None]:
     return sun.azimuth_profile(day)
 
 
+def test_at_matches_astral_and_computes_the_position_once(monkeypatch) -> None:
+    import astral.sun
+
+    sun = SunPositioner(52.46, 13.32, 40)
+    moment = datetime(2026, 6, 21, 10, 0, tzinfo=UTC)
+    expected = (
+        astral.sun.azimuth(sun.observer, moment),
+        astral.sun.elevation(sun.observer, moment),
+    )
+
+    calls = 0
+    original = astral.sun.zenith_and_azimuth
+
+    def counting(observer, when, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original(observer, when, *args, **kwargs)
+
+    monkeypatch.setattr(astral.sun, "zenith_and_azimuth", counting)
+    assert sun.at(moment) == expected
+    assert calls == 1
+
+
 def test_the_day_path_has_a_point_every_five_minutes() -> None:
     sun = SunPositioner(49.02, 8.39)
     start = _start(date(2026, 6, 21))

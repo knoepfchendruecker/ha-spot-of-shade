@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- large CSV, recorder-history and spread imports compute their sun positions and
+  arc geometry in short executor batches instead of on the event loop, so Home
+  Assistant's websocket and the frontend stay responsive while an import runs;
+  the solar position is computed once per timestamp instead of twice, roughly
+  halving the CSV planning work
+
 - spread arcs from CSV timestamps and hourly statistics visit every grid cell the
   sun crosses between short time samples, up to the one-hour gap limit, instead
   of skipping cells near the summer noon on a one-degree grid; with `fill_only`

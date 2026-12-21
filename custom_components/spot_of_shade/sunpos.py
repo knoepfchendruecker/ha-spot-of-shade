@@ -42,10 +42,10 @@ class SunPositioner:
         """Return (azimuth, elevation) in degrees for a point in time."""
         point = when if when.tzinfo is not None else when.replace(tzinfo=UTC)
         point = point.astimezone(UTC)
-        return (
-            astral.sun.azimuth(self._observer, point),
-            astral.sun.elevation(self._observer, point),
-        )
+        # azimuth() and elevation() each compute the whole solar position; one
+        # call gives both numbers. elevation() is 90 - zenith with refraction.
+        zenith, azimuth = astral.sun.zenith_and_azimuth(self._observer, point)
+        return azimuth, 90.0 - zenith
 
     def path(
         self, start: datetime, end: datetime, step_minutes: int = 5

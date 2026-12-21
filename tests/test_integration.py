@@ -757,6 +757,91 @@ async def test_the_import_never_paints_below_the_horizon(
     assert all(runtime.grid.coordinates(i)[1] >= 0 for i in filled)
 
 
+async def test_a_csv_import_plans_sun_positions_off_the_event_loop(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The expensive sun math must not run as a synchronous loop task."""
+    import asyncio
+    import threading
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    loop_thread = threading.get_ident()
+    seen: list[int] = []
+    original = runtime.sun.at
+
+    def recording(when):
+        seen.append(threading.get_ident())
+        return original(when)
+
+    monkeypatch.setattr(runtime.sun, "at", recording)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "moments.csv"
+    source.write_text(
+        "\n".join(
+            f"{start + timedelta(minutes=5 * step)},420"
+            for step in range(3)
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    await runtime.start_import_csv(source, spread_gaps=True)
+    for _ in range(500):
+        if not runtime.import_running:
+            break
+        await asyncio.sleep(0.005)
+
+    assert not runtime.import_running
+    assert runtime.data.heatmap.sample_count > 3
+    assert seen
+    assert loop_thread not in seen
+
+
+async def test_cancelling_an_import_does_not_wait_for_the_planner(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A cancelled import returns while its worker still plans a discarded batch."""
+    import asyncio
+    import threading
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    started = threading.Event()
+    release = threading.Event()
+    original = runtime.sun.at
+
+    def gated(when):
+        started.set()
+        release.wait(5)
+        return original(when)
+
+    monkeypatch.setattr(runtime.sun, "at", gated)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    source = import_dir / "cancelled.csv"
+    source.write_text(f"{start.isoformat()},420\n", encoding="utf-8")
+
+    await runtime.start_import_csv(source)
+    for _ in range(500):
+        if started.is_set():
+            break
+        await asyncio.sleep(0.005)
+    assert started.is_set()
+
+    try:
+        await asyncio.wait_for(runtime.imports.async_cancel(), timeout=2)
+    finally:
+        release.set()
+        await asyncio.sleep(0.05)
+
+    assert not runtime.import_running
+    assert runtime.imports.progress == {"phase": "cancelled"}
+
+
 async def test_spread_gaps_does_nothing_without_timestamps(
     hass: HomeAssistant,
 ) -> None:
@@ -1675,6 +1760,65 @@ async def test_download_token_expiry_and_rotation(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert (await client.get(fresh)).status == 404
+
+
+async def test_history_import_plans_sun_positions_off_the_event_loop(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """Raw rows and hourly spread arcs are planned in the executor."""
+    import threading
+
+    from custom_components.spot_of_shade import backfill, recorder
+
+    data = dict(ENTRY_DATA)
+    data[CONF_LOCATION] = {"latitude": 52.46, "longitude": 13.32}
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    loop_thread = threading.get_ident()
+    seen: list[int] = []
+    original = runtime.sun.at
+
+    def recording(when):
+        seen.append(threading.get_ident())
+        return original(when)
+
+    monkeypatch.setattr(runtime.sun, "at", recording)
+    day = dt_util.utc_from_timestamp(1_782_000_000).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    async def fake_raw(hass_, entity_id, start, end):
+        return [
+            {"state": "400", "last_changed": day.replace(hour=10, minute=5)},
+            {"state": "500", "last_changed": day.replace(hour=11, minute=5)},
+        ]
+
+    async def fake_statistics(hass_, statistic_id, start, end):
+        return [
+            {
+                "start": day.replace(hour=hour),
+                "end": day.replace(hour=hour + 1),
+                "max": 100 + hour,
+            }
+            for hour in (9, 10, 11, 12, 13)
+        ]
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(backfill, "async_raw_states", fake_raw)
+    monkeypatch.setattr(backfill, "async_statistics", fake_statistics)
+
+    result = await backfill.async_import_history(
+        runtime,
+        start=day,
+        end=day + timedelta(days=1),
+        include_lts=True,
+        spread_hours=True,
+    )
+
+    assert result["counts"]["raw"]["merged"] == 2
+    assert result["counts"]["lts"]["hours_written"] == 3
+    assert seen
+    assert loop_thread not in seen
 
 
 async def test_lts_spread_uses_the_hour_midpoint(
