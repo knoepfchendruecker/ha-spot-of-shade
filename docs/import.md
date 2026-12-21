@@ -72,9 +72,9 @@ rows with timestamps. It spreads each value along the sun's path up to the next
 timestamped row, at most one hour and only above the horizon, because a value
 smeared into twilight would stay there forever: maxima never decay. With it off,
 every value is a single dot, which is what dense five-minute data gives anyway.
-It never extrapolates past the first or last timestamped row of a day, so a
-source without early-morning or late-evening values leaves black cells near the
-horizon.
+A positional row in between ends the arc. The spread never extrapolates past the
+first or last timestamped row of a day, so a source without early-morning or
+late-evening values leaves black cells near the horizon.
 
 **Fill empty cells only** (`fill_only`, on by default) applies to both estimates.
 They leave cells that already held data before the import untouched, so a coarse
@@ -90,7 +90,7 @@ The switches are a per-import choice, not a stored setting: they sit in the
 history step of the wizard, in *Configure → Import recorder history*, and as
 `spread_hours` and `fill_only` on the `spot_of_shade.import_history` action. For
 CSV they sit in *Configure → Import CSV*; the CSV action has `fill_only` too and
-adds `spread_gaps`, while *Delete existing data first* (`reset_first`) exists on
+adds `spread_gaps`, while **Delete existing data first** (`reset_first`) exists on
 both actions. It empties the heatmap before merging, so a single file becomes the
 whole picture instead of mixing with old values. Validation runs before the
 reset, so a missing file or a refused start leaves the data alone.

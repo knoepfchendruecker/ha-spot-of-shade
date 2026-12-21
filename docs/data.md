@@ -31,5 +31,5 @@ in the config). `location.source` says whether it came from the service or from
 Home Assistant. That is still your area, so don't paste the file into a public
 issue without a look.
 
-The on-disk layout and diagnostics fields are documented in
-[internals](development/internals.md#storage-format).
+The on-disk layout, last-import record and status sensor contract fields are
+documented in [internals](development/internals.md#storage-format).
