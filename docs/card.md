@@ -86,9 +86,7 @@ so the card does not jump when a value appears at dawn or disappears after the
 
 ## Requirements
 
-The card needs the card API version 2; an older integration or a newer
-integration API shows a hint instead of an empty picture. A measured 0 W cell
-is painted in the palette's lowest opaque shade; "never measured" stays
-transparent. It only reads entities the signed-in user may
+A measured 0 W cell is painted in the palette's lowest opaque shade; "never
+measured" stays transparent. It only reads entities the signed-in user may
 read: the service's status sensor, its image, and — for the latest value — the
 source sensor named in the status sensor's attributes.
