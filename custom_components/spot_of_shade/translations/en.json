@@ -154,7 +154,15 @@
       },
       "export_horizon": {
         "title": "Export horizon",
-        "description": "Write the production onset of this service to\n\n`{path}`\n\nand replace the file there. This export uses a band share of **{share} %** and a peak floor of **{peak} %**. The `spot_of_shade.export_horizon` action offers an optional `compare` and adjustable thresholds for automations - see [Actions](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
+        "description": "Estimates the production onset from the current heatmap and offers the result as a download. The integration does not save the file, and the link is valid for ten minutes.\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
+        "data": {
+          "band_share": "Band share",
+          "peak_floor": "Peak floor"
+        },
+        "data_description": {
+          "band_share": "Share of a typical strong value at the same elevation that a cell must reach to count as producing, in percent. Higher values require stronger sunlight; lower values also count weak light such as diffuse light. **25 %** usually means direct sunlight.",
+          "peak_floor": "Share of the array's typical best output that a cell must reach. Faint cells below this share do not count. Higher values make the horizon stricter and drop more weak cells, such as diffuse or rear-side light."
+        }
       },
       "reset": {
         "title": "Reset data",
@@ -195,6 +203,7 @@
       "file_missing": "The file does not exist.",
       "file_unreadable": "The file could not be read.",
       "crop_range": "The highest elevation must be above the lowest.",
+      "threshold_range": "Band share must be 0.5 to 50 % and peak floor 0 to 30 %.",
       "csv_failed": "The file could not be read.",
       "unit_unknown": "The unit of the power sensor cannot be determined: the sensor is unavailable or missing and its statistics have no unit of W or kW.",
       "invalid_start": "The start value could not be read as a date."
@@ -202,9 +211,8 @@
     "abort": {
       "import_started": "The import runs in the background.",
       "csv_import_started": "The CSV import runs in the background.",
-      "csv_exported": "Written to {path}. Download: {download}",
-      "horizon_exported": "Written to {path}: {measured} azimuth sections with usable measurements, {empty} without. Download: {download}",
-      "export_failed": "Export failed; see the log for details.",
+      "csv_exported": "CSV ready. Download (valid for ten minutes): {download}",
+      "horizon_exported": "Horizon: {measured} azimuth sections with usable measurements, {empty} without. Little or no measurement exists below the reported value in {thin} sections. Download: {download}",
       "data_reset": "All measurements were deleted. The map starts over with the next value of the sensor.",
       "reset_empty": "There was no data to delete.",
       "reset_cancelled": "Nothing was deleted.",
@@ -231,9 +239,6 @@
     }
   },
   "exceptions": {
-    "export_failed": {
-      "message": "The file could not be written."
-    },
     "invalid_config": {
       "message": "The stored configuration is incomplete or invalid: {error}"
     },
@@ -242,9 +247,6 @@
     },
     "entry_not_loaded": {
       "message": "The Spot of Shade service {entry_id} is not loaded."
-    },
-    "confirm_required": {
-      "message": "Set confirm to true to delete the data."
     },
     "recorder_unavailable": {
       "message": "The recorder is not available."
@@ -273,20 +275,8 @@
     "file_unreadable": {
       "message": "The file could not be read as text."
     },
-    "path_outside_config": {
-      "message": "The file {path} is outside the Home Assistant configuration directory."
-    },
     "horizon_empty": {
       "message": "No measurements yet, so no horizon can be estimated"
-    },
-    "path_is_directory": {
-      "message": "The path is a directory, not a file"
-    },
-    "compare_empty": {
-      "message": "The comparison file has no usable azimuth/elevation line."
-    },
-    "compare_no_overlap": {
-      "message": "The comparison file shares no azimuth with the estimate, so there is nothing to compare."
     }
   },
   "issues": {
@@ -334,83 +324,31 @@
         }
       }
     },
-    "import_csv": {
-      "name": "Import CSV",
-      "description": "Merges a CSV file by maximum. Three shapes are understood: timestamp and watt, timestamp and a position triple, or the position triple alone; values are watts, without a unit suffix.",
-      "fields": {
-        "entry_id": {
-          "name": "Spot of Shade service",
-          "description": "The service this action applies to."
-        },
-        "path": {
-          "name": "File",
-          "description": "Path relative to the Home Assistant config directory, e.g. spot_of_shade/imports/data.csv"
-        },
-        "reset_first": {
-          "name": "Delete existing data",
-          "description": "Empties the heatmap before importing."
-        },
-        "spread_gaps": {
-          "name": "Fill gaps between samples",
-          "description": "Spreads each timestamped value as an estimate along the sun's path up to the next timestamp, at most one hour and only above the horizon. Has no effect on rows that already carry a position."
-        },
-        "fill_only": {
-          "name": "Fill empty cells only",
-          "description": "Estimates only fill cells that were empty before the import; finer measurements stay protected."
-        }
-      }
-    },
     "export_csv": {
       "name": "Export CSV",
-      "description": "Writes the current heatmap as CSV and returns its path and a download link. Without path the file gets a timestamped name in /config/spot_of_shade/exports/; with path it replaces that file.",
+      "description": "Returns a ten-minute download link and the suggested download filename for the current heatmap as CSV. The integration does not save a file.",
       "fields": {
         "entry_id": {
           "name": "Spot of Shade service",
           "description": "The service this action applies to."
-        },
-        "path": {
-          "name": "Path",
-          "description": "Optional file inside the Home Assistant config directory, e.g. spot_of_shade/exports/latest.csv. Empty: a timestamped name in the export folder."
-        }
-      }
-    },
-    "reset": {
-      "name": "Reset data",
-      "description": "Delete every measurement of this service.",
-      "fields": {
-        "entry_id": {
-          "name": "Spot of Shade service",
-          "description": "The service this action applies to."
-        },
-        "confirm": {
-          "name": "Really delete",
-          "description": "Must be enabled, otherwise nothing happens."
         }
       }
     },
     "export_horizon": {
       "name": "Export horizon",
-      "description": "Estimate where the array started producing, per 5 degrees of azimuth and tab separated. A cell counts from the given share of the brightest cell in its own elevation band, which takes the elevation out of the question, and must also clear a share of the array's own peak, which trims the faintest cells: at 25 % and 10 % the curve follows direct sunlight. On a bifacial array the rear side produces at low sun, so the curve sits below the geometric silhouette there on purpose. Written atomically to the path you name; an optional compare path reports where it and a given horizon disagree.",
+      "description": "Estimates the production onset from the current heatmap, per 5 degrees of azimuth, and returns a ten-minute download link, a suggested filename and a summary of the azimuth sections for a tab-separated file. The integration does not save a file. The horizon is a long-term snapshot; regenerate it only after the heatmap has gained meaningful measurements.",
       "fields": {
         "entry_id": {
           "name": "Spot of Shade service",
           "description": "The service this action applies to."
         },
-        "compare": {
-          "name": "Compare with",
-          "description": "Optional existing horizon file - one azimuth/elevation pair per line, separated by a tab or spaces (the horizon.txt form), relative to the config folder. Empty lines and lines starting with # or ; are ignored, azimuths are matched to the whole degree, and the file is read before the export replaces the target."
-        },
-        "path": {
-          "name": "Path",
-          "description": "Where to write the file, relative to the config folder. Default: spot_of_shade/exports/NAME-horizon.txt"
-        },
         "band_share": {
           "name": "Band share",
-          "description": "A cell counts as producing from this share of the brightest cell in the same elevation band. 25 % follows direct sunlight, which is what a horizon means; 3 % is the onset above the peak floor, diffuse light included. The effective threshold is the largest of this share, 2 % of the median band and the peak floor."
+          "description": "Share of a typical strong value at the same elevation that a cell must reach to count as producing, in percent. Higher values require stronger sunlight; lower values also count weak light such as diffuse light. Allowed values are 0.5 to 50 %; the default is 25 %."
         },
         "peak_floor": {
           "name": "Peak floor",
-          "description": "A cell must also reach this share of a spike-proofed reference near the array's brightest cell. The floor trims the faintest cells, not false ones: on a bifacial array the rear side produces a few percent at low sun, and that production is real. The export describes the production onset, not the silhouette in front of the panel, so it sits lower there on purpose. The floor is global; a directional one was rejected because a panel orientation is ambiguous to state and the reading it would hide is not wrong."
+          "description": "Share of the array's typical best output that a cell must reach. Faint cells below this share do not count. Higher values make the horizon stricter and drop more weak cells, such as diffuse or rear-side light. Allowed values are 0 to 30 %; the default is 10 %."
         }
       }
     }

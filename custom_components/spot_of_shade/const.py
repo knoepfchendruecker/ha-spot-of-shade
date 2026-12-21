@@ -26,7 +26,6 @@ CONF_INITIAL_IMPORT: Final = "initial_import"
 CONF_INCLUDE_LTS: Final = "include_lts"
 CONF_START: Final = "start"
 CONF_CONFIRM: Final = "confirm"
-CONF_PATH: Final = "path"
 CONF_FILE: Final = "file"
 CONF_SPREAD_GAPS: Final = "spread_gaps"
 CONF_SPREAD_HOURS: Final = "spread_hours"
@@ -66,7 +65,6 @@ CROP_SUN: Final = "sun"
 DEFAULT_CROP: Final = CROP_AUTO
 DEFAULT_CROP_AZIMUTH_MIN: Final = 0
 DEFAULT_CROP_AZIMUTH_MAX: Final = 360
-CONF_COMPARE: Final = "compare"
 CONF_PEAK_FLOOR: Final = "peak_floor"
 CONF_BAND_SHARE: Final = "band_share"
 #: what the azimuth ticks say: nothing, degrees, or compass letters in the
@@ -103,10 +101,6 @@ ANALYSIS_DAYS: Final = 7  # window used to recommend a bin size (inside the
 TARGET_IMAGE_SIDE: Final = 720  # px, scale recommendation
 ANALYSIS_MAX_CHUNK: Final = 50_000  # downsample above this many history rows
 
-# --- files ------------------------------------------------------------------
-EXPORT_SUBDIR: Final = ("spot_of_shade", "exports")
-IMPORT_SUBDIR: Final = ("spot_of_shade", "imports")
-
 # --- entities ---------------------------------------------------------------
 
 # --- units ------------------------------------------------------------------
@@ -116,9 +110,7 @@ ACCEPTED_POWER_UNITS: Final = frozenset({UNIT_WATT, UNIT_KILOWATT, None})
 
 # --- services ---------------------------------------------------------------
 SERVICE_IMPORT_HISTORY: Final = "import_history"
-SERVICE_IMPORT_CSV: Final = "import_csv"
 SERVICE_EXPORT_CSV: Final = "export_csv"
-SERVICE_RESET: Final = "reset"
 SERVICE_EXPORT_HORIZON: Final = "export_horizon"
 ATTR_ENTRY_ID: Final = "entry_id"
 

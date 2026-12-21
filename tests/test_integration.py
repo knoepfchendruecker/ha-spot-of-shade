@@ -36,6 +36,7 @@ from custom_components.spot_of_shade.const import (
     ATTR_ENTRY_ID,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
+    CONF_BAND_SHARE,
     CONF_CELL_SIZE,
     CONF_CONFIRM,
     CONF_CROP,
@@ -49,7 +50,7 @@ from custom_components.spot_of_shade.const import (
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
-    CONF_PATH,
+    CONF_PEAK_FLOOR,
     CONF_POWER_SENSOR,
     CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
@@ -866,13 +867,11 @@ async def test_spread_gaps_does_nothing_without_timestamps(
     assert record is not None and record.spread_cells == 0
 
 
-async def test_csv_import_and_export(hass: HomeAssistant) -> None:
+async def test_csv_import_and_export(hass: HomeAssistant, tmp_path) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    import_dir = Path(hass.config.path("spot_of_shade", "imports"))
-    import_dir.mkdir(parents=True, exist_ok=True)
-    source = import_dir / "test.csv"
+    source = tmp_path / "test.csv"
     source.write_text(
         "azimuth,elevation,watt\n180,30,120\n180,30,90\n190,20,300\n",
         encoding="utf-8",
@@ -893,33 +892,33 @@ async def test_csv_import_and_export(hass: HomeAssistant) -> None:
 
     response = await runtime.async_export_csv()
     assert isinstance(response, tuple) and len(response) == 2
-    target, url = response
-    exported = Path(target)
+    filename, url = response
+    assert filename == "ost-heatmap.csv"
     assert url.startswith("/api/spot_of_shade/export/")
     assert "token=" in url
-    assert exported.exists()
-    lines = exported.read_text(encoding="utf-8").splitlines()
+    ticket = runtime.export_ticket(url.split("token=", 1)[1])
+    assert ticket is not None
+    payload, name = ticket.read()
+    assert name == filename
+    lines = payload.decode("utf-8").splitlines()
     assert lines[0] == "azimuth,elevation,watt,count"
     assert len(lines) == 3
+    assert not Path(hass.config.path("spot_of_shade", "exports")).exists()
 
 
-async def test_two_exports_in_the_same_second_are_two_files(
+async def test_csv_downloads_use_a_simple_name_and_retire_the_old_link(
     hass: HomeAssistant, freezer
 ) -> None:
-    """The file name has second resolution; a second export must not overwrite it.
-
-    The README promises one file per export, and a service caller that keeps the
-    first path must still find its snapshot there.
-    """
+    """A second export keeps the simple name; the client resolves collisions."""
     freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    first_path, _ = await runtime.async_export_csv()
-    second_path, _ = await runtime.async_export_csv()
-    assert first_path != second_path
-    assert Path(first_path).is_file()
-    assert Path(second_path).is_file()
+    first_name, first_url = await runtime.async_export_csv()
+    second_name, second_url = await runtime.async_export_csv()
+    assert first_name == second_name == "ost-heatmap.csv"
+    assert runtime.export_ticket(first_url.split("token=", 1)[1]) is None
+    assert runtime.export_ticket(second_url.split("token=", 1)[1]) is not None
 
 
 async def test_reset_clears_data(hass: HomeAssistant, freezer) -> None:
@@ -1176,11 +1175,12 @@ async def test_the_export_message_links_the_file_by_name(
     )
     assert exported["reason"] == "csv_exported"
     download = exported["description_placeholders"]["download"]
-    name = Path(exported["description_placeholders"]["path"]).name
+    name = entry.runtime_data.exporter.ticket.filename
     assert download.startswith('<a href="https://haus.example/api/spot_of_shade/export/')
     assert 'target="_blank"' in download
     assert f">{name}</a>" in download
     assert "?token=" in download
+    assert "path" not in exported["description_placeholders"]
 
 
 async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
@@ -1913,14 +1913,12 @@ async def test_options_flow_aborts_when_the_entry_is_unloaded(
 
 
 async def test_upload_copy_is_removed_after_a_successful_import(
-    hass: HomeAssistant,
+    hass: HomeAssistant, tmp_path
 ) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    ours = directory / "bkw-20261122-210000.csv"
+    ours = tmp_path / "bkw-20261122-210000.csv"
     ours.write_text("180,30,100\n", encoding="utf-8")
 
     await runtime.start_import_csv(ours, cleanup=True)
@@ -1932,8 +1930,8 @@ async def test_upload_copy_is_removed_after_a_successful_import(
     assert runtime.progress is None
     assert not ours.exists()
 
-    # a file the user placed itself survives
-    theirs = directory / "merged_data.csv"
+    # a file the caller placed itself survives
+    theirs = tmp_path / "merged_data.csv"
     theirs.write_text("190,20,200\n", encoding="utf-8")
     await runtime.start_import_csv(theirs)
     for _ in range(50):
@@ -1944,13 +1942,13 @@ async def test_upload_copy_is_removed_after_a_successful_import(
     assert theirs.exists()
 
 
-async def test_failed_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
+async def test_failed_import_removes_the_upload_copy(
+    hass: HomeAssistant, tmp_path
+) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    ours = directory / "bkw-20261122-211500-abcd1234.csv"
+    ours = tmp_path / "bkw-20261122-211500-abcd1234.csv"
     ours.write_text("180,30,100\n190,20,200\n", encoding="utf-8")
 
     original = runtime.add_measurement
@@ -1971,16 +1969,16 @@ async def test_failed_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
 
     assert runtime.progress is not None
     assert runtime.progress["phase"] == "failed"
-    assert ours.exists()  # kept for diagnosis
+    assert not ours.exists()
 
 
-async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> None:
+async def test_cancelled_import_removes_the_upload_copy(
+    hass: HomeAssistant, tmp_path
+) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    ours = directory / "bkw-20261122-211600-abcd5678.csv"
+    ours = tmp_path / "bkw-20261122-211600-abcd5678.csv"
     rows = "\n".join(f"{170 + i % 30},30,100" for i in range(20_000))
     ours.write_text(rows + "\n", encoding="utf-8")
 
@@ -1991,22 +1989,20 @@ async def test_cancelled_import_keeps_the_upload_copy(hass: HomeAssistant) -> No
         if not runtime.import_running:
             break
 
-    assert ours.exists()
+    assert not ours.exists()
 
 
 async def test_options_upload_is_cleaned_up(
-    hass: HomeAssistant, monkeypatch
+    hass: HomeAssistant, monkeypatch, tmp_path
 ) -> None:
     entry = await _setup_entry(hass)
     from custom_components.spot_of_shade import config_flow
 
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    copy = directory / "bkw-20261122-211700-abcd9999.csv"
+    copy = tmp_path / "bkw-20261122-211700-abcd9999.csv"
     copy.write_text("180,30,100\n", encoding="utf-8")
 
     monkeypatch.setattr(
-        config_flow, "store_uploaded_file", lambda hass_, upload, name: copy
+        config_flow, "store_uploaded_file", lambda hass_, upload: copy
     )
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
@@ -2225,8 +2221,11 @@ async def test_download_serves_the_exported_file(
     hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
     await hass.async_block_till_done()
 
-    path, url = await runtime.async_export_csv()
-    written = Path(path).read_bytes()
+    filename, url = await runtime.async_export_csv()
+    ticket = runtime.export_ticket(url.split("token=", 1)[1])
+    assert ticket is not None
+    written, name = ticket.read()
+    assert name == filename
 
     # new data after the export must not change what the link delivers
     runtime.add_measurement(120, 40, 900, at=dt_util.utcnow())
@@ -2240,10 +2239,10 @@ async def _fake_unit(hass, entity_id) -> float:
     return 1.0
 
 
-async def test_export_paths_are_unique_per_entry(
+async def test_export_tickets_are_unique_per_entry(
     hass: HomeAssistant, hass_client, freezer
 ) -> None:
-    """Two entries with the same name must not share an export file."""
+    """Same-named entries share a download name; their links stay scoped."""
     for name in ("sensor.pv_a", "sensor.pv_b"):
         hass.states.async_set(name, "0", {"unit_of_measurement": "W"})
 
@@ -2264,9 +2263,9 @@ async def test_export_paths_are_unique_per_entry(
     first.add_measurement(180, 30, 111, at=dt_util.utcnow())
     second.add_measurement(180, 30, 222, at=dt_util.utcnow())
 
-    path_a, url_a = await first.async_export_csv()
-    path_b, url_b = await second.async_export_csv()
-    assert path_a != path_b
+    name_a, url_a = await first.async_export_csv()
+    name_b, url_b = await second.async_export_csv()
+    assert name_a == name_b == "ost-heatmap.csv"
     assert url_a != url_b
 
     client = await hass_client()
@@ -2446,16 +2445,14 @@ async def test_wrongly_typed_storage_is_ignored(hass: HomeAssistant) -> None:
 
 
 async def test_failed_start_discards_the_upload_copy(
-    hass: HomeAssistant, monkeypatch
+    hass: HomeAssistant, monkeypatch, tmp_path
 ) -> None:
     """A copy that never became an import must not be left behind."""
     from custom_components.spot_of_shade import config_flow
     from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    copy = directory / "bkw-20261122-220000-abcd1234.csv"
+    copy = tmp_path / "bkw-20261122-220000-abcd1234.csv"
     copy.write_text("180,30,100\n", encoding="utf-8")
 
     monkeypatch.setattr(config_flow, "store_uploaded_file", lambda *a: copy)
@@ -2546,24 +2543,6 @@ async def test_status_keeps_the_sensor_state_during_an_import(
     assert hass.states.get(sensor_id).state == "sensor_unavailable"
     pending.cancel()
     await hass.async_block_till_done()
-
-
-async def test_a_download_survives_the_file_being_deleted(
-    hass: HomeAssistant, hass_client
-) -> None:
-    """The ticket carries the bytes, so deleting the export cannot break it."""
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    hass.states.async_set("sensor.pv", "400", {"unit_of_measurement": "W"})
-    await hass.async_block_till_done()
-
-    path, url = await runtime.async_export_csv()
-    Path(path).unlink()
-
-    client = await hass_client()
-    response = await client.get(url)
-    assert response.status == 200
-    assert (await response.read()).startswith(b"azimuth,elevation,watt,count")
 
 
 async def test_import_republishes_the_image_without_new_maxima(
@@ -2693,25 +2672,6 @@ async def test_csv_import_with_a_missing_file_keeps_the_data(
 
     assert caught.value.translation_key == "file_missing"
     assert runtime.data.heatmap.reference == 900
-
-
-async def test_csv_import_service_is_admin_only(hass: HomeAssistant) -> None:
-    from homeassistant.core import Context
-    from homeassistant.exceptions import Unauthorized
-
-    await _setup_entry(hass)
-    user = await hass.auth.async_create_user("guest", group_ids=[])
-    user.is_owner = False
-    user.is_active = True
-
-    with pytest.raises(Unauthorized):
-        await hass.services.async_call(
-            DOMAIN,
-            "import_csv",
-            {"entry_id": "testentry", "path": "spot_of_shade/imports/x.csv"},
-            blocking=True,
-            context=Context(user_id=user.id),
-        )
 
 
 async def test_two_csv_starts_cannot_share_the_import_slot(
@@ -2887,33 +2847,6 @@ async def test_csv_import_via_the_options_flow_can_reset_first(
 
     assert runtime.data.heatmap.reference == 300
     assert runtime.data.heatmap.filled_cells == 1
-
-
-async def test_csv_service_reset_first_clears_first(hass: HomeAssistant) -> None:
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    runtime.add_measurement(170, 20, 900, at=dt_util.utcnow())
-
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "service.csv").write_text("180,30,200\n", encoding="utf-8")
-
-    await hass.services.async_call(
-        DOMAIN,
-        "import_csv",
-        {
-            "entry_id": entry.entry_id,
-            "path": "spot_of_shade/imports/service.csv",
-            "reset_first": True,
-        },
-        blocking=True,
-    )
-    for _ in range(50):
-        await hass.async_block_till_done()
-        if not runtime.import_running:
-            break
-
-    assert runtime.data.heatmap.reference == 200
 
 
 async def test_notification_text_does_not_block_the_loop(
@@ -3389,8 +3322,10 @@ async def test_status_reports_the_window_it_renders(hass: HomeAssistant) -> None
     assert "window" not in status.attributes
 
 
-async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
-    """The service turns the measurements into a horizon file and reports the shape."""
+async def test_export_horizon_returns_a_download(
+    hass: HomeAssistant,
+) -> None:
+    """The service turns the measurements into a download and reports the shape."""
     from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
 
     entry = await _setup_entry(hass)
@@ -3406,54 +3341,27 @@ async def test_export_horizon_writes_the_file(hass: HomeAssistant) -> None:
         return_response=True,
     )
     assert set(result) == {
-        "path",
         "url",
-        "replaced",
-        "measured_buckets",
-        "empty_buckets",
-        "thin_buckets",
-        "notched_buckets",
-        "notched_azimuths",
+        "filename",
+        "measured_sections",
+        "empty_sections",
+        "thin_sections",
     }
     assert "/api/spot_of_shade/export/" in result["url"]
-    assert result["measured_buckets"] == 1
-    assert result["empty_buckets"] == 71
+    assert result["filename"] == "ost-horizon.txt"
+    assert result["measured_sections"] == 1
+    assert result["empty_sections"] == 71
+    assert result["thin_sections"] == 72
 
-    path = Path(result["path"])
-    assert path.exists()
-    lines = path.read_text(encoding="utf-8").splitlines()
+    ticket = runtime.export_ticket(result["url"].split("token=", 1)[1])
+    assert ticket is not None
+    payload, name = ticket.read()
+    assert name == "ost-horizon.txt"
+    lines = payload.decode("utf-8").splitlines()
     assert len(lines) == 73  # 0..355 plus 360
     azimuth, elevation = lines[0].split("\t")
     assert azimuth == "0.0" and float(elevation) == 90.0
-
-
-async def test_export_horizon_compares_with_a_given_file(hass: HomeAssistant) -> None:
-    """A panorama horizon can be passed in; the answer names the differences."""
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    for elevation in range(15, 60, 5):
-        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
-
-    given = hass.config.path("given-horizon.txt")
-    Path(given).write_text("180.0\t40.0\n", encoding="utf-8")
-
-    result = await hass.services.async_call(
-        DOMAIN,
-        SERVICE_EXPORT_HORIZON,
-        {ATTR_ENTRY_ID: entry.entry_id, "compare": "given-horizon.txt"},
-        blocking=True,
-        return_response=True,
-    )
-    assert set(result) >= {"deviations", "compared_buckets"}
-    assert result["compared_buckets"] == 1
-    assert result["deviations"] == [
-        # nothing was measured below 15 degrees, so "thin" rather than "obstacle"
-        {"azimuth": 180, "measured": 15.0, "given": 40.0, "reason": "thin"}
-    ]
-    # the vocabulary the comparison speaks: a new word has to be a decision
-    assert {row["reason"] for row in result["deviations"]} <= {"thin", "below", "above"}
+    assert not Path(hass.config.path("spot_of_shade", "exports")).exists()
 
 
 async def test_export_horizon_default_share_is_the_band_share(
@@ -3461,8 +3369,8 @@ async def test_export_horizon_default_share_is_the_band_share(
 ) -> None:
     """The schema injects the default before the handler, so it must be right.
 
-    30 W against 900 W in the same elevation band is diffuse at 25 % and
-    production at 3 %. If both calls returned the same file, the handler's
+    200 W against 900 W in the same elevation band is diffuse at 25 % and
+    production at 3 %. If both calls returned the same curve, the handler's
     fallback would be decoration and every caller without `band_share` would
     silently get the onset curve - the one whose onset sits 10-20 degrees below
     the geometric horizon.
@@ -3475,8 +3383,11 @@ async def test_export_horizon_default_share_is_the_band_share(
     runtime.add_measurement(120, 30, 900, at=now)
     runtime.add_measurement(180, 30, 200, at=now)
 
-    def elevation_at(path: str, azimuth: int) -> float:
-        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    def elevation_at(url: str, azimuth: int) -> float:
+        ticket = runtime.export_ticket(url.split("token=", 1)[1])
+        assert ticket is not None
+        payload, _name = ticket.read()
+        lines = payload.decode("utf-8").splitlines()
         return float(lines[azimuth // 5].split("\t")[1])
 
     default = await hass.services.async_call(
@@ -3486,7 +3397,7 @@ async def test_export_horizon_default_share_is_the_band_share(
         blocking=True,
         return_response=True,
     )
-    assert elevation_at(default["path"], 180) == 90.0  # never: shade at 25 %
+    assert elevation_at(default["url"], 180) == 90.0  # never: shade at 25 %
 
     loose = await hass.services.async_call(
         DOMAIN,
@@ -3495,10 +3406,10 @@ async def test_export_horizon_default_share_is_the_band_share(
         blocking=True,
         return_response=True,
     )
-    assert elevation_at(loose["path"], 180) == 30.0  # production at 3 %
+    assert elevation_at(loose["url"], 180) == 30.0  # production at 3 %
 
 
-async def test_a_percent_share_is_rejected_before_it_overwrites(
+async def test_a_percent_share_is_rejected_before_it_delivers_an_empty_curve(
     hass: HomeAssistant,
 ) -> None:
     """share=3 would not raise on its own: it would write "never" everywhere.
@@ -3514,63 +3425,7 @@ async def test_a_percent_share_is_rejected_before_it_overwrites(
         await runtime.async_export_horizon(share=3)
 
 
-async def test_a_broken_comparison_does_not_replace_the_file(
-    hass: HomeAssistant,
-) -> None:
-    """A horizon a forecast is reading must survive a failed comparison.
-
-    The compare file used to be parsed after the target had already been
-    replaced, so a typo in the panorama path cost the working file.
-    """
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-
-    first = await hass.services.async_call(
-        DOMAIN,
-        SERVICE_EXPORT_HORIZON,
-        {ATTR_ENTRY_ID: entry.entry_id},
-        blocking=True,
-        return_response=True,
-    )
-    before = Path(first["path"]).read_text(encoding="utf-8")
-
-    Path(hass.config.path("noise.txt")).write_text("not a horizon\n", encoding="utf-8")
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: entry.entry_id, "compare": "noise.txt"},
-            blocking=True,
-            return_response=True,
-        )
-    assert Path(first["path"]).read_text(encoding="utf-8") == before
-
-
-async def test_a_comparison_without_shared_azimuths_is_an_error(
-    hass: HomeAssistant,
-) -> None:
-    """A 1-degree panorama would otherwise look like perfect agreement."""
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-    Path(hass.config.path("fine.txt")).write_text("7.0\t20.0\n", encoding="utf-8")
-
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: entry.entry_id, "compare": "fine.txt"},
-            blocking=True,
-            return_response=True,
-        )
-
-
-async def test_a_percent_peak_is_rejected_before_it_blanks_the_file(
+async def test_a_percent_peak_is_rejected_before_it_blanks_the_curve(
     hass: HomeAssistant,
 ) -> None:
     """peak=100 is a fraction of 100, not 100 %: the same trap as `share`."""
@@ -3691,7 +3546,7 @@ async def test_export_horizon_needs_measurements(hass: HomeAssistant) -> None:
         )
 
 
-async def test_export_horizon_on_an_all_zero_map_writes_a_valid_curve(
+async def test_export_horizon_on_an_all_zero_map_offers_a_valid_curve(
     hass: HomeAssistant,
 ) -> None:
     from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
@@ -3699,68 +3554,26 @@ async def test_export_horizon_on_an_all_zero_map_writes_a_valid_curve(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 0, at=dt_util.utcnow())
-    target = Path(hass.config.path("site", "zero-horizon.txt"))
     result = await hass.services.async_call(
         DOMAIN,
         SERVICE_EXPORT_HORIZON,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: str(target)},
+        {ATTR_ENTRY_ID: entry.entry_id},
         blocking=True,
         return_response=True,
     )
-    assert result["measured_buckets"] == 0
-    assert result["empty_buckets"] == 72
-    lines = target.read_text(encoding="utf-8").splitlines()
+    assert result["measured_sections"] == 0
+    assert result["empty_sections"] == 72
+    assert result["thin_sections"] == 71
+    ticket = runtime.export_ticket(result["url"].split("token=", 1)[1])
+    assert ticket is not None
+    payload, _name = ticket.read()
+    lines = payload.decode("utf-8").splitlines()
     assert len(lines) == 73
     assert all(line.split("\t")[1] == "90.0" for line in lines)
 
 
-async def test_export_horizon_writes_where_it_is_told(hass: HomeAssistant) -> None:
-    """A forecast reads a fixed path, so the service must write exactly there."""
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    for elevation in range(15, 60, 5):
-        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
-
-    target = Path(hass.config.path("site", "horizon.txt"))
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("old content\n", encoding="utf-8")
-
-    result = await hass.services.async_call(
-        DOMAIN,
-        SERVICE_EXPORT_HORIZON,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "site/horizon.txt"},
-        blocking=True,
-        return_response=True,
-    )
-    assert result["path"] == str(target)
-    assert result["replaced"] is True
-    lines = target.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 73
-    # no temporary file is left behind
-    assert not [name for name in target.parent.iterdir() if name.name.startswith(".")]
-
-
-async def test_export_horizon_refuses_a_directory(hass: HomeAssistant) -> None:
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade"},
-            blocking=True,
-            return_response=True,
-        )
-
-
 async def test_export_horizon_is_admin_only(hass: HomeAssistant) -> None:
-    """It writes a file the caller names, so it gets the same gate as the imports."""
+    """Exports expose the heatmap, so they get the same gate as the imports."""
     from homeassistant.exceptions import Unauthorized
 
     from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
@@ -3775,40 +3588,10 @@ async def test_export_horizon_is_admin_only(hass: HomeAssistant) -> None:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: "testentry", CONF_PATH: "configuration.yaml"},
+            {ATTR_ENTRY_ID: "testentry"},
             blocking=True,
             context=Context(user_id=user.id),
         )
-
-
-async def test_horizon_comparison_skips_directions_out_of_the_suns_reach(
-    hass: HomeAssistant,
-) -> None:
-    """The service must pass the sun's maximum down, not just compute it.
-
-    A north-facing gap is "never" in the estimate (90) and 85 in the panorama;
-    both are above the sun at this latitude, so it is not a deviation. The only
-    pair that really differs sits at 180 degrees.
-    """
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-
-    given = hass.config.path("given-horizon.txt")
-    Path(given).write_text("0.0\t85.0\n180.0\t20.0\n", encoding="utf-8")
-
-    result = await hass.services.async_call(
-        DOMAIN,
-        SERVICE_EXPORT_HORIZON,
-        {ATTR_ENTRY_ID: entry.entry_id, "compare": "given-horizon.txt"},
-        blocking=True,
-        return_response=True,
-    )
-    azimuths = [row["azimuth"] for row in result["deviations"]]
-    assert 0 not in azimuths  # both above the sun's reach -> not reported
-    assert 180 in azimuths
 
 
 async def test_a_second_import_is_refused_while_the_unit_is_checked(
@@ -3993,7 +3776,7 @@ async def test_a_token_reads_the_file_it_was_issued_for(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
 
-    first_path, first_url = await runtime.async_export_csv()
+    first_name, first_url = await runtime.async_export_csv()
     token = first_url.split("token=")[1]
     ticket = runtime.export_ticket(token)
     assert ticket is not None
@@ -4004,8 +3787,7 @@ async def test_a_token_reads_the_file_it_was_issued_for(
     download = ticket.read()
     payload, name = download
     # the ticket still serves the bytes it was issued for, not the newer export
-    assert name == ticket.filename
-    assert Path(first_path).name == name
+    assert name == ticket.filename == first_name
     assert payload.decode("utf-8").startswith("azimuth,elevation,watt,count")
 
 
@@ -4073,50 +3855,25 @@ async def test_an_expired_ticket_releases_its_payload(
     assert runtime.exporter.ticket is None
 
 
-async def test_a_fixed_path_export_keeps_its_bytes(hass: HomeAssistant) -> None:
-    """A second export to the same path must not change an old link's content."""
-    entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    target = Path(hass.config.path("spot_of_shade/exports/latest.csv"))
-
-    _, first_url = await runtime.async_export_csv(destination=target)
-    first = runtime.export_ticket(first_url.split("token=")[1])
-    assert first is not None
-    first_payload, first_name = first.read()
-
-    # a measurement changes the file the second export writes to the same path
-    assert runtime.add_measurement(180.0, 30.0, 500, at=dt_util.utcnow())
-    _, second_url = await runtime.async_export_csv(destination=target)
-    second = runtime.export_ticket(second_url.split("token=")[1])
-    assert second is not None
-    second_payload, _ = second.read()
-    assert second_payload != first_payload
-    assert target.read_bytes() == second_payload
-
-    # the old link still serves exactly what it was issued for
-    assert first.read() == (first_payload, first_name)
-    assert first_payload != target.read_bytes()
-
-
 async def test_a_failed_upload_copy_leaves_no_half_file(
-    hass: HomeAssistant, monkeypatch, tmp_path
+    monkeypatch, tmp_path
 ) -> None:
     """A copy that dies after creating the target must not leave it behind."""
     from custom_components.spot_of_shade import backfill
 
     source = tmp_path / "in.csv"
     source.write_text("a,b\n", encoding="utf-8")
+    attempted: list[Path] = []
 
     def broken(_source, target):
+        attempted.append(Path(target))
         Path(target).write_text("half", encoding="utf-8")
         raise OSError("disk full")
 
     monkeypatch.setattr("shutil.copyfile", broken)
     with pytest.raises(OSError):
-        backfill._copy_upload(hass, source, "x", "00000000-0000-0000-0000-000000000000")
-
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    assert list(directory.glob("x-*.csv")) == []
+        backfill._copy_upload(source)
+    assert attempted and all(not target.exists() for target in attempted)
 
 
 async def test_raw_data_keeps_the_statistics_out_of_its_hour(
@@ -4518,55 +4275,6 @@ async def test_only_the_import_query_asks_for_attributes(
     assert seen[-1] is False  # import: attributes for the per-row unit
 
 
-async def test_a_service_path_stays_inside_the_config_folder(
-    hass: HomeAssistant,
-) -> None:
-    """Both import paths are checked, and a directory is refused as one."""
-    from homeassistant.exceptions import ServiceValidationError
-
-    from custom_components.spot_of_shade.const import SERVICE_IMPORT_CSV
-
-    entry = await _setup_entry(hass)
-
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_IMPORT_CSV,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "../outside.csv"},
-            blocking=True,
-        )
-    assert caught.value.translation_key == "path_outside_config"
-
-    directory = Path(hass.config.path("spot_of_shade", "imports"))
-    directory.mkdir(parents=True, exist_ok=True)
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_IMPORT_CSV,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/imports"},
-            blocking=True,
-        )
-    assert caught.value.translation_key == "path_is_directory"
-
-
-async def test_the_horizon_paths_are_checked_too(hass: HomeAssistant) -> None:
-    """The horizon service resolves its optional paths the same way."""
-    from homeassistant.exceptions import ServiceValidationError
-
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: entry.entry_id, "compare": "../outside.txt"},
-            blocking=True,
-            return_response=True,
-        )
-    assert caught.value.translation_key == "path_outside_config"
-
-
 async def test_the_export_service_returns_an_absolute_url(
     hass: HomeAssistant, monkeypatch
 ) -> None:
@@ -4586,7 +4294,10 @@ async def test_the_export_service_returns_an_absolute_url(
     )
     assert result["url"].startswith("https://haus.example/api/spot_of_shade/export/")
     assert "?token=" in result["url"]
-    assert result["path"].endswith(".csv")
+    assert result == {
+        "filename": "ost-heatmap.csv",
+        "url": result["url"],
+    }
 
 
 async def test_the_entry_is_registered_as_a_service(hass: HomeAssistant) -> None:
@@ -4610,20 +4321,15 @@ async def test_services_exist_before_any_entry_is_loaded(hass: HomeAssistant) ->
     from custom_components.spot_of_shade.const import (
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
-        SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,
-        SERVICE_RESET,
     )
 
     assert await async_setup_component(hass, DOMAIN, {})
-    for service in (
+    assert set(hass.services.async_services()[DOMAIN]) == {
         SERVICE_IMPORT_HISTORY,
-        SERVICE_IMPORT_CSV,
         SERVICE_EXPORT_CSV,
         SERVICE_EXPORT_HORIZON,
-        SERVICE_RESET,
-    ):
-        assert hass.services.has_service(DOMAIN, service)
+    }
 
 
 async def test_invalid_stored_config_raises_a_setup_error(
@@ -4736,7 +4442,7 @@ async def test_a_service_is_refused_while_the_entry_failed_to_set_up(
     hass: HomeAssistant,
 ) -> None:
     """runtime_data survives a failed setup; the service must not use it."""
-    from custom_components.spot_of_shade.const import SERVICE_RESET
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
     entry = MockConfigEntry(
         domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="broken-setup"
@@ -4753,8 +4459,8 @@ async def test_a_service_is_refused_while_the_entry_failed_to_set_up(
     with pytest.raises(ServiceValidationError) as caught:
         await hass.services.async_call(
             DOMAIN,
-            SERVICE_RESET,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_CONFIRM: True},
+            SERVICE_EXPORT_CSV,
+            {ATTR_ENTRY_ID: entry.entry_id},
             blocking=True,
         )
     assert caught.value.translation_key == "entry_not_loaded"
@@ -4776,55 +4482,10 @@ async def test_a_second_entry_may_share_the_power_sensor(hass: HomeAssistant) ->
     assert result["step_id"] == "location"
 
 
-async def test_export_csv_writes_a_fixed_path(
+async def test_options_export_horizon_offers_the_form_and_a_download(
     hass: HomeAssistant, hass_client
 ) -> None:
-    """An automation names the file it reads instead of chasing a timestamp."""
-    from urllib.parse import urlparse
-
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
-
-    entry = await _setup_entry(hass)
-    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
-
-    first = await hass.services.async_call(
-        DOMAIN,
-        SERVICE_EXPORT_CSV,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/exports/latest.csv"},
-        blocking=True,
-        return_response=True,
-    )
-    target = Path(first["path"])
-    assert target.name == "latest.csv"
-    assert target.parent.name == "exports"
-    assert "/api/spot_of_shade/export/" in first["url"]
-    text = target.read_text()
-    assert text.startswith("azimuth,elevation,watt,count\n")
-    assert "180,30,500" in text
-
-    # the ticket serves the fixed file, not only the default name
-    parsed = urlparse(first["url"])
-    client = await hass_client()
-    response = await client.get(f"{parsed.path}?{parsed.query}")
-    assert response.status == 200
-    assert await response.read() == target.read_bytes()
-
-    before = {p.name for p in target.parent.iterdir()}
-    await hass.services.async_call(
-        DOMAIN,
-        SERVICE_EXPORT_CSV,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/exports/latest.csv"},
-        blocking=True,
-        return_response=True,
-    )
-    # the same file is replaced, not a second one next to it
-    assert {p.name for p in target.parent.iterdir()} == before
-
-
-async def test_options_export_horizon_writes_the_default_file(
-    hass: HomeAssistant, hass_client
-) -> None:
-    """The menu entry is the one-click form of the action, at the default path."""
+    """The menu entry shows the sliders and delivers a text download, no file."""
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     for elevation in range(15, 60, 5):
@@ -4837,22 +4498,30 @@ async def test_options_export_horizon_writes_the_default_file(
         flow["flow_id"], {"next_step_id": "export_horizon"}
     )
     assert form["type"] == "form"
-    placeholders = form["description_placeholders"]
-    from custom_components.spot_of_shade import export
+    assert "path" not in (form.get("description_placeholders") or {})
+    schema = form["data_schema"].schema
+    keys = {str(getattr(key, "schema", key)) for key in schema}
+    assert {CONF_BAND_SHARE, CONF_PEAK_FLOOR} <= keys
 
-    assert placeholders["path"] == str(export.default_horizon_path(hass, "Ost"))
-    assert "&#95;" not in placeholders["path"]
-    assert placeholders["share"] == "25"
-    assert placeholders["peak"] == "10"
-
-    done = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    done = await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {CONF_BAND_SHARE: 25.0, CONF_PEAK_FLOOR: 10.0},
+    )
     assert done["type"] == "abort"
     assert done["reason"] == "horizon_exported"
-    import html
-
-    path = Path(html.unescape(done["description_placeholders"]["path"]))
-    assert path.is_file()
+    assert set(done["description_placeholders"]) == {
+        "measured",
+        "empty",
+        "thin",
+        "download",
+    }
     assert done["description_placeholders"]["measured"] == "1"
+    assert done["description_placeholders"]["empty"] == "71"
+    assert done["description_placeholders"]["thin"] == "72"
+    ticket = runtime.exporter.ticket
+    assert ticket is not None
+    payload, filename = ticket.read()
+    assert filename == "ost-horizon.txt"
 
     # the abort carries a download link, and the view serves the text file
     import re
@@ -4866,54 +4535,8 @@ async def test_options_export_horizon_writes_the_default_file(
     response = await client.get(f"{parsed.path}?{parsed.query}")
     assert response.status == 200
     assert response.content_type == "text/plain"
-    assert await response.read() == path.read_bytes()
-
-
-
-async def test_export_csv_is_admin_only(hass: HomeAssistant) -> None:
-    """It can now replace a file the caller names, so it gets the same gate."""
-    from homeassistant.exceptions import Unauthorized
-
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
-
-    await _setup_entry(hass)
-    user = await hass.auth.async_create_user("guest", group_ids=[])
-    user.is_owner = False
-    user.is_active = True
-    assert user.is_admin is False
-
-    with pytest.raises(Unauthorized):
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_CSV,
-            {ATTR_ENTRY_ID: "testentry", CONF_PATH: "configuration.yaml"},
-            blocking=True,
-            context=Context(user_id=user.id),
-        )
-
-
-async def test_export_csv_reports_a_write_failure(
-    hass: HomeAssistant, monkeypatch
-) -> None:
-    """A full disk must be a translated error, not a traceback."""
-    from custom_components.spot_of_shade import export as export_module
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
-
-    entry = await _setup_entry(hass)
-
-    def boom(*args, **kwargs):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(export_module, "async_write_csv", boom)
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_CSV,
-            {ATTR_ENTRY_ID: entry.entry_id},
-            blocking=True,
-        )
-    assert caught.value.translation_key == "export_failed"
-
+    assert await response.read() == payload
+    assert not Path(hass.config.path("spot_of_shade", "exports")).exists()
 
 
 async def test_export_horizon_returns_an_absolute_url(
@@ -4937,12 +4560,73 @@ async def test_export_horizon_returns_an_absolute_url(
     )
     assert result["url"].startswith("https://haus.example/api/spot_of_shade/export/")
     assert "?token=" in result["url"]
+    assert result["filename"] == "ost-horizon.txt"
+
+
+async def test_options_export_horizon_reports_an_empty_map(
+    hass: HomeAssistant,
+) -> None:
+    """The form stays open with the translated error, no link and no file."""
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "export_horizon"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {CONF_BAND_SHARE: 3.0, CONF_PEAK_FLOOR: 5.0},
+    )
+    assert result["type"] == "form"
+    assert result["step_id"] == "export_horizon"
+    assert result["errors"] == {"base": "horizon_empty"}
+    assert entry.runtime_data.exporter.ticket is None
+
+
+async def test_options_export_horizon_rejects_out_of_range_thresholds(
+    hass: HomeAssistant,
+) -> None:
+    """A submission outside the slider ranges is refused before the handler."""
+    from homeassistant.data_entry_flow import InvalidData
+
+    entry = await _setup_entry(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "export_horizon"}
+    )
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            form["flow_id"],
+            {CONF_BAND_SHARE: 100.0, CONF_PEAK_FLOOR: 10.0},
+        )
+    assert entry.runtime_data.exporter.ticket is None
+
+
+async def test_export_csv_is_admin_only(hass: HomeAssistant) -> None:
+    """Exports expose the heatmap, so they get the same gate as the imports."""
+    from homeassistant.exceptions import Unauthorized
+
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
+
+    await _setup_entry(hass)
+    user = await hass.auth.async_create_user("guest", group_ids=[])
+    user.is_owner = False
+    user.is_active = True
+    assert user.is_admin is False
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_EXPORT_CSV,
+            {ATTR_ENTRY_ID: "testentry"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
 
 
 async def test_a_new_export_retires_the_previous_link(
     hass: HomeAssistant, hass_client
 ) -> None:
-    """One link per entry: a horizon export invalidates an earlier CSV link."""
+    """One ticket per service: a newer export makes the old URL stop working."""
     from urllib.parse import urlparse
 
     from custom_components.spot_of_shade.const import (
@@ -4951,11 +4635,7 @@ async def test_a_new_export_retires_the_previous_link(
     )
 
     entry = await _setup_entry(hass)
-    runtime = entry.runtime_data
-    runtime.add_measurement(180, 30, 500, at=dt_util.utcnow())
-    for elevation in range(15, 60, 5):
-        runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
-
+    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
     csv = await hass.services.async_call(
         DOMAIN,
         SERVICE_EXPORT_CSV,
@@ -4980,57 +4660,32 @@ async def test_a_new_export_retires_the_previous_link(
     assert response.content_type == "text/plain"
 
 
-async def test_the_download_name_survives_quotes_and_newlines(
+async def test_a_generated_download_name_is_safe_for_the_header(
     hass: HomeAssistant, hass_client
 ) -> None:
-    """A caller-named file must not break the Content-Disposition header."""
+    """A service name with quotes or a newline must not break the header."""
     from urllib.parse import urlparse
 
     from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
 
-    entry = await _setup_entry(hass)
-    entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
-
-    for path in ('spot_of_shade/exports/a"b.csv', "spot_of_shade/exports/a\nb.csv"):
-        result = await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_CSV,
-            {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: path},
-            blocking=True,
-            return_response=True,
-        )
-        assert Path(result["path"]).name == Path(path).name
-        parsed = urlparse(result["url"])
-        client = await hass_client()
-        response = await client.get(f"{parsed.path}?{parsed.query}")
-        assert response.status == 200
-        assert 'filename="ab.csv"' in response.headers["Content-Disposition"]
-
-
-
-async def test_the_download_type_is_not_guessed_from_the_name(
-    hass: HomeAssistant, hass_client
-) -> None:
-    """An extension-less CSV is still a CSV; the ticket knows what it serves."""
-    from urllib.parse import urlparse
-
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
-
-    entry = await _setup_entry(hass)
+    data = {**ENTRY_DATA, CONF_NAME: 'a"b\nc'}
+    entry = await _setup_entry(hass, data)
     entry.runtime_data.add_measurement(180, 30, 500, at=dt_util.utcnow())
     result = await hass.services.async_call(
         DOMAIN,
         SERVICE_EXPORT_CSV,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_PATH: "spot_of_shade/exports/latest"},
+        {ATTR_ENTRY_ID: entry.entry_id},
         blocking=True,
         return_response=True,
     )
+    filename = entry.runtime_data.exporter.ticket.filename
+    assert '"' not in filename and '\n' not in filename
     parsed = urlparse(result["url"])
     client = await hass_client()
     response = await client.get(f"{parsed.path}?{parsed.query}")
     assert response.status == 200
-    assert response.content_type == "text/csv"
-
+    assert 'filename="' in response.headers["Content-Disposition"]
+    assert '\n' not in response.headers["Content-Disposition"]
 
 
 async def test_a_missing_sensor_is_only_reported_after_home_assistant_started(
@@ -5068,7 +4723,6 @@ async def test_a_missing_sensor_is_only_reported_after_home_assistant_started(
 
         assert registry.async_get_issue(DOMAIN, issue_id) is not None
         assert "is missing" in caplog.text
-
 
 
 async def test_the_version_lookup_failure_is_ignored(
@@ -5232,24 +4886,9 @@ async def test_a_failing_analysis_is_only_logged(
     await entry.runtime_data.async_refresh_analysis()
 
 
-async def test_an_unreadable_compare_file_is_refused(hass: HomeAssistant) -> None:
-    from pathlib import Path as P
-
-    from custom_components.spot_of_shade.errors import BackfillError
-
-    entry = await _setup_entry(hass)
-    entry.runtime_data.add_measurement(180, 30, 500)
-    with pytest.raises(BackfillError) as caught:
-        await entry.runtime_data.async_export_horizon(compare=P("/does/not/exist.txt"))
-    assert caught.value.translation_key == "file_unreadable"
-
-
-async def test_services_reject_a_bad_start_and_a_missing_csv(
-    hass: HomeAssistant
-) -> None:
+async def test_services_reject_a_bad_start(hass: HomeAssistant) -> None:
     from custom_components.spot_of_shade.const import (
         CONF_START,
-        SERVICE_IMPORT_CSV,
         SERVICE_IMPORT_HISTORY,
     )
 
@@ -5263,63 +4902,6 @@ async def test_services_reject_a_bad_start_and_a_missing_csv(
         )
     assert caught.value.translation_key == "invalid_start"
 
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_IMPORT_CSV,
-            {
-                ATTR_ENTRY_ID: entry.entry_id,
-                CONF_PATH: "spot_of_shade/imports/nope.csv",
-            },
-            blocking=True,
-        )
-    assert caught.value.translation_key == "file_missing"
-
-
-async def test_the_export_reports_a_write_error(
-    hass: HomeAssistant, monkeypatch
-) -> None:
-    from custom_components.spot_of_shade.const import SERVICE_EXPORT_HORIZON
-
-    entry = await _setup_entry(hass)
-
-    async def boom(*args, **kwargs):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(entry.runtime_data, "async_export_horizon", boom)
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_EXPORT_HORIZON,
-            {ATTR_ENTRY_ID: entry.entry_id},
-            blocking=True,
-        )
-    assert caught.value.translation_key == "export_failed"
-
-
-async def test_the_reset_service_needs_confirmation(hass: HomeAssistant) -> None:
-    from custom_components.spot_of_shade.const import SERVICE_RESET
-
-    entry = await _setup_entry(hass)
-    entry.runtime_data.add_measurement(180, 30, 500)
-
-    with pytest.raises(ServiceValidationError) as caught:
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_RESET,
-            {ATTR_ENTRY_ID: entry.entry_id},
-            blocking=True,
-        )
-    assert caught.value.translation_key == "confirm_required"
-
-    await hass.services.async_call(
-        DOMAIN,
-        SERVICE_RESET,
-        {ATTR_ENTRY_ID: entry.entry_id, CONF_CONFIRM: True},
-        blocking=True,
-    )
-    assert entry.runtime_data.data.heatmap.filled_cells == 0
-
 
 def test_registering_the_services_twice_is_a_no_op(hass: HomeAssistant) -> None:
     from custom_components.spot_of_shade.const import SERVICE_IMPORT_HISTORY
@@ -5331,7 +4913,6 @@ def test_registering_the_services_twice_is_a_no_op(hass: HomeAssistant) -> None:
     assert (
         hass.services.async_services()[DOMAIN][SERVICE_IMPORT_HISTORY] is handler
     )
-
 
 
 async def test_a_closed_importer_refuses_to_start(hass: HomeAssistant) -> None:
@@ -5480,7 +5061,6 @@ def test_narrow_labels_are_skipped() -> None:
     assert payload.startswith(b"\x89PNG")
 
 
-
 def test_config_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:
     from datetime import date
 
@@ -5605,56 +5185,6 @@ async def test_reconfigure_survives_an_out_of_range_stored_cell_size(
     assert _preselected_cell_size(result) == "5"
 
 
-async def test_options_exports_report_write_errors(
-    hass: HomeAssistant, monkeypatch
-) -> None:
-    from custom_components.spot_of_shade.errors import BackfillError
-
-    entry = await _setup_entry(hass)
-
-    async def broken(*args, **kwargs):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(entry.runtime_data, "async_export_csv", broken)
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"next_step_id": "export_csv"}
-    )
-    assert result["reason"] == "export_failed"
-
-    monkeypatch.setattr(entry.runtime_data, "async_export_horizon", broken)
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"next_step_id": "export_horizon"}
-    )
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    assert result["reason"] == "export_failed"
-
-    async def empty(*args, **kwargs):
-        raise BackfillError("horizon_empty")
-
-    monkeypatch.setattr(entry.runtime_data, "async_export_horizon", empty)
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"next_step_id": "export_horizon"}
-    )
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    assert result["errors"] == {"base": "horizon_empty"}
-
-    def refused(*args, **kwargs):
-        raise BackfillError("confirm_required")
-
-    monkeypatch.setattr(entry.runtime_data, "reset", refused)
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
-    reset = await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"next_step_id": "reset"}
-    )
-    reset = await hass.config_entries.options.async_configure(
-        reset["flow_id"], {CONF_CONFIRM: True}
-    )
-    assert reset.get("errors") == {"base": "confirm_required"}, reset
-
-
 async def test_options_steps_abort_when_the_entry_is_gone(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     for step in (
@@ -5675,7 +5205,6 @@ async def test_options_steps_abort_when_the_entry_is_gone(hass: HomeAssistant) -
         assert await hass.config_entries.async_setup(entry.entry_id)
 
 
-
 async def test_options_image_falls_back_for_garbage_stored_values(
     hass: HomeAssistant,
 ) -> None:
@@ -5689,7 +5218,6 @@ async def test_options_image_falls_back_for_garbage_stored_values(
     )
     assert form["type"] == "form"
     assert form["step_id"] == "image"
-
 
 
 async def test_the_options_flow_translates_a_stat_error(
@@ -5782,9 +5310,10 @@ async def test_a_pending_import_with_a_bad_start_notifies(
 
 
 async def test_option_handlers_guard_direct_input(
-    hass: HomeAssistant, monkeypatch
+    hass: HomeAssistant, monkeypatch, tmp_path
 ) -> None:
     """The selectors validate first; the handlers still refuse bad direct input."""
+    import asyncio
     from types import SimpleNamespace
 
     from custom_components.spot_of_shade import config_flow as flow_module
@@ -5809,6 +5338,15 @@ async def test_option_handlers_guard_direct_input(
     result = await SpotOfShadeOptionsFlow.async_step_import_csv(fake, {})
     assert result["errors"] == {"base": "csv_failed"}
 
+    for bad in (
+        {CONF_BAND_SHARE: 60.0},
+        {CONF_PEAK_FLOOR: -1.0},
+        {CONF_BAND_SHARE: "not a number"},
+    ):
+        result = await SpotOfShadeOptionsFlow.async_step_export_horizon(fake, bad)
+        assert result["errors"] == {"base": "threshold_range"}, bad
+    assert entry.runtime_data.exporter.ticket is None
+
     monkeypatch.setattr(
         flow_module, "store_uploaded_file", lambda *args: Path("/tmp/upload.csv")
     )
@@ -5820,6 +5358,18 @@ async def test_option_handlers_guard_direct_input(
     result = await SpotOfShadeOptionsFlow.async_step_import_csv(fake, {"file": "id"})
     assert result["errors"] == {"base": "already_running"}
 
+    # a cancellation after the temp copy was made must remove it again
+    copy = tmp_path / "upload-cancelled.csv"
+    copy.write_text("180,30,100\n", encoding="utf-8")
+    monkeypatch.setattr(flow_module, "store_uploaded_file", lambda *args: copy)
+
+    async def cancelled(*args, **kwargs):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(entry.runtime_data, "start_import_csv", cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        await SpotOfShadeOptionsFlow.async_step_import_csv(fake, {"file": "id"})
+    assert not copy.exists()
 
 
 async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> None:

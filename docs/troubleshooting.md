@@ -35,9 +35,9 @@
   its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
   sensor whose values were all rejected — check the unit (W, kW or no unit = watts), the upper limit and the
   grid bounds under *Reconfigure*.
-* **An action is refused.** Everything that changes data or writes a file
-  (`import_history`, `import_csv`, `export_csv`, `export_horizon`, `reset`) is
-  admin-only; a non-admin call fails with `Unauthorized`.
+* **An action is refused.** Everything that changes data or exposes the heatmap
+  (`import_history`, `export_csv`, `export_horizon`) is admin-only; a non-admin
+  call fails with `Unauthorized`.
 * **First step for anything else:** download the diagnostics (see [Data](data.md)).
   It names the configuration, the grid counters, the last import, the crop mode
   and the location the sun path was computed for, so most questions are answered

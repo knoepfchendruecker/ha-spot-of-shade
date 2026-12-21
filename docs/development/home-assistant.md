@@ -19,9 +19,10 @@ looks the way it does.
 
 - `FileSelector` returns the **UUID of an upload**, not a path;
   `process_uploaded_file(self.hass, upload_id)` yields a temporary `Path` that
-  disappears after the context → copy it to `/config/spot_of_shade/imports/` first.
-  The upload flow passes `cleanup=True` so the copy is removed after a
-  successful import; a path handed in by the user must never be deleted.
+  disappears after the context → copy it to the process temp directory first
+  (`tempfile.mkstemp`). The upload flow passes `cleanup=True` and the importer
+  removes the copy in every outcome: success, failure and cancellation. Nothing
+  is copied into `/config`.
 - Recorder queries **must** run through
   `get_instance(hass).async_add_executor_job`; `hass.async_add_executor_job`
   triggers the warning "accesses the database without the database executor" and

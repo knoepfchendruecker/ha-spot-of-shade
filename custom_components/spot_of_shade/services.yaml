@@ -29,32 +29,6 @@ import_history:
       default: false
       selector:
         boolean:
-import_csv:
-  fields:
-    entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: spot_of_shade
-    path:
-      required: true
-      selector:
-        text:
-    spread_gaps:
-      required: false
-      default: false
-      selector:
-        boolean:
-    fill_only:
-      required: false
-      default: true
-      selector:
-        boolean:
-    reset_first:
-      required: false
-      default: false
-      selector:
-        boolean:
 export_csv:
   fields:
     entry_id:
@@ -62,10 +36,6 @@ export_csv:
       selector:
         config_entry:
           integration: spot_of_shade
-    path:
-      required: false
-      selector:
-        text:
 export_horizon:
   fields:
     entry_id:
@@ -73,14 +43,6 @@ export_horizon:
       selector:
         config_entry:
           integration: spot_of_shade
-    compare:
-      required: false
-      selector:
-        text:
-    path:
-      required: false
-      selector:
-        text:
     band_share:
       required: false
       default: 25.0
@@ -99,15 +61,3 @@ export_horizon:
           max: 30
           step: 0.5
           unit_of_measurement: "%"
-reset:
-  fields:
-    entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: spot_of_shade
-    confirm:
-      required: true
-      default: false
-      selector:
-        boolean:

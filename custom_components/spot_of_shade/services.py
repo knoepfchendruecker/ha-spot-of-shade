@@ -1,13 +1,13 @@
 """The service surface of the integration.
 
-Everything an automation or a script can trigger lives here: the five actions,
-their schemas and the translation of an import error into a service error.  The
-lifecycle in ``__init__.py`` only registers this module once per domain.
+Everything an automation or a script can trigger lives here: importing history
+and exporting downloads, their schemas and the translation of an error into a
+service error.  The lifecycle in ``__init__.py`` only registers this module once
+per domain.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import probatio as vol
@@ -29,23 +29,17 @@ from .backfill import parse_start
 from .const import (
     ATTR_ENTRY_ID,
     CONF_BAND_SHARE,
-    CONF_COMPARE,
-    CONF_CONFIRM,
     CONF_FILL_ONLY,
     CONF_INCLUDE_LTS,
-    CONF_PATH,
     CONF_PEAK_FLOOR,
     CONF_RESET_FIRST,
-    CONF_SPREAD_GAPS,
     CONF_SPREAD_HOURS,
     CONF_START,
     DEFAULT_FILL_ONLY,
     DOMAIN,
     SERVICE_EXPORT_CSV,
     SERVICE_EXPORT_HORIZON,
-    SERVICE_IMPORT_CSV,
     SERVICE_IMPORT_HISTORY,
-    SERVICE_RESET,
 )
 from .errors import BackfillError
 from .http import absolute_url
@@ -61,27 +55,14 @@ SERVICE_SCHEMA_IMPORT_HISTORY = vol.Schema(
         vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
     }
 )
-SERVICE_SCHEMA_IMPORT_CSV = vol.Schema(
-    {
-        vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Required(CONF_PATH): cv.string,
-        vol.Optional(CONF_SPREAD_GAPS, default=False): cv.boolean,
-        vol.Optional(CONF_FILL_ONLY, default=DEFAULT_FILL_ONLY): cv.boolean,
-        vol.Optional(CONF_RESET_FIRST, default=False): cv.boolean,
-    }
-)
-SERVICE_SCHEMA_ENTRY = vol.Schema({vol.Required(ATTR_ENTRY_ID): cv.string})
 SERVICE_SCHEMA_EXPORT_CSV = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Optional(CONF_PATH): cv.string,
     }
 )
 SERVICE_SCHEMA_HORIZON = vol.Schema(
     {
         vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Optional(CONF_COMPARE): cv.string,
-        vol.Optional(CONF_PATH): cv.string,
         # the schema injects the default before the handler sees the call, so
         # this number has to be the real one - a fallback in the handler below
         # never runs
@@ -96,53 +77,6 @@ SERVICE_SCHEMA_HORIZON = vol.Schema(
         ),
     }
 )
-SERVICE_SCHEMA_RESET = vol.Schema(
-    {
-        vol.Required(ATTR_ENTRY_ID): cv.string,
-        vol.Required(CONF_CONFIRM, default=False): cv.boolean,
-    }
-)
-
-
-def _config_path(hass: HomeAssistant, value: str | None) -> Path | None:
-    """Resolve an optional user supplied path, kept inside the config folder."""
-    if not value:
-        return None
-    return _checked_path(hass, value)
-
-
-def _checked_path(hass: HomeAssistant, value: str) -> Path:
-    """Resolve a user supplied path, kept inside the config folder."""
-    candidate = Path(hass.config.path(value)).resolve()
-    config_dir = Path(hass.config.config_dir).resolve()
-    if not candidate.is_relative_to(config_dir):
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="path_outside_config",
-            translation_placeholders={"path": str(candidate)},
-        )
-    if candidate.is_dir():
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="path_is_directory",
-            translation_placeholders={"path": str(candidate)},
-        )
-    return candidate
-
-
-def _horizon_paths(
-    hass: HomeAssistant, compare: str | None, destination: str | None
-) -> tuple[Path | None, Path | None]:
-    """Both optional horizon paths, resolved off the event loop."""
-    return _config_path(hass, compare), _config_path(hass, destination)
-
-
-def _file_error() -> ServiceValidationError:
-    """A write failure with a message the user can act on, not a traceback."""
-    return ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key="export_failed",
-    )
 
 
 def _service_error(err: BackfillError) -> ServiceValidationError:
@@ -205,70 +139,25 @@ async def _import_history(hass: HomeAssistant, call: ServiceCall) -> None:
         raise _service_error(err) from err
 
 
-async def _import_csv(hass: HomeAssistant, call: ServiceCall) -> None:
-    runtime = _runtime_from_call(hass, call)
-    # resolve() looks at the filesystem; the checks stay the same, just off the loop
-    path = await hass.async_add_executor_job(
-        _checked_path, hass, call.data[CONF_PATH]
-    )
-    try:
-        await runtime.start_import_csv(
-            path,
-            reset_first=bool(call.data.get(CONF_RESET_FIRST, False)),
-            spread_gaps=bool(call.data.get(CONF_SPREAD_GAPS, False)),
-            fill_only=bool(call.data.get(CONF_FILL_ONLY, DEFAULT_FILL_ONLY)),
-        )
-    except BackfillError as err:
-        raise _service_error(err) from err
-
-
 async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
-    destination = await hass.async_add_executor_job(
-        _config_path, hass, call.data.get(CONF_PATH)
-    )
-    try:
-        path, url = await runtime.async_export_csv(destination)
-    except OSError as err:
-        raise _file_error() from err
-    return {"path": path, "url": absolute_url(hass, url)}
+    filename, url = await runtime.async_export_csv()
+    return {"filename": filename, "url": absolute_url(hass, url)}
 
 
 async def _export_horizon(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
-    compare, destination = await hass.async_add_executor_job(
-        _horizon_paths,
-        hass,
-        call.data.get(CONF_COMPARE),
-        call.data.get(CONF_PATH),
-    )
     share = call.data[CONF_BAND_SHARE] / 100
     peak = call.data[CONF_PEAK_FLOOR] / 100
     try:
-        summary = await runtime.async_export_horizon(
-            compare, destination=destination, share=share, peak=peak
+        summary, filename, url = await runtime.async_export_horizon(
+            share=share, peak=peak
         )
     except BackfillError as err:
         raise _service_error(err) from err
-    except OSError as err:
-        raise _file_error() from err
-    summary["url"] = absolute_url(hass, str(summary["url"]))
-    return summary
-
-
-async def _reset(hass: HomeAssistant, call: ServiceCall) -> None:
-    runtime = _runtime_from_call(hass, call)
-    if not call.data.get(CONF_CONFIRM):
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="confirm_required",
-        )
-    try:
-        runtime.reset()
-    except BackfillError as err:
-        raise _service_error(err) from err
+    return {**summary, "filename": filename, "url": absolute_url(hass, url)}
 
 
 @callback
@@ -281,19 +170,13 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def import_history(call: ServiceCall) -> None:
         await _import_history(hass, call)
 
-    async def import_csv(call: ServiceCall) -> None:
-        await _import_csv(hass, call)
-
     async def export_csv(call: ServiceCall) -> ServiceResponse:
         return await _export_csv(hass, call)
 
     async def export_horizon(call: ServiceCall) -> ServiceResponse:
         return await _export_horizon(hass, call)
 
-    async def reset(call: ServiceCall) -> None:
-        await _reset(hass, call)
-
-    # admin-only like reset: reset_first can erase the same data
+    # admin-only: reset_first can erase the recorded data
     async_register_admin_service(
         hass,
         DOMAIN,
@@ -301,16 +184,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         import_history,
         schema=SERVICE_SCHEMA_IMPORT_HISTORY,
     )
-    # admin-only as well: reset_first can erase the same data as reset
-    async_register_admin_service(
-        hass,
-        DOMAIN,
-        SERVICE_IMPORT_CSV,
-        import_csv,
-        schema=SERVICE_SCHEMA_IMPORT_CSV,
-    )
-    # admin-only since it can name the file it writes: inside the config folder
-    # that is everything from secrets.yaml to another integration's code
+    # admin-only: exports expose the heatmap as a short-lived download
     async_register_admin_service(
         hass,
         DOMAIN,
@@ -319,8 +193,6 @@ def async_register_services(hass: HomeAssistant) -> None:
         schema=SERVICE_SCHEMA_EXPORT_CSV,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    # admin-only: the caller names the file it writes, and inside the config
-    # folder that is everything from secrets.yaml to another integration's code
     async_register_admin_service(
         hass,
         DOMAIN,
@@ -328,7 +200,4 @@ def async_register_services(hass: HomeAssistant) -> None:
         export_horizon,
         schema=SERVICE_SCHEMA_HORIZON,
         supports_response=SupportsResponse.OPTIONAL,
-    )
-    async_register_admin_service(
-        hass, DOMAIN, SERVICE_RESET, reset, schema=SERVICE_SCHEMA_RESET
     )

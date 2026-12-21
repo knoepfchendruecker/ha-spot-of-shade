@@ -109,25 +109,7 @@ def test_an_empty_map_has_no_horizon() -> None:
     assert estimated.as_text() == "\n"
 
 
-def test_parse_reads_the_file_format() -> None:
-    values = horizon.parse("0.0\t85.0\n# a comment\n90.0\t12,5\n\n300.0  0.0\n")
-    assert values[0] == 85.0
-    assert values[90] == 12.5  # decimal comma tolerated
-    assert values[300] == 0.0
-
-
-def test_deviations_only_report_real_differences() -> None:
-    estimated = horizon.estimate(_map(_sun(horizon_elevation=20)))
-    given = dict.fromkeys(range(0, 360, 5), 20.0)
-    given[180] = 40.0
-    found = horizon.deviations(estimated, given)
-    assert len(found) == 1
-    assert found[0]["azimuth"] == 180
-    assert found[0]["measured"] == 20.0
-    assert found[0]["given"] == 40.0
-
-
-def test_thin_buckets_are_those_without_evidence_below() -> None:
+def test_thin_sections_are_those_without_evidence_below() -> None:
     """A value nobody could check at a lower elevation is "thin", not "obstacle"."""
     # production only from 30 degrees upwards: nothing was measured below it
     points = [(180, elevation, 500) for elevation in range(30, 60, 5)]
@@ -192,36 +174,11 @@ def test_a_horizon_never_goes_below_the_horizon() -> None:
     assert estimated.elevation_at(180) == 0.0
 
 
-def test_two_directions_out_of_the_suns_reach_do_not_disagree() -> None:
-    """90 vs 85 at north means the same thing; it is not a deviation."""
-    # a south-facing balcony: nothing produces in the north
-    points = [
-        (azimuth, elevation, watt)
-        for azimuth, elevation, watt in _sun(horizon_elevation=20)
-        if 90 <= azimuth <= 270
-    ]
-    estimated = horizon.estimate(_map(points))
-    assert estimated.elevation_at(0) == horizon.NEVER
-
-    # the same horizon, except that the north says 85 instead of "never"
-    theirs = {
-        point.azimuth: point.elevation
-        for point in estimated.points
-        if point.azimuth != 360
-    }
-    for azimuth in (0, 5, 10):
-        theirs[azimuth] = 85.0
-    # both are out of the sun's reach there - no deviation worth reporting
-    assert horizon.deviations(estimated, theirs, ignore_above=64.0) == []
-    # without the sun's top the two spellings of "never" would be compared
-    assert horizon.deviations(estimated, theirs) != []
-
-
 def test_a_spike_in_a_narrow_band_becomes_the_reference() -> None:
     """The documented limit: the percentile needs cells to sort.
 
     Five cells are below the 95th percentile's reach, so the spike is the band
-    and the ordinary cells fall out - a real notch that only a reset can undo.
+    and the ordinary cells fall out - a false obstacle that only a reset can undo.
     """
     points = [(azimuth, 30, 900) for azimuth in range(100, 125, 5)]
     points += [(110, 30, 5000)]
@@ -249,8 +206,6 @@ def test_a_direction_without_data_is_thin_not_an_obstacle() -> None:
     # 250 degrees was never measured at all: "never" there is not a survey
     assert estimated.elevation_at(250) == horizon.NEVER
     assert estimated.is_thin(250)
-    deviation = horizon.deviations(estimated, {250: 0.0})[0]
-    assert deviation["reason"] == "thin"
 
 
 def test_a_cell_exactly_on_the_threshold_counts() -> None:
@@ -261,12 +216,6 @@ def test_a_cell_exactly_on_the_threshold_counts() -> None:
     # test is about the floating point, not about the floor
     estimated = horizon.estimate(_map(points), share=0.07, peak=0.0)
     assert estimated.elevation_at(250) == 30
-
-
-def test_parse_ignores_a_non_finite_elevation() -> None:
-    """1e309 is infinity; round() would overflow and abort the whole file."""
-    text = "0\t1e309\n5\tnan\n10\t12.5\n"
-    assert horizon.parse(text) == {10: 12.5}
 
 
 def test_back_light_is_not_direct_sun() -> None:
@@ -311,35 +260,17 @@ def test_the_default_peak_floor_keeps_a_cell_at_fifteen_percent() -> None:
     assert stricter.elevation_at(120) == horizon.NEVER
 
 
-def test_the_reason_says_which_way_the_curves_differ() -> None:
-    """`obstacle` said nothing: production under a wall and a phantom wall differ."""
-    points = [(180, 10, 2), (180, 30, 500)]  # seen low, produced from 30
-    estimated = horizon.estimate(_map(points))
-    under = horizon.deviations(estimated, {180: 45.0})[0]
-    over = horizon.deviations(estimated, {180: 10.0})[0]
-    assert under["reason"] == "below"  # we see production under their obstacle
-    assert over["reason"] == "above"  # we claim a wall they do not have
-
-
-def test_a_gap_under_an_obstacle_is_reported_as_a_notch() -> None:
+def test_a_gap_under_an_obstacle_keeps_the_lowest_value() -> None:
     """The sun under the trees: bright at 5, shadow at 10-25, bright again above.
 
-    A horizon file carries one elevation per azimuth, so it has to write the
-    lowest - and the summary has to say that production is not monotone.
+    A horizon file carries one elevation per azimuth, so it writes the lowest;
+    the gap is a limit of the format, not a separate counter.
     """
     points = [(280, 5, 600)]
     points += [(280, elevation, 20) for elevation in range(10, 30, 5)]
     points += [(280, elevation, 600) for elevation in range(30, 60, 5)]
     estimated = horizon.estimate(_map(points))
     assert estimated.elevation_at(280) == 5
-    assert estimated.is_notched(280)
-    assert not estimated.is_notched(180)
-
-
-def test_a_plain_horizon_is_not_a_notch() -> None:
-    """Shadow below, sun above: the ordinary case must not be flagged."""
-    estimated = horizon.estimate(_map(_sun(horizon_elevation=25)))
-    assert not estimated.is_notched(180)
 
 
 def test_a_spike_in_a_narrow_top_band_does_not_raise_the_peak_floor() -> None:
@@ -376,8 +307,3 @@ def test_a_cell_straddling_a_bucket_edge_counts_from_its_centre() -> None:
     heatmap.counts[index] = 1
     estimated = horizon.estimate(heatmap, share=0.25, peak=0.10)
     assert estimated.elevation_at(5) == 20.0
-
-
-def test_parse_rounds_half_degrees_like_the_grid() -> None:
-    """A compare file must land in the bucket the heatmap bins the angle into."""
-    assert horizon.parse("180.5\t10\n") == {181: 10}

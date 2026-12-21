@@ -154,7 +154,15 @@
       },
       "export_horizon": {
         "title": "Horizont exportieren",
-        "description": "Den Produktionsbeginn dieses Dienstes nach\n\n`{path}`\n\nschreiben und die Datei dort ersetzen. Dieser Export nutzt einen Bandanteil von **{share} %** und eine Spitzengrenze von **{peak} %**. Die Aktion `spot_of_shade.export_horizon` bietet für Automatisierungen einen optionalen Vergleich und einstellbare Schwellen - siehe [Aktionen](https://github.com/knoepfchendruecker/ha-spot-of-shade#actions)."
+        "description": "Schätzt den Produktionsbeginn aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht, und der Link gilt zehn Minuten.\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
+        "data": {
+          "band_share": "Bandanteil",
+          "peak_floor": "Spitzengrenze"
+        },
+        "data_description": {
+          "band_share": "Wie viel von einem typisch starken Wert bei gleichem Höhenwinkel eine Zelle erreichen muss. Höhere Werte verlangen stärkeres Sonnenlicht; niedrigere Werte zählen auch schwaches Licht mit. **25 %** bedeuten in der Regel direktes Sonnenlicht.",
+          "peak_floor": "Zellen unter diesem Anteil an der typischen Bestleistung der Anlage werden ignoriert. Höhere Werte machen den Horizont strenger und lassen mehr schwache Zellen weg, etwa Streulicht oder Rückseitenlicht."
+        }
       },
       "reset": {
         "title": "Daten zurücksetzen",
@@ -195,6 +203,7 @@
       "file_missing": "Die Datei existiert nicht.",
       "file_unreadable": "Die Datei konnte nicht gelesen werden.",
       "crop_range": "Der höchste Höhenwinkel muss über dem niedrigsten liegen.",
+      "threshold_range": "Der Bandanteil muss zwischen 0,5 und 50 % liegen und die Spitzengrenze zwischen 0 und 30 %.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
       "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
@@ -202,9 +211,8 @@
     "abort": {
       "import_started": "Der Import läuft im Hintergrund.",
       "csv_import_started": "Der CSV-Import läuft im Hintergrund.",
-      "csv_exported": "Geschrieben nach {path}. Download: {download}",
-      "horizon_exported": "Geschrieben nach {path}: {measured} Azimut-Abschnitte mit auswertbaren Messwerten, {empty} ohne. Download: {download}",
-      "export_failed": "Export fehlgeschlagen; Einzelheiten stehen im Log.",
+      "csv_exported": "CSV bereit. Download (zehn Minuten gültig): {download}",
+      "horizon_exported": "Horizont: {measured} Azimut-Abschnitte mit auswertbaren Messwerten, {empty} ohne. In {thin} Abschnitten wurde unterhalb des gemeldeten Werts nicht oder kaum gemessen. Download: {download}",
       "data_reset": "Alle Messwerte wurden gelöscht. Die Karte beginnt wieder mit dem nächsten Wert des Sensors.",
       "reset_empty": "Es waren keine Daten zum Löschen vorhanden.",
       "reset_cancelled": "Es wurde nichts gelöscht.",
@@ -231,9 +239,6 @@
     }
   },
   "exceptions": {
-    "export_failed": {
-      "message": "Die Datei konnte nicht geschrieben werden."
-    },
     "invalid_config": {
       "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
     },
@@ -242,9 +247,6 @@
     },
     "entry_not_loaded": {
       "message": "Der Spot-of-Shade-Dienst {entry_id} ist nicht geladen."
-    },
-    "confirm_required": {
-      "message": "Zum Löschen muss confirm auf true gesetzt sein."
     },
     "recorder_unavailable": {
       "message": "Der Recorder ist nicht verfügbar."
@@ -273,20 +275,8 @@
     "file_unreadable": {
       "message": "Die Datei konnte nicht als Text gelesen werden."
     },
-    "path_outside_config": {
-      "message": "Die Datei {path} liegt außerhalb des Home-Assistant-Konfigurationsverzeichnisses."
-    },
     "horizon_empty": {
       "message": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden"
-    },
-    "path_is_directory": {
-      "message": "Der Pfad ist ein Verzeichnis, keine Datei"
-    },
-    "compare_empty": {
-      "message": "Die Vergleichsdatei enthält keine brauchbare Zeile mit Azimut und Höhenwinkel."
-    },
-    "compare_no_overlap": {
-      "message": "Die Vergleichsdatei hat keinen Azimut mit der Schätzung gemeinsam, es gibt nichts zu vergleichen."
     }
   },
   "issues": {
@@ -334,83 +324,31 @@
         }
       }
     },
-    "import_csv": {
-      "name": "CSV importieren",
-      "description": "CSV-Datei per Maximum zusammenführen. Drei Formen: Zeitstempel und Watt, Zeitstempel und Positions-Tripel oder nur das Tripel; Werte sind Watt ohne Einheit.",
-      "fields": {
-        "entry_id": {
-          "name": "Spot-of-Shade-Dienst",
-          "description": "Der Dienst, für den die Aktion gilt."
-        },
-        "path": {
-          "name": "Datei",
-          "description": "Pfad relativ zum HA-Konfigurationsverzeichnis, z. B. spot_of_shade/imports/daten.csv"
-        },
-        "reset_first": {
-          "name": "Vorhandene Daten löschen",
-          "description": "Leert die Heatmap vor dem Import."
-        },
-        "spread_gaps": {
-          "name": "Lücken zwischen Werten füllen",
-          "description": "Verteilt jeden Wert mit Zeitstempel als Schätzung über den Sonnenbogen bis zum nächsten Zeitstempel, maximal eine Stunde und nur über dem Horizont. Für Zeilen mit Positionsangabe ohne Wirkung."
-        },
-        "fill_only": {
-          "name": "Nur leere Zellen füllen",
-          "description": "Schätzwerte füllen nur, was vor dem Import leer war; feinere Messungen bleiben geschützt."
-        }
-      }
-    },
     "export_csv": {
       "name": "CSV exportieren",
-      "description": "Aktuelle Heatmap als CSV schreiben und Pfad plus Download-Link zurückgeben. Ohne Pfad bekommt die Datei einen Zeitstempel-Namen in /config/spot_of_shade/exports/; mit Pfad wird genau diese Datei ersetzt.",
+      "description": "Liefert einen zehn Minuten gültigen Download-Link und den vorgeschlagenen Dateinamen für die aktuelle Heatmap als CSV. Die Integration speichert keine Datei.",
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
           "description": "Der Dienst, für den die Aktion gilt."
-        },
-        "path": {
-          "name": "Pfad",
-          "description": "Optionale Datei im HA-Konfigurationsverzeichnis, z. B. spot_of_shade/exports/latest.csv. Leer: ein Zeitstempel-Name im Exportordner."
-        }
-      }
-    },
-    "reset": {
-      "name": "Daten zurücksetzen",
-      "description": "Alle Messwerte dieses Dienstes löschen.",
-      "fields": {
-        "entry_id": {
-          "name": "Spot-of-Shade-Dienst",
-          "description": "Der Dienst, für den die Aktion gilt."
-        },
-        "confirm": {
-          "name": "Wirklich löschen",
-          "description": "Muss aktiviert sein, sonst passiert nichts."
         }
       }
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Den Produktionsbeginn der Anlage schätzen, je 5 Grad Azimut und tabgetrennt. Eine Zelle zählt ab dem angegebenen Anteil an der hellsten Zelle im eigenen Höhenband, was die Höhe aus der Frage nimmt, und muss zusätzlich einen Anteil an der Spitze der Anlage erreichen, was die schwächsten Zellen abschneidet: bei 25 % und 10 % folgt die Kurve der Direktsonne. Auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne, deshalb liegt die Kurve dort bewusst unter der geometrischen Silhouette. Atomar an den angegebenen Pfad geschrieben; ein optionaler Vergleichspfad meldet, wo sie und ein gegebener Horizont auseinanderliegen.",
+      "description": "Schätzt den Produktionsbeginn aus der aktuellen Heatmap, je 5 Grad Azimut, und liefert einen zehn Minuten gültigen Download-Link, einen vorgeschlagenen Dateinamen und eine Zusammenfassung der Azimut-Abschnitte für eine tabgetrennte Datei. Die Integration speichert keine Datei. Der Horizont ist ein Langzeit-Schnappschuss; erzeuge ihn erst neu, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat.",
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
           "description": "Der Dienst, für den die Aktion gilt."
         },
-        "compare": {
-          "name": "Vergleichsdatei",
-          "description": "Optionale vorhandene Horizontdatei - je Zeile ein Azimut/Höhenwinkel-Paar, durch Tab oder Leerzeichen getrennt (die horizon.txt-Form), relativ zum Konfigurationsordner. Leere Zeilen und Zeilen mit # oder ; werden übersprungen, Azimute auf ganze Grad gerundet; die Datei wird gelesen, bevor der Export die Zieldatei ersetzt."
-        },
-        "path": {
-          "name": "Pfad",
-          "description": "Wohin die Datei geschrieben wird, relativ zum Konfigurationsordner. Standard: spot_of_shade/exports/NAME-horizon.txt"
-        },
         "band_share": {
           "name": "Bandanteil",
-          "description": "Ab diesem Anteil an der hellsten Zelle im selben Höhenband gilt eine Zelle als produzierend. 25 % folgen der Direktsonne, und das meint ein Horizont; 3 % sind der Produktionsbeginn oberhalb der Spitzengrenze, Streulicht inklusive. Wirksam ist der größte aus diesem Anteil, 2 % des mittleren Bands und der Spitzengrenze."
+          "description": "Anteil an einem typisch starken Wert bei gleichem Höhenwinkel, den eine Zelle erreichen muss, um als produzierend zu zählen, in Prozent. Höhere Werte verlangen stärkeres Sonnenlicht; niedrigere Werte zählen auch schwaches Licht wie Streulicht mit. Erlaubt sind 0,5 bis 50 %; voreingestellt sind 25 %."
         },
         "peak_floor": {
           "name": "Spitzengrenze",
-          "description": "Zusätzlich muss eine Zelle diesen Anteil einer gegen Ausreißer gesicherten Referenz nahe der hellsten Zelle der Anlage erreichen. Die Grenze schneidet die schwächsten Zellen ab, keine falschen: auf einer bifazialen Anlage produziert die Rückseite bei tiefer Sonne einige Prozent, und das ist echte Erzeugung. Der Export beschreibt den Produktionsbeginn, nicht die Silhouette vor dem Paneel, liegt dort also bewusst tiefer. Die Grenze wirkt global; eine auf die Rückseite begrenzte wurde verworfen, weil sich die Ausrichtung nicht eindeutig angeben lässt und der Wert, den sie verbergen würde, nicht falsch ist."
+          "description": "Anteil an der typischen Bestleistung der Anlage, den eine Zelle erreichen muss. Schwache Zellen unter diesem Anteil zählen nicht. Höhere Werte machen den Horizont strenger und lassen mehr schwache Zellen weg, etwa Streulicht oder Rückseitenlicht. Erlaubt sind 0 bis 30 %; voreingestellt sind 10 %."
         }
       }
     }

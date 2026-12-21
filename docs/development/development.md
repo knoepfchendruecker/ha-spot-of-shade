@@ -20,19 +20,19 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
 | `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
-| `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered), `parse()`/`deviations()` for comparing a given horizon file |
+| `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered) |
 | `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, sunlit cells, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the timestamps for dedupe, spacing, liveness and measurement time, and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
 | `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
 | `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
-| `export.py` | CSV export, `DownloadTicket` (ten minutes, one file, one token) and the download lookup |
-| `services.py` | the five actions, their schemas, the entry lookup and the error translation |
+| `export.py` | in-memory CSV and horizon rendering, `DownloadTicket` (ten minutes, one export, one token) and the download lookup |
+| `services.py` | the three actions (`import_history`, `export_csv`, `export_horizon`), their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
 | `image.py`, `sensor.py` | `image.<name>_heatmap` and `sensor.<name>_status` (diagnostic; carries the card fields such as `entry_id`, `power_sensor`, `max_power` and `version` plus compact `grid`/`stats` groups; deep details such as `suggestion` and `window` live in the diagnostics download so the picture can be checked without decoding the PNG) |
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
-| `http.py` | card module served with cache revalidation, and signed CSV download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes) |
+| `http.py` | card module served with cache revalidation, and signed export download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes) |
 | `ws.py` | read-only WebSocket API for the Lovelace card: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `CARD_API_VERSION` gates the contract |
 | `www/spot-of-shade-card.js` | the Lovelace card: vanilla Web Component, canvas, palettes, hover, sun path, solstice band and a small editor; served by the integration with `Cache-Control: no-cache` revalidation; `CARD_VERSION` is its own version, independent of `manifest.json`, and must match the documented resource query |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |

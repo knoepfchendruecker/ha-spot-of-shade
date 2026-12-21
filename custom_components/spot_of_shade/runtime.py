@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import functools
 import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -54,10 +53,6 @@ _LOGGER = logging.getLogger(__name__)
 
 #: how long a live over-limit value keeps its persistent warning alive
 LIMIT_WARNING_QUIET = timedelta(hours=24)
-
-
-def _read_text(path: Path) -> str:
-    return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
 type CardKey = tuple[
@@ -614,34 +609,22 @@ class SpotOfShadeRuntime:
         """Public cleanup for a copy that never became an import."""
         await self.imports.async_discard_file(path)
 
-    async def async_export_csv(
-        self, destination: Path | None = None
-    ) -> tuple[str, str]:
-        """Write the CSV and return (path, short-lived download url).
-
-        Without a destination the export gets a timestamped, unique name; a
-        caller that passes one wants a fixed file an automation can read.
-        """
-        return await self.exporter.async_export_csv(destination)
+    async def async_export_csv(self) -> tuple[str, str]:
+        """Render the CSV and return (download filename, short-lived URL)."""
+        return await self.exporter.async_export_csv()
 
     async def async_export_horizon(
         self,
-        compare: Path | None = None,
         *,
-        destination: Path | None = None,
-        # fractions (0.25), not percent: the service layer converts
+        # fractions (0.25), not percent: the service and flow convert
         share: float = horizon.THRESHOLD_SHARE,
         peak: float = horizon.PEAK_SHARE,
-    ) -> dict[str, Any]:
-        """Estimate a horizon from the measurements and write it.
-
-        The default name carries no entry id: the file is meant to sit at a fixed
-        path that a forecast reads, so overwriting it in place is the point.
+    ) -> tuple[dict[str, Any], str, str]:
+        """Estimate a horizon and return summary, filename and relative URL.
 
         A percent where a fraction belongs does **not** surface as an error: the
-        estimate would report "never" everywhere and the all-90 file would be
-        written over the one a forecast reads. So the range is checked here, for
-        the direct caller the service schema cannot see.
+        estimate would report "never" everywhere. So the range is checked here,
+        for the direct caller the service schema and UI selector cannot see.
         """
         if not 0 < share <= 1:
             raise ValueError(
@@ -651,36 +634,7 @@ class SpotOfShadeRuntime:
             raise ValueError(
                 f"peak is a fraction, not percent: {peak!r} is outside [0, 1]"
             )
-        snapshot = export.copy_heatmap(self.data.heatmap)
-        compare_text = None
-        if compare is not None:
-            try:
-                compare_text = await self.hass.async_add_executor_job(
-                    _read_text, compare
-                )
-            except OSError as err:
-                raise BackfillError("file_unreadable") from err
-        target = destination or export.default_horizon_path(
-            self.hass, self.config.name
-        )
-        latitude, _longitude, _source = effective_location(self.hass, self.config)
-        summary, payload = await self.hass.async_add_executor_job(
-            functools.partial(
-                export.write_horizon,
-                snapshot,
-                target,
-                share=share,
-                peak=peak,
-                compare_text=compare_text,
-                ignore_above=float(bounds.sun_top(latitude)),
-            )
-        )
-        if not summary:
-            raise BackfillError("horizon_empty")
-        summary["url"] = self.exporter.issue_ticket(
-            payload, target.name, content_type="text/plain"
-        ).url(self.entry.entry_id)
-        return summary
+        return await self.exporter.async_export_horizon(share=share, peak=peak)
 
     def export_ticket(self, token: str | None) -> export.DownloadTicket | None:
         """The ticket a token still unlocks, or None.

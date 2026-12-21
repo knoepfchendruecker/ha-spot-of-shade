@@ -40,13 +40,14 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds, export, font, horizon
+from . import bounds, font, horizon
 from .analysis import analysis_days, async_analyze
 from .backfill import store_uploaded_file
 from .const import (
     ANALYSIS_DAYS,
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
+    CONF_BAND_SHARE,
     CONF_CELL_SIZE,
     CONF_CONFIRM,
     CONF_CROP,
@@ -64,6 +65,7 @@ from .const import (
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
+    CONF_PEAK_FLOOR,
     CONF_POWER_SENSOR,
     CONF_RESET_FIRST,
     CONF_SPREAD_GAPS,
@@ -99,7 +101,7 @@ from .const import (
 )
 from .errors import BackfillError
 from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid
-from .http import download_link, markdown_text
+from .http import download_link
 from .image import view_for
 from .model import SpotOfShadeConfig, stale_after_hours
 from .png import image_size
@@ -1082,10 +1084,7 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
             else:
                 try:
                     stored = await self.hass.async_add_executor_job(
-                        store_uploaded_file,
-                        self.hass,
-                        upload_id,
-                        self.config_entry.title,
+                        store_uploaded_file, self.hass, upload_id
                     )
                     await runtime.start_import_csv(
                         stored,
@@ -1111,6 +1110,12 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                         await runtime.async_discard_file(stored)
                     _LOGGER.exception("Reading the uploaded CSV failed")
                     errors["base"] = "csv_failed"
+                except BaseException:
+                    # a cancellation or unexpected error after the copy must not
+                    # leave the temporary upload behind
+                    if stored is not None:
+                        await runtime.async_discard_file(stored)
+                    raise
                 else:
                     return self.async_abort(reason="csv_import_started")
         return self.async_show_form(
@@ -1139,66 +1144,85 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         if self._loaded_runtime is None:
             return self.async_abort(reason="entry_not_loaded")
-        try:
-            path, url = await self._runtime.async_export_csv()
-        except OSError:
-            _LOGGER.exception("Spot of Shade export failed")
-            return self.async_abort(reason="export_failed")
+        filename, url = await self._runtime.async_export_csv()
         return self.async_abort(
             reason="csv_exported",
             description_placeholders={
-                "path": markdown_text(path),
-                "download": download_link(self.hass, path, url),
+                "download": download_link(self.hass, filename, url),
             },
         )
 
     async def async_step_export_horizon(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Write the production-onset curve to the entry's default path.
+        """Offer the production-onset curve as a download.
 
-        The two knobs (`share`, `peak`) and `compare` stay on the action: this
-        step is for looking at the file once, an automation passes a path.
+        The two thresholds are the same ones the action takes; the sliders show
+        their limits, and the handler checks them again for direct submissions.
         """
         runtime = self._loaded_runtime
         if runtime is None:
             return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
-        target = export.default_horizon_path(self.hass, runtime.config.name)
         if user_input is not None:
             try:
-                summary = await runtime.async_export_horizon()
+                share = float(
+                    user_input.get(CONF_BAND_SHARE, horizon.THRESHOLD_SHARE * 100)
+                )
+                peak = float(
+                    user_input.get(CONF_PEAK_FLOOR, horizon.PEAK_SHARE * 100)
+                )
+                if not (0.5 <= share <= 50 and 0 <= peak <= 30):
+                    raise ValueError("thresholds outside the slider ranges")
+                summary, filename, url = await runtime.async_export_horizon(
+                    share=share / 100, peak=peak / 100
+                )
+            except (TypeError, ValueError):
+                # outside the slider ranges or not a number, submitted directly
+                errors["base"] = "threshold_range"
             except BackfillError as err:
                 errors["base"] = err.translation_key
-            except OSError:
-                _LOGGER.exception("Writing the horizon failed")
-                return self.async_abort(reason="export_failed")
             else:
                 return self.async_abort(
                     reason="horizon_exported",
                     description_placeholders={
-                        "path": markdown_text(str(summary["path"])),
-                        "measured": str(summary["measured_buckets"]),
-                        "empty": str(summary["empty_buckets"]),
-                        "download": download_link(
-                            self.hass,
-                            str(summary["path"]),
-                            str(summary["url"]),
-                        ),
+                        "measured": str(summary["measured_sections"]),
+                        "empty": str(summary["empty_sections"]),
+                        "thin": str(summary["thin_sections"]),
+                        "download": download_link(self.hass, filename, url),
                     },
                 )
         return self.async_show_form(
             step_id="export_horizon",
-            data_schema=vol.Schema({}),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_BAND_SHARE,
+                        default=horizon.THRESHOLD_SHARE * 100,
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0.5,
+                            max=50,
+                            step=0.5,
+                            unit_of_measurement="%",
+                            mode=NumberSelectorMode.SLIDER,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_PEAK_FLOOR,
+                        default=horizon.PEAK_SHARE * 100,
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0,
+                            max=30,
+                            step=0.5,
+                            unit_of_measurement="%",
+                            mode=NumberSelectorMode.SLIDER,
+                        )
+                    ),
+                }
+            ),
             errors=errors,
-            description_placeholders={
-                # The translation puts {path} in a Markdown code span: raw text
-                # stays literal there (entities such as &#95; would show up),
-                # while a backtick could close the span.
-                "path": str(target).replace("`", "'"),
-                "share": f"{horizon.THRESHOLD_SHARE * 100:g}",
-                "peak": f"{horizon.PEAK_SHARE * 100:g}",
-            },
         )
 
     async def async_step_reset(

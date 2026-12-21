@@ -1,9 +1,10 @@
 """One import at a time: recorder history or a CSV file.
 
 An import is a long task with its own bookkeeping: the progress a user sees, the
-task that may be cancelled on unload, the file a failed upload leaves behind and
-the notification that reports the outcome.  Keeping that in one object means the
-runtime does not need to know how an import works, only that one may be running.
+task that may be cancelled on unload, the temporary upload copy that is removed
+whatever the outcome and the notification that reports the outcome.  Keeping
+that in one object means the runtime does not need to know how an import works,
+only that one may be running.
 """
 
 from __future__ import annotations
@@ -119,9 +120,9 @@ class Importer:
     ) -> None:
         """Start a CSV import.
 
-        ``cleanup`` removes the file once the import succeeded; the upload flow
-        uses it for the copy it made, so no leftovers stay behind. A file the
-        user placed itself is never touched. ``reset_first`` empties the heatmap
+        ``cleanup`` removes the file after the import, whether it succeeded,
+        failed or was cancelled; the upload flow uses it for the temporary copy
+        it made, so no leftovers stay behind. ``reset_first`` empties the heatmap
         before merging, which is the way to get a clean picture from one file.
         ``spread_gaps`` fills the arc between two timestamped rows;
         ``fill_only`` keeps that estimate out of cells that already hold data.
@@ -200,6 +201,17 @@ class Importer:
     async def _async_run(
         self, coroutine: Any, cleanup_path: Path | None = None
     ) -> None:
+        """Run the import and remove a temporary upload copy in every outcome."""
+        try:
+            await self._async_run_inner(coroutine)
+        finally:
+            if cleanup_path is not None:
+                try:
+                    await self._async_remove_file(cleanup_path)
+                except Exception:
+                    _LOGGER.debug("Cleanup failed", exc_info=True)
+
+    async def _async_run_inner(self, coroutine: Any) -> None:
         runtime = self._runtime
         try:
             await coroutine
@@ -238,11 +250,6 @@ class Importer:
             runtime.async_refresh_suggestion()
             runtime.async_notify()
             runtime.async_publish_image()
-            if cleanup_path is not None:
-                try:
-                    await self._async_remove_file(cleanup_path)
-                except Exception:
-                    _LOGGER.debug("Cleanup failed", exc_info=True)
             history = record is not None and record.is_history
             if history:
                 raw_counts = (record.raw if record else None) or RawCounts()

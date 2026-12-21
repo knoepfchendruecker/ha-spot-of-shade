@@ -56,9 +56,8 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   history import stay protected from hourly estimates. A real measurement is
   always written, whichever switch is on. A measured 0 W sample stays a dot and
   never spreads along its own arc.
-  All five actions are admin-only: the imports because `reset_first` can erase
-  data, `export_csv` and `export_horizon` because the caller names the file it
-  writes, and `reset` by nature.
+  All three actions are admin-only: `import_history` because `reset_first` can
+  erase data, and the two exports because they expose the heatmap.
   `spread_hours`, `spread_gaps`, `fill_only` and `reset_first` are import options
   on purpose: they belong to one import, not to the configuration and therefore
   not to the reconfigure flow.
@@ -90,10 +89,10 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   the closed flag is re-checked after the await, and `reset()` inside the start
   runs after the flag is down.
 - A download token is resolved to its ticket **once**, and the ticket carries
-  the file's **bytes**, not its path: even a fixed `path` rewritten by the next
-  export cannot change what an old link returns. A closed importer refuses at the
-  start and after its await, and the dialogs turn that into an abort, never into
-  a form error on a runtime that is gone.
+  the export's **bytes**: a newer export retires the old link, while a ticket
+  already taken keeps serving exactly its own bytes. A closed importer refuses
+  at the start and after its await, and the dialogs turn that into an abort,
+  never into a form error on a runtime that is gone.
 - `crop: auto` follows the data: a live measurement outside the current window
   refreshes it. While the window is still the full grid (a fresh entry, a reset)
   a measurement outside the stored extent does - nothing can be outside a full
@@ -127,11 +126,12 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   clock, so a delayed state lands at the sun position it belongs to. It also
   deduplicates on `last_changed`: an attribute-only update advances
   `last_updated` but must not turn a plateau into a measurement.
-- Exports work on a snapshot (`runtime.csv_snapshot()`): the arrays are copied
-  on the event loop before a worker thread renders the CSV, exactly like the
-  image entity does. The file name carries the entry id (two entries may share
-  a name); the download ticket carries the rendered bytes, so the view never
-  re-reads a file a newer export could have replaced.
+- Exports work on a snapshot (`Exporter.snapshot()`): the arrays are copied on
+  the event loop before a worker thread renders the CSV or horizon, exactly like
+  the image entity does. Download names are simple slugs (`<name>-heatmap.csv`,
+  `<name>-horizon.txt`); clients resolve collisions. The download ticket carries
+  the rendered bytes, so the view never re-reads anything a newer export could
+  have changed.
 - **Entity and store identity hang on the entry id.** `entity.unique_id()` is
   `<entry_id>_<suffix>`, the device is `(spot_of_shade, <entry_id>)` and the
   store file is `spot_of_shade.<entry_id>`. Renaming an entity (the registry
@@ -242,33 +242,24 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   rule collapses to the maximum, so a spike up there would raise the floor for the
   whole map; and `NOISE_SHARE` (2 % of the median band reference) stops a band that
   carries only noise from being its own reference.
-  A `compare` run says **which way** the curves differ: `thin` (no evidence),
-  `below` (production under the given obstacle - back light or a gap), `above`
-  (we claim an obstacle where the given horizon is open). `below` is information,
-  not a bug. `notched_buckets` counts azimuths where production rises, drops into
-  shadow and comes back - at about 280 degrees the low sun here shines *under* the
-  trees onto a panel near the ground. One elevation per azimuth cannot express
-  that; the file writes the lowest and a forecast reads "everything above is
-  free", which is why the format is a cross-check and the heatmap is the model. A
-  bucket whose production simply *stops* in shadow and never returns is not counted
-  - it is not a dip - but it misleads a forecast the same way; only `below` and the
-  heatmap carry it.
+  One elevation per azimuth cannot express shadow or production again above the
+  lowest producing cell; the file writes the lowest and a forecast reads
+  "everything above is free", which is why the format is a snapshot for a forecast
+  or a cross-check and the heatmap is the model. The summary reports
+  `measured_sections`, `empty_sections` and `thin_sections` (the 72 sections from
+  0 to 355 degrees; the closing 360 degree line is not counted).
   Remaining limits: orientation is inside the curve, a cell keeps its best moment
   (leaves leave a producing cell behind), a narrow band's percentile collapses to
   its maximum, a clear opening below 5 % of a band falls under the percentile, and
   a band is one storage row, so at 5 bins the reference may sit 5 degrees above the
   cell. A cell's representative azimuth decides its 5 degree bucket, so on a grid
   not aligned to 5 degrees an edge can move by one bucket.
-  A `compare` file is parsed and validated *before* the target is replaced
-  (`compare_empty`, `compare_no_overlap`): a comparison that cannot be answered
-  must not cost a forecast the file it is reading.
-- The horizon file is written **atomically** to a path the caller names (default
-  `spot_of_shade/exports/<slug>-horizon.txt`, deliberately without the entry id: the
-  point is a fixed path a forecast reads). Temporary file in the same directory,
-  `flush` + `fsync`, `os.replace`; a reader never sees half a horizon. The path
-  must stay inside the config folder and must not be a directory; the action is
-  **admin-only** for that reason (a non-admin could otherwise replace
-  `configuration.yaml` or an integration's source inside `/config`).
+- Exports are **in-memory downloads**: `export_csv` and `export_horizon` render
+  bytes on a worker thread and issue a `DownloadTicket` valid for ten minutes.
+  No export writes a file, and no export action or UI step accepts a path. The
+  bytes travel with the ticket, so a newer export retires the old link while a
+  ticket already taken keeps its bytes. The export actions are **admin-only**
+  because they expose the heatmap.
 - The bounds suggestion is a **union**, never an intersection: the annual sun
   path (season-proof, from the latitude) for a PV sensor, the measured box for
   everything else. A short window must never tighten a bound - it would cut the

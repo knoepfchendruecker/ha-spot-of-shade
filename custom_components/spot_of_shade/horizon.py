@@ -26,10 +26,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from math import inf, isfinite
+from math import inf
 from statistics import median
 
-from .heatmap import NO_VALUE, Heatmap, round_degrees
+from .heatmap import NO_VALUE, Heatmap
 
 #: azimuth resolution of the result; finer than this the cells are too sparse
 STEP = 5
@@ -87,15 +87,9 @@ class Horizon:
     #: buckets whose value rests on no measurement below it, or on none at all -
     #: an obstacle or the weather, the data cannot say
     thin: frozenset[int] = frozenset()
-    #: buckets where production dips into shadow above its own horizon: one value
-    #: per azimuth cannot carry that, and the file writes the lowest one
-    notched: frozenset[int] = frozenset()
 
     def is_thin(self, azimuth: int) -> bool:
         return azimuth % 360 in self.thin
-
-    def is_notched(self, azimuth: int) -> bool:
-        return azimuth % 360 in self.notched
 
     def elevation_at(self, azimuth: int) -> float | None:
         for point in self.points:
@@ -161,19 +155,11 @@ def _band_thresholds(heatmap: Heatmap, share: float, peak: float) -> list[float]
 
 def _scan(
     heatmap: Heatmap, thresholds: list[float], step: int
-) -> tuple[dict[int, float], dict[int, float], set[int]]:
-    """Per bucket: lowest producing elevation, lowest measured, and notches.
-
-    A notch is a measured cell that stayed under the threshold *between* two
-    producing cells of the same bucket: production rises, drops into shadow and
-    comes back. The sun shining under a tree from one particular angle looks like
-    that, and a horizon file - one elevation per azimuth - cannot express it.
-    """
+) -> tuple[dict[int, float], dict[int, float]]:
+    """Per bucket: lowest producing elevation and lowest measured elevation."""
     grid = heatmap.grid
     producing: dict[int, float] = {}
     seen: dict[int, float] = {}
-    dark_above: set[int] = set()
-    notched: set[int] = set()
     for index, value in enumerate(heatmap.maxima):
         if heatmap.counts[index] <= 0:
             continue  # the sun was never here in the recorded period
@@ -195,15 +181,10 @@ def _scan(
             value == NO_VALUE
             or value + POWER_EPSILON < thresholds[index // grid.columns]
         ):
-            # rows ascend, so a dark cell above a producing one is shadow there
-            if bucket in producing and elevation > producing[bucket]:
-                dark_above.add(bucket)
             continue
-        if bucket in dark_above:
-            notched.add(bucket)
         if elevation < producing.get(bucket, 999.0):
             producing[bucket] = elevation
-    return producing, seen, notched
+    return producing, seen
 
 
 def _smooth(lowest: Mapping[int, float], step: int, window: int) -> dict[int, float]:
@@ -236,7 +217,7 @@ def estimate(
     if heatmap.filled_cells == 0:
         # nothing measured at all: no horizon can be claimed
         return Horizon()
-    producing, seen, notched = _scan(
+    producing, seen = _scan(
         heatmap, _band_thresholds(heatmap, share, peak), step
     )
     lowest = _smooth(producing, step, window)
@@ -277,74 +258,4 @@ def estimate(
         measured=measured,
         never=never,
         thin=frozenset(thin),
-        notched=frozenset(notched),
     )
-
-
-def parse(text: str) -> dict[int, float]:
-    """Read a horizon file: one ``azimuth<tab>elevation`` pair per line."""
-    values: dict[int, float] = {}
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith(("#", ";")):
-            continue
-        parts = stripped.replace(",", ".").split()
-        if len(parts) < 2:
-            continue
-        try:
-            azimuth = round_degrees(float(parts[0])) % 360
-            elevation = float(parts[1])
-        except (ValueError, OverflowError):
-            continue
-        if not isfinite(elevation):
-            continue
-        values[azimuth] = elevation
-    return values
-
-
-def deviations(
-    ours: Horizon,
-    theirs: Mapping[int, float],
-    *,
-    tolerance: float = 3.0,
-    ignore_above: float | None = None,
-) -> list[dict[str, object]]:
-    """Where our estimate and another horizon disagree by more than tolerance.
-
-    ``ignore_above`` is the sun's own maximum elevation: where both horizons sit
-    above it, neither can shade anything, and the difference between 85 and 90
-    would only be noise about how the "never" is spelled.
-    """
-    found: list[dict[str, object]] = []
-    for point in ours.points:
-        if point.azimuth == 360:
-            continue
-        other = theirs.get(point.azimuth)
-        if other is None:
-            continue
-        if (
-            ignore_above is not None
-            and point.elevation >= ignore_above
-            and other >= ignore_above
-        ):
-            continue
-        if abs(other - point.elevation) > tolerance:
-            if ours.is_thin(point.azimuth):
-                # nothing was measured below our value, so it may be weather
-                reason = "thin"
-            elif point.elevation < other:
-                # we saw production where the given horizon says an obstacle stands:
-                # back light, or a gap under something
-                reason = "below"
-            else:
-                # we claim an obstacle where the given horizon says the sky is open
-                reason = "above"
-            found.append(
-                {
-                    "azimuth": point.azimuth,
-                    "measured": point.elevation,
-                    "given": round(other, 1),
-                    "reason": reason,
-                }
-            )
-    return found
