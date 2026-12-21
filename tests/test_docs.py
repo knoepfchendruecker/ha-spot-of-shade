@@ -194,3 +194,17 @@ def test_card_version_matches_docs_cache_buster() -> None:
             doc.read_text(encoding="utf-8"),
         )
         assert queries == [version], (doc.name, queries)
+
+
+def test_user_docs_avoid_retired_grid_terms() -> None:
+    """User-facing docs use cell/grid/section, not the retired bin/bucket."""
+    retired = re.compile(r"\b(?:bin|bins|bucket|buckets)\b", re.IGNORECASE)
+    files = [README, *sorted((ROOT / "docs").glob("*.md"))]
+    problems: list[str] = []
+    for path in files:
+        for number, line in enumerate(
+            _without_fences(path.read_text(encoding="utf-8")).splitlines(), 1
+        ):
+            if retired.search(line):
+                problems.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
+    assert not problems, "\n".join(problems)

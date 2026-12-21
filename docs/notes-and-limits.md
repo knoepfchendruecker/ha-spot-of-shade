@@ -22,7 +22,7 @@
   later in the day. In the afternoon that shifts the band westward; in the morning
   it moves toward the meridian (south on the northern hemisphere, north on the
   southern). Nothing compensates for it.
-* A sensor that publishes only every five minutes cannot fill one-degree bins
+* A sensor that publishes only every five minutes cannot fill one-degree cells
   near the horizon, where the azimuth changes fast. The cadence analysis in the
   resolution step measures exactly that.
 * The scaling factor only changes the rendered PNG, never the stored grid. It

@@ -117,3 +117,17 @@ Deno.test("compass letters cover the eight directions in both languages", () => 
     }
   }
 });
+
+Deno.test("card strings avoid retired grid terms", () => {
+  const retired = /\b(bin|bins|bucket|buckets)\b/i;
+  for (const [language, tree] of Object.entries(STRINGS)) {
+    for (const [key, value] of leaves(tree)) {
+      const texts = typeof value === "string" ? [key, value] : [key];
+      for (const text of texts) {
+        if (retired.test(text)) {
+          throw new Error(`${language}.${key}: retired grid word in ${text}`);
+        }
+      }
+    }
+  }
+});

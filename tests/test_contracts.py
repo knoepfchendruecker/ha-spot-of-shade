@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import string
 from pathlib import Path
 
@@ -478,3 +479,49 @@ def test_no_direct_voluptuous_imports() -> None:
                     if module.split(".")[0] == "voluptuous"
                 ]
     assert not offenders, offenders
+
+
+RETIRED_GRID_TERMS = re.compile(r"\b(?:bin|bins|bucket|buckets)\b", re.IGNORECASE)
+
+
+def _docstrings(tree: ast.AST) -> set[int]:
+    """Node ids of module, class and function docstrings."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            continue
+        if not node.body or not isinstance(node.body[0], ast.Expr):
+            continue
+        value = node.body[0].value
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            found.add(id(value))
+    return found
+
+
+def test_public_names_avoid_retired_grid_terms() -> None:
+    """Every non-docstring string literal is a schema key, response key or copy.
+
+    The glossary retires bin/bucket for public names and user copy. Internal
+    locals, comments and docstrings may still describe the old mechanisms.
+    """
+    scanned = 0
+    problems: list[str] = []
+    for path in sorted(PACKAGE.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstrings = _docstrings(tree)
+        for node in ast.walk(tree):
+            if (
+                not isinstance(node, ast.Constant)
+                or not isinstance(node.value, str)
+                or id(node) in docstrings
+            ):
+                continue
+            scanned += 1
+            if RETIRED_GRID_TERMS.search(node.value):
+                problems.append(
+                    f"{path.relative_to(PACKAGE)}:{node.lineno}: {node.value!r}"
+                )
+    assert scanned > 100, f"the scan found {scanned} string literals"
+    assert not problems, "\n".join(problems)

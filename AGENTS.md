@@ -144,4 +144,8 @@ it too. Code identifiers keep `service` where Home Assistant does.
 Settled user-facing terms, the words kept in English in `de.json`, rejected
 variants and the copy-review steps live in
 [the glossary](docs/development/glossary.md). Read it before adding or changing
-user-visible text, and update it when the owner settles a term.
+user-visible text or any public name: action fields and responses, config and
+options keys, WebSocket and card API fields, entity attributes and user-facing
+docs. New public names use `cell`, `grid width` or, for the horizon export,
+`section`, never `bin` or `bucket`; update the glossary when the owner settles
+a term.
