@@ -248,9 +248,9 @@ in the dialog itself.
 Three admin-only actions cover automations: `import_history`, `export_csv`, and
 `export_horizon`. The export actions return ten-minute download links and write
 no files. See [Actions](docs/actions.md) for their parameters, YAML examples,
-and how to save a link with Home Assistant's Downloader integration. Downloader
-is separate and must be added and configured by the user first; Spot of Shade
-does not install it.
+how to find the service's entry ID, and how to save a link with Home
+Assistant's Downloader integration. Downloader is separate and must be added
+and configured by the user first; Spot of Shade does not install it.
 
 ## Entities
 

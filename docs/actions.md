@@ -6,6 +6,9 @@ settings menu runs the interactive operations: import history, upload a CSV,
 download the heatmap or horizon, and reset the data. Home Assistant shows
 *Settings* to administrators only, so the UI cannot bypass the gate.
 
+Every action below takes the service's `entry_id`; see
+[Finding the service entry ID](#finding-the-service-entry-id).
+
 Exports never write a file. They return a download link valid for ten minutes.
 Storing that file is the caller's job, for example with Home Assistant's
 [Downloader](https://www.home-assistant.io/integrations/downloader/) integration
@@ -20,6 +23,18 @@ Imports take `reset_first` and validate before they reset: a refused start never
 clears anything. A failure *after* a reset (recorder error mid-import,
 cancellation) does leave an empty heatmap — the import is the only source you
 asked for, so import again or restore from a CSV export.
+
+## Finding the service entry ID
+
+The actions identify the selected service by its configuration entry ID; it is
+not an entity ID. There are two ways to obtain it:
+
+1. Open *Settings → Devices & services → Spot of Shade*. On the service's
+   entry, open the three-dot menu and choose **Copy entry ID**.
+2. Open *Settings → Tools → Actions*, select the Spot of Shade action, choose
+   the service and fill in the fields in **UI mode**. Switch to **YAML mode**:
+   the generated YAML contains the action name, the selected `entry_id` and
+   the other values, ready to copy into a script or automation.
 
 ## `spot_of_shade.import_history`
 
