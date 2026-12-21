@@ -72,7 +72,7 @@ one panel into a grey veil over the array and making the picture coarser.
 PV inputs often report voltage and current instead of power. A template sensor
 can multiply the two for an input; one sensor and one service per input keep
 shading sharper than a single sensor that sums the array. See
-[Power from voltage and current](docs/how-it-works.md#power-from-voltage-and-current).
+[Sensor helpers](docs/helpers.md#power-from-voltage-and-current).
 
 You can also plot other data against the sun's position instead of a calendar:
 
@@ -89,7 +89,7 @@ expects, not measured production. The orange dot again marks the sun at capture
 time near the December solstice.*
 
 Signed battery sensors need a small template per direction; see
-[How the picture works](docs/how-it-works.md).
+[Sensor helpers](docs/helpers.md#battery-charge-and-discharge-from-one-signed-sensor).
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation and removal
@@ -285,7 +285,8 @@ All options and behaviour are in [The card](docs/card.md).
 
 | Topic | Document |
 | --- | --- |
-| How values are placed, an example site, sensor helpers, and the sun position | [How the picture works](docs/how-it-works.md) |
+| How values are placed, an example site, and the sun position | [How the picture works](docs/how-it-works.md) |
+| Template helpers for voltage/current inputs and signed battery sensors | [Sensor helpers](docs/helpers.md) |
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
