@@ -25,6 +25,9 @@ sun positions are computed, and why the picture looks the way it does.
   (or an import runs with "delete existing data first"), which is why the export
   exists.
 
+Each cell is one logical pixel of the heatmap: one patch of sky. Rendering can
+scale a cell to several screen pixels.
+
 Sensors report power in `W` or `kW`; a sensor without a unit is treated as
 watts. Other units and long spellings such as `kilowatt` are not accepted.
 Template helpers for PV inputs that report voltage and current, and for a
@@ -39,7 +42,7 @@ panels actually deliver, and what the inverter supplies after the battery. The
 patterns belong to this site, not to every installation.
 
 On all three cards the dashed line is the horizon, the thin curves are the June
-and December solstice paths, and the orange-yellow dot is the sun at capture
+and December solstice paths, and the yellow dot is the sun at capture
 time. The screenshots were taken at the December solstice, so the dot sits near
 the lower path.
 
@@ -113,13 +116,17 @@ service has no elevation field.
 The image settings in the service's options only change how the picture is drawn,
 never what is stored.
 
-* *Azimuth ticks*: `none`, `degrees` (language-neutral), or `bearings` (compass
-  letters — German uses `O` for east, every other language the English letters).
-* *Crop*: `auto` follows the measurements; with too little data it falls back to
-  the sun's arc for a PV sensor and keeps the full azimuth otherwise; `sun` uses
-  that arc alone; `off` shows the whole grid; `manual` uses the four fields.
-* *Crop from/to azimuth* and *from/to elevation*: the frame for `manual`. The
-  whole circle is a minimum of 0 with a maximum of 360; clearing a field keeps
-  the stored value. A frame that would cross the grid's seam — north on a 0–360
-  grid, south on one that starts at 180 — is not cropped in azimuth; its elevation
-  is still cropped. Enlarging the frame brings back cells it had trimmed away.
+* *Azimuth labels*: **No labels (ticks only)** (`none`), **Degrees (90°)**
+  (`degrees`, language-neutral), or **Compass letters** (`bearings` — German
+  uses `O` for east, every other language the English letters).
+* *Crop*: **Automatic** (`auto`) follows the measurements; with too little data
+  it falls back to the sun's arc for a PV sensor and keeps the full azimuth
+  otherwise. **Sun path (day only)** (`sun`) uses that arc alone; **Off (whole
+  grid)** (`off`) shows the whole grid; **Manual** (`manual`) uses the four
+  fields.
+* *Crop from/to azimuth* and *from/to elevation*: the frame for **Manual**
+  (`manual`). The whole circle is a minimum of 0 with a maximum of 360; clearing
+  a field keeps the stored value. A frame that would cross the grid's seam —
+  north on a 0–360 grid, south on one that starts at 180 — is not cropped in
+  azimuth; its elevation is still cropped. Enlarging the frame brings back cells
+  it had trimmed away.

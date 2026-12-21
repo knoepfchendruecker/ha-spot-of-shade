@@ -5,7 +5,8 @@
   or a cloud integration between polls. Recording resumes with the first usable
   value; nothing is lost, the status keeps the last one.
 * **A warning says the power sensor is above its limit.** The source reported a
-  live value above `max_power`; values above the limit are discarded. The one
+  live value above the **Upper limit** (`max_power`); values above the limit are
+  discarded. The one
   persistent warning per service stays until no further over-limit value has
   been reported for 24 hours, and a dismissed warning is not recreated during
   the same episode. Check whether the limit is set too low or the sensor is
@@ -25,12 +26,13 @@
   so an import only shows up when it finds a value larger than the one already in
   a cell. `stats.samples` on the status sensor grows even when the image does
   not — that is not a failed import.
-* **The picture is not cropped to the data.** Crop `auto` follows the usable
-  positive measurements; with too few it falls back to the sun's arc for a PV
-  sensor and keeps the full azimuth otherwise. A map with only 0 W measurements
-  has no usable measured area and stays on the full grid. With `manual`, 0 to 360 is the whole circle.
-  A frame that would cross the grid's seam is not cropped in azimuth and keeps
-  its full width; the elevation is still cropped.
+* **The picture is not cropped to the data.** **Automatic** crop (`crop: auto`)
+  follows the usable positive measurements; with too few it falls back to the
+  sun's arc for a PV sensor and keeps the full azimuth otherwise. A map with only
+  0 W measurements has no usable measured area and stays on the full grid. With
+  **Manual** (`manual`), 0 to 360 is the whole circle. A frame that would cross
+  the grid's seam is not cropped in azimuth and keeps its full width; the
+  elevation is still cropped.
 * **The picture stays black.** The status sensor tells why: `empty` (waiting for
   its first value, above), `sensor_missing`, `sensor_unavailable` (above), or a
   sensor whose values were all rejected — check the unit (W, kW or no unit = watts), the upper limit and the

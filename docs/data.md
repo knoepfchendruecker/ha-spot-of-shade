@@ -1,16 +1,5 @@
 # Data
 
-The heatmap lives in `.storage/spot_of_shade.<entry_id>` as deflated base64 (uint32
-maximum plus uint16 count per cell; a one-degree grid over the full circle is
-65 160 cells at the default elevation floor of −90°, 6 bytes each before the
-deflate).
-Deleting the service deletes the file. The maxima are uint32 with `0xFFFFFFFF`
-reserved for "never measured", so a cell holds at most 4 294 967 294 W (about
-4.29 GW). A value above that storage limit is discarded on arrival — it is
-never clamped or counted. The sample counter saturates at 65 535 per cell;
-further valid measurements are still accepted: a higher maximum is stored and
-the global sample statistics keep counting.
-
 An export from the UI or an action returns a ten-minute download link. The CSV
 download is named `<service>-heatmap.csv` and the production onset is
 `<service>-horizon.txt`, both from the slug of the service name. There is no
@@ -25,17 +14,17 @@ reads a fixed horizon path; see [Actions](actions.md). A daily or weekly export
 adds nothing while the heatmap has not gained meaningful measurements, so treat
 exports as long-term snapshots and regenerate them deliberately.
 
-The last import is a nested record: `kind` plus `duration` and `finished`, a
-`window` for recorder history (or `file` and optional `row_times` for a CSV with
-timestamps), `options` and `counts` grouped by source (`raw`, `lts`, `csv`) with
-`usable`/`merged`, written cells or hours, `outside`, `limit` and `unusable`
-separately. Older flat `last_import` records are ignored on load and replaced
-by the next import.
+## Status sensor
 
-The status sensor intentionally carries only the card contract fields
-(`entry_id`, `power_sensor`, `max_power`), a compact `grid` group and a `stats`
-group (`filled_cells`, `samples`, `reference_watt`, `last_sample`); everything
-else is here in the diagnostics download.
+The status sensor's attributes describe the service and its grid:
+
+* `version`, `entry_id`, `power_sensor`, `max_power`: integration version,
+  service ID, source sensor and discard limit (`max_power`).
+* `grid`: compact description of the stored grid.
+* `stats`: `filled_cells`, `samples`, `reference_watt` and `last_sample`.
+
+Deep diagnostics (cadence analysis, last import, suggestion, window and
+progress) are in the [diagnostics download](#download-diagnostics).
 
 ## Download diagnostics
 
@@ -43,14 +32,42 @@ The service's three-dot menu in *Settings → Devices & services* offers **Downl
 diagnostics**: one JSON with the configuration, the grid and its counters, the
 last import, the cadence analysis, the azimuth label mode, the crop mode with its
 manual bounds, the measured box the suggestion rests on, the suggestion, the
-resulting window and the location the sun path was computed for.
-It does **not** contain the pixel matrix. It is the first thing to look at when the
-picture is not cut as expected or an import seems to have done nothing — and it
-still works while the status sensor says `sensor_missing`.
+resulting window and the location the sun path was computed for. It does **not**
+contain the stored cell values (maxima and counts). It is the first thing to look
+at when the picture is not cut as expected or an import seems to have done
+nothing — and it still works while the status sensor says `sensor_missing`.
 
 The file names the location, rounded to two decimals — about a kilometre, enough
 for a sun path, and both copies are rounded (the effective one and the one stored
-in the config). `location.source` says whether it came from the service or from Home
-Assistant. That is still your area, so don't paste the file into a public issue
-without a look.
+in the config). `location.source` says whether it came from the service or from
+Home Assistant. That is still your area, so don't paste the file into a public
+issue without a look.
 
+The on-disk layout, last-import record and status sensor contract fields are
+documented in [internals](development/internals.md#storage-format).
+
+## Sharing images
+
+A published heatmap says more about a site than its dark cells suggest. The
+sun's path depends on latitude, not longitude: the hemisphere is visible from
+its shape, and the card's solstice paths show the latitude to roughly a degree
+(about 111 km). From the measured cells alone, shading and a short measurement
+period make the estimate coarser, often only to a few degrees. The brightest
+cell hints at the solar panels' orientation and tilt, and the lower edge of the
+data traces the production onset, a fingerprint of the trees, buildings and
+terrain around the site.
+
+Longitude is not part of the sun geometry. A screenshot of the live card that
+shows the yellow sun marker together with a known capture time does allow a
+rough estimate, because the marker encodes local solar time. Screenshot
+metadata, a visible clock, the time zone, the title or the language of the
+compass labels can narrow the region further. The static image entity carries
+neither location metadata nor the sun marker, and its PNG has no metadata
+chunks.
+
+Sharing a heatmap publicly therefore narrows the site to a region of roughly a
+hundred kilometres or more, depending on the data and resolution, and shows
+which way the solar panels face. If that matters, remove metadata, hide clocks
+and titles in screenshots, or use synthetic or cropped data. The horizon export
+describes the same site from its production onset and deserves the same
+thought.
