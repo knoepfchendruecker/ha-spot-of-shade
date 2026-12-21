@@ -36,7 +36,9 @@ that code is touched. Code, comments and product documentation stay English.
   languages in a running development instance and refresh the dialog captures
   where needed.
 - New public names follow this table before implementation, and the contract
-  tests reject the retired grid words.
+  and documentation tests reject the retired grid words in their inflected
+  forms and in compound or camelCase names (`bin`, `binned`, `bin_size`,
+  `binSize`, `bucket`, `bucketed`, ...).
 - In review, check both languages against this table. Keep the keys and
   placeholders in step; the contract tests and the card string tests cover the
   mechanical parity.

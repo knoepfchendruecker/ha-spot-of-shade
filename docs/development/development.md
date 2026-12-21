@@ -245,10 +245,21 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 ## Release
 
 The version lives only in `manifest.json`; `hacs.json` names the install floor,
-not a supported version. A release is an explicit action: bump the manifest,
-turn the CHANGELOG's `## Unreleased` section into the version section, then tag
-`vX.Y.Z` and create the GitHub release in the same step. Do not change the
-version outside a release, and do not treat a merge as a release.
+not a supported version. A release is an explicit action; a merge alone is not
+a release:
+
+1. Merge a release pull request that bumps `manifest.json` and turns the
+   CHANGELOG's `## Unreleased` section into the `## X.Y.Z (YYYY-MM-DD)` section.
+   Do not change the version outside a release.
+2. If the repository or release becomes public, scan tracked files and the git
+   history for tokens, private keys, home paths, private IPs and unintended
+   personal data first, and confirm the visibility change is intended.
+3. Tag the merged release commit `vX.Y.Z` and create the GitHub release from it
+   with release notes; a stable release is published, not draft or prerelease.
+   The installed `gh` does not support `--json isLatest`; verify with `tagName`,
+   `isDraft`, `isPrerelease` and the `/releases/latest` endpoint.
+4. If the owner approves deploying the release commit, deploy it and verify the
+   version reported by the instance and unchanged health and counters.
 
 The changelog is written for the people who install this: one bullet per change
 they can see or must act on, and why it matters. No file lists, no review

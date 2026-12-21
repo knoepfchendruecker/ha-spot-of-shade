@@ -174,17 +174,25 @@ def test_no_renamed_local_paths_in_agent_notes() -> None:
             assert needle not in text, f"{path.relative_to(ROOT)} still names {needle}"
 
 
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+RETIRED_GRID_TERMS = re.compile(
+    r"(?<![a-z])(?:bin(?:s|ned|ning)?|bucket(?:s|ed|ing)?)(?![a-z])",
+    re.IGNORECASE,
+)
+
+
+def _has_retired_grid_term(text: str) -> bool:
+    return bool(RETIRED_GRID_TERMS.search(_CAMEL_BOUNDARY.sub(" ", text)))
+
+
 def test_user_docs_avoid_retired_grid_terms() -> None:
     """User-facing docs use cell/grid/section, not retired bin/bucket forms."""
-    retired = re.compile(
-        r"\b(?:bin(?:s|ned|ning)?|bucket(?:s|ed|ing)?)\b", re.IGNORECASE
-    )
     files = [README, *sorted((ROOT / "docs").glob("*.md"))]
     problems: list[str] = []
     for path in files:
         for number, line in enumerate(
             _without_fences(path.read_text(encoding="utf-8")).splitlines(), 1
         ):
-            if retired.search(line):
+            if _has_retired_grid_term(line):
                 problems.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert not problems, "\n".join(problems)

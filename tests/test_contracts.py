@@ -491,7 +491,16 @@ def test_no_direct_voluptuous_imports() -> None:
     assert not offenders, offenders
 
 
-RETIRED_GRID_TERMS = re.compile(r"\b(?:bin|bins|bucket|buckets)\b", re.IGNORECASE)
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+RETIRED_GRID_TERMS = re.compile(
+    r"(?<![a-z])(?:bin(?:s|ned|ning)?|bucket(?:s|ed|ing)?)(?![a-z])",
+    re.IGNORECASE,
+)
+
+
+def _has_retired_grid_term(text: str) -> bool:
+    """Match whole words and fragments of compound or camelCase names."""
+    return bool(RETIRED_GRID_TERMS.search(_CAMEL_BOUNDARY.sub(" ", text)))
 
 
 def _docstrings(tree: ast.AST) -> set[int]:
@@ -511,10 +520,11 @@ def _docstrings(tree: ast.AST) -> set[int]:
 
 
 def test_public_names_avoid_retired_grid_terms() -> None:
-    """Every non-docstring string literal is a schema key, response key or copy.
+    """Every non-docstring literal and translation text avoids retired words.
 
-    The glossary retires bin/bucket for public names and user copy. Internal
-    locals, comments and docstrings may still describe the old mechanisms.
+    The glossary retires bin/bucket and their inflections for public names and
+    user copy. Internal locals, comments and docstrings may still describe the
+    old mechanisms.
     """
     scanned = 0
     problems: list[str] = []
@@ -529,9 +539,27 @@ def test_public_names_avoid_retired_grid_terms() -> None:
             ):
                 continue
             scanned += 1
-            if RETIRED_GRID_TERMS.search(node.value):
+            if _has_retired_grid_term(node.value):
                 problems.append(
                     f"{path.relative_to(PACKAGE)}:{node.lineno}: {node.value!r}"
                 )
+    for name, data in _languages().items():
+        for leaf, text in _leaves(data).items():
+            scanned += 1
+            label = ".".join(str(part) for part in leaf)
+            if _has_retired_grid_term(label) or _has_retired_grid_term(text):
+                problems.append(f"{name}:{label}: {text!r}")
     assert scanned > 100, f"the scan found {scanned} string literals"
     assert not problems, "\n".join(problems)
+
+
+def test_options_menu_title_has_no_placeholders() -> None:
+    """The options menu title is not formatted; {name} would show as an error.
+
+    Home Assistant renders the menu description through formatjs but leaves the
+    title fixed. The entry name therefore lives in the description.
+    """
+    for name, data in _languages().items():
+        step = data["options"]["step"]["init"]
+        assert "{" not in step["title"], f"{name}: menu title has a placeholder"
+        assert "{name}" in step["description"], name
