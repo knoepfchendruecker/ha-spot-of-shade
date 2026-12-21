@@ -48,9 +48,11 @@ policy are in `docs/development/development.md`.
 
 ## Testing and verification
 
-- `scripts/check.sh` before every commit and again before merge. "Green" only
-  counts from a fresh run on the current head; a focused file is partial
-  evidence.
+- The pre-commit hook runs `scripts/check.sh` on every commit. Run the full
+  script manually before opening or updating a pull request and again before
+  merge, or when no commit follows a change; during iteration, focused tests
+  are enough. "Green" only counts from a fresh run on the current head; a
+  focused file is partial evidence.
 - A bug fix starts with a test that fails for the reported reason.
 - Changes that only become observable on a running Home Assistant — entity
   states and attributes, rendered images, action behaviour, config or options

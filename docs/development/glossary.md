@@ -21,15 +21,16 @@ product documentation stay English.
 
 ## Maintenance and copy review
 
-- Add a row only when the owner settles a term. One-off wording and general
-  style rules stay out of this file; put them in the copy itself.
+- Add a row only for terminology the project has deliberately settled. One-off
+  wording and general style rules stay out of this file; put them in the copy
+  itself.
 - When a term is settled in a change, add or update its row in the same pull
   request.
 - For a larger copy change, such as new or renamed options, dialogs or several
-  sentences, present the proposed English and German strings with their key and
-  context for approval before implementing. After building, inspect the copy in
-  both languages on the development instance and, for dialogs, refresh the
-  captures with `dev-ha/capture_dialogs.py`.
+  sentences, agree the proposed English and German strings with their key and
+  context before implementing. After building, inspect the copy in both
+  languages in a running development instance and refresh the dialog captures
+  where needed.
 - In review, check both languages against this table. Keep the keys and
   placeholders in step; the contract tests and the card string tests cover the
   mechanical parity.
