@@ -6,7 +6,8 @@
  * picture for notifications, the app and the watch.
  */
 
-const CARD_VERSION = "0.1.0";
+// version of this card module, independent of the integration version
+const CARD_VERSION = "0.1.1";
 const API_VERSION = 2;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
