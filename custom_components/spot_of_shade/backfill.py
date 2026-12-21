@@ -14,12 +14,10 @@ be repeated safely. Reading the recorder itself lives in ``recorder.py``.
 
 from __future__ import annotations
 
-import asyncio
-import itertools
 import logging
 import math
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from datetime import time as dt_time
@@ -60,12 +58,16 @@ _LOGGER = logging.getLogger(__name__)
 
 PROGRESS_MIN_INTERVAL = 0.4
 LTS_SPREAD_STEP = timedelta(minutes=2)
-#: rows between two event-loop yields while walking the raw history. A day of
-#: one-second values is 86 400 rows and every row computes the sun position, so
-#: a chunk without a yield can hold the loop for seconds.
-RAW_YIELD_EVERY = 2_000
 #: a value says nothing about a longer gap than this, so the arc stops here
 SPREAD_LIMIT = timedelta(hours=1)
+#: seconds one planning batch spends in the executor before its plan is applied
+#: on the event loop. The loop is free while the worker plans; this bounds how
+#: long one batch can delay progress updates and how much work a cancelled
+#: import still finishes in the background.
+PLAN_BUDGET = 0.05
+#: hard row ceiling per planning batch so a fast row cannot grow a batch without
+#: bound (and a frozen clock still yields)
+PLAN_BATCH_ROWS = 512
 
 
 def parse_start(value: Any, time_zone: tzinfo | None = None) -> datetime:
@@ -248,6 +250,92 @@ def _walk_cells(
         previous_moment = moment
 
 
+class _CachedSun:
+    """Memoize sun positions within one planning batch."""
+
+    def __init__(self, sun: Callable[[datetime], tuple[float, float]]) -> None:
+        self._sun = sun
+        self._cache: dict[datetime, tuple[float, float]] = {}
+
+    def clear(self) -> None:
+        self._cache.clear()
+
+    def __call__(self, moment: datetime) -> tuple[float, float]:
+        point = self._cache.get(moment)
+        if point is None:
+            point = self._sun(moment)
+            self._cache[moment] = point
+        return point
+
+
+@dataclass(frozen=True, slots=True)
+class SpanPlan:
+    """Where one timestamped CSV sample sits and the cells its arc crosses."""
+
+    azimuth: float
+    elevation: float
+    cells: tuple[tuple[datetime, int, int], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class HourPlan:
+    """One hourly value at its midpoint or along the cells its hour crosses."""
+
+    midpoint: tuple[float, float] | None = None
+    cells: tuple[tuple[datetime, int, int], ...] = ()
+
+
+def _plan_span(
+    grid: Grid,
+    sun: Callable[[datetime], tuple[float, float]],
+    start: datetime,
+    end: datetime | None,
+    watt: float,
+) -> SpanPlan:
+    """Compute the expensive geometry of one span without touching the heatmap."""
+    azimuth, elevation = sun(start)
+    cells: tuple[tuple[datetime, int, int], ...] = ()
+    if end is not None and end > start and watt > 0:
+        stop = min(end, start + SPREAD_LIMIT)
+        if stop > start:
+            cells = tuple(_walk_cells(grid, sun, start, stop, above_horizon=True))
+    return SpanPlan(azimuth=azimuth, elevation=elevation, cells=cells)
+
+
+def _plan_hour(
+    grid: Grid,
+    sun: Callable[[datetime], tuple[float, float]],
+    hour_start: datetime,
+    *,
+    spread: bool,
+) -> HourPlan:
+    """Compute the geometry of one hourly statistics value off the heatmap."""
+    if not spread:
+        midpoint = sun(hour_start + timedelta(minutes=30))
+        return HourPlan(midpoint=midpoint)
+    cells = tuple(
+        _walk_cells(
+            grid,
+            sun,
+            hour_start,
+            hour_start + timedelta(hours=1),
+            above_horizon=False,
+        )
+    )
+    return HourPlan(cells=cells)
+
+
+def classify_measurement(
+    grid: Grid, max_power: int, azimuth: float, elevation: float, watt: float
+) -> str:
+    """Why a measurement is taken or dropped: ok, outside or limit."""
+    if not grid.contains(azimuth, elevation):
+        return "outside"
+    if max_power and watt > max_power:
+        return "limit"
+    return "ok"
+
+
 @dataclass(frozen=True)
 class Ingest:
     """Everything an import needs to place a measurement, without the runtime.
@@ -339,14 +427,17 @@ class Ingest:
 
     def classify(self, azimuth: float, elevation: float, watt: float) -> str:
         """Why a measurement is taken or dropped: ok, outside or limit."""
-        if not self.grid.contains(azimuth, elevation):
-            return "outside"
-        if self.max_power and watt > self.max_power:
-            return "limit"
-        return "ok"
+        return classify_measurement(
+            self.grid, self.max_power, azimuth, elevation, watt
+        )
 
     def merge_span(
-        self, start: datetime, end: datetime | None, watt: float
+        self,
+        start: datetime,
+        end: datetime | None,
+        watt: float,
+        *,
+        plan: SpanPlan | None = None,
     ) -> tuple[int, int, str]:
         """Merge one value at a moment, optionally along the arc up to ``end``.
 
@@ -356,7 +447,9 @@ class Ingest:
         maxima never decay - while the sample itself is always written where the
         sun was.
         """
-        azimuth, elevation = self.sun(start)
+        if plan is None:
+            plan = _plan_span(self.grid, self.sun, start, end, watt)
+        azimuth, elevation = plan.azimuth, plan.elevation
         written = 0
         arc = 0
         verdict = self.classify(azimuth, elevation, watt)
@@ -382,9 +475,7 @@ class Ingest:
         stop = min(end, start + SPREAD_LIMIT)
         if stop <= start:
             return written, arc, ("ok" if reached else verdict)
-        for at, label_azimuth, label_elevation in _walk_cells(
-            self.grid, self.sun, start, stop, above_horizon=True
-        ):
+        for at, label_azimuth, label_elevation in plan.cells:
             azimuth_value = float(label_azimuth)
             elevation_value = float(label_elevation)
             cell = self.grid.cell(azimuth_value, elevation_value)
@@ -402,7 +493,12 @@ class Ingest:
         return written, arc, ("ok" if reached else verdict)
 
     def merge_hour(
-        self, hour_start: datetime, watt: float, *, spread: bool
+        self,
+        hour_start: datetime,
+        watt: float,
+        *,
+        spread: bool,
+        plan: HourPlan | None = None,
     ) -> tuple[int, str, int]:
         """Merge one hourly statistics value, optionally along the hour's arc.
 
@@ -418,9 +514,14 @@ class Ingest:
         so smearing it past sunset would invent cells that stay forever (maxima
         never decay).
         """
-        midpoint = hour_start + timedelta(minutes=30)
+        if plan is None or (plan.midpoint is None) != spread:
+            # a plan built for the other mode does not describe this merge
+            plan = _plan_hour(self.grid, self.sun, hour_start, spread=spread)
         if not spread:
-            azimuth, elevation = self.sun(midpoint)
+            midpoint = plan.midpoint
+            if midpoint is None:  # defensive; the rebuilt plan always has one
+                midpoint = self.sun(hour_start + timedelta(minutes=30))
+            azimuth, elevation = midpoint
             verdict = self.classify(azimuth, elevation, watt)
             if verdict != "ok":
                 return 0, verdict, 0
@@ -436,13 +537,7 @@ class Ingest:
         skipped = 0
         verdict = "outside"
         reached = False
-        for _at, label_azimuth, label_elevation in _walk_cells(
-            self.grid,
-            self.sun,
-            hour_start,
-            hour_start + timedelta(hours=1),
-            above_horizon=False,
-        ):
+        for _at, label_azimuth, label_elevation in plan.cells:
             azimuth = float(label_azimuth)
             elevation = float(label_elevation)
             cell = self.grid.cell(azimuth, elevation)
@@ -513,6 +608,194 @@ class _Progress:
             self._report(dict(self.payload))
 
 
+@dataclass(frozen=True, slots=True)
+class CsvOp:
+    """One parsed CSV row and the planned spread arc it is merged with."""
+
+    row: Row
+    until: datetime | None
+    plan: SpanPlan | None
+
+
+@dataclass(frozen=True, slots=True)
+class CsvBatch:
+    """Rows planned in one executor call; ``exhausted`` marks the file's end."""
+
+    ops: list[CsvOp]
+    exhausted: bool
+
+
+class CsvPlanner:
+    """Parse and plan a CSV import in bounded batches (run in the executor).
+
+    The parser, the one-row lookahead for ``spread_gaps`` and the sun walks all
+    stay off the event loop. Only ``next_batch`` touches the generator, and the
+    caller awaits one call at a time, so batches never overlap.
+    """
+
+    def __init__(
+        self,
+        text: str,
+        grid: Grid,
+        sun: Callable[[datetime], tuple[float, float]],
+        *,
+        spread_gaps: bool,
+        budget: float = PLAN_BUDGET,
+        max_rows: int = PLAN_BATCH_ROWS,
+    ) -> None:
+        self._text = text
+        self._grid = grid
+        self._sun = _CachedSun(sun)
+        self._spread_gaps = spread_gaps
+        self._budget = budget
+        self._max_rows = max_rows
+        self._parsed: Iterator[Row] | None = None
+        self._pending: Row | None = None
+
+    def _op(self, row: Row, until: datetime | None) -> CsvOp:
+        plan = None
+        if row.at is not None and not row.is_positional:
+            plan = _plan_span(self._grid, self._sun, row.at, until, row.watt)
+        return CsvOp(row=row, until=until, plan=plan)
+
+    def next_batch(self) -> CsvBatch:
+        """Return up to the batch limits worth of rows, in merge order."""
+        if self._parsed is None:
+            self._parsed = parse_rows(self._text)
+        self._sun.clear()
+        started = time.monotonic()
+        ops: list[CsvOp] = []
+        while True:
+            if ops and (
+                len(ops) >= self._max_rows
+                or time.monotonic() - started >= self._budget
+            ):
+                return CsvBatch(ops=ops, exhausted=False)
+            try:
+                row = next(self._parsed)
+            except StopIteration:
+                if self._pending is not None:
+                    pending = self._pending
+                    self._pending = None
+                    ops.append(self._op(pending, None))
+                return CsvBatch(ops=ops, exhausted=True)
+            if self._pending is not None:
+                pending = self._pending
+                self._pending = None
+                ops.append(self._op(pending, row.at))
+            if self._spread_gaps and row.at is not None and not row.is_positional:
+                self._pending = row
+            else:
+                ops.append(self._op(row, None))
+
+
+@dataclass(frozen=True, slots=True)
+class RawRowPlan:
+    """A recorder row reduced to a merge or a skip verdict."""
+
+    verdict: str
+    stamp: datetime | None = None
+    watt: float = 0.0
+    azimuth: float = 0.0
+    elevation: float = 0.0
+
+
+def _plan_raw_batch(
+    rows: Sequence[Any],
+    index: int,
+    chunk_start: datetime,
+    chunk_end: datetime,
+    grid: Grid,
+    sun: Callable[[datetime], tuple[float, float]],
+    max_power: int,
+) -> tuple[list[RawRowPlan], int]:
+    """Plan the next batch of raw recorder rows off the event loop."""
+    plans: list[RawRowPlan] = []
+    started = time.monotonic()
+    cached_sun = _CachedSun(sun)
+    while index < len(rows):
+        if plans and (
+            len(plans) >= PLAN_BATCH_ROWS
+            or time.monotonic() - started >= PLAN_BUDGET
+        ):
+            break
+        row = rows[index]
+        index += 1
+        if state_value(row) in UNUSABLE_STATES:
+            plans.append(RawRowPlan("unusable"))
+            continue
+        stamp = state_timestamp(row)
+        if stamp is None or not chunk_start <= stamp < chunk_end:
+            plans.append(RawRowPlan("unusable"))
+            continue
+        watt = state_watts(row)
+        if watt is None:
+            plans.append(RawRowPlan("unusable"))
+            continue
+        azimuth, elevation = cached_sun(stamp)
+        verdict = classify_measurement(grid, max_power, azimuth, elevation, watt)
+        plans.append(
+            RawRowPlan(
+                verdict=verdict,
+                stamp=stamp,
+                watt=watt,
+                azimuth=azimuth,
+                elevation=elevation,
+            )
+        )
+    return plans, index
+
+
+@dataclass(frozen=True, slots=True)
+class StatsRowPlan:
+    """One statistics row reduced to its bucket value and planned hour."""
+
+    bucket: datetime
+    watt: float
+    plan: HourPlan
+
+
+def _plan_stats_batch(
+    rows: Sequence[dict[str, Any]],
+    index: int,
+    grid: Grid,
+    sun: Callable[[datetime], tuple[float, float]],
+    unit: float,
+    spread: bool,
+    hours_with_raw: frozenset[datetime],
+) -> tuple[list[StatsRowPlan | None], int]:
+    """Plan the next batch of hourly statistics rows off the event loop.
+
+    Buckets whose hour already has raw history are dropped before their arc is
+    walked: the merge would skip them anyway.
+    """
+    plans: list[StatsRowPlan | None] = []
+    started = time.monotonic()
+    cached_sun = _CachedSun(sun)
+    consumed = 0
+    while index < len(rows):
+        if consumed and (
+            consumed >= PLAN_BATCH_ROWS
+            or time.monotonic() - started >= PLAN_BUDGET
+        ):
+            break
+        row = rows[index]
+        index += 1
+        consumed += 1
+        point = statistics_point(row)
+        if point is None:
+            plans.append(None)
+            continue
+        stamp, value = point
+        bucket = _hour_bucket(stamp)
+        if bucket in hours_with_raw:
+            continue
+        watt = value * unit
+        plan = _plan_hour(grid, cached_sun, bucket, spread=spread)
+        plans.append(StatsRowPlan(bucket=bucket, watt=watt, plan=plan))
+    return plans, index
+
+
 def _filled(runtime: SpotOfShadeRuntime) -> Callable[[int], bool]:
     """Whether a cell already holds data.
 
@@ -563,71 +846,76 @@ async def async_import_history(
     lts_unusable = 0
     lts_hours: set[datetime] = set()
     began = time.monotonic()
-    processed = 0
 
     for index, (chunk_start, chunk_end) in enumerate(chunks, start=1):
         rows = await async_raw_states(hass, sensor, chunk_start, chunk_end)
         hours_with_raw: set[datetime] = set()
-        for row in rows:
-            processed += 1
-            if processed % RAW_YIELD_EVERY == 0:
-                await asyncio.sleep(0)
-            if state_value(row) in UNUSABLE_STATES:
-                raw_unusable += 1
-                continue
-            stamp = state_timestamp(row)
-            if stamp is None or not chunk_start <= stamp < chunk_end:
-                # the recorder may hand back a little more than asked for
-                raw_unusable += 1
-                continue
-            watt = state_watts(row)
-            if watt is None:
-                raw_unusable += 1
-                continue
-            raw_usable += 1
-            # the hour has raw history, usable or not: an over-limit or
-            # out-of-bounds value must not let the hourly statistics in, or the
-            # same hour would be counted twice and painted from two sources
-            hours_with_raw.add(_hour_bucket(stamp))
-            azimuth, elevation = ingest.sun(stamp)
-            verdict = ingest.classify(azimuth, elevation, watt)
-            if verdict == "outside":
-                raw_outside += 1
-                continue
-            if verdict == "limit":
-                raw_limit += 1
-                continue
-            if ingest.merge_raw_measurement(azimuth, elevation, watt, at=stamp):
-                raw_merged += 1
-            else:
-                raw_unusable += 1
+        position = 0
+        while position < len(rows):
+            raw_plans, position = await hass.async_add_executor_job(
+                _plan_raw_batch,
+                rows,
+                position,
+                chunk_start,
+                chunk_end,
+                runtime.grid,
+                runtime.sun.at,
+                runtime.config.max_power,
+            )
+            for plan in raw_plans:
+                if plan.verdict == "unusable" or plan.stamp is None:
+                    raw_unusable += 1
+                    continue
+                stamp = plan.stamp
+                raw_usable += 1
+                # the hour has raw history, usable or not: an over-limit or
+                # out-of-bounds value must not let the hourly statistics in, or
+                # the same hour would be counted twice and painted from two sources
+                hours_with_raw.add(_hour_bucket(stamp))
+                if plan.verdict == "outside":
+                    raw_outside += 1
+                elif plan.verdict == "limit":
+                    raw_limit += 1
+                elif ingest.merge_raw_measurement(
+                    plan.azimuth, plan.elevation, plan.watt, at=stamp
+                ):
+                    raw_merged += 1
+                else:
+                    raw_unusable += 1
 
         # Statistics only fill the hours the recorder no longer holds (a day is
         # usually partly retained at the purge boundary).
         if include_lts and _intersecting_hours(chunk_start, chunk_end) - hours_with_raw:
             statistics = await async_statistics(hass, sensor, chunk_start, chunk_end)
-            for row in statistics:
-                point = statistics_point(row)
-                if point is None:
-                    lts_unusable += 1
-                    continue
-                stamp, value = point
-                bucket = _hour_bucket(stamp)
-                if bucket in hours_with_raw:
-                    continue
-                lts_values += 1
-                watt = value * unit
-                written, verdict, skipped = ingest.merge_hour(
-                    bucket, watt, spread=spread_hours
+            position = 0
+            while position < len(statistics):
+                stat_plans, position = await hass.async_add_executor_job(
+                    _plan_stats_batch,
+                    statistics,
+                    position,
+                    runtime.grid,
+                    runtime.sun.at,
+                    unit,
+                    spread_hours,
+                    frozenset(hours_with_raw),
                 )
-                lts_filled_skipped += skipped
-                if written:
-                    lts_cells += written
-                    lts_hours.add(bucket)
-                elif verdict == "limit":
-                    lts_limit += 1
-                elif verdict == "outside":
-                    lts_outside += 1
+                for item in stat_plans:
+                    if item is None:
+                        lts_unusable += 1
+                        continue
+                    bucket = item.bucket
+                    lts_values += 1
+                    written, verdict, skipped = ingest.merge_hour(
+                        bucket, item.watt, spread=spread_hours, plan=item.plan
+                    )
+                    lts_filled_skipped += skipped
+                    if written:
+                        lts_cells += written
+                        lts_hours.add(bucket)
+                    elif verdict == "limit":
+                        lts_limit += 1
+                    elif verdict == "outside":
+                        lts_outside += 1
 
         tracker.payload.update(
             {
@@ -639,8 +927,6 @@ async def async_import_history(
             }
         )
         tracker.update(processed=index)
-        # let the event loop breathe between chunks
-        await asyncio.sleep(0)
 
     record = ImportRecord(
         kind="history",
@@ -707,9 +993,14 @@ async def async_import_csv(
         max_power=runtime.config.max_power,
         filled=_filled(runtime) if fill_only else None,
     )
-    parsed = parse_rows(text)
-    first = next(parsed, None)
-    if first is None:
+    planner = CsvPlanner(
+        text,
+        runtime.grid,
+        runtime.sun.at,
+        spread_gaps=spread_gaps,
+    )
+    batch = await runtime.hass.async_add_executor_job(planner.next_batch)
+    if not batch.ops and batch.exhausted:
         raise BackfillError("empty_file", path=str(path))
     # the guarded runtime.reset() would refuse: the import that does the reset is
     # the task calling it. Use the data layer and notify the entities. The
@@ -744,8 +1035,9 @@ async def async_import_csv(
         if last_time is None or moment > last_time:
             last_time = moment
 
-    def merge(row: Row, until: datetime | None) -> None:
+    def merge(op: CsvOp) -> None:
         nonlocal accepted, outside, over_limit, derived, spread_cells, unusable
+        row = op.row
         see_time(row)
         if row.azimuth is not None and row.elevation is not None:
             verdict = ingest.classify(row.azimuth, row.elevation, row.watt)
@@ -764,7 +1056,9 @@ async def async_import_csv(
             return
         # a moment without a place: the sun says where it was
         derived += 1
-        written, arc, verdict = ingest.merge_span(row.at, until, row.watt)
+        written, arc, verdict = ingest.merge_span(
+            row.at, op.until, row.watt, plan=op.plan
+        )
         accepted += written
         spread_cells += arc
         if written:
@@ -776,19 +1070,11 @@ async def async_import_csv(
         else:
             unusable += 1
 
-    # one row of lookahead: a value fills the arc up to the *next* sample, and the
-    # last one stays a dot - there is no next sample to bound it
-    pending: Row | None = None
-    for row in itertools.chain([first], parsed):
-        rows += 1
-        if pending is not None:
-            merge(pending, row.at)
-            pending = None
-        if spread_gaps and row.at is not None and not row.is_positional:
-            pending = row
-        else:
-            merge(row, None)
-        if rows % 2_000 == 0:
+    while True:
+        for op in batch.ops:
+            rows += 1
+            merge(op)
+        if batch.ops:
             tracker.payload.update(
                 {
                     "csv_rows": rows,
@@ -798,12 +1084,9 @@ async def async_import_csv(
                 }
             )
             tracker.update(processed=rows)
-            await asyncio.sleep(0)
-
-    if pending is not None:
-        # after the loop the last moment has no next sample: it stays a dot, and
-        # it has to be merged before the record is built or the counters lie
-        merge(pending, None)
+        if batch.exhausted:
+            break
+        batch = await runtime.hass.async_add_executor_job(planner.next_batch)
     times = (
         RowTimes(
             first=first_time.isoformat(),

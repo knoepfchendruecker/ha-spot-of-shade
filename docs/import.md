@@ -31,14 +31,18 @@ cell the sun crosses between them, whether the cells are finally written or
 already filled or lower and skipped. Its cost therefore follows mainly the
 number of hourly values; a finer grid adds more cells per arc and can need more
 samples. In a test with 8,524 hourly values and 79,994 raw states, the import
-took 170 s; it reported 20,039 written statistics cells and 142,491 skipped
-because they were filled or already at least as high. Without spreading, the
-statistics contribute one point per hour; a faster machine finishes the same
-work sooner.
+reported 20,039 written statistics cells and 142,491 skipped because they were
+filled or already at least as high. Without spreading, the statistics contribute
+one point per hour; a faster machine finishes the same work sooner.
 
-A CSV is cheaper per row when it carries positions (about 160,000 rows take
-15 s in earlier tests) and costs a sun position per row when it carries only
-timestamps: 17,000 rows take 4 s, 25–35 s with *Fill gaps between samples* on.
+All three import paths parse, compute sun positions and walk arcs in short
+batches on an executor thread, so Home Assistant keeps serving the frontend and
+its websocket connections while a large import runs; the CPU work still takes
+real time. The solar position of a timestamp is computed once for both azimuth
+and elevation.
+
+A CSV is cheaper per row when it carries positions and costs a sun position per
+row when it carries only timestamps, more with *Fill gaps between samples* on.
 That spread visits every grid cell between two timestamped samples, so a
 10-minute series up to the one-hour gap limit leaves no black cells on the sun's
 arc even near the summer noon; measured 0 W samples stay single dots instead of
