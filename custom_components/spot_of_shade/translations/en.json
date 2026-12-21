@@ -40,7 +40,7 @@
       },
       "bounds": {
         "title": "Measurement range",
-        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
+        "description": "Measurements outside this range are dropped; the image covers only this range.\n\nAzimuth runs clockwise from the minimum to the maximum. If the maximum is below the minimum, the range crosses north (for example 300° to 60°); equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. Elevation always ends at 90°.\n\nSuggested from the sun path and stored measurements: azimuth {azimuth}, elevation from {elevation_min}. This is only a guide and does not change stored values.",
         "data": {
           "azimuth_min": "Azimuth from",
           "azimuth_max": "Azimuth to",
@@ -54,7 +54,7 @@
       },
       "reconfigure_bounds": {
         "title": "{name}: Measurement range",
-        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
+        "description": "Measurements outside this range are dropped; the image covers only this range.\n\nAzimuth runs clockwise from the minimum to the maximum. If the maximum is below the minimum, the range crosses north (for example 300° to 60°); equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. Elevation always ends at 90°.\n\nSuggested from the sun path and stored measurements: azimuth {azimuth}, elevation from {elevation_min}. This is only a guide and does not change stored values.",
         "data": {
           "azimuth_min": "Azimuth from",
           "azimuth_max": "Azimuth to",
@@ -68,22 +68,22 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}** - preselected below; fewer than {min_values} values make it a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid is the full circle; the measurement range that narrows it is set later under Reconfigure. The sizes are before cropping; the image option crops the idle part away.",
+        "description": "Last {days} days: **{values} values**, median gap **{median}**, about **{jump}°** of azimuth travel between values. **Recommendation: {recommendation}** (rough guess below {min_values} values).\n\nThe grid width is the width of one cell in degrees. Coarser grids bridge slow sensors; finer grids keep more detail. The image scale is chosen automatically to reach about {target_px} px on the longer side (cap {max_scale}×); each option shows its size and memory use.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid always covers the full circle. You can narrow it later under Reconfigure. Sizes are before cropping.",
         "data": {
           "cell_size": "Grid resolution"
         },
         "data_description": {
-          "cell_size": "Width of one pixel in degrees."
+          "cell_size": "Width of one cell in degrees."
         }
       },
       "reconfigure_resolution": {
         "title": "{name}: Resolution",
-        "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_cell_size}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
+        "description": "Sensor `{sensor}`, last {days} days: **{values} values**, median gap **{median}**, about **{jump}°** of azimuth travel between values. **Recommendation: {recommendation}** (rough guess below {min_values} values); the current grid of {stored_cell_size}° is preselected.\n\nThe grid width is the width of one cell in degrees. Coarser grids bridge slow sensors; finer grids keep more detail. The image scale is chosen automatically to reach about {target_px} px on the longer side (cap {max_scale}×); each option shows its size and memory use.\n\nChanging the grid moves every occupied cell by its centre into one cell of the new grid. A finer grid leaves new neighbours empty, so the band looks dotted until measurements fill it; nothing is lost. A coarser grid merges cells and keeps the maximum. Cells outside the bounds are dropped.",
         "data": {
           "cell_size": "Grid resolution"
         },
         "data_description": {
-          "cell_size": "Width of one pixel in degrees."
+          "cell_size": "Width of one cell in degrees."
         }
       },
       "history": {
