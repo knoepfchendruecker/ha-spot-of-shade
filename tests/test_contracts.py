@@ -491,9 +491,16 @@ def test_no_direct_voluptuous_imports() -> None:
     assert not offenders, offenders
 
 
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 RETIRED_GRID_TERMS = re.compile(
-    r"\b(?:bin(?:s|ned|ning)?|bucket(?:s|ed|ing)?)\b", re.IGNORECASE
+    r"(?<![a-z])(?:bin(?:s|ned|ning)?|bucket(?:s|ed|ing)?)(?![a-z])",
+    re.IGNORECASE,
 )
+
+
+def _has_retired_grid_term(text: str) -> bool:
+    """Match whole words and fragments of compound or camelCase names."""
+    return bool(RETIRED_GRID_TERMS.search(_CAMEL_BOUNDARY.sub(" ", text)))
 
 
 def _docstrings(tree: ast.AST) -> set[int]:
@@ -532,7 +539,7 @@ def test_public_names_avoid_retired_grid_terms() -> None:
             ):
                 continue
             scanned += 1
-            if RETIRED_GRID_TERMS.search(node.value):
+            if _has_retired_grid_term(node.value):
                 problems.append(
                     f"{path.relative_to(PACKAGE)}:{node.lineno}: {node.value!r}"
                 )
@@ -540,7 +547,7 @@ def test_public_names_avoid_retired_grid_terms() -> None:
         for leaf, text in _leaves(data).items():
             scanned += 1
             label = ".".join(str(part) for part in leaf)
-            if RETIRED_GRID_TERMS.search(label) or RETIRED_GRID_TERMS.search(text):
+            if _has_retired_grid_term(label) or _has_retired_grid_term(text):
                 problems.append(f"{name}:{label}: {text!r}")
     assert scanned > 100, f"the scan found {scanned} string literals"
     assert not problems, "\n".join(problems)

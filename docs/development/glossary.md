@@ -37,7 +37,8 @@ that code is touched. Code, comments and product documentation stay English.
   where needed.
 - New public names follow this table before implementation, and the contract
   and documentation tests reject the retired grid words in their inflected
-  forms (`bin`, `binned`, `binning`, `bucket`, `bucketed`, ...).
+  forms and in compound or camelCase names (`bin`, `binned`, `bin_size`,
+  `binSize`, `bucket`, `bucketed`, ...).
 - In review, check both languages against this table. Keep the keys and
   placeholders in step; the contract tests and the card string tests cover the
   mechanical parity.
