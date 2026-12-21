@@ -70,6 +70,13 @@ looks the way it does.
   together with the new placeholders and reports
   "Translation [formatjs Error: MISSING_VALUE]" - reload the page (`Cmd+Shift+R`)
   before believing a translation is broken on disk.
+- `async_show_menu` does not interpolate placeholders in its `title`: a
+  `{name}` title renders a format error. Keep the menu title fixed and put the
+  service name in the description (`description_placeholders`); the contract
+  test pins that split.
+- `frontend.add_extra_js_url` loads the card module directly into the frontend;
+  it does not create a Lovelace resource entry, so Settings → Dashboards →
+  Resources stays unchanged while the card works.
 - Notifications: `messages.message/title/exception` read the integration's own
   `translations/` file because `persistent_notification` has no `translation_key`.
   They are coroutines and load the file through the executor: reading it on the
