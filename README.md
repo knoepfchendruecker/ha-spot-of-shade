@@ -266,10 +266,6 @@ readout of the latest value and the stored maximum at the current position. It
 does not replace the heatmap image, which stays the picture for notifications,
 the app and the watch.
 
-The integration loads the card module automatically and serves it with cache
-revalidation, so no dashboard resource has to be added and updates arrive on a
-normal reload.
-
 Add the card and pick **Spot of Shade**. In the visual editor, choose the
 service's status sensor; **Show code editor** switches to YAML. Or add it
 directly as YAML:

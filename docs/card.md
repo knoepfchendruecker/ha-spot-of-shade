@@ -11,10 +11,6 @@ stays the picture for notifications, the app and the watch.
 
 ## Adding the card
 
-The integration loads the card module automatically and serves it with cache
-revalidation, so no dashboard resource has to be added and updates arrive on a
-normal reload.
-
 Add the card, or open the dashboard editor and pick **Spot of Shade**. The
 visual editor opens with the settings on the left and a preview on the right:
 
