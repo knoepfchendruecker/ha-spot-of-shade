@@ -205,11 +205,12 @@ battery that idles still shows its real interval.
 
 That distance is what the grid has to absorb, so the recommended grid width is
 preselected; below twenty values the recommendation is a rough guess. The only
-choice is the grid width (1° to 5°). The scaling factor is the whole number that
-brings the longer side closest to 720 px, so every grid width renders at about
-the same size and the height follows the elevation range (a coarse grid hits the
-20× cap). Every option shows its real size and what its two cell arrays cost in
-memory.
+choice is the grid width (1° to 5°). A cell is the heatmap's logical pixel: one
+patch of sky. The rendered image can scale each cell to several screen pixels.
+The scaling factor is the whole number that brings the longer side closest to
+720 px, so every grid width renders at about the same size and the height follows
+the elevation range (a coarse grid hits the 20× cap). Every option shows its real
+size and what its two cell arrays cost in memory.
 
 ### Import history
 

@@ -25,6 +25,9 @@ sun positions are computed, and why the picture looks the way it does.
   (or an import runs with "delete existing data first"), which is why the export
   exists.
 
+Each cell is one logical pixel of the heatmap: one patch of sky. Rendering can
+scale a cell to several screen pixels.
+
 Sensors report power in `W` or `kW`; a sensor without a unit is treated as
 watts. Other units and long spellings such as `kilowatt` are not accepted.
 Template helpers for PV inputs that report voltage and current, and for a
