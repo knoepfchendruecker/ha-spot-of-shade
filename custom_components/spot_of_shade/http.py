@@ -109,10 +109,10 @@ def absolute_url(hass: HomeAssistant, url: str) -> str:
 class SpotOfShadeCardView(HomeAssistantView):
     """Serve the Lovelace card module with cache revalidation.
 
-    The module changes with integration updates while the dashboard resource
-    URL may stay the same. ``no-cache`` lets browsers keep the file but check
-    back on every load; FileResponse adds ETag and Last-Modified and answers
-    unchanged requests with 304.
+    The module changes with integration updates and is registered as an extra
+    frontend module during setup. ``no-cache`` lets browsers keep the file but
+    check back on every load; FileResponse adds ETag and Last-Modified and
+    answers unchanged requests with 304.
     """
 
     name = "spot_of_shade:card"

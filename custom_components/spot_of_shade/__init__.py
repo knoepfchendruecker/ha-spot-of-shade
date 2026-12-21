@@ -62,6 +62,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(SpotOfShadeCardView())
     if DATA_EXTRA_MODULE_URL in hass.data:
         add_extra_js_url(hass, CARD_URL)
+    else:
+        _LOGGER.debug("Frontend extra module manager unavailable; card not registered")
     async_register_services(hass)
     async_register_card_api(hass)
     return True

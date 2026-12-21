@@ -15,8 +15,8 @@ The integration loads the card module automatically and serves it with cache
 revalidation, so no dashboard resource has to be added and updates arrive on a
 normal reload.
 
-1. Add the card, or open the dashboard editor and pick **Spot of Shade**. The
-   visual editor opens with the settings on the left and a preview on the right:
+Add the card, or open the dashboard editor and pick **Spot of Shade**. The
+visual editor opens with the settings on the left and a preview on the right:
 
 ![The Spot of Shade card configuration dialog: status sensor, title, palette, brightness curve, crop, azimuth labels, readings and overlays on the left, with a heatmap preview on the right](images/card-editor.png)
 

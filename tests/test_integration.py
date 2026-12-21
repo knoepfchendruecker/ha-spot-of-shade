@@ -5786,7 +5786,7 @@ async def test_card_payload_size_for_a_one_degree_full_sky(
 async def test_the_card_module_is_registered_with_the_frontend(
     hass: HomeAssistant,
 ) -> None:
-    """The card loads on every frontend page without a dashboard resource."""
+    """The card module is registered as an extra frontend module."""
     from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 
     from custom_components.spot_of_shade.http import CARD_URL
