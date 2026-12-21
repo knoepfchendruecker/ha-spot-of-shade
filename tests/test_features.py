@@ -1056,7 +1056,9 @@ def test_step_placeholders_match_the_code() -> None:
         "config": {
             "user": set(),
             "location": {"latitude", "longitude"},
+            "reconfigure_location": {"latitude", "longitude"},
             "bounds": {"azimuth", "elevation_min"},
+            "reconfigure_bounds": {"azimuth", "elevation_min"},
             "resolution": {
                 "days",
                 "values",
@@ -1889,6 +1891,29 @@ def test_both_exports_offer_a_download_placeholder() -> None:
         data = json.loads((base / name).read_text(encoding="utf-8"))
         for reason in ("csv_exported", "horizon_exported"):
             assert "{download}" in data["options"]["abort"][reason], (name, reason)
+
+
+def test_reconfigure_dialogs_reuse_the_base_fields_and_add_the_name() -> None:
+    """Only the title differs; copied fields must stay the source wording."""
+    import json
+    import pathlib
+
+    base = pathlib.Path("custom_components/spot_of_shade")
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        steps = json.loads((base / name).read_text(encoding="utf-8"))["config"]["step"]
+        for variant, source in (
+            ("reconfigure_location", "location"),
+            ("reconfigure_bounds", "bounds"),
+        ):
+            assert steps[variant]["title"] == f"{{name}}: {steps[source]['title']}", (
+                name,
+                variant,
+            )
+            for key in ("description", "data", "data_description"):
+                assert steps[variant][key] == steps[source][key], (name, variant, key)
+        assert steps["reconfigure_resolution"]["title"] == (
+            f"{{name}}: {steps['resolution']['title']}"
+        ), name
 
 
 def test_every_options_dialog_and_outcome_uses_the_service_name() -> None:

@@ -28,8 +28,32 @@
           "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
         }
       },
+      "reconfigure_location": {
+        "title": "{name}: Sonnenstand",
+        "description": "Azimut und Höhenwinkel werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
+        "data": {
+          "location": "Standort der Anlage"
+        },
+        "data_description": {
+          "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
+        }
+      },
       "bounds": {
         "title": "Messbereich",
+        "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Der Höhenwinkel endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Höhenwinkel ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
+        "data": {
+          "azimuth_min": "Azimut von",
+          "azimuth_max": "Azimut bis",
+          "elevation_min": "Höhenwinkel bis"
+        },
+        "data_description": {
+          "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
+          "azimuth_max": "Ende des Bogens; 360° ist der volle Kreis.",
+          "elevation_min": "Unterkante des Messfensters; 0° ist der Horizont. PV-Module liefern oft auch kurz vor Sonnenaufgang oder nach Sonnenuntergang noch Leistung; dann sind etwa -10° sinnvoll. Stelle bis zu -90° ein, wenn Werte, die der Sensor nachts meldet, im Bild landen sollen."
+        }
+      },
+      "reconfigure_bounds": {
+        "title": "{name}: Messbereich",
         "description": "Messwerte außerhalb dieses Bereichs werden verworfen; das Bild zeigt nur diesen Bereich.\n\nBeim Azimut zählt der Bereich vom Minimum im Uhrzeigersinn bis zum Maximum. Ist das Maximum kleiner als das Minimum, läuft er über Norden (z. B. 300° bis 60°). Sind beide Werte gleich, gilt der volle Kreis (360°). Neue Dienste starten mit dem vollen Kreis - schränke ihn nur ein, wenn du Arbeitsspeicher sparen willst. Der Höhenwinkel endet immer bei 90°.\n\nEmpfohlener Bereich aus Sonnenbahn und Messdaten: Azimut {azimuth}, Höhenwinkel ab {elevation_min}. (Der Vorschlag ändert deine gespeicherten Werte nicht; er ist nur ein Richtwert aus deinen Messdaten.)",
         "data": {
           "azimuth_min": "Azimut von",
@@ -53,7 +77,7 @@
         }
       },
       "reconfigure_resolution": {
-        "title": "Auflösung",
+        "title": "{name}: Auflösung",
         "description": "Dein Sensor `{sensor}`, über die letzten {days} Tage gemessen: **{values} Werte**, **{median}** zwischen zwei Werten, dazwischen etwa **{jump}°** Sonnenwanderung im Azimut.\n\n**Empfehlung: {recommendation}.** Unten ist das aktuell genutzte Raster ({stored_cell_size}°) vorausgewählt - ändere es nur, wenn du das wirklich willst. Bei weniger als {min_values} Werten ist die Empfehlung eine grobe Schätzung.\n\nDie Rasterbreite gibt an, wie viel Grad ein Bildpunkt abdeckt: Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch abgeleitet (längste Seite: Ziel {target_px} px, Kappung {max_scale}×); jede Option zeigt ihre tatsächliche Größe und den benötigten Arbeitsspeicher.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben die Nachbarzellen zunächst leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
         "data": {
           "cell_size": "Raster-Auflösung"

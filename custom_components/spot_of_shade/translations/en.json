@@ -28,8 +28,32 @@
           "location": "Leave empty to use Home Assistant's coordinates."
         }
       },
+      "reconfigure_location": {
+        "title": "{name}: Sun position",
+        "description": "Azimuth and elevation are computed from Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the installation is somewhere else.",
+        "data": {
+          "location": "Installation location"
+        },
+        "data_description": {
+          "location": "Leave empty to use Home Assistant's coordinates."
+        }
+      },
       "bounds": {
         "title": "Measurement range",
+        "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
+        "data": {
+          "azimuth_min": "Azimuth from",
+          "azimuth_max": "Azimuth to",
+          "elevation_min": "Elevation down to"
+        },
+        "data_description": {
+          "azimuth_min": "0° = north, 90° = east, 180° = south, 270° = west.",
+          "azimuth_max": "End of the arc; 360° is the full circle.",
+          "elevation_min": "Bottom edge of the measurement window; 0° is the horizon. PV modules often still deliver some power just before sunrise or after sunset - so around -10° makes sense. Go down to -90° if readings the sensor reports at night should appear in the picture."
+        }
+      },
+      "reconfigure_bounds": {
+        "title": "{name}: Measurement range",
         "description": "Measurements outside this range are discarded; the image covers only that range.\n\nFor azimuth, the range runs clockwise from the minimum to the maximum. If the maximum is below the minimum, it crosses north (for example 300° to 60°). Equal values mean the full circle (360°). New services start with the full circle - narrow it only to save memory. The elevation always ends at 90°.\n\nSuggested range from the sun path and the measurements: azimuth {azimuth}, elevation from {elevation_min}. (This does not change your stored values; it is only a guide based on your measurements.)",
         "data": {
           "azimuth_min": "Azimuth from",
@@ -53,7 +77,7 @@
         }
       },
       "reconfigure_resolution": {
-        "title": "Resolution",
+        "title": "{name}: Resolution",
         "description": "Your sensor `{sensor}`, measured over the last {days} days: **{values} values**, **{median}** between two values, about **{jump}°** of sun travel in azimuth.\n\n**Recommendation: {recommendation}.** Below, the currently used grid ({stored_cell_size}°) is preselected - change it only if that is what you mean to do. Fewer than {min_values} values make the recommendation a rough guess.\n\nThe grid width is how many degrees one pixel covers: a coarser grid bridges slow sensors, a finer one keeps detail. The scaling factor is derived automatically (longer side aims at {target_px} px, cap {max_scale}×); every option shows its actual size and the memory it needs.\n\nChanging the grid moves each occupied cell, by its centre, into exactly one cell of the new grid. With a finer grid the neighbouring cells start empty: the band looks dotted until new measurements fill the gaps; nothing is lost. A coarser grid merges cells and keeps the maximum. Values outside the bounds are dropped.",
         "data": {
           "cell_size": "Grid resolution"
