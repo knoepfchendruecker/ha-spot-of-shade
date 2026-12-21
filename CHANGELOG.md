@@ -8,6 +8,12 @@
   With several services, an import, export or reset can be matched to the
   service without guessing which settings menu was opened
 
+- German copy uses "Zelle" consistently, says "Import läuft" while importing,
+  names the Heatmap after reset, labels dates "Startdatum" and aligns action
+  labels with the options dialogs. The band-share help states its purpose, and
+  the resolution and measurement-range descriptions are shorter and split into
+  paragraphs in both languages
+
 - **breaking:** exports are downloads only. The settings menu and the
   `export_csv` and `export_horizon` actions return a ten-minute download link
   and never write a file; `path` and `compare` are gone, and the actions no

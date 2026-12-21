@@ -1119,6 +1119,35 @@ def test_step_placeholders_match_the_code() -> None:
                 ), f"{name}: {step}"
 
 
+def test_german_copy_uses_clear_terms() -> None:
+    """The settled German terms stay out of translated user strings."""
+    import json
+    import pathlib
+
+    data = json.loads(
+        (
+            pathlib.Path("custom_components/spot_of_shade")
+            / "translations"
+            / "de.json"
+        ).read_text(encoding="utf-8")
+    )
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for item in value.values():
+                yield from strings(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from strings(item)
+
+    text = "\n".join(strings(data))
+    assert "Bildpunkt" not in text
+    assert "produzierend" not in text
+    assert data["entity"]["sensor"]["status"]["state"]["importing"] == "Import läuft"
+
+
 def test_every_field_has_a_description() -> None:
     """HA shows data_description under the field; missing ones read like a bug."""
     import json
