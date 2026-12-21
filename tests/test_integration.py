@@ -6092,6 +6092,7 @@ async def test_card_payload_size_for_a_one_degree_full_sky(
 async def test_the_card_resource_is_served_by_the_integration(
     hass: HomeAssistant, hass_client
 ) -> None:
+    """Card module must revalidate, and an unchanged file answers with 304."""
     await _setup_entry(hass)
     client = await hass_client()
     response = await client.get("/spot_of_shade/spot-of-shade-card.js?v=test")
@@ -6100,7 +6101,14 @@ async def test_the_card_resource_is_served_by_the_integration(
         ("text/javascript", "application/javascript")
     )
     assert b"SpotOfShadeCard" in await response.read()
-    assert "max-age" in response.headers.get("Cache-Control", "")
+    assert response.headers.get("Cache-Control") == "no-cache"
+    etag = response.headers.get("ETag")
+    assert etag
+    revalidated = await client.get(
+        "/spot_of_shade/spot-of-shade-card.js?v=test",
+        headers={"If-None-Match": etag},
+    )
+    assert revalidated.status == 304
 
 
 async def test_history_import_counts_unusable_and_limited_rows(

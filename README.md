@@ -241,8 +241,10 @@ does not replace the heatmap image, which stays the picture for notifications,
 the app and the watch.
 
 1. *Settings → Dashboards → Resources → Add resource*:
-   URL `/spot_of_shade/spot-of-shade-card.js?v=0.1.0`, type **JavaScript
-   module**. Increase the query after an update; the browser caches the file.
+   URL `/spot_of_shade/spot-of-shade-card.js?v=0.1.1`, type **JavaScript
+   module**. The query names the card version (`CARD_VERSION`); the integration
+   serves the file with cache revalidation, so updates arrive on a normal reload
+   without changing the query.
 2. Add the card and pick the service's status sensor:
 
 ```yaml

@@ -1,9 +1,9 @@
-"""Signed, short-lived CSV download for Spot of Shade.
+"""HTTP endpoints for Spot of Shade: the card module and signed CSV downloads.
 
 Home Assistant's own file downloads work through authenticated fetch calls; a
 plain link in a notification or a config flow message cannot carry a bearer
-token.  The image platform solves that with a token in the query string, and this
-view does the same: an export issues a random token that is valid for ten
+token.  The image platform solves that with a token in the query string, and the
+export view does the same: an export issues a random token that is valid for ten
 minutes and only for its own config entry.
 """
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 import unicodedata
 from pathlib import Path
+from typing import Final
 from urllib.parse import quote
 
 from aiohttp import hdrs, web
@@ -23,6 +24,8 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from .const import DOMAIN
 
 TOKEN_PARAM = "token"
+CARD_URL: Final = f"/{DOMAIN}/spot-of-shade-card.js"
+CARD_FILE: Final = Path(__file__).parent / "www" / "spot-of-shade-card.js"
 
 
 def markdown_text(value: str) -> str:
@@ -100,6 +103,26 @@ def absolute_url(hass: HomeAssistant, url: str) -> str:
         return f"{get_url(hass).rstrip('/')}{url}"
     except NoURLAvailableError:
         return url
+
+
+class SpotOfShadeCardView(HomeAssistantView):
+    """Serve the Lovelace card module with cache revalidation.
+
+    The module changes with integration updates while the dashboard resource
+    URL may stay the same. ``no-cache`` lets browsers keep the file but check
+    back on every load; FileResponse adds ETag and Last-Modified and answers
+    unchanged requests with 304.
+    """
+
+    name = "spot_of_shade:card"
+    url = CARD_URL
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(
+            CARD_FILE,
+            headers={hdrs.CACHE_CONTROL: "no-cache"},
+        )
 
 
 class SpotOfShadeExportView(HomeAssistantView):

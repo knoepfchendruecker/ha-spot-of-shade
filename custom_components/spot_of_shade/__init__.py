@@ -11,7 +11,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -34,7 +33,7 @@ from .const import (
     DOMAIN,
 )
 from .errors import BackfillError
-from .http import SpotOfShadeExportView
+from .http import SpotOfShadeCardView, SpotOfShadeExportView
 from .model import SpotOfShadeConfig
 from .runtime import SpotOfShadeRuntime
 from .services import async_register_services
@@ -43,11 +42,6 @@ from .ws import async_register_card_api
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.IMAGE, Platform.SENSOR]
-
-#: the Lovelace card is served by the integration itself, so an update is one
-#: integration update; the resource URL carries the version as a cache buster
-CARD_URL = "/spot_of_shade/spot-of-shade-card.js"
-CARD_FILE = Path(__file__).parent / "www" / "spot-of-shade-card.js"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -61,9 +55,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     while no entry is loaded; every handler validates the entry it is given.
     """
     hass.http.register_view(SpotOfShadeExportView(hass))
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=True)]
-    )
+    hass.http.register_view(SpotOfShadeCardView())
     async_register_services(hass)
     async_register_card_api(hass)
     return True

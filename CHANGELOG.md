@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- the integration serves the Lovelace card with `Cache-Control: no-cache` and
+  ETag/Last-Modified revalidation instead of a 31-day browser cache, so card
+  updates arrive on a normal reload; the documented resource URL carries the
+  card's own version (`?v=0.1.1`), independent of the integration version
+
 - spread arcs from CSV timestamps and hourly statistics visit every grid cell the
   sun crosses between short time samples, up to the one-hour gap limit, instead
   of skipping cells near the summer noon on a one-degree grid; with `fill_only`
