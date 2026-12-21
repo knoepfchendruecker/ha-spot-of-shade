@@ -24,8 +24,7 @@
 
 - the integration serves the Lovelace card with `Cache-Control: no-cache` and
   ETag/Last-Modified revalidation instead of a 31-day browser cache, so card
-  updates arrive on a normal reload; the documented resource URL carries the
-  card's own version (`?v=0.1.1`), independent of the integration version
+  updates arrive on a normal reload
 
 - large CSV, recorder-history and spread imports compute their sun positions and
   arc geometry in short executor batches instead of on the event loop, so Home

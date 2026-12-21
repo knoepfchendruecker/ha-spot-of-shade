@@ -1,8 +1,7 @@
 # How the picture works
 
-This guide explains where measurements are placed, how sensor values are
-prepared, how sun positions are computed, and why the picture looks the way it
-does.
+This guide explains where measurements are placed, which values are kept, how
+sun positions are computed, and why the picture looks the way it does.
 
 ## How a value is placed
 
@@ -26,88 +25,77 @@ does.
   exists.
 
 Sensors report power in `W` or `kW`; a sensor without a unit is treated as
-watts. Other units and long spellings such as `kilowatt` are not accepted. A
-battery that reports charge and discharge in one signed value (charge
-positive, discharge negative) needs a template sensor in front of the service. A
-helper of type *Template → Sensor* with the unit `W`, the device class `power`
-and the state class `measurement` gives one direction as a positive number.
-Create one helper per direction you want to map, and one service per helper; this
-is the whole state template of the discharge helper:
+watts. Other units and long spellings such as `kilowatt` are not accepted.
+Template helpers for PV inputs that report voltage and current, and for a
+battery that reports charge and discharge in one signed value, are described
+under [Sensor helpers](helpers.md).
 
-```jinja
-{{ max(0, -(states('sensor.battery_power') | float(0))) }}
-```
+## Example: forecast, PV input and battery output
 
-and this the one of the charge helper:
+The three cards below come from one installation: a two-panel balcony solar
+system (BKW in the card titles). They show what a forecast expects, what the
+panels actually deliver, and what the inverter supplies after the battery. The
+patterns belong to this site, not to every installation.
 
-```jinja
-{{ max(0, states('sensor.battery_power') | float(0)) }}
-```
+On all three cards the dashed line is the horizon, the thin curves are the June
+and December solstice paths, and the orange-yellow dot is the sun at capture
+time. The screenshots were taken at the December solstice, so the dot sits near
+the lower path.
 
-The parentheses around the filtered value matter: `-states(...) | float(0)`
-tries to negate the string. The direction a helper does not measure reports
-`0 W`, so the discharge map shows measured `0 W` cells at the sun positions
-where the battery was charging - faint, and honest: the sun was there, nothing
-was discharged.
+![The Solar Forecast card: expected production by sun position](images/card-solar-forecast.png)
 
-## Power from voltage and current
+*Expected production by sun position from a solar forecast service for the
+installation.*
 
-If a PV input reports only voltage and current, multiply the matching pair from
-that input. Do not pair values from different inputs or use values from the full
-array. The result is DC input power, not the inverter's AC output. When several
-strings share one input, their values are already combined; only inputs the
-inverter reports separately stay separate.
+![The BKW PV Input card: measured production shaped by shading](images/card-bkw-pv-input.png)
 
-For the sharpest picture, give each PV input its own helper and its own service.
-A sensor that sums the array still works, but unshaded strings dilute every
-reading and flatten partial shading. Do not sum the helpers into one sensor for
-the heatmap. Use each helper as the source of its own service. Each service
-keeps its own image and white point; set its upper limit to the power that one
-input can deliver, not the whole array.
+*Measured PV input before the battery: stored maxima over time, not the output
+of one day.*
 
-Create a *Template → Sensor* helper under *Settings → Devices & services →
-Helpers*, with the unit `W`, the device class `power` and the state class
-`measurement`. Replace the two source entities and the name. The state template
-holds the last value for 60 seconds. `now()` makes Home Assistant re-evaluate it
-at each minute boundary, even when neither source changes. Keep
-`{% set _ = now() %}` as the first line: the condition below can short-circuit
-before reaching another call to `now()`, so this line is what registers the clock
-dependency.
+![The BKW Inverter Output card in the viridis palette with compass bearings](images/card-bkw-inverter-output.png)
 
-```jinja
-{% set _ = now() %}
-{% set voltage = states('sensor.pv_input_1_voltage') | float(0) %}
-{% set current = states('sensor.pv_input_1_current') | float(0) %}
-{% if this is defined
-      and this.last_updated is defined
-      and this.state not in ['unknown', 'unavailable']
-      and (now() - this.last_updated).total_seconds() < 60 %}
-  {{ this.state }}
-{% else %}
-  {{ (voltage * current) | round(1) }}
-{% endif %}
-```
+*Inverter output after the battery, in the viridis palette and with compass
+bearings.*
 
-Under *Additional options*, set the availability template so a missing, unknown
-or unavailable source does not become `0 W`:
+### Reading the cards together
 
-```jinja
-{{ has_value('sensor.pv_input_1_voltage')
-   and has_value('sensor.pv_input_1_current') }}
-```
+The forecast card shows what the forecast expects rather than what the panels
+produced. The PV input card shows what the panels actually deliver before the
+battery: compared with the forecast, the bright band is shifted and narrowed.
+The inverter output card shows what reaches the household after storage. Read it
+together with the PV input card: both show the same site and the same shading,
+but the battery sits between them.
 
-The 60-second check is also the rate limit. The template runs whenever voltage
-or current changes, but inside a minute it returns the value already held, so
-those evaluations do not become new states. Without that check, each change
-would become a new state: when the voltage and current sensors of one device
-each deliver a value every 10 seconds, together they would produce up to twelve
-new states per minute and up to twelve rows in the recorder database. The helper
-does not change from one numeric value to another more than once per minute.
-Becoming unavailable or available again changes the state immediately and is
-not held back. The limit applies to the helper's recorder history, not to that
-of its two source sensors; exclude those separately if their history is not
-needed elsewhere. Spot of Shade samples at most once per minute anyway, so this
-fits its cadence.
+In summer the inverter output follows the upper, June solstice edge once the
+battery is full at azimuth 200 to 220°. From about 220 to 240° the south-west
+shading visible in the PV input card takes over. The battery stays full, but the
+panels receive only diffuse light and the inverter lowers its output noticeably.
+Around 250 to 270° the battery switches to discharging and supplies the inverter
+with as much power as the household is using, up to 800 W.
+
+That discharge curve lies below the horizon, at night. In summer it follows the
+night towards midnight; in winter the shorter charge and the early sunset leave
+only a few hours. The stored maxima in the pictures therefore include both the
+summer band and the night-time discharge.
+
+### The site behind the patterns
+
+The installation sits at latitude 49°, with its two panels facing south-west and
+tilted about 30°. Obstacles around the panels differ by azimuth:
+
+* below about 150°, to the east: a house wall, then several trees; they block the
+  low morning sun.
+* about 160 to 170°: mostly open sky, so measurements reach close to the horizon
+  there.
+* around 180°: a deciduous tree, with a building a little to its right; the
+  crown gives a soft boundary, the building a sharp edge.
+* from about 230°: deciduous trees, with the sun setting behind the building and
+  the trees; a soft shadow that changes with the seasons.
+
+The broadleaf trees lose their leaves in autumn. More sunlight can then
+theoretically reach the panels, but the sun is lower at the same time. The
+crowns therefore do not form a fixed edge: their shadow differs through the year
+and appears as a soft, seasonally changing area in the stored maxima.
 
 ## Sun position
 

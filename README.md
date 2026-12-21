@@ -29,9 +29,28 @@ light.
 
 ## What it looks like
 
-The image is black where nothing has been measured yet, and gets brighter the more
-power the installation delivered at that sun position. It is a standard `image`
-entity, so any card that displays an image will work:
+![The interactive card for BKW PV Input: measured power by sun position, with a colour legend and the sun near the lower solstice path](docs/images/card-bkw-pv-input.png)
+
+*The interactive card for a PV input. Bright cells are the highest measured
+power at that sun position; the orange dot is the sun at capture time, near the
+lower December solstice path. The [worked
+example](docs/how-it-works.md#example-forecast-pv-input-and-battery-output)
+explains the shading behind the pattern.*
+
+The heatmap is also available as a standard `image` entity, described under
+[The image entity](#the-image-entity).
+
+## The image entity
+
+![The grey-scale image entity of a solar forecast with compass labels below the picture](docs/images/image-entity-solar-forecast.png)
+
+*The standard image entity of a solar forecast: fixed grey-scale cells and
+compass labels, without the interactive card's colours, sun marker or hover
+details.*
+
+The image is black where nothing has been measured yet, and gets brighter the
+more power the installation delivered at that sun position. It is a standard
+`image` entity, so any card that displays an image will work:
 
 ```yaml
 type: image
@@ -52,8 +71,12 @@ one panel into a grey veil over the array and making the picture coarser.
 
 PV inputs often report voltage and current instead of power. A template sensor
 can multiply the two for an input; one sensor and one service per input keep
-shading sharper than a single sensor that sums the array. See
-[Power from voltage and current](docs/how-it-works.md#power-from-voltage-and-current).
+shading sharper than a single sensor that sums the array. A battery that reports
+charge and discharge in one signed value needs one helper per direction, each
+with its own service. See
+[Power from voltage and current](docs/helpers.md#power-from-voltage-and-current)
+and [Battery charge and discharge from one signed sensor](docs/helpers.md#battery-charge-and-discharge-from-one-signed-sensor)
+for the templates.
 
 You can also plot other data against the sun's position instead of a calendar:
 
@@ -63,8 +86,11 @@ You can also plot other data against the sun's position instead of a calendar:
   household behaviour along the sun's path — making overnight off-peak EV
   charging visible after sunset.
 
-Signed battery sensors need a small template per direction; see
-[How the picture works](docs/how-it-works.md).
+![The Solar Forecast card: expected production by sun position](docs/images/card-solar-forecast.png)
+
+*A solar forecast service for the same installation: the pattern the forecast
+expects, not measured production. The orange dot again marks the sun at capture
+time near the December solstice.*
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation and removal
@@ -191,9 +217,8 @@ to save memory — the picture is cropped anyway. Changing the grid remaps the
 stored data: every occupied cell moves by its centre into one cell of the new
 grid — a finer grid leaves its neighbours empty until measurements fill them, a
 coarser one merges cells and loses detail (see [Notes and limits](docs/notes-and-limits.md)).
-Cells outside the new bounds are dropped. Exports are downloads: the integration
-returns a ten-minute link and never writes an export file, so no file editor is
-needed to get the data out.
+Cells outside the new bounds are dropped. Exports return a ten-minute download
+link; the browser or a client saves the file.
 
 ### Options
 
@@ -211,7 +236,7 @@ in the dialog itself.
   optional gap filling and fill-empty/delete-first behaviour; see
   [Importing history](docs/import.md#import-a-csv).
 * **Export CSV** — offer the current heatmap as a CSV download with a ten-minute
-  link; no file is written; see [Data](docs/data.md).
+  link; see [Data](docs/data.md).
 * **Export horizon** — estimate the production-onset curve with adjustable band
   share and peak floor and offer it as a download; see
   [Horizon export](docs/horizon.md).
@@ -221,11 +246,10 @@ in the dialog itself.
 ## Actions
 
 Three admin-only actions cover automations: `import_history`, `export_csv`, and
-`export_horizon`. The export actions return ten-minute download links and write
-no files. See [Actions](docs/actions.md) for their parameters, YAML examples,
-and how to save a link with Home Assistant's Downloader integration. Downloader
-is separate and must be added and configured by the user first; Spot of Shade
-does not install it.
+`export_horizon`. The export actions return ten-minute download links. See
+[Actions](docs/actions.md) for their parameters, YAML examples, how to find the
+service's entry ID, and how to save a link with Home Assistant's
+[Downloader](https://www.home-assistant.io/integrations/downloader/) integration.
 
 ## Entities
 
@@ -243,11 +267,13 @@ does not replace the heatmap image, which stays the picture for notifications,
 the app and the watch.
 
 1. *Settings → Dashboards → Resources → Add resource*:
-   URL `/spot_of_shade/spot-of-shade-card.js?v=0.1.1`, type **JavaScript
-   module**. The query names the card version (`CARD_VERSION`); the integration
-   serves the file with cache revalidation, so updates arrive on a normal reload
-   without changing the query.
-2. Add the card and pick the service's status sensor:
+   URL `/spot_of_shade/spot-of-shade-card.js`, type **JavaScript module**.
+   The integration serves the file with cache revalidation, so updates arrive
+   on a normal reload without editing the resource URL. A query string left on
+   an existing resource URL is harmless.
+2. Add the card and pick **Spot of Shade**. In the visual editor, choose the
+   service's status sensor; **Show code editor** switches to YAML. Or add it
+   directly as YAML:
 
 ```yaml
 type: custom:spot-of-shade-card
@@ -260,7 +286,8 @@ All options and behaviour are in [The card](docs/card.md).
 
 | Topic | Document |
 | --- | --- |
-| How values are placed, sensor helpers, and the sun position | [How the picture works](docs/how-it-works.md) |
+| How values are placed, an example site, and the sun position | [How the picture works](docs/how-it-works.md) |
+| Template helpers for voltage/current inputs and signed battery sensors | [Sensor helpers](docs/helpers.md) |
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
