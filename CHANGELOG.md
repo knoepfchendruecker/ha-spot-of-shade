@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- the settings dialogs name the service they apply to: form titles start with
+  it, the options menu leads with it in the description, and import and reset
+  copy plus success and abort messages name it. With several services, an
+  import, export or reset can be matched to the service without guessing which
+  settings menu was opened
+
 - **breaking:** exports are downloads only. The settings menu and the
   `export_csv` and `export_horizon` actions return a ten-minute download link
   and never write a file; `path` and `compare` are gone, and the actions no

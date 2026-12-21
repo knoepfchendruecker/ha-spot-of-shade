@@ -835,11 +835,17 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
 class SpotOfShadeOptionsFlow(OptionsFlow):
     """Settings panel actions: import and export."""
 
+    def _with_name(self, **placeholders: str) -> dict[str, str]:
+        """Name the configured service in every options dialog."""
+        return {"name": self.config_entry.title, **placeholders}
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if self._loaded_runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         return self.async_show_menu(
             step_id="init",
             menu_options=[
@@ -850,6 +856,7 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 "export_horizon",
                 "reset",
             ],
+            description_placeholders=self._with_name(),
         )
 
     async def async_step_image(
@@ -857,7 +864,9 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """How the picture is drawn: labels, and what part of the grid it shows."""
         if self._loaded_runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         entry = self.config_entry
         runtime = self._runtime
         labels = str(entry.data.get(CONF_LABELS, DEFAULT_LABELS))
@@ -983,10 +992,10 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 }
             ),
             errors=errors,
-            description_placeholders={
-                "size": f"{size[0]}×{size[1]}",
-                "bearings": ", ".join(font.bearings(self.hass.config.language)),
-            },
+            description_placeholders=self._with_name(
+                size=f"{size[0]}×{size[1]}",
+                bearings=", ".join(font.bearings(self.hass.config.language)),
+            ),
         )
 
     @property
@@ -1007,7 +1016,9 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         runtime = self._loaded_runtime
         if runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         errors: dict[str, str] = {}
         if user_input is not None:
             start = _iso_date(user_input.get(CONF_START))
@@ -1039,13 +1050,20 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 if err.translation_key == "entry_not_loaded":
                     # the entry went away while the unit was resolved; a form
                     # error cannot help and re-reading the runtime would raise
-                    return self.async_abort(reason="entry_not_loaded")
+                    return self.async_abort(
+                        reason="entry_not_loaded",
+                        description_placeholders=self._with_name(),
+                    )
                 errors["base"] = err.translation_key
             else:
-                return self.async_abort(reason="import_started")
+                return self.async_abort(
+                    reason="import_started",
+                    description_placeholders=self._with_name(),
+                )
         last = runtime.data.stats.last_import
         placeholders = _retention_placeholders(self.hass)
         placeholders["last"] = _format_finished(last.finished if last else None)
+        placeholders.update(self._with_name())
         return self.async_show_form(
             step_id="import_history",
             data_schema=vol.Schema(
@@ -1074,7 +1092,9 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         runtime = self._loaded_runtime
         if runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         errors: dict[str, str] = {}
         stored: Path | None = None
         if user_input is not None:
@@ -1101,7 +1121,10 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                     if stored is not None:
                         await runtime.async_discard_file(stored)
                     if err.translation_key == "entry_not_loaded":
-                        return self.async_abort(reason="entry_not_loaded")
+                        return self.async_abort(
+                            reason="entry_not_loaded",
+                            description_placeholders=self._with_name(),
+                        )
                     errors["base"] = err.translation_key
                 except (OSError, ValueError):
                     # the copy itself failed; a stat error in start_import_csv is
@@ -1117,7 +1140,10 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                         await runtime.async_discard_file(stored)
                     raise
                 else:
-                    return self.async_abort(reason="csv_import_started")
+                    return self.async_abort(
+                        reason="csv_import_started",
+                        description_placeholders=self._with_name(),
+                    )
         return self.async_show_form(
             step_id="import_csv",
             data_schema=vol.Schema(
@@ -1137,17 +1163,21 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 }
             ),
             errors=errors,
+            description_placeholders=self._with_name(),
         )
 
     async def async_step_export_csv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if self._loaded_runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         filename, url = await self._runtime.async_export_csv()
         return self.async_abort(
             reason="csv_exported",
             description_placeholders={
+                "name": self.config_entry.title,
                 "download": download_link(self.hass, filename, url),
             },
         )
@@ -1162,7 +1192,9 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
         """
         runtime = self._loaded_runtime
         if runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -1186,6 +1218,7 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 return self.async_abort(
                     reason="horizon_exported",
                     description_placeholders={
+                        "name": self.config_entry.title,
                         "measured": str(summary["measured_sections"]),
                         "empty": str(summary["empty_sections"]),
                         "thin": str(summary["thin_sections"]),
@@ -1223,24 +1256,31 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 }
             ),
             errors=errors,
+            description_placeholders=self._with_name(),
         )
 
     async def async_step_reset(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if self._loaded_runtime is None:
-            return self.async_abort(reason="entry_not_loaded")
+            return self.async_abort(
+                reason="entry_not_loaded", description_placeholders=self._with_name()
+            )
         errors: dict[str, str] = {}
         if user_input is not None:
             if not user_input.get(CONF_CONFIRM):
-                return self.async_abort(reason="reset_cancelled")
+                return self.async_abort(
+                    reason="reset_cancelled",
+                    description_placeholders=self._with_name(),
+                )
             try:
                 changed = self._runtime.reset()
             except BackfillError as err:
                 errors["base"] = err.translation_key
             else:
                 return self.async_abort(
-                    reason="data_reset" if changed else "reset_empty"
+                    reason="data_reset" if changed else "reset_empty",
+                    description_placeholders=self._with_name(),
                 )
         filled = self._runtime.data.heatmap.filled_cells
         return self.async_show_form(
@@ -1249,5 +1289,5 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 {vol.Optional(CONF_CONFIRM, default=False): BooleanSelector()}
             ),
             errors=errors,
-            description_placeholders={"filled": str(filled)},
+            description_placeholders=self._with_name(filled=str(filled)),
         )
