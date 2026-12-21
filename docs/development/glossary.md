@@ -13,7 +13,7 @@ that code is touched. Code, comments and product documentation stay English.
 | Action call | Aktion | action | Not "Service" for the call itself. |
 | Heatmap | Heatmap | heatmap | Not "Wärmebild" or "Wärmekarte". |
 | Grid | Raster, Rasterbreite; field Raster-Auflösung | grid, grid width, grid resolution | Do not write "bin" or "bucket" in user copy or public names; say grid width, cell size, or azimuth section. |
-| Cell | Zelle | cell | The grid and storage unit, and the heatmap's logical pixel: one patch of sky. German copy uses "Zelle"; reserve "Bildpunkt"/"Pixel" for rendered output. |
+| Cell | Zelle | cell | The grid and storage unit, and the heatmap's logical pixel: one patch of sky. German copy uses "Zelle"; reserve "Bildpunkt"/"Pixel" for rendered output, except the resolution dialog's explanation that a cell is the heatmap's logical pixel. |
 | Cell size | Zellgröße, Rasterbreite | cell size, grid width | Degrees per cell; see Grid. Do not write bin or bucket in user copy or public names. |
 | Elevation | Höhenwinkel | elevation | German copy uses "Höhenwinkel", not "Elevation". Code identifiers keep `elevation`. |
 | Azimuth sections in the horizon export | Azimut-Abschnitte mit auswertbaren Messwerten | azimuth sections with usable measurements | "Messwerte" means values that pass the horizon threshold, not every or only positive value. Do not write "Produktion" in the export summary, or "buckets" in public names or user copy. |

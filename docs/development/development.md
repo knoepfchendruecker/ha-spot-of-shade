@@ -46,7 +46,7 @@ Implementation details and design rationale moved out of the user guides live in
 registers the services once; `diagnostics.py` returns configuration, crop mode and
 bounds, counters, the last import, the cadence analysis, the measured box (`extent`), the
 bounds suggestion, the resulting window and the **effective location** with its
-source - but **not** the pixel matrix. The location comes from
+source - but **not** the stored cells. The location comes from
 `model.effective_location`, the one rule the observer, the suggestion and the
 horizon export use as well. The crop, the suggestion and the location are there because they were the first
 questions this integration had to answer. The test walks the real download path
