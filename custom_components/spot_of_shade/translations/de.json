@@ -78,7 +78,7 @@
       },
       "reconfigure_resolution": {
         "title": "{name}: Auflösung",
-        "description": "Sensor `{sensor}`, letzte {days} Tage: **{values} Werte**, medianer Abstand **{median}**, dazwischen etwa **{jump}°** Azimutwanderung. **Empfehlung: {recommendation}** (grobe Schätzung unter {min_values} Werten). Das aktuell genutzte Raster mit {stored_cell_size}° ist vorausgewählt.\n\nDie Rasterbreite ist die Breite einer Zelle in Grad. Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch so gewählt, dass die längste Seite etwa {target_px} px erreicht (maximal {max_scale}×); jede Option zeigt Größe und Speicherbedarf.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben neue Nachbarzellen leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
+        "description": "Sensor `{sensor}`, letzte {days} Tage: **{values} Werte**, medianer Abstand **{median}**, dazwischen etwa **{jump}°** Azimutwanderung. **Empfehlung: {recommendation}** (grobe Schätzung bei weniger als {min_values} Werten). Das aktuell genutzte Raster mit {stored_cell_size}° ist vorausgewählt.\n\nDie Rasterbreite ist die Breite einer Zelle in Grad. Gröbere Raster überbrücken träge Sensoren, feinere erhalten mehr Details. Der Skalierungsfaktor wird automatisch so gewählt, dass die längste Seite etwa {target_px} px erreicht (maximal {max_scale}×); jede Option zeigt Größe und Speicherbedarf.\n\nBeim Ändern des Rasters wandert jede belegte Zelle anhand ihres Mittelpunkts in genau eine Zelle des neuen Rasters. Bei einem feineren Raster bleiben neue Nachbarzellen leer: Der Streifen wirkt punktiert, bis neue Messwerte die Lücken füllen; verloren geht nichts. Ein gröberes Raster fasst Zellen zusammen und behält das Maximum. Werte außerhalb des Messbereichs werden verworfen.",
         "data": {
           "cell_size": "Raster-Auflösung"
         },
@@ -115,7 +115,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen laufen im Uhrzeigersinn: Norden 0°, Osten 90°, Süden 180°, Westen 270°. Die Himmelsrichtungen folgen der in Home Assistant eingestellten Sprache (nicht der Profilsprache): {bearings}.",
-          "crop": "**Automatisch** folgt nach dem Import den nutzbaren positiven Messwerten (eine Karte mit ausschließlich 0-W-Werten bleibt im vollen Raster); **Sonnenbahn** zeigt den astronomischen Tag; **Aus** behält das volle Raster."
+          "crop": "**Automatisch** folgt nach dem Import den nutzbaren positiven Messwerten (eine Heatmap mit ausschließlich 0-W-Werten bleibt im vollen Raster); **Sonnenbahn** zeigt den astronomischen Tag; **Aus** behält das volle Raster."
         }
       }
     },
@@ -211,7 +211,7 @@
         },
         "data_description": {
           "labels": "Gradzahlen sind sprachneutral. Die Himmelsrichtungen folgen der in Home Assistant eingestellten Sprache (nicht der Profilsprache): diese Instanz zeigt {bearings}.",
-          "crop": "**Automatisch** folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Karte mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. **Sonnenbahn** zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. **Manuell** verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; der Höhenwinkel wird weiterhin zugeschnitten.",
+          "crop": "**Automatisch** folgt den Messwerten; gibt es zu wenige nutzbare positive Daten, greift bei einem PV-Sensor die Sonnenbahn und sonst der volle Azimut. Eine Heatmap mit ausschließlich 0-W-Messungen hat keinen nutzbaren Messbereich und bleibt im vollen Raster. **Sonnenbahn** zeigt allein diesen Bogen: vom Horizont bis zum höchsten Punkt. **Manuell** verwendet die vier Felder unten.\n\nLäuft ein Rahmen über die Naht des Rasters (z. B. Norden bei 0°/360° oder Süden bei einem Raster ab 180°), bleibt der Azimut unbeschnitten; der Höhenwinkel wird weiterhin zugeschnitten.",
           "crop_azimuth_min": "Ein Minimum von 0 mit einem Maximum von 360 ist der volle Kreis.",
           "crop_azimuth_max": "Wo der Bogen endet, exklusiv wie im Messbereich-Schritt; 360 ist der volle Kreis.",
           "crop_elevation_min": "Tiefster Höhenwinkel im Bild. Liegt der Horizont darin, bleibt er sichtbar.",
@@ -229,7 +229,7 @@
       "crop_range": "Der höchste Höhenwinkel muss über dem niedrigsten liegen.",
       "threshold_range": "Der Bandanteil muss zwischen 0,5 und 50 % liegen und die Spitzengrenze zwischen 0 und 30 %.",
       "csv_failed": "Die Datei konnte nicht gelesen werden.",
-      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW.",
+      "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt, und seine Statistiken haben keine Einheit W oder kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "abort": {
@@ -291,7 +291,7 @@
       "message": "Der Startwert konnte nicht als Datum gelesen werden."
     },
     "unit_unknown": {
-      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt und seine Statistiken haben keine Einheit W oder kW."
+      "message": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt, und seine Statistiken haben keine Einheit W oder kW."
     },
     "empty_file": {
       "message": "Die Datei enthält keine brauchbare Zeile (Zeitstempel,Watt / Zeitstempel,Azimut,Höhenwinkel,Watt / Azimut,Höhenwinkel,Watt)."
