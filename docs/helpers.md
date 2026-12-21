@@ -8,17 +8,17 @@ the state class `measurement`.
 ## Power from voltage and current
 
 If a PV input reports only voltage and current, multiply the matching pair from
-that input. Do not pair values from different inputs or use values from the full
-array. The result is DC input power, not the inverter's AC output. When several
+that input. Do not pair values from different inputs or use values from the whole
+system. The result is DC input power, not the inverter's AC output. When several
 strings share one input, their values are already combined; only inputs the
 inverter reports separately stay separate.
 
 For the sharpest picture, give each PV input its own helper and its own service.
-A sensor that sums the array still works, but unshaded strings dilute every
+A sensor that sums the whole system still works, but unshaded strings dilute every
 reading and flatten partial shading. Do not sum the helpers into one sensor for
 the heatmap. Use each helper as the source of its own service. Each service
 keeps its own image and white point; set its upper limit to the power that one
-input can deliver, not the whole array.
+input can deliver, not the whole system.
 
 Replace the two source entities and the name. The state template holds the last
 value for 60 seconds. `now()` makes Home Assistant re-evaluate it at each minute

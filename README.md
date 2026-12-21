@@ -15,7 +15,7 @@ off the morning light.
 </p>
 
 * one service per image: a sensor per panel or PV input gives the sharpest
-  picture; a summing sensor shows the whole array at once, at the cost of some
+  picture; a summing sensor shows the whole system at once, at the cost of some
   blur (see [Choosing a sensor](#choosing-a-sensor))
 * two services can share one sensor when you want different pictures of it (for
   example, another grid or crop)
@@ -49,8 +49,12 @@ compass labels, without the interactive card's colours, sun marker or hover
 details.*
 
 The image is black where nothing has been measured yet, and gets brighter the
-more power the installation delivered at that sun position. It is a standard
-`image` entity, so any card that displays an image will work:
+more power the installation delivered at that sun position. A shared heatmap says
+more than its dark cells suggest: its shape and axes reveal the hemisphere and
+approximate latitude, and the maxima hint at the solar panels' orientation. See
+[Sharing images](docs/data.md#sharing-images).
+
+It is a standard `image` entity, so any card that displays an image will work:
 
 ```yaml
 type: image
@@ -65,13 +69,13 @@ automatically when you use the image entity as the card's `image`.
 ## Choosing a sensor
 
 For the sharpest heatmap, use one sensor per panel or PV input with a one-minute
-update interval. Sensors that sum strings or the whole array work too, but more
+update interval. Sensors that sum strings or the whole system work too, but more
 panels per sensor and slower updates blur the result — turning a sharp shadow on
-one panel into a grey veil over the array and making the picture coarser.
+one panel into a grey veil over all panels and making the picture coarser.
 
 PV inputs often report voltage and current instead of power. A template sensor
 can multiply the two for an input; one sensor and one service per input keep
-shading sharper than a single sensor that sums the array. A battery that reports
+shading sharper than a single sensor that sums all panels. A battery that reports
 charge and discharge in one signed value needs one helper per direction, each
 with its own service. See
 [Power from voltage and current](docs/helpers.md#power-from-voltage-and-current)
@@ -173,7 +177,7 @@ determine how sharp the heatmap becomes; see [Choosing a sensor](#choosing-a-sen
 **Upper limit.** Measurements above it are discarded; `0` means no limit. Set it
 above what the installation can physically deliver so a single outlier cannot
 become the brightest cell and darken the whole picture. For example, a 10 kWp
-bifacial array can briefly reach around 14 kW, so 15–20 kW suits it. A live
+bifacial system can briefly reach around 14 kW, so 15–20 kW suits it. A live
 value above the limit triggers one persistent warning notification that
 disappears after 24 hours without another over-limit value. Changing the limit
 does not remove stored maxima.
@@ -332,7 +336,7 @@ All options and behaviour are in [The card](docs/card.md).
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
-| Data, storage, and diagnostics | [Data](docs/data.md) |
+| Data, storage, diagnostics, and sharing | [Data](docs/data.md) |
 | Troubleshooting | [Troubleshooting](docs/troubleshooting.md) |
 | Notes and limits | [Notes and limits](docs/notes-and-limits.md) |
 | Development, tests, and release | [Development](docs/development/development.md) |

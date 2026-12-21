@@ -1,7 +1,7 @@
 # Horizon export
 
 `export_horizon` estimates a curve of **production onset** per 5° of azimuth: the
-lowest elevation at which the array produced enough to count. The service's
+lowest elevation at which the system produced enough to count. The service's
 settings menu offers two sliders and a download; the action returns a ten-minute
 download link and takes the same two thresholds as optional parameters. The
 action example and a Downloader recipe for saving the link are in
@@ -25,14 +25,16 @@ Both thresholds are shares of measured power, so they adapt to the installation:
   sunlight; lower values also count weak or diffuse light. About **3 %** gives
   the production onset, while the default measures direct sunlight.
 - **Peak floor** (`peak_floor`, 0–30 %, default **10 %**) compares a cell with
-  the array's typical best output. It trims the faintest cells but keeps real
+  the system's typical best output. It trims the faintest cells but keeps real
   weak production near the horizon, such as rear-side light on a bifacial
-  array. As a result, the onset can lie below the geometric silhouette.
+  system. As a result, the onset can lie below the geometric silhouette.
 
 The horizon is a long-term snapshot. A sparse heatmap still produces a valid
 curve, but many sections rest on little data, and the result reports how many
 azimuth sections had usable measurements. Regenerate it after meaningful new
-measurements, not on a fixed schedule.
+measurements, not on a fixed schedule. The export describes the site's
+production onset and deserves the same care as the heatmap; see
+[Sharing images](data.md#sharing-images).
 
 ## Limits and format
 
