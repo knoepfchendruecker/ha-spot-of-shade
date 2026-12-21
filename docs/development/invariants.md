@@ -102,12 +102,18 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   it do not, so the image is not re-rendered for nothing. Rows are latitude-based,
   so this is mostly the azimuth side. `window_details` reports the grid's own range when
   nothing is cropped - a restricted arc is not 0..360.
-- Imports stay friendly to the event loop: raw history yields every 2000 rows,
-  CSV delimiter detection reads only the first lines, and a start date older than
-  ten years is clamped. Only the import asks for attributes (`include_attributes`);
-  the cadence analysis reads timestamps alone. The codec rejects a zlib stream
-  without its end marker (`eof`), not just a wrong length. A malformed store payload (list, number, non-object grid,
-  infinite counter) starts empty instead of aborting the setup.
+- Imports stay friendly to the event loop: parsing, sun positions and arc walks
+  (CSV, raw history and hourly statistics) are pure planning functions that run
+  in bounded executor batches (`PLAN_BUDGET`, `PLAN_BATCH_ROWS`); only the cheap
+  merge into the heatmap runs on the loop. `Ingest.merge_span`/`merge_hour`
+  accept an optional precomputed plan, and keep their inline path for direct
+  callers. A cancelled import stops at its next executor await and discards the
+  finishing batch. CSV delimiter detection reads only the first lines, and a
+  start date older than ten years is clamped. Only the import asks for attributes
+  (`include_attributes`); the cadence analysis reads timestamps alone. The codec
+  rejects a zlib stream without its end marker (`eof`), not just a wrong length.
+  A malformed store payload (list, number, non-object grid, infinite counter)
+  starts empty instead of aborting the setup.
 
 - Rebuild the image only when the pixels really changed: `async_update_token()`
   rotates the URL, otherwise the frontend keeps showing the old picture. The image
