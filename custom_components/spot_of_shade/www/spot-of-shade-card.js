@@ -117,7 +117,6 @@ const STRINGS = {
       `${label}: set the elevation start from ${from}° to ${to}°.`,
     duoGridAlignFooter:
       "A lower start expands the grid and cuts no measurements.",
-    duoMix: "Mixed colour: both",
     duoAria: (title, first, second) =>
       `${title}: ${first} and ${second} overlaid`,
     description:
@@ -218,7 +217,6 @@ const STRINGS = {
     duoGridAlignFooter:
       "Ein niedrigerer Beginn erweitert das Raster und schneidet keine " +
       "Messwerte ab.",
-    duoMix: "Mischfarbe: beides",
     duoAria: (title, first, second) =>
       `${title}: ${first} und ${second} überlagert`,
     // not rendered: the card picker only knows the English description
@@ -488,9 +486,6 @@ const HELPERS = `
   .duo-name { color: var(--primary-text-color, #111); }
   .duo-value { font-variant-numeric: tabular-nums; }
   .duo-bar { height: 10px; border-radius: 3px; background: transparent; }
-  .duo-mix-row { display: flex; align-items: center; gap: 6px; line-height: 1.3; }
-  .duo-swatch { width: 18px; height: 10px; flex: 0 0 auto; border-radius: 2px;
-                 border: 1px solid var(--divider-color, #ccc); }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -1778,15 +1773,11 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       '<div class="duo-bar" role="img"></div></div>' +
       '<div class="duo-scale"><div class="duo-head">' +
       '<span class="duo-name"></span><span class="duo-value"></span></div>' +
-      '<div class="duo-bar" role="img"></div></div>' +
-      '<div class="duo-mix-row"><span class="duo-swatch"></span>' +
-      '<span class="duo-mix"></span></div>';
+      '<div class="duo-bar" role="img"></div></div>';
     this._legendBlock.append(this._duoLegend);
     this._duoNames = [...this._duoLegend.querySelectorAll(".duo-name")];
     this._duoValues = [...this._duoLegend.querySelectorAll(".duo-value")];
     this._duoBars = [...this._duoLegend.querySelectorAll(".duo-bar")];
-    this._duoSwatch = this._duoLegend.querySelector(".duo-swatch");
-    this._duoMix = this._duoLegend.querySelector(".duo-mix");
     this._tip.style.whiteSpace = "pre-line";
     this._tip.style.textAlign = "left";
     this._stats.style.whiteSpace = "pre-line";
@@ -2119,9 +2110,6 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
         text ? `${labels[index]}: 0–${text}` : labels[index]
       );
     }
-    const mixed = duoColor(1, 1, colors, this._config.brightness);
-    this._duoSwatch.style.background = `rgb(${mixed.join(",")})`;
-    this._duoMix.textContent = strings(this._hass).duoMix;
   }
 
   _syncLegendBlock() {
