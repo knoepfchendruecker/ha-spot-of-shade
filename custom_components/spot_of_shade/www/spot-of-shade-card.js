@@ -1566,11 +1566,13 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (y < y0 || y > y0 + plotH) return;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, this._sun.is_up ? 5 : 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = this._sun.is_up ? "#ffd35a" : "transparent";
-    if (this._sun.is_up) ctx.fill();
+    ctx.arc(x, y, this._sun.is_up ? 5 : 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = this._sun.is_up
+      ? "#ffd35a"
+      : this._background || "transparent";
+    ctx.fill();
     ctx.strokeStyle = "#ffd35a";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = this._sun.is_up ? 1.6 : 2;
     ctx.stroke();
     ctx.restore();
   }
