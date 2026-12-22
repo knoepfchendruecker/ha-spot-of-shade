@@ -1,0 +1,126 @@
+# The pair card
+
+The pair card overlays two Spot of Shade services in one heatmap. Each service
+keeps its own colour, and a cell where both have measurements shows the mixed
+colour. It is a card-only view: the two services stay independent, the stored
+data is unchanged, and there is no combined image entity.
+
+Typical use is a battery: one service records charging, the other discharging,
+each fed by its own template helper (see
+[Battery charge and discharge from one signed sensor](helpers.md#battery-charge-and-discharge-from-one-signed-sensor)).
+The card also works for any other pair of services, for example two roof
+orientations or import and export.
+
+## Adding the card
+
+Pick **Spot of Shade Pair** in the dashboard editor and choose the two status
+sensors. Or add it as YAML:
+
+```yaml
+type: custom:spot-of-shade-pair-card
+entity: sensor.battery_charge_status
+entity_second: sensor.battery_discharge_status
+title: Battery
+label: Charge
+label_second: Discharge
+colors: teal-amber
+scale: channel
+brightness: sqrt
+crop: auto
+labels: auto
+show_sun: true
+show_solstice: true
+show_legend: true
+```
+
+`entity` and `entity_second` are required. `title` is the card heading; without
+it the card joins the two service titles. `label` and `label_second` name the
+two colours in the legend and the tooltip; without them each channel takes its
+service title.
+
+## Reading the card
+
+Every cell has two shares, one per channel. The first channel is drawn in the
+first colour, the second channel in the second colour, and the two add up:
+
+- no measurement or a measured 0 W in both channels: the card background
+- only the first channel: the first colour, brighter with its share
+- only the second channel: the second colour, brighter with its share
+- both channels: the mixed colour, for example yellow for teal and amber
+
+The mixed colour means both channels were measured at the same sun position,
+usually on different days. It does not mean both happened at the same moment.
+A measured 0 W contributes no colour; the tooltip still tells it apart from
+"no measurement".
+
+Hover or tap a cell for both stored maxima with their measurement counts and
+the cell's sun position. The dashed horizon, the sun path, the solstice paths
+and the azimuth labels work as in [The card](card.md). The legend is a square
+instead of a bar: one axis per channel, both running from 0 to the channel's
+reference, with the mixed colour at the corner where both are full.
+
+### Brightness scale
+
+`scale: channel` is the default. Each channel is scaled to its own largest
+value in the visible window, so both directions use the full colour range. This
+matters when the directions differ by an order of magnitude, as they do on a
+battery: charging may reach 10 kW while discharging stays near 1 kW. The axis
+labels of the legend name each channel's reference in watts. The cost is that
+brightness means "share of this channel's own maximum", not absolute power;
+the tooltip and the legend axes give the real values. In this mode the mixed
+colour means both channels are near their own maxima, not equal watts.
+
+`scale: shared` scales both channels to the largest value of either channel, so
+brightness is directly comparable between them. The weaker direction then
+stays correspondingly dim, especially with `brightness: linear`.
+
+`brightness: sqrt` (default) boosts low shares within each channel;
+`linear` maps them proportionally.
+
+## Colours
+
+`colors` picks a tested pair whose additive mix is a colour of its own:
+
+| Value | First channel | Second channel | Mixed |
+| --- | --- | --- | --- |
+| `teal-amber` | teal | amber | pale yellow |
+| `blue-orange` | blue | orange | pale pink |
+| `green-magenta` | green | magenta | pale grey |
+
+Swap the two services to swap the colours.
+
+## Crop
+
+- `crop: auto` (default) shows the bounding box of the two services' own
+  windows, so each service's crop setting still shapes the combined view.
+- `crop: full` shows the whole union grid of both services.
+
+## Requirements
+
+The card derives one view grid from the two stored grids. It needs:
+
+- the same cell size in both services;
+- bounds on the same cell lattice: the difference between their azimuth and
+  elevation starts must be a multiple of the cell size;
+- the same effective location, within `max(0.01°, cell size / 100)` degrees. A
+  difference of that size moves only about one percent of the samples into a
+  neighbouring cell.
+
+The bounds themselves may differ. A charge service limited to −10° elevation
+and a discharge service reaching −90° are combined into a grid covering both;
+cells outside one service's bounds simply have no measurements for that
+channel. A mismatch in cell size, lattice or location is reported in the card
+instead of drawing a shifted picture. Both status sensors need read permission.
+
+## Limits
+
+The card is built for exactly two channels. Three or more colours mixed
+additively cannot be told apart reliably, their legend would need more than two
+dimensions, and the flows of a real battery depend on its state of charge,
+which a sun-position map does not show. For further flows use another card or
+the individual service cards.
+
+There is no pair image entity and no pair PNG: notifications, the app and the
+watch keep showing the single-service images. The pair card has no statistics
+line and no live readings at the current sun position; the individual cards
+provide both.

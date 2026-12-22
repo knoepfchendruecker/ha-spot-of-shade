@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Spot of Shade Pair**, a separate Lovelace card that overlays two services
+  in one heatmap with additive colours, a shared or per-channel brightness
+  scale, a square legend and a combined tooltip. The services stay independent
+  and the stored data is unchanged; the card requires the same cell size,
+  cell lattice and effective location in both services.
+
 ## 0.3.0 (2026-12-21)
 
 First public release. Earlier builds 0.1.0–0.2.0 were private pre-releases and

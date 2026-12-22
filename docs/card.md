@@ -7,7 +7,8 @@ June and December solstices, and an optional readout of the latest value and
 the stored maximum at the current position.
 
 It does not replace the [heatmap image](../README.md#the-image-entity), which
-stays the picture for notifications, the app and the watch.
+stays the picture for notifications, the app and the watch. To overlay two
+services in one card, see [The pair card](pair-card.md).
 
 ## Adding the card
 

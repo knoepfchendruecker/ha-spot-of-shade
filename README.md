@@ -303,6 +303,10 @@ entity: sensor.east_status
 
 All options and behaviour are in [The card](docs/card.md).
 
+Two services can be overlaid in one heatmap with **Spot of Shade Pair**, for
+example battery charging and discharging. It is a separate card with its own
+options; see [The pair card](docs/pair-card.md).
+
 ## Documentation
 
 | Topic | Document |
@@ -311,6 +315,7 @@ All options and behaviour are in [The card](docs/card.md).
 | Template helpers for voltage/current inputs and signed battery sensors | [Sensor helpers](docs/helpers.md) |
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
+| Two services overlaid in one heatmap | [The pair card](docs/pair-card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
 | Data, storage, diagnostics, and sharing | [Data](docs/data.md) |
