@@ -5923,6 +5923,34 @@ async def test_pair_refuses_the_same_entry_twice(
     assert message["error"]["code"] == "same_entry"
 
 
+async def test_pair_reports_unknown_and_unloaded_entries(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_pair_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/pair",
+            "entry_ids": [charge.entry_id, "does-not-exist"],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_found"
+    assert await hass.config_entries.async_unload(discharge.entry_id)
+    await client.send_json(
+        {
+            "id": 2,
+            "type": "spot_of_shade/pair",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_loaded"
+
+
 async def test_pair_requires_read_access_to_both_entries(
     hass: HomeAssistant, hass_ws_client
 ) -> None:

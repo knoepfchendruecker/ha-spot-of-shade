@@ -13,6 +13,7 @@ import {
   labelsMode,
   PAIR_SCALES,
   pairColor,
+  pairGradient,
   pairReferences,
   readingFromState,
   sourceAge,
@@ -345,4 +346,32 @@ Deno.test("pairReferences follows crop and scale", () => {
     "missing channels"
   );
   equal(PAIR_SCALES, ["channel", "shared"], "settled scale values");
+});
+
+Deno.test("pairGradient builds a ramp matching the brightness curve", () => {
+  const color = [0, 179, 134];
+  const linear = pairGradient(color, "linear", 4);
+  equal(
+    linear,
+    "linear-gradient(to right, " +
+      "rgba(0,179,134,0.000) 0%,rgba(0,179,134,0.250) 25%," +
+      "rgba(0,179,134,0.500) 50%,rgba(0,179,134,0.750) 75%," +
+      "rgba(0,179,134,1.000) 100%)",
+    "linear ramp"
+  );
+  const sqrt = pairGradient(color, "sqrt", 4);
+  if (!sqrt.includes("rgba(0,179,134,0.500) 25%")) {
+    throw new Error(`sqrt ramp does not follow sqrt: ${sqrt}`);
+  }
+  if (!sqrt.includes("rgba(0,179,134,1.000) 100%")) {
+    throw new Error(`sqrt ramp does not end at full colour: ${sqrt}`);
+  }
+  const fallback = pairGradient(color, "unknown", 4);
+  if (fallback !== sqrt) {
+    throw new Error("unknown brightness mode must fall back to sqrt");
+  }
+  const stops = pairGradient(color, "sqrt").split("rgba(").length - 1;
+  if (stops !== 13) {
+    throw new Error(`default ramp must have 13 stops, got ${stops}`);
+  }
 });

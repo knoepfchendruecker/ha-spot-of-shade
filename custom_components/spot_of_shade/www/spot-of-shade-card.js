@@ -302,6 +302,18 @@ function pairReferences(data, crop, scale) {
   });
 }
 
+function pairGradient(color, brightnessMode, steps = 12) {
+  const parts = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const share = step / steps;
+    const alpha = brightnessOf(share, brightnessMode);
+    parts.push(
+      `rgba(${color.join(",")},${alpha.toFixed(3)}) ${Math.round(share * 100)}%`
+    );
+  }
+  return `linear-gradient(to right, ${parts.join(",")})`;
+}
+
 function readingFromState(state, age) {
   const raw =
     state.state === "unavailable" || state.state === "unknown"
@@ -1905,16 +1917,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
   }
 
   _pairGradient(color) {
-    const steps = 12;
-    const parts = [];
-    for (let step = 0; step <= steps; step += 1) {
-      const share = step / steps;
-      const alpha = brightnessOf(share, this._config.brightness);
-      parts.push(
-        `rgba(${color.join(",")},${alpha.toFixed(3)}) ${Math.round(share * 100)}%`
-      );
-    }
-    return `linear-gradient(to right, ${parts.join(",")})`;
+    return pairGradient(color, this._config.brightness);
   }
 
   _renderPairLegend(references, labels) {
@@ -1922,16 +1925,17 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
       COLOR_PAIRS[this._config.colors] || COLOR_PAIRS["teal-amber"];
     const formatter = this._numberFormatter();
     const value = (reference) =>
-      reference >= 0 ? `${formatter.format(reference)} W` : "–";
+      reference >= 0 ? `${formatter.format(reference)} W` : null;
     for (let index = 0; index < 2; index += 1) {
+      const text = value(references[index]);
       this._pairNames[index].textContent = labels[index];
-      this._pairValues[index].textContent = value(references[index]);
+      this._pairValues[index].textContent = text ?? "–";
       this._pairBars[index].style.background = this._pairGradient(
         colors[index]
       );
       this._pairBars[index].setAttribute(
         "aria-label",
-        `${labels[index]}: 0–${value(references[index])}`
+        text ? `${labels[index]}: 0–${text}` : labels[index]
       );
     }
     const mixed = pairColor(1, 1, colors, this._config.brightness);
@@ -2520,6 +2524,7 @@ export {
   labelsMode,
   PAIR_SCALES,
   pairColor,
+  pairGradient,
   pairReferences,
   readingFromState,
   sourceAge,
