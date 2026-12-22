@@ -101,6 +101,7 @@ const STRINGS = {
     locationMismatch:
       "The two services are configured for different locations.",
     sameEntry: "Choose two different services.",
+    chooseSecond: "Choose a second status sensor.",
     pairGridSize: (first, firstSize, second, secondSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
       "Set both services to the same cell size in Reconfigure.",
@@ -198,6 +199,7 @@ const STRINGS = {
     locationMismatch:
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
+    chooseSecond: "Wähle einen zweiten Status-Sensor.",
     pairGridSize: (first, firstSize, second, secondSize) =>
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
       "Stelle in Neu konfigurieren bei beiden dieselbe Zellgröße ein.",
@@ -337,9 +339,10 @@ function pairGradient(color, brightnessMode, steps = 12) {
   const parts = [];
   for (let step = 0; step <= steps; step += 1) {
     const share = step / steps;
-    const alpha = brightnessOf(share, brightnessMode);
+    const factor = brightnessOf(share, brightnessMode);
+    const rgb = color.map((value) => Math.round(value * factor));
     parts.push(
-      `rgba(${color.join(",")},${alpha.toFixed(3)}) ${Math.round(share * 100)}%`
+      `rgb(${rgb.join(",")}) ${Math.round(share * 100)}%`
     );
   }
   return `linear-gradient(to right, ${parts.join(",")})`;
@@ -646,6 +649,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       if (this._data) this._draw();
     };
     this._background = null;
+    this._themeObserver = null;
   }
 
   connectedCallback() {
@@ -659,6 +663,17 @@ class SpotOfShadeCard extends HTMLElementBase {
     globalThis
       .matchMedia?.("(prefers-color-scheme: dark)")
       ?.addEventListener("change", this._onColorScheme);
+    if (typeof MutationObserver !== "undefined") {
+      this._themeObserver = new MutationObserver(() => this._syncTheme());
+      for (const target of [document.documentElement, document.body]) {
+        if (target) {
+          this._themeObserver.observe(target, {
+            attributes: true,
+            attributeFilter: ["style", "class", "data-theme"],
+          });
+        }
+      }
+    }
     if (this._config && this._hass) {
       if (this._data) {
         this._updateChrome();
@@ -688,6 +703,10 @@ class SpotOfShadeCard extends HTMLElementBase {
     globalThis
       .matchMedia?.("(prefers-color-scheme: dark)")
       ?.removeEventListener("change", this._onColorScheme);
+    if (this._themeObserver) {
+      this._themeObserver.disconnect();
+      this._themeObserver = null;
+    }
     this._pinned = false;
     this._tip.hidden = true;
     this._mtipPinned = false;
@@ -1737,7 +1756,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     const entities = _statusEntities(hass);
     return {
       entity: entities[0] || "",
-      entity_second: entities[1] || entities[0] || "",
+      entity_second: entities[1] || "",
     };
   }
 
@@ -1770,18 +1789,13 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
   }
 
   setConfig(config) {
-    if (
-      !config ||
-      typeof config.entity !== "string" ||
-      !config.entity ||
-      typeof config.entity_second !== "string" ||
-      !config.entity_second
-    ) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
       throw new Error(
-        "Spot of Shade Pair: 'entity' and 'entity_second' must be status sensors"
+        "Spot of Shade Pair: 'entity' must be a status sensor"
       );
     }
     this._config = {
+      entity_second: "",
       colors: "teal-amber",
       brightness: "sqrt",
       crop: "auto",
@@ -1793,6 +1807,9 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
       show_stats: true,
       ...config,
     };
+    if (typeof this._config.entity_second !== "string") {
+      this._config.entity_second = "";
+    }
     if (!COLOR_PAIRS[this._config.colors]) this._config.colors = "teal-amber";
     if (!PAIR_SCALES.includes(this._config.scale)) {
       this._config.scale = "channel";
@@ -1823,10 +1840,18 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     const entryId = this._resolveEntry();
     if (!entryId) {
       this._resetForEntry(null);
+      const s = strings(this._hass);
       const first =
         this._hass?.states?.[this._config.entity]?.attributes?.entry_id;
-      const missing = first ? this._config.entity_second : this._config.entity;
-      this._showMessage(strings(this._hass).noMarker(missing), true);
+      let message;
+      if (!first) {
+        message = s.noMarker(this._config.entity);
+      } else if (!this._config.entity_second) {
+        message = s.chooseSecond;
+      } else {
+        message = s.noMarker(this._config.entity_second);
+      }
+      this._showMessage(message, true);
       return;
     }
     if (entryId !== this._entryId) {

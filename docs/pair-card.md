@@ -62,9 +62,10 @@ Hover or tap a cell for both stored maxima with their measurement counts and
 the cell's sun position. The dashed horizon, the sun path, the solstice paths
 and the azimuth labels work as in [The card](card.md); the dashed horizon is
 drawn only where neither channel has a measurement. The legend has two separate
-ramps, one per channel, each running from 0 to that channel's reference and
-ending at the colour it contributes. A small swatch below them shows the mixed
-colour, where both channels are at their full share.
+opaque ramps, one per channel, each running from black at 0 to the channel's
+colour at its reference, following the brightness curve like the cells do. A
+small swatch below them shows the mixed colour, where both channels are at
+their full share.
 
 ### Brightness scale
 

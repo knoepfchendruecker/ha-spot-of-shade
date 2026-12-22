@@ -355,23 +355,25 @@ Deno.test("pairGradient builds a ramp matching the brightness curve", () => {
   equal(
     linear,
     "linear-gradient(to right, " +
-      "rgba(0,179,134,0.000) 0%,rgba(0,179,134,0.250) 25%," +
-      "rgba(0,179,134,0.500) 50%,rgba(0,179,134,0.750) 75%," +
-      "rgba(0,179,134,1.000) 100%)",
+      "rgb(0,0,0) 0%,rgb(0,45,34) 25%,rgb(0,90,67) 50%," +
+      "rgb(0,134,101) 75%,rgb(0,179,134) 100%)",
     "linear ramp"
   );
   const sqrt = pairGradient(color, "sqrt", 4);
-  if (!sqrt.includes("rgba(0,179,134,0.500) 25%")) {
+  if (!sqrt.includes("rgb(0,90,67) 25%")) {
     throw new Error(`sqrt ramp does not follow sqrt: ${sqrt}`);
   }
-  if (!sqrt.includes("rgba(0,179,134,1.000) 100%")) {
+  if (!sqrt.includes("rgb(0,179,134) 100%")) {
     throw new Error(`sqrt ramp does not end at full colour: ${sqrt}`);
+  }
+  if (!sqrt.startsWith("linear-gradient(to right, rgb(0,0,0) 0%,")) {
+    throw new Error(`sqrt ramp must start dark: ${sqrt}`);
   }
   const fallback = pairGradient(color, "unknown", 4);
   if (fallback !== sqrt) {
     throw new Error("unknown brightness mode must fall back to sqrt");
   }
-  const stops = pairGradient(color, "sqrt").split("rgba(").length - 1;
+  const stops = pairGradient(color, "sqrt").split("rgb(").length - 1;
   if (stops !== 13) {
     throw new Error(`default ramp must have 13 stops, got ${stops}`);
   }
