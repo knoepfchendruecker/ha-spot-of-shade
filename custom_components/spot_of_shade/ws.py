@@ -27,7 +27,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import bounds, codec
+from . import bounds, codec, pair
 from .const import CARD_API_VERSION, DOMAIN
 from .heatmap import NO_VALUE, Grid
 from .model import effective_location
@@ -41,6 +41,7 @@ TODAY_STEP_MINUTES = 5
 def async_register_card_api(hass: HomeAssistant) -> None:
     """Register the card commands once per Home Assistant instance."""
     websocket_api.async_register_command(hass, ws_heatmap)
+    websocket_api.async_register_command(hass, ws_pair)
     websocket_api.async_register_command(hass, ws_sun)
 
 
@@ -238,6 +239,154 @@ async def ws_heatmap(
         }
         runtime.card_payload = (key, payload)
         connection.send_result(msg["id"], payload)
+
+
+def _pair_values(
+    union: Grid,
+    columns: tuple[int, int],
+    rows: tuple[int, int],
+    snapshots: list[tuple[Grid, list[int], list[int]]],
+) -> list[dict[str, Any]]:
+    """Map and encode both entries onto the union grid off the event loop."""
+    result: list[dict[str, Any]] = []
+    for grid, maxima, counts in snapshots:
+        mapped_maxima, mapped_counts = pair.remap_into(grid, maxima, counts, union)
+        result.append(
+            {
+                "payload": codec.encode(mapped_maxima, mapped_counts),
+                "reference": max(mapped_maxima, default=NO_VALUE),
+                "window_reference": pair.window_reference(
+                    mapped_maxima, union, columns, rows
+                ),
+            }
+        )
+    return result
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "spot_of_shade/pair",
+        vol.Required("entry_ids"): vol.All(
+            [cv.string], vol.Length(min=2, max=2)
+        ),
+    }
+)
+@async_response
+async def ws_pair(
+    hass: HomeAssistant,
+    connection: ws_connection.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return everything a card needs to draw two entries overlaid."""
+    first_id, second_id = msg["entry_ids"]
+    if first_id == second_id:
+        connection.send_error(msg["id"], "same_entry", "same_entry")
+        return
+    loaded = []
+    for entry_id in (first_id, second_id):
+        runtime, error = _runtime(hass, entry_id)
+        if runtime is None:
+            code = error or "not_found"
+            connection.send_error(msg["id"], code, f"{code}: {entry_id}")
+            return
+        status_entity, image_entity = _entities(hass, entry_id)
+        if not _may_read(connection, (status_entity, image_entity)):
+            connection.send_error(msg["id"], "unauthorized", "No read access")
+            return
+        loaded.append((runtime, status_entity, image_entity))
+    (first, first_status, first_image), (second, second_status, second_image) = loaded
+    first_grid = first.data.grid
+    second_grid = second.data.grid
+    try:
+        union = pair.union_grid(first_grid, second_grid)
+    except pair.PairError as err:
+        connection.send_error(msg["id"], err.code, err.code)
+        return
+    first_lat, first_lon, _source = effective_location(hass, first.config)
+    second_lat, second_lon, _source = effective_location(hass, second.config)
+    if pair.location_mismatch(
+        (first_lat, first_lon), (second_lat, second_lon), union.cell_size
+    ):
+        connection.send_error(
+            msg["id"], "location_mismatch", "location_mismatch"
+        )
+        return
+
+    window = pair.union_window(
+        first_grid, first.window, second_grid, second.window, union
+    )
+    columns = window.columns or (0, union.columns - 1)
+    rows = window.rows or (0, union.rows - 1)
+    snapshots = [
+        (
+            grid,
+            list(runtime.data.heatmap.maxima),
+            list(runtime.data.heatmap.counts),
+        )
+        for runtime, grid in ((first, first_grid), (second, second_grid))
+    ]
+    values = await hass.async_add_executor_job(
+        _pair_values, union, columns, rows, snapshots
+    )
+    today = dt_util.now().date()
+    paths = await _sun_paths(hass, first, today)
+    window_info = bounds.window_details(union, window)
+    channels = []
+    for item, (runtime, status_entity, image_entity) in zip(
+        values,
+        (
+            (first, first_status, first_image),
+            (second, second_status, second_image),
+        ),
+        strict=True,
+    ):
+        channels.append(
+            {
+                "entry_id": runtime.entry.entry_id,
+                "title": runtime.entry.title,
+                "status_entity": status_entity,
+                "image_entity": image_entity,
+                "labels": runtime.config.labels,
+                "values": {
+                    "codec": codec.CODEC_NAME,
+                    "payload": item["payload"],
+                    "cells": union.size,
+                    "row_zero": "elevation_min",
+                    "sentinel": codec.NO_VALUE_U32,
+                    "max_count": codec.MAX_COUNT,
+                },
+                "reference": item["reference"],
+                "window_reference": item["window_reference"],
+            }
+        )
+    payload: dict[str, Any] = {
+        "api_version": CARD_API_VERSION,
+        "grid": {
+            **union.as_dict(),
+            "columns": union.columns,
+            "rows": union.rows,
+        },
+        "window": {
+            **window_info,
+            "column0": columns[0],
+            "row0": rows[0],
+            "columns": columns[1] - columns[0] + 1,
+            "rows": rows[1] - rows[0] + 1,
+        },
+        "channels": channels,
+        "reference": max(item["reference"] for item in values),
+        "window_reference": max(
+            item["window_reference"] for item in values
+        ),
+        "labels": first.config.labels,
+        "location": {
+            "latitude": round(first_lat, 2),
+            "longitude": round(first_lon, 2),
+        },
+        "timezone": hass.config.time_zone,
+        "sun_paths": paths,
+    }
+    connection.send_result(msg["id"], payload)
 
 
 @websocket_command(

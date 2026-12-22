@@ -10,7 +10,7 @@ MANUFACTURER: Final = "Spot of Shade"
 
 #: contract version of the WebSocket payload the Lovelace card reads; bump only
 #: for a breaking change, never for an additive field
-CARD_API_VERSION: Final = 2
+CARD_API_VERSION: Final = 3
 
 # --- config entry keys -------------------------------------------------------
 CONF_NAME: Final = "name"
