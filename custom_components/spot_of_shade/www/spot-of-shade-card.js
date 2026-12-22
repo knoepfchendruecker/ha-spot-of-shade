@@ -1502,7 +1502,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     // difference keeps the thin line readable on dark and light cells alike
     ctx.globalCompositeOperation = "difference";
     ctx.strokeStyle = "#ffffff";
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = 0.55;
     ctx.lineWidth = 1;
     let previous = null;
     for (const [azimuth, elevation] of today) {
