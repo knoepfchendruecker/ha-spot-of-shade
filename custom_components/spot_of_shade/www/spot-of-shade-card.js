@@ -179,7 +179,7 @@ const STRINGS = {
       "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt " +
       "wo beide an derselben Sonnenposition gemessen haben.",
     gridMismatch:
-      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Zelleiter.",
+      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Rasterausrichtung.",
     locationMismatch:
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
@@ -1797,8 +1797,19 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
         code === "location_mismatch" ||
         code === "same_entry"
       ) {
-        this._resetForEntry(entryKey);
+        this._data = null;
+        this._values = null;
+        this._valuesSecond = null;
+        this._pinned = false;
+        this._tip.hidden = true;
+        this._pairLegend.hidden = true;
+        this._syncLegendBlock();
+        const context = this._canvas.getContext("2d");
+        if (context) {
+          context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        }
         this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
         return;
       }
       if (!this._data) this._showMessage(this._errorText(err), true);

@@ -55,7 +55,8 @@ A measured 0 W contributes no colour; the tooltip still tells it apart from
 
 Hover or tap a cell for both stored maxima with their measurement counts and
 the cell's sun position. The dashed horizon, the sun path, the solstice paths
-and the azimuth labels work as in [The card](card.md). The legend is a square
+and the azimuth labels work as in [The card](card.md); the dashed horizon is
+drawn only where neither channel has a measurement. The legend is a square
 instead of a bar: one axis per channel, both running from 0 to the channel's
 reference, with the mixed colour at the corner where both are full.
 
@@ -110,7 +111,9 @@ The bounds themselves may differ. A charge service limited to −10° elevation
 and a discharge service reaching −90° are combined into a grid covering both;
 cells outside one service's bounds simply have no measurements for that
 channel. A mismatch in cell size, lattice or location is reported in the card
-instead of drawing a shifted picture. Both status sensors need read permission.
+instead of drawing a shifted picture; the card retries in the background, so a
+corrected service appears without reloading the dashboard. The signed-in user
+needs read permission for the status and image entity of both services.
 
 ## Limits
 

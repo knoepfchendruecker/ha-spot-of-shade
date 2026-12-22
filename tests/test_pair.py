@@ -185,3 +185,63 @@ def test_location_tolerance_scales_with_the_cell_size() -> None:
     # a coarse grid tolerates a wider offset
     assert not location_mismatch((52.46, 13.32), (52.50, 13.32), 5)
     assert location_mismatch((52.46, 13.32), (52.52, 13.32), 5)
+
+
+def test_full_circle_with_a_wrapping_arc_keeps_both_orders() -> None:
+    full = grid(cell_size=2)
+    arc = grid(azimuth_min=350, azimuth_max=10, cell_size=2)
+    for first, second in ((full, arc), (arc, full)):
+        union = union_grid(first, second)
+        assert union.azimuth_min == 0
+        assert union.azimuth_span == 360
+        assert union.columns == 180
+        # the arc's cells wrap around the anchor: 0 degrees is column 0,
+        # 355 degrees is column 177, and no cell is dropped
+        maxima = [NO_VALUE] * arc.size
+        counts = [0] * arc.size
+        for azimuth, watt in ((0, 100), (355, 200), (5, 300)):
+            index = arc.cell(azimuth, 10)
+            assert index is not None
+            maxima[index] = watt
+            counts[index] = 1
+        mapped_maxima, mapped_counts = remap_into(arc, maxima, counts, union)
+        assert sum(mapped_counts) == 3
+        for azimuth, watt in ((0, 100), (355, 200), (5, 300)):
+            target = union.cell(azimuth, 10)
+            assert target is not None
+            assert mapped_maxima[target] == watt
+
+
+def test_two_arcs_covering_the_circle_union_to_a_full_circle() -> None:
+    first = grid(azimuth_min=200, azimuth_max=40, cell_size=5)
+    second = grid(azimuth_min=30, azimuth_max=230, cell_size=5)
+    union = union_grid(first, second)
+    assert union.azimuth_span == 360
+    assert union.columns == 72
+    maxima = [NO_VALUE] * second.size
+    counts = [0] * second.size
+    index = second.cell(220, 10)
+    assert index is not None
+    maxima[index] = 450
+    counts[index] = 1
+    mapped_maxima, mapped_counts = remap_into(second, maxima, counts, union)
+    target = union.cell(220, 10)
+    assert target is not None
+    assert mapped_maxima[target] == 450
+    assert sum(mapped_counts) == 1
+
+
+def test_union_window_on_a_full_circle_wraps_to_the_whole_axis() -> None:
+    full = grid(cell_size=2)
+    arc = grid(azimuth_min=350, azimuth_max=10, cell_size=2)
+    union = union_grid(full, arc)
+    # the arc window crosses the anchor: 4..7 maps to columns 179..182
+    window = union_window(
+        full,
+        Window(columns=None, rows=(0, 10)),
+        arc,
+        Window(columns=(4, 7), rows=(0, 10)),
+        union,
+    )
+    assert window.columns is None
+    assert window.rows == (0, 10)

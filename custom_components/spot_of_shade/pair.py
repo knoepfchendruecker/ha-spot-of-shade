@@ -51,6 +51,12 @@ def _union_azimuth(first: Grid, second: Grid) -> tuple[int, int]:
         for step in range(grid.azimuth_span):
             covered[(grid.azimuth_min + step) % 360] = True
     if all(covered):
+        # anchor on a full-circle grid's own start when there is one, so its
+        # columns need no wrap in the usual case
+        if first.azimuth_span == 360:
+            return first.azimuth_min, 360
+        if second.azimuth_span == 360:
+            return second.azimuth_min, 360
         return first.azimuth_min, 360
     gap = 0
     start_after_gap = 0
@@ -81,7 +87,9 @@ def union_grid(first: Grid, second: Grid) -> Grid:
         offset = (grid.azimuth_min - azimuth_min) % 360
         if offset % cell_size:
             raise PairError("grid_mismatch")
-        if offset + grid.azimuth_span > azimuth_span:
+        # a full circle has no end: every aligned arc fits into it, wrapping
+        # around the anchor
+        if azimuth_span < 360 and offset + grid.azimuth_span > azimuth_span:
             raise PairError("grid_mismatch")
     return Grid(
         azimuth_min=azimuth_min,
@@ -118,7 +126,9 @@ def remap_into(
             if counts[source] == 0:
                 continue
             target_column = column_offset + column
-            if target_column < 0 or target_column >= union.columns:
+            if union.azimuth_span == 360:
+                target_column %= union.columns
+            elif target_column < 0 or target_column >= union.columns:
                 continue
             target = target_row * union.columns + target_column
             out_maxima[target] = maxima[source]
@@ -160,9 +170,13 @@ def union_window(
     column1 = min(union.columns - 1, max(item[1] for item in ranges))
     row0 = max(0, min(item[2] for item in ranges))
     row1 = min(union.rows - 1, max(item[3] for item in ranges))
-    columns = None if (column0, column1) == (0, union.columns - 1) else (
-        column0,
-        column1,
+    wraps = union.azimuth_span == 360 and any(
+        item[1] >= union.columns for item in ranges
+    )
+    columns = (
+        None
+        if wraps or (column0, column1) == (0, union.columns - 1)
+        else (column0, column1)
     )
     rows = None if (row0, row1) == (0, union.rows - 1) else (row0, row1)
     return Window(columns=columns, rows=rows)
