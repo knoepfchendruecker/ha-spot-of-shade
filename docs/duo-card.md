@@ -11,6 +11,13 @@ each fed by its own template helper (see
 The card also works for any other pair of services, for example two roof
 orientations or import and export.
 
+![The Spot of Shade Duo card: battery charge and discharge over the sun position, with per-channel statistics, readings markers and two legend ramps](images/card-duo-charge-discharge.png)
+
+*The duo card for battery charging and discharging: charge in teal, discharge in
+orange, mixed where both were measured at the same sun position. The two ramps
+show each channel's reference; the markers show the latest value and the cell
+maximum at the current sun position.*
+
 ## Adding the card
 
 Pick **Spot of Shade Duo** in the dashboard editor and choose the two status
