@@ -392,13 +392,17 @@ const HELPERS = `
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
   .mtip[hidden] { display: none; }
-  .pair-legend { display: flex; gap: 12px; align-items: center; font-size: 0.72rem;
+  .pair-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
                  color: var(--secondary-text-color, #888); }
   .pair-legend[hidden] { display: none; }
-  .pair-sq { width: 112px; height: 112px; flex: 0 0 auto; display: block;
-             border-radius: 4px; border: 1px solid var(--divider-color, #ccc); }
-  .pair-axes { display: flex; flex-direction: column; gap: 3px; line-height: 1.35; }
-  .pair-axes .pair-mix { margin-top: 4px; }
+  .pair-scale { display: flex; flex-direction: column; gap: 2px; }
+  .pair-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
+  .pair-name { color: var(--primary-text-color, #111); }
+  .pair-value { font-variant-numeric: tabular-nums; }
+  .pair-bar { height: 10px; border-radius: 3px; background: transparent; }
+  .pair-mix-row { display: flex; align-items: center; gap: 6px; line-height: 1.3; }
+  .pair-swatch { width: 18px; height: 10px; flex: 0 0 auto; border-radius: 2px;
+                 border: 1px solid var(--divider-color, #ccc); }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -1634,13 +1638,19 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     this._pairLegend.className = "pair-legend";
     this._pairLegend.hidden = true;
     this._pairLegend.innerHTML =
-      '<canvas class="pair-sq" width="112" height="112" role="img"></canvas>' +
-      '<div class="pair-axes"><div class="pair-one"></div>' +
-      '<div class="pair-two"></div><div class="pair-mix"></div></div>';
+      '<div class="pair-scale"><div class="pair-head">' +
+      '<span class="pair-name"></span><span class="pair-value"></span></div>' +
+      '<div class="pair-bar" role="img"></div></div>' +
+      '<div class="pair-scale"><div class="pair-head">' +
+      '<span class="pair-name"></span><span class="pair-value"></span></div>' +
+      '<div class="pair-bar" role="img"></div></div>' +
+      '<div class="pair-mix-row"><span class="pair-swatch"></span>' +
+      '<span class="pair-mix"></span></div>';
     this._legendBlock.append(this._pairLegend);
-    this._pairSq = this._pairLegend.querySelector(".pair-sq");
-    this._pairOne = this._pairLegend.querySelector(".pair-one");
-    this._pairTwo = this._pairLegend.querySelector(".pair-two");
+    this._pairNames = [...this._pairLegend.querySelectorAll(".pair-name")];
+    this._pairValues = [...this._pairLegend.querySelectorAll(".pair-value")];
+    this._pairBars = [...this._pairLegend.querySelectorAll(".pair-bar")];
+    this._pairSwatch = this._pairLegend.querySelector(".pair-swatch");
     this._pairMix = this._pairLegend.querySelector(".pair-mix");
     this._tip.style.whiteSpace = "pre-line";
     this._tip.style.textAlign = "left";
@@ -1894,38 +1904,38 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     this._syncLegendBlock();
   }
 
+  _pairGradient(color) {
+    const steps = 12;
+    const parts = [];
+    for (let step = 0; step <= steps; step += 1) {
+      const share = step / steps;
+      const alpha = brightnessOf(share, this._config.brightness);
+      parts.push(
+        `rgba(${color.join(",")},${alpha.toFixed(3)}) ${Math.round(share * 100)}%`
+      );
+    }
+    return `linear-gradient(to right, ${parts.join(",")})`;
+  }
+
   _renderPairLegend(references, labels) {
     const colors =
       COLOR_PAIRS[this._config.colors] || COLOR_PAIRS["teal-amber"];
-    const canvas = this._pairSq;
-    const width = canvas.width;
-    const height = canvas.height;
-    const context = canvas.getContext("2d");
-    const image = context.createImageData(width, height);
-    const pixels = image.data;
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const shareFirst = x / (width - 1);
-        const shareSecond = 1 - y / (height - 1);
-        const rgb = pairColor(
-          shareFirst,
-          shareSecond,
-          colors,
-          this._config.brightness
-        );
-        const at = (y * width + x) * 4;
-        pixels[at] = rgb[0];
-        pixels[at + 1] = rgb[1];
-        pixels[at + 2] = rgb[2];
-        pixels[at + 3] = 255;
-      }
-    }
-    context.putImageData(image, 0, 0);
     const formatter = this._numberFormatter();
     const value = (reference) =>
       reference >= 0 ? `${formatter.format(reference)} W` : "–";
-    this._pairOne.textContent = `${labels[0]} → ${value(references[0])}`;
-    this._pairTwo.textContent = `${labels[1]} ↑ ${value(references[1])}`;
+    for (let index = 0; index < 2; index += 1) {
+      this._pairNames[index].textContent = labels[index];
+      this._pairValues[index].textContent = value(references[index]);
+      this._pairBars[index].style.background = this._pairGradient(
+        colors[index]
+      );
+      this._pairBars[index].setAttribute(
+        "aria-label",
+        `${labels[index]}: 0–${value(references[index])}`
+      );
+    }
+    const mixed = pairColor(1, 1, colors, this._config.brightness);
+    this._pairSwatch.style.background = `rgb(${mixed.join(",")})`;
     this._pairMix.textContent = strings(this._hass).pairMix;
   }
 

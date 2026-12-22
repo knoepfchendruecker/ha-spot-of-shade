@@ -4,9 +4,12 @@
 
 - **Spot of Shade Pair**, a separate Lovelace card that overlays two services
   in one heatmap with additive colours, a shared or per-channel brightness
-  scale, a square legend and a combined tooltip. The services stay independent
-  and the stored data is unchanged; the card requires the same cell size,
-  cell lattice and effective location in both services.
+  scale, two legend ramps with a mixed-colour swatch and a combined tooltip.
+  The services stay independent and the stored data is unchanged; the card
+  requires the same cell size, cell lattice and effective location in both
+  services.
+- a sensor helper for solar power used directly in the house, including the
+  cap at house consumption during export and the standby threshold
 
 ## 0.3.0 (2026-12-21)
 

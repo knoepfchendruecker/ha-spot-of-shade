@@ -83,3 +83,42 @@ tries to negate the string. The direction a helper does not measure reports
 `0 W`, so the discharge map shows measured `0 W` cells at the sun positions
 where the battery was charging - faint, and honest: the sun was there, nothing
 was discharged.
+
+## Solar power used directly in the house
+
+An inverter output sensor reports what the inverter delivers after the battery:
+the battery's discharge plus solar power that passes the inverter directly into
+the house. Subtracting the discharge gives that direct share, but two pitfalls
+distort it. While the grid meter shows a negative import (export), the inverter
+output contains solar power that is fed into the grid rather than used in the
+house, so the simple difference counts the export as direct use. And an idle
+inverter often reports a few watts of standby, which would paint a faint layer
+over every sun position.
+
+The state template below limits the direct share to the house consumption using
+the grid import sensor (positive import, negative export) and drops the standby
+below 15 W. Replace the three entity ids and adjust the threshold to the
+inverter's standby:
+
+```jinja
+{% set neo = states('sensor.inverter_output') | float(0) %}
+{% set dis = states('sensor.battery_discharge') | float(0) %}
+{% set grid = states('sensor.grid_import') | float(0) %}
+{% set direct = [[neo - dis, neo + grid] | min, 0] | max %}
+{{ direct if direct >= 15 else 0 }}
+```
+
+The availability template has to name all three sources:
+
+```jinja
+{{ has_value('sensor.inverter_output')
+   and has_value('sensor.battery_discharge')
+   and has_value('sensor.grid_import') }}
+```
+
+With a positive grid import, `neo + grid` is larger than `neo - dis`, so the
+minimum is the simple difference. With a negative grid import, it caps the
+direct share at what the house actually consumed. The sensors report at
+different intervals; expect short spikes where one source updates before the
+other. They are most visible where battery discharge and direct solar are
+similar, and are a property of the source data, not a fault of the template.

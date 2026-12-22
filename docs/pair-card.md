@@ -56,9 +56,10 @@ A measured 0 W contributes no colour; the tooltip still tells it apart from
 Hover or tap a cell for both stored maxima with their measurement counts and
 the cell's sun position. The dashed horizon, the sun path, the solstice paths
 and the azimuth labels work as in [The card](card.md); the dashed horizon is
-drawn only where neither channel has a measurement. The legend is a square
-instead of a bar: one axis per channel, both running from 0 to the channel's
-reference, with the mixed colour at the corner where both are full.
+drawn only where neither channel has a measurement. The legend has two separate
+ramps, one per channel, each running from 0 to that channel's reference and
+ending at the colour it contributes. A small swatch below them shows the mixed
+colour, where both channels are at their full share.
 
 ### Brightness scale
 
@@ -66,9 +67,9 @@ reference, with the mixed colour at the corner where both are full.
 value in the visible window, so both directions use the full colour range. This
 matters when the directions differ by an order of magnitude, as they do on a
 battery: charging may reach 10 kW while discharging stays near 1 kW. The axis
-labels of the legend name each channel's reference in watts. The cost is that
+bars of the legend name each channel's reference in watts. The cost is that
 brightness means "share of this channel's own maximum", not absolute power;
-the tooltip and the legend axes give the real values. In this mode the mixed
+the tooltip and the legend values give the real values. In this mode the mixed
 colour means both channels are near their own maxima, not equal watts.
 
 `scale: shared` scales both channels to the largest value of either channel, so
