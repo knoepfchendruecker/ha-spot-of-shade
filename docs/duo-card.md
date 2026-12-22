@@ -11,7 +11,7 @@ each fed by its own template helper (see
 The card also works for any other pair of services, for example two roof
 orientations or import and export.
 
-![The Spot of Shade Duo card: battery charge and discharge over the sun position, with per-channel statistics, readings markers and two legend ramps](images/card-duo-charge-discharge.png)
+![The Spot of Shade Duo card: battery charge and discharge over the sun position, with per-channel statistics, reading markers and two legend ramps](images/card-duo-charge-discharge.png)
 
 *The duo card for battery charging and discharging: charge in teal, discharge in
 amber, mixed where both were measured at the same sun position. The two ramps
@@ -45,7 +45,7 @@ readings: both
 `entity` is required; without `entity_second` the card asks for a second
 status sensor. `title` is the card heading; without it the card joins the two
 channel names. `label` and `label_second` name the
-two colours in the legend, the tooltip and the statistics; without them each
+two channels in the legend, the tooltip and the statistics; without them each
 channel takes its service title.
 
 `show_sun`, `show_solstice` and `show_legend` work as on [the single
@@ -110,7 +110,7 @@ stays correspondingly dim, especially with `brightness: linear`.
 | --- | --- | --- | --- |
 | `teal-amber` | teal | amber | pale yellow |
 | `blue-orange` | blue | orange | pale pink |
-| `green-magenta` | green | magenta | pale grey |
+| `green-magenta` | green | magenta | pale blue |
 
 Swap the two services to swap the colours.
 
@@ -122,7 +122,7 @@ Swap the two services to swap the colours.
 - `crop: full` shows the whole union grid of both services.
 
 `labels: auto` takes the azimuth label setting of the first service; the editor
-calls it **As first service**.
+calls it **Same as first service**.
 
 ## Requirements
 
@@ -167,7 +167,5 @@ dimensions, and the flows of a real battery depend on its state of charge,
 which a sun-position map does not show. For further flows use another card or
 the individual service cards.
 
-There is no duo image entity and no duo PNG: notifications, the app and the
-watch keep showing the single-service images. The duo card has no live
-readings at the current sun position; its statistics are per channel. The
-individual cards provide both.
+There is no duo image entity and no duo PNG: surfaces that show the image
+entity instead of a Lovelace card keep showing the single-service images.

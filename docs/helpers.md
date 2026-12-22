@@ -135,6 +135,6 @@ negative grid import, it caps the direct share at what the house actually
 consumed. The three sources report at different intervals; the 60-second hold
 keeps their short timing differences from becoming extra states and recorder
 rows, and limits the helper to one new numeric value per minute. Availability
-changes pass immediately. The spikes are most visible where battery discharge
+changes pass immediately. Short spikes are most visible where battery discharge
 and direct solar are similar, and are a property of the source data, not a
 fault of the template.

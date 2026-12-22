@@ -96,7 +96,7 @@ const STRINGS = {
     nowTitle: (value, ago) => `Latest ${value} · reported ${ago}`,
     maxTitle: (value, samples) => `Cell max ${value} · ${samples}`,
     duoDescription:
-      "Two Spot of Shade services overlaid: one colour per service, mixed " +
+      "Two Spot of Shade services overlaid: one colour per service, mixed, " +
       "where both were measured at the same sun position.",
     gridMismatch:
       "The two services do not use the same cell size and grid alignment.",
@@ -106,17 +106,20 @@ const STRINGS = {
     chooseSecond: "Choose a second status sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
-      "Set both services to the same cell size in Reconfigure.",
+      "Set both services to the same cell size under Reconfigure.",
     duoGridAlignIntro: (cellSize) =>
       "Both services need the same cell size and grid alignment " +
       `(${cellSize}° cells).`,
-    duoGridAlignAzimuth: (label, from, to, max) =>
-      `${label}: set the azimuth start from ${from}° to ${to}° and the ` +
-      `upper bound to ${max}°.`,
+    duoGridAlignAzimuth: (label, to, max) =>
+      `${label}: set "Azimuth from" to ${to}° and keep "Azimuth to" at ` +
+      `${max}°.`,
+    duoGridAlignAzimuthFull: (label, from, to) =>
+      `${label}: set both "Azimuth from" and "Azimuth to" from ${from}° ` +
+      `to ${to}° (full circle).`,
     duoGridAlignElevation: (label, from, to) =>
-      `${label}: set the elevation start from ${from}° to ${to}°.`,
+      `${label}: set "Elevation down to" to ${to}° (currently ${from}°).`,
     duoGridAlignFooter:
-      "A lower start expands the grid and cuts no measurements.",
+      "A lower start expands the grid and drops no measurements.",
     duoAria: (title, first, second) =>
       `${title}: ${first} and ${second} overlaid`,
     description:
@@ -151,19 +154,19 @@ const STRINGS = {
       gray: "Greyscale",
     },
     duoEditor: {
-      entity: "Status sensor (first colour)",
-      entitySecond: "Status sensor (second colour)",
-      label: "Name of the first colour (optional)",
-      labelSecond: "Name of the second colour (optional)",
+      entity: "Status sensor (first channel)",
+      entitySecond: "Status sensor (second channel)",
+      label: "Name of the first channel (optional)",
+      labelSecond: "Name of the second channel (optional)",
       colors: "Colour pair",
       colorTealAmber: "Teal and amber",
       colorBlueOrange: "Blue and orange",
       colorGreenMagenta: "Green and magenta",
       scale: "Brightness scale",
       scaleChannel: "Per channel",
-      scaleShared: "Shared",
+      scaleShared: "Shared scale",
       cropAuto: "Service windows",
-      labelsAuto: "As first service",
+      labelsAuto: "Same as first service",
     },
   },
   de: {
@@ -195,7 +198,7 @@ const STRINGS = {
     nowTitle: (value, ago) => `Zuletzt ${value} · gemeldet ${ago}`,
     maxTitle: (value, samples) => `Maximum hier ${value} · ${samples}`,
     duoDescription:
-      "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt " +
+      "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt, " +
       "wo beide an derselben Sonnenposition gemessen haben.",
     gridMismatch:
       "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Rasterausrichtung.",
@@ -205,15 +208,17 @@ const STRINGS = {
     chooseSecond: "Wähle einen zweiten Status-Sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
-      "Stelle in Neu konfigurieren bei beiden dieselbe Zellgröße ein.",
+      "Stelle bei beiden Diensten unter Neu konfigurieren dieselbe Zellgröße ein.",
     duoGridAlignIntro: (cellSize) =>
       "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
       `(${cellSize}°-Zellen).`,
-    duoGridAlignAzimuth: (label, from, to, max) =>
-      `${label}: Azimut-Beginn von ${from}° auf ${to}° und Obergrenze ` +
-      `auf ${max}° setzen.`,
+    duoGridAlignAzimuth: (label, to, max) =>
+      `${label}: „Azimut von“ auf ${to}° setzen, „Azimut bis“ bleibt ${max}°.`,
+    duoGridAlignAzimuthFull: (label, from, to) =>
+      `${label}: „Azimut von“ und „Azimut bis“ von ${from}° auf ${to}° ` +
+      "setzen (voller Kreis).",
     duoGridAlignElevation: (label, from, to) =>
-      `${label}: unteren Höhenwinkel von ${from}° auf ${to}° setzen.`,
+      `${label}: „Höhenwinkel bis“ auf ${to}° setzen (statt ${from}°).`,
     duoGridAlignFooter:
       "Ein niedrigerer Beginn erweitert das Raster und schneidet keine " +
       "Messwerte ab.",
@@ -252,19 +257,19 @@ const STRINGS = {
       gray: "Graustufen",
     },
     duoEditor: {
-      entity: "Status-Sensor (erste Farbe)",
-      entitySecond: "Status-Sensor (zweite Farbe)",
-      label: "Name der ersten Farbe (optional)",
-      labelSecond: "Name der zweiten Farbe (optional)",
+      entity: "Status-Sensor (erster Kanal)",
+      entitySecond: "Status-Sensor (zweiter Kanal)",
+      label: "Name des ersten Kanals (optional)",
+      labelSecond: "Name des zweiten Kanals (optional)",
       colors: "Farbpaar",
       colorTealAmber: "Türkis und Bernstein",
       colorBlueOrange: "Blau und Orange",
       colorGreenMagenta: "Grün und Magenta",
       scale: "Helligkeitsskala",
       scaleChannel: "Je Kanal",
-      scaleShared: "Gemeinsam",
+      scaleShared: "Gemeinsame Skala",
       cropAuto: "Dienstfenster",
-      labelsAuto: "Wie erster Dienst",
+      labelsAuto: "Wie beim ersten Dienst",
     },
   },
 };
@@ -373,8 +378,9 @@ function gridAlignment(first, second) {
       const aligned = Math.floor(start / size) * size;
       if (aligned !== start) {
         // a full circle keeps its shape only when both bounds move together
-        const upper = span === 360 ? aligned : (start + span) % 360 || 360;
-        azimuth.push({ index, from: start, to: aligned, max: upper });
+        const full = span === 360;
+        const upper = full ? aligned : (start + span) % 360 || 360;
+        azimuth.push({ index, from: start, to: aligned, max: upper, full });
       }
     }
     const floor = Number(grid.elevation_min);
@@ -2101,7 +2107,13 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     const parts = [s.duoGridAlignIntro(alignment.cellSize)];
     for (const item of alignment.azimuth) {
       parts.push(
-        s.duoGridAlignAzimuth(names[item.index], item.from, item.to, item.max)
+        item.full
+          ? s.duoGridAlignAzimuthFull(
+              names[item.index],
+              item.from,
+              item.to
+            )
+          : s.duoGridAlignAzimuth(names[item.index], item.to, item.max)
       );
     }
     for (const item of alignment.elevation) {

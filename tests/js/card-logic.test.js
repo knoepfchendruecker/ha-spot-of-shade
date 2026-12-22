@@ -397,7 +397,7 @@ Deno.test("gridAlignment suggests lower starts without cutting upper bounds", ()
     {
       cellSize: 3,
       cellSizes: [3, 3],
-      azimuth: [{ index: 0, from: 40, to: 39, max: 320 }],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 320, full: false }],
       elevation: [],
     },
     "azimuth start rounds down, upper bound stays"
@@ -428,7 +428,7 @@ Deno.test("gridAlignment suggests lower starts without cutting upper bounds", ()
     {
       cellSize: 3,
       cellSizes: [3, 3],
-      azimuth: [{ index: 0, from: 40, to: 39, max: 39 }],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 39, full: true }],
       elevation: [],
     },
     "a full circle moves both bounds together"
