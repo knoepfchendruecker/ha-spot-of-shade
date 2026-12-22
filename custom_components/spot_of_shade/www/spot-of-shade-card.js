@@ -74,9 +74,9 @@ const STRINGS = {
     apiTooOld:
       "The integration is too old for this card (card API ≥ 3 required).",
     apiTooNew:
-      "The integration uses a newer card API than the card loaded in your " +
-      "browser supports. Reload the page completely: Ctrl+Shift+R, on macOS " +
-      "⇧⌘R, in Safari on macOS ⌥⌘R.",
+      "The installed integration uses a newer card API than the card script " +
+      "loaded in your browser supports. Reload without cache: ⇧⌘R on macOS, " +
+      "⌥⌘R in Safari, Ctrl+Shift+R on Windows/Linux.",
     uncompressable: "This browser cannot decompress the payload.",
     unknownFormat: "Unknown data format.",
     cellCount: "The cell count does not match the grid.",
@@ -174,9 +174,9 @@ const STRINGS = {
     apiTooOld:
       "Die Integration ist zu alt für diese Karte (Karten-API ≥ 3 nötig).",
     apiTooNew:
-      "Die Integration nutzt eine neuere Karten-API, als die geladene Karte " +
-      "unterstützt. Lade die Seite bitte vollständig neu: Strg+Umschalt+R, " +
-      "unter macOS ⇧⌘R, in Safari unter macOS ⌥⌘R.",
+      "Die installierte Integration nutzt eine neuere Karten-API, als das im " +
+      "Browser geladene Kartenskript unterstützt. Lade die Seite ohne Cache " +
+      "neu: ⇧⌘R unter macOS, ⌥⌘R in Safari, Strg+Umschalt+R unter Windows/Linux.",
     uncompressable: "Dieser Browser kann die Daten nicht entpacken.",
     unknownFormat: "Unbekanntes Datenformat.",
     cellCount: "Die Anzahl der Zellen passt nicht zum Raster.",

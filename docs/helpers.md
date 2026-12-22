@@ -98,7 +98,7 @@ over every sun position.
 The state template below limits the direct share to the house consumption using
 the grid import sensor (positive import, negative export) and drops the standby
 below 15 W. Replace the three entity ids and adjust the threshold to the
-inverter's standby:
+inverter's standby.
 
 The state template holds the last value for 60 seconds, like the voltage and
 current helper above. Keep `{% set _ = now() %}` as the first line so the
