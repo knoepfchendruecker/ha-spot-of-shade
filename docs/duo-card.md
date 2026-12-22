@@ -1,6 +1,6 @@
-# The pair card
+# The duo card
 
-The pair card overlays two Spot of Shade services in one heatmap. Each service
+The duo card overlays two Spot of Shade services in one heatmap. Each service
 keeps its own colour, and a cell where both have measurements shows the mixed
 colour. It is a card-only view: the two services stay independent, the stored
 data is unchanged, and there is no combined image entity.
@@ -13,11 +13,11 @@ orientations or import and export.
 
 ## Adding the card
 
-Pick **Spot of Shade Pair** in the dashboard editor and choose the two status
+Pick **Spot of Shade Duo** in the dashboard editor and choose the two status
 sensors. Or add it as YAML:
 
 ```yaml
-type: custom:spot-of-shade-pair-card
+type: custom:spot-of-shade-duo-card
 entity: sensor.battery_charge_status
 entity_second: sensor.battery_discharge_status
 title: Battery
@@ -151,7 +151,7 @@ dimensions, and the flows of a real battery depend on its state of charge,
 which a sun-position map does not show. For further flows use another card or
 the individual service cards.
 
-There is no pair image entity and no pair PNG: notifications, the app and the
-watch keep showing the single-service images. The pair card has no live
+There is no duo image entity and no duo PNG: notifications, the app and the
+watch keep showing the single-service images. The duo card has no live
 readings at the current sun position; its statistics are per channel. The
 individual cards provide both.

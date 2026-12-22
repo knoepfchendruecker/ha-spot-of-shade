@@ -7,15 +7,15 @@ import {
   brightnessOf,
   cellAt,
   cellReading,
-  COLOR_PAIRS,
+  DUO_COLORS,
   entityOptionLabel,
   entitySignature,
   gridAlignment,
   labelsMode,
-  PAIR_SCALES,
-  pairColor,
-  pairGradient,
-  pairReferences,
+  DUO_SCALES,
+  duoColor,
+  duoGradient,
+  duoReferences,
   readingFromState,
   sourceAge,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
@@ -291,23 +291,23 @@ Deno.test("cellReading keeps a measured zero and drops never-measured cells", ()
   equal(cellReading(values, 2), null, "sentinel");
 });
 
-Deno.test("pairColor adds the two channel shares over black", () => {
-  const colors = COLOR_PAIRS["teal-amber"];
-  equal(pairColor(0, 0, colors, "linear"), [0, 0, 0], "nothing stays black");
-  equal(pairColor(1, 0, colors, "linear"), colors[0], "first only");
-  equal(pairColor(0, 1, colors, "linear"), colors[1], "second only");
+Deno.test("duoColor adds the two channel shares over black", () => {
+  const colors = DUO_COLORS["teal-amber"];
+  equal(duoColor(0, 0, colors, "linear"), [0, 0, 0], "nothing stays black");
+  equal(duoColor(1, 0, colors, "linear"), colors[0], "first only");
+  equal(duoColor(0, 1, colors, "linear"), colors[1], "second only");
   equal(
-    pairColor(1, 1, colors, "linear"),
+    duoColor(1, 1, colors, "linear"),
     colors[0].map((value, index) => Math.min(255, value + colors[1][index])),
     "both add up and clamp at 255"
   );
   equal(
-    pairColor(0.25, 0, colors, "sqrt"),
+    duoColor(0.25, 0, colors, "sqrt"),
     colors[0].map((value) => Math.round(value * 0.5)),
     "the brightness curve applies to each channel"
   );
   equal(
-    pairColor(-1, 2, colors, "linear"),
+    duoColor(-1, 2, colors, "linear"),
     [0, 1, 2].map((index) =>
       Math.min(255, colors[0][index] * 0 + colors[1][index] * 1)
     ),
@@ -316,17 +316,17 @@ Deno.test("pairColor adds the two channel shares over black", () => {
 });
 
 Deno.test("every colour pair has a mixed colour of its own", () => {
-  for (const [name, colors] of Object.entries(COLOR_PAIRS)) {
-    const mixed = pairColor(1, 1, colors, "linear");
-    const first = pairColor(1, 0, colors, "linear");
-    const second = pairColor(0, 1, colors, "linear");
+  for (const [name, colors] of Object.entries(DUO_COLORS)) {
+    const mixed = duoColor(1, 1, colors, "linear");
+    const first = duoColor(1, 0, colors, "linear");
+    const second = duoColor(0, 1, colors, "linear");
     if (deepEqual(mixed, first) || deepEqual(mixed, second)) {
       throw new Error(`${name}: mixed colour is not distinct`);
     }
   }
 });
 
-Deno.test("pairReferences follows crop and scale", () => {
+Deno.test("duoReferences follows crop and scale", () => {
   const data = {
     reference: 1000,
     window_reference: 500,
@@ -335,23 +335,23 @@ Deno.test("pairReferences follows crop and scale", () => {
       { reference: 200, window_reference: 100 },
     ],
   };
-  equal(pairReferences(data, "auto", "channel"), [500, 100], "own maxima in the window");
-  equal(pairReferences(data, "full", "channel"), [1000, 200], "own maxima in the grid");
-  equal(pairReferences(data, "auto", "shared"), [500, 500], "shared window maximum");
-  equal(pairReferences(data, "full", "shared"), [1000, 1000], "shared grid maximum");
-  equal(pairReferences(data, "auto", "other"), [500, 100], "unknown scale falls back to channel");
-  equal(pairReferences(null, "auto", "channel"), [-1, -1], "no data");
+  equal(duoReferences(data, "auto", "channel"), [500, 100], "own maxima in the window");
+  equal(duoReferences(data, "full", "channel"), [1000, 200], "own maxima in the grid");
+  equal(duoReferences(data, "auto", "shared"), [500, 500], "shared window maximum");
+  equal(duoReferences(data, "full", "shared"), [1000, 1000], "shared grid maximum");
+  equal(duoReferences(data, "auto", "other"), [500, 100], "unknown scale falls back to channel");
+  equal(duoReferences(null, "auto", "channel"), [-1, -1], "no data");
   equal(
-    pairReferences({ reference: 10, window_reference: 5, channels: [] }, "auto", "channel"),
+    duoReferences({ reference: 10, window_reference: 5, channels: [] }, "auto", "channel"),
     [-1, -1],
     "missing channels"
   );
-  equal(PAIR_SCALES, ["channel", "shared"], "settled scale values");
+  equal(DUO_SCALES, ["channel", "shared"], "settled scale values");
 });
 
-Deno.test("pairGradient builds a ramp matching the brightness curve", () => {
+Deno.test("duoGradient builds a ramp matching the brightness curve", () => {
   const color = [0, 179, 134];
-  const linear = pairGradient(color, "linear", 4);
+  const linear = duoGradient(color, "linear", 4);
   equal(
     linear,
     "linear-gradient(to right, " +
@@ -359,7 +359,7 @@ Deno.test("pairGradient builds a ramp matching the brightness curve", () => {
       "rgb(0,134,101) 75%,rgb(0,179,134) 100%)",
     "linear ramp"
   );
-  const sqrt = pairGradient(color, "sqrt", 4);
+  const sqrt = duoGradient(color, "sqrt", 4);
   if (!sqrt.includes("rgb(0,90,67) 25%")) {
     throw new Error(`sqrt ramp does not follow sqrt: ${sqrt}`);
   }
@@ -369,11 +369,11 @@ Deno.test("pairGradient builds a ramp matching the brightness curve", () => {
   if (!sqrt.startsWith("linear-gradient(to right, rgb(0,0,0) 0%,")) {
     throw new Error(`sqrt ramp must start dark: ${sqrt}`);
   }
-  const fallback = pairGradient(color, "unknown", 4);
+  const fallback = duoGradient(color, "unknown", 4);
   if (fallback !== sqrt) {
     throw new Error("unknown brightness mode must fall back to sqrt");
   }
-  const stops = pairGradient(color, "sqrt").split("rgb(").length - 1;
+  const stops = duoGradient(color, "sqrt").split("rgb(").length - 1;
   if (stops !== 13) {
     throw new Error(`default ramp must have 13 stops, got ${stops}`);
   }

@@ -1,12 +1,11 @@
-"""Tests for the presentation-only pair grid."""
+"""Tests for the presentation-only duo grid."""
 
 from __future__ import annotations
 
 import pytest
 from spot_of_shade.bounds import Window
-from spot_of_shade.heatmap import NO_VALUE, Grid
-from spot_of_shade.pair import (
-    PairError,
+from spot_of_shade.duo import (
+    DuoError,
     location_mismatch,
     location_tolerance,
     remap_into,
@@ -14,6 +13,7 @@ from spot_of_shade.pair import (
     union_window,
     window_reference,
 )
+from spot_of_shade.heatmap import NO_VALUE, Grid
 
 
 def grid(
@@ -84,16 +84,16 @@ def test_full_circle_wins_over_any_arc() -> None:
 
 
 def test_cell_size_mismatch_is_refused() -> None:
-    with pytest.raises(PairError) as err:
+    with pytest.raises(DuoError) as err:
         union_grid(grid(cell_size=1), grid(cell_size=2))
     assert err.value.code == "grid_mismatch"
 
 
 def test_shifted_cell_lattice_is_refused() -> None:
-    with pytest.raises(PairError) as err:
+    with pytest.raises(DuoError) as err:
         union_grid(grid(azimuth_min=0), grid(azimuth_min=1))
     assert err.value.code == "grid_mismatch"
-    with pytest.raises(PairError) as err:
+    with pytest.raises(DuoError) as err:
         union_grid(grid(elevation_min=-10), grid(elevation_min=-9))
     assert err.value.code == "grid_mismatch"
 

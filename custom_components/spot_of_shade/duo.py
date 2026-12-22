@@ -1,4 +1,4 @@
-"""Combining two entries into one view grid for the pair card.
+"""Combining two entries into one view grid for the duo card.
 
 Presentation only: the stored grids, maxima and counts stay untouched. The
 union grid, the combined window and the shared reference are derived on every
@@ -14,8 +14,8 @@ from .heatmap import NO_VALUE, Grid
 MIN_LOCATION_TOLERANCE: float = 0.01
 
 
-class PairError(Exception):
-    """A pair that cannot be drawn together, with a stable error code."""
+class DuoError(Exception):
+    """A duo that cannot be drawn together, with a stable error code."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -75,22 +75,22 @@ def _union_azimuth(first: Grid, second: Grid) -> tuple[int, int]:
 def union_grid(first: Grid, second: Grid) -> Grid:
     """A grid on the same cell lattice that covers both entries.
 
-    Raises ``PairError("grid_mismatch")`` when the cells do not line up.
+    Raises ``DuoError("grid_mismatch")`` when the cells do not line up.
     """
     cell_size = first.cell_size
     if second.cell_size != cell_size:
-        raise PairError("grid_mismatch")
+        raise DuoError("grid_mismatch")
     if (first.elevation_min - second.elevation_min) % cell_size:
-        raise PairError("grid_mismatch")
+        raise DuoError("grid_mismatch")
     azimuth_min, azimuth_span = _union_azimuth(first, second)
     for grid in (first, second):
         offset = (grid.azimuth_min - azimuth_min) % 360
         if offset % cell_size:
-            raise PairError("grid_mismatch")
+            raise DuoError("grid_mismatch")
         # a full circle has no end: every aligned arc fits into it, wrapping
         # around the anchor
         if azimuth_span < 360 and offset + grid.azimuth_span > azimuth_span:
-            raise PairError("grid_mismatch")
+            raise DuoError("grid_mismatch")
     return Grid(
         azimuth_min=azimuth_min,
         azimuth_span=azimuth_span,

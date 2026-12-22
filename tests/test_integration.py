@@ -108,7 +108,7 @@ def _entity_id(hass: HomeAssistant, domain: str, unique_id: str) -> str | None:
     return registry.async_get_entity_id(domain, DOMAIN, unique_id)
 
 
-async def _setup_pair_entries(
+async def _setup_duo_entries(
     hass: HomeAssistant,
     first_data: dict | None = None,
     second_data: dict | None = None,
@@ -4261,7 +4261,7 @@ async def test_an_import_step_aborts_when_the_entry_disappears(
 async def test_an_unsupported_unit_issue_follows_the_unit(
     hass: HomeAssistant, freezer
 ) -> None:
-    """A second unusable unit must replace the first on the repair card."""
+    """A second unusable unit must replace the first on the reduo card."""
     from homeassistant.helpers import issue_registry as ir
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -5732,14 +5732,14 @@ async def test_card_heatmap_payload(
     assert len(calls) == 2
 
 
-async def test_pair_payload_unions_grids_and_keeps_channels(
+async def test_duo_payload_unions_grids_and_keeps_channels(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
     """Two entries land on one union grid with separate maxima and counts."""
     from custom_components.spot_of_shade.codec import decode
     from custom_components.spot_of_shade.heatmap import NO_VALUE
 
-    charge, discharge = await _setup_pair_entries(
+    charge, discharge = await _setup_duo_entries(
         hass,
         {CONF_ELEVATION_MIN: -10, CONF_CELL_SIZE: 2},
         {CONF_ELEVATION_MIN: -90, CONF_CELL_SIZE: 2},
@@ -5761,7 +5761,7 @@ async def test_pair_payload_unions_grids_and_keeps_channels(
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )
@@ -5827,17 +5827,17 @@ async def test_pair_payload_unions_grids_and_keeps_channels(
     assert second_maxima[outside] == NO_VALUE
 
 
-async def test_pair_refuses_a_grid_mismatch(
+async def test_duo_refuses_a_grid_mismatch(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, discharge = await _setup_pair_entries(
+    charge, discharge = await _setup_duo_entries(
         hass, {CONF_CELL_SIZE: 1}, {CONF_CELL_SIZE: 2}
     )
     client = await hass_ws_client(hass)
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )
@@ -5846,10 +5846,10 @@ async def test_pair_refuses_a_grid_mismatch(
     assert message["error"]["code"] == "grid_mismatch"
 
 
-async def test_pair_refuses_shifted_lattices(
+async def test_duo_refuses_shifted_lattices(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, discharge = await _setup_pair_entries(
+    charge, discharge = await _setup_duo_entries(
         hass,
         {CONF_CELL_SIZE: 2, CONF_AZIMUTH_MIN: 0},
         {CONF_CELL_SIZE: 2, CONF_AZIMUTH_MIN: 1},
@@ -5858,7 +5858,7 @@ async def test_pair_refuses_shifted_lattices(
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )
@@ -5867,10 +5867,10 @@ async def test_pair_refuses_shifted_lattices(
     assert message["error"]["code"] == "grid_mismatch"
 
 
-async def test_pair_refuses_a_location_mismatch(
+async def test_duo_refuses_a_location_mismatch(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, discharge = await _setup_pair_entries(
+    charge, discharge = await _setup_duo_entries(
         hass,
         {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}},
         {CONF_LOCATION: {"latitude": 52.50, "longitude": 13.32}},
@@ -5879,7 +5879,7 @@ async def test_pair_refuses_a_location_mismatch(
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )
@@ -5888,10 +5888,10 @@ async def test_pair_refuses_a_location_mismatch(
     assert message["error"]["code"] == "location_mismatch"
 
 
-async def test_pair_accepts_a_location_within_tolerance(
+async def test_duo_accepts_a_location_within_tolerance(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, discharge = await _setup_pair_entries(
+    charge, discharge = await _setup_duo_entries(
         hass,
         {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}},
         {CONF_LOCATION: {"latitude": 52.469, "longitude": 13.32}},
@@ -5900,7 +5900,7 @@ async def test_pair_accepts_a_location_within_tolerance(
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )
@@ -5908,15 +5908,15 @@ async def test_pair_accepts_a_location_within_tolerance(
     assert message["success"], message
 
 
-async def test_pair_refuses_the_same_entry_twice(
+async def test_duo_refuses_the_same_entry_twice(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, _discharge = await _setup_pair_entries(hass)
+    charge, _discharge = await _setup_duo_entries(hass)
     client = await hass_ws_client(hass)
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, charge.entry_id],
         }
     )
@@ -5925,15 +5925,15 @@ async def test_pair_refuses_the_same_entry_twice(
     assert message["error"]["code"] == "same_entry"
 
 
-async def test_pair_reports_unknown_and_unloaded_entries(
+async def test_duo_reports_unknown_and_unloaded_entries(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, discharge = await _setup_pair_entries(hass)
+    charge, discharge = await _setup_duo_entries(hass)
     client = await hass_ws_client(hass)
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, "does-not-exist"],
         }
     )
@@ -5944,7 +5944,7 @@ async def test_pair_reports_unknown_and_unloaded_entries(
     await client.send_json(
         {
             "id": 2,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )
@@ -5953,10 +5953,10 @@ async def test_pair_reports_unknown_and_unloaded_entries(
     assert message["error"]["code"] == "not_loaded"
 
 
-async def test_pair_requires_read_access_to_both_entries(
+async def test_duo_requires_read_access_to_both_entries(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
-    charge, discharge = await _setup_pair_entries(hass)
+    charge, discharge = await _setup_duo_entries(hass)
     first_status = _entity_id(hass, "sensor", "chargeentry_status")
     first_image = _entity_id(hass, "image", "chargeentry_heatmap")
     assert first_status and first_image
@@ -5971,7 +5971,7 @@ async def test_pair_requires_read_access_to_both_entries(
     await client.send_json(
         {
             "id": 1,
-            "type": "spot_of_shade/pair",
+            "type": "spot_of_shade/duo",
             "entry_ids": [charge.entry_id, discharge.entry_id],
         }
     )

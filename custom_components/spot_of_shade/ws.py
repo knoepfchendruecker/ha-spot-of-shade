@@ -27,7 +27,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import bounds, codec, pair
+from . import bounds, codec, duo
 from .const import CARD_API_VERSION, DOMAIN
 from .heatmap import NO_VALUE, Grid
 from .model import effective_location
@@ -41,7 +41,7 @@ TODAY_STEP_MINUTES = 5
 def async_register_card_api(hass: HomeAssistant) -> None:
     """Register the card commands once per Home Assistant instance."""
     websocket_api.async_register_command(hass, ws_heatmap)
-    websocket_api.async_register_command(hass, ws_pair)
+    websocket_api.async_register_command(hass, ws_duo)
     websocket_api.async_register_command(hass, ws_sun)
 
 
@@ -241,7 +241,7 @@ async def ws_heatmap(
         connection.send_result(msg["id"], payload)
 
 
-def _pair_values(
+def _duo_values(
     union: Grid,
     columns: tuple[int, int],
     rows: tuple[int, int],
@@ -250,12 +250,12 @@ def _pair_values(
     """Map and encode both entries onto the union grid off the event loop."""
     result: list[dict[str, Any]] = []
     for grid, maxima, counts in snapshots:
-        mapped_maxima, mapped_counts = pair.remap_into(grid, maxima, counts, union)
+        mapped_maxima, mapped_counts = duo.remap_into(grid, maxima, counts, union)
         result.append(
             {
                 "payload": codec.encode(mapped_maxima, mapped_counts),
                 "reference": max(mapped_maxima, default=NO_VALUE),
-                "window_reference": pair.window_reference(
+                "window_reference": duo.window_reference(
                     mapped_maxima, union, columns, rows
                 ),
                 "filled_cells": sum(1 for count in mapped_counts if count),
@@ -267,14 +267,14 @@ def _pair_values(
 
 @websocket_command(
     {
-        vol.Required("type"): "spot_of_shade/pair",
+        vol.Required("type"): "spot_of_shade/duo",
         vol.Required("entry_ids"): vol.All(
             [cv.string], vol.Length(min=2, max=2)
         ),
     }
 )
 @async_response
-async def ws_pair(
+async def ws_duo(
     hass: HomeAssistant,
     connection: ws_connection.ActiveConnection,
     msg: dict[str, Any],
@@ -300,13 +300,13 @@ async def ws_pair(
     first_grid = first.data.grid
     second_grid = second.data.grid
     try:
-        union = pair.union_grid(first_grid, second_grid)
-    except pair.PairError as err:
+        union = duo.union_grid(first_grid, second_grid)
+    except duo.DuoError as err:
         connection.send_error(msg["id"], err.code, err.code)
         return
     first_lat, first_lon, _source = effective_location(hass, first.config)
     second_lat, second_lon, _source = effective_location(hass, second.config)
-    if pair.location_mismatch(
+    if duo.location_mismatch(
         (first_lat, first_lon), (second_lat, second_lon), union.cell_size
     ):
         connection.send_error(
@@ -314,7 +314,7 @@ async def ws_pair(
         )
         return
 
-    window = pair.union_window(
+    window = duo.union_window(
         first_grid, first.window, second_grid, second.window, union
     )
     columns = window.columns or (0, union.columns - 1)
@@ -328,7 +328,7 @@ async def ws_pair(
         for runtime, grid in ((first, first_grid), (second, second_grid))
     ]
     values = await hass.async_add_executor_job(
-        _pair_values, union, columns, rows, snapshots
+        _duo_values, union, columns, rows, snapshots
     )
     today = dt_util.now().date()
     paths = await _sun_paths(hass, first, today)

@@ -54,12 +54,12 @@ const PALETTES = {
   ],
 };
 
-const COLOR_PAIRS = {
+const DUO_COLORS = {
   "teal-amber": [[0, 179, 134], [255, 122, 26]],
   "blue-orange": [[40, 110, 255], [255, 140, 0]],
   "green-magenta": [[0, 190, 90], [215, 45, 190]],
 };
-const PAIR_SCALES = ["channel", "shared"];
+const DUO_SCALES = ["channel", "shared"];
 
 const BEARINGS = {
   de: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
@@ -93,7 +93,7 @@ const STRINGS = {
     overLimit: (limit) => `(over the limit ${limit} W)`,
     nowTitle: (value, ago) => `Latest ${value} · reported ${ago}`,
     maxTitle: (value, samples) => `Cell max ${value} · ${samples}`,
-    pairDescription:
+    duoDescription:
       "Two Spot of Shade services overlaid: one colour per service, mixed " +
       "where both were measured at the same sun position.",
     gridMismatch:
@@ -102,21 +102,21 @@ const STRINGS = {
       "The two services are configured for different locations.",
     sameEntry: "Choose two different services.",
     chooseSecond: "Choose a second status sensor.",
-    pairGridSize: (first, firstSize, second, secondSize) =>
+    duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
       "Set both services to the same cell size in Reconfigure.",
-    pairGridAlignIntro: (cellSize) =>
+    duoGridAlignIntro: (cellSize) =>
       "Both services need the same cell size and grid alignment " +
       `(${cellSize}° cells).`,
-    pairGridAlignAzimuth: (label, from, to, max) =>
+    duoGridAlignAzimuth: (label, from, to, max) =>
       `${label}: set the azimuth start from ${from}° to ${to}° and the ` +
       `upper bound to ${max}°.`,
-    pairGridAlignElevation: (label, from, to) =>
+    duoGridAlignElevation: (label, from, to) =>
       `${label}: set the elevation start from ${from}° to ${to}°.`,
-    pairGridAlignFooter:
+    duoGridAlignFooter:
       "A lower start expands the grid and cuts no measurements.",
-    pairMix: "Mixed colour: both",
-    pairAria: (title, first, second) =>
+    duoMix: "Mixed colour: both",
+    duoAria: (title, first, second) =>
       `${title}: ${first} and ${second} overlaid`,
     description:
       "Heatmap: power per sun position, with measured values along the sun " +
@@ -149,7 +149,7 @@ const STRINGS = {
       viridis: "Viridis (green-yellow)",
       gray: "Greyscale",
     },
-    pairEditor: {
+    duoEditor: {
       entity: "Status sensor (first colour)",
       entitySecond: "Status sensor (second colour)",
       label: "Name of the first colour (optional)",
@@ -191,7 +191,7 @@ const STRINGS = {
     overLimit: (limit) => `(über dem Limit ${limit} W)`,
     nowTitle: (value, ago) => `Zuletzt ${value} · gemeldet ${ago}`,
     maxTitle: (value, samples) => `Maximum hier ${value} · ${samples}`,
-    pairDescription:
+    duoDescription:
       "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt " +
       "wo beide an derselben Sonnenposition gemessen haben.",
     gridMismatch:
@@ -200,22 +200,22 @@ const STRINGS = {
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
     chooseSecond: "Wähle einen zweiten Status-Sensor.",
-    pairGridSize: (first, firstSize, second, secondSize) =>
+    duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
       "Stelle in Neu konfigurieren bei beiden dieselbe Zellgröße ein.",
-    pairGridAlignIntro: (cellSize) =>
+    duoGridAlignIntro: (cellSize) =>
       "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
       `(${cellSize}°-Zellen).`,
-    pairGridAlignAzimuth: (label, from, to, max) =>
+    duoGridAlignAzimuth: (label, from, to, max) =>
       `${label}: Azimut-Beginn von ${from}° auf ${to}° und Obergrenze ` +
       `auf ${max}° setzen.`,
-    pairGridAlignElevation: (label, from, to) =>
+    duoGridAlignElevation: (label, from, to) =>
       `${label}: unteren Höhenwinkel von ${from}° auf ${to}° setzen.`,
-    pairGridAlignFooter:
+    duoGridAlignFooter:
       "Ein niedrigerer Beginn erweitert das Raster und schneidet keine " +
       "Messwerte ab.",
-    pairMix: "Mischfarbe: beides",
-    pairAria: (title, first, second) =>
+    duoMix: "Mischfarbe: beides",
+    duoAria: (title, first, second) =>
       `${title}: ${first} und ${second} überlagert`,
     // not rendered: the card picker only knows the English description
     description:
@@ -249,7 +249,7 @@ const STRINGS = {
       viridis: "Viridis (grün-gelb)",
       gray: "Graustufen",
     },
-    pairEditor: {
+    duoEditor: {
       entity: "Status-Sensor (erste Farbe)",
       entitySecond: "Status-Sensor (zweite Farbe)",
       label: "Name der ersten Farbe (optional)",
@@ -308,19 +308,19 @@ function cellReading(values, index) {
   return { watt: maximum, count };
 }
 
-function pairColor(shareFirst, shareSecond, colors, brightnessMode) {
-  const pair = colors || COLOR_PAIRS["teal-amber"];
+function duoColor(shareFirst, shareSecond, colors, brightnessMode) {
+  const scheme = colors || DUO_COLORS["teal-amber"];
   const first = brightnessOf(Math.max(0, Math.min(1, shareFirst)), brightnessMode);
   const second = brightnessOf(Math.max(0, Math.min(1, shareSecond)), brightnessMode);
   return [0, 1, 2].map((channel) =>
     Math.min(
       255,
-      Math.round(pair[0][channel] * first + pair[1][channel] * second)
+      Math.round(scheme[0][channel] * first + scheme[1][channel] * second)
     )
   );
 }
 
-function pairReferences(data, crop, scale) {
+function duoReferences(data, crop, scale) {
   if (!data) return [-1, -1];
   const full = crop === "full";
   if (scale === "shared") {
@@ -335,7 +335,7 @@ function pairReferences(data, crop, scale) {
   });
 }
 
-function pairGradient(color, brightnessMode, steps = 12) {
+function duoGradient(color, brightnessMode, steps = 12) {
   const parts = [];
   for (let step = 0; step <= steps; step += 1) {
     const share = step / steps;
@@ -476,16 +476,16 @@ const HELPERS = `
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
   .mtip[hidden] { display: none; }
-  .pair-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
+  .duo-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
                  color: var(--secondary-text-color, #888); }
-  .pair-legend[hidden] { display: none; }
-  .pair-scale { display: flex; flex-direction: column; gap: 2px; }
-  .pair-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
-  .pair-name { color: var(--primary-text-color, #111); }
-  .pair-value { font-variant-numeric: tabular-nums; }
-  .pair-bar { height: 10px; border-radius: 3px; background: transparent; }
-  .pair-mix-row { display: flex; align-items: center; gap: 6px; line-height: 1.3; }
-  .pair-swatch { width: 18px; height: 10px; flex: 0 0 auto; border-radius: 2px;
+  .duo-legend[hidden] { display: none; }
+  .duo-scale { display: flex; flex-direction: column; gap: 2px; }
+  .duo-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
+  .duo-name { color: var(--primary-text-color, #111); }
+  .duo-value { font-variant-numeric: tabular-nums; }
+  .duo-bar { height: 10px; border-radius: 3px; background: transparent; }
+  .duo-mix-row { display: flex; align-items: center; gap: 6px; line-height: 1.3; }
+  .duo-swatch { width: 18px; height: 10px; flex: 0 0 auto; border-radius: 2px;
                  border: 1px solid var(--divider-color, #ccc); }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
@@ -1745,11 +1745,11 @@ async function decodeValues(grid, values, s) {
 }
 
 
-/* ------------------------------------------------------------- pair card -- */
+/* ------------------------------------------------------------- duo card -- */
 
-class SpotOfShadePairCard extends SpotOfShadeCard {
+class SpotOfShadeDuoCard extends SpotOfShadeCard {
   static getConfigElement() {
-    return document.createElement("spot-of-shade-pair-card-editor");
+    return document.createElement("spot-of-shade-duo-card-editor");
   }
 
   static getStubConfig(hass) {
@@ -1765,24 +1765,24 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     this._valuesSecond = null;
     this._imageEntities = [];
     this._lastTokens = [];
-    this._pairLegend = document.createElement("div");
-    this._pairLegend.className = "pair-legend";
-    this._pairLegend.hidden = true;
-    this._pairLegend.innerHTML =
-      '<div class="pair-scale"><div class="pair-head">' +
-      '<span class="pair-name"></span><span class="pair-value"></span></div>' +
-      '<div class="pair-bar" role="img"></div></div>' +
-      '<div class="pair-scale"><div class="pair-head">' +
-      '<span class="pair-name"></span><span class="pair-value"></span></div>' +
-      '<div class="pair-bar" role="img"></div></div>' +
-      '<div class="pair-mix-row"><span class="pair-swatch"></span>' +
-      '<span class="pair-mix"></span></div>';
-    this._legendBlock.append(this._pairLegend);
-    this._pairNames = [...this._pairLegend.querySelectorAll(".pair-name")];
-    this._pairValues = [...this._pairLegend.querySelectorAll(".pair-value")];
-    this._pairBars = [...this._pairLegend.querySelectorAll(".pair-bar")];
-    this._pairSwatch = this._pairLegend.querySelector(".pair-swatch");
-    this._pairMix = this._pairLegend.querySelector(".pair-mix");
+    this._duoLegend = document.createElement("div");
+    this._duoLegend.className = "duo-legend";
+    this._duoLegend.hidden = true;
+    this._duoLegend.innerHTML =
+      '<div class="duo-scale"><div class="duo-head">' +
+      '<span class="duo-name"></span><span class="duo-value"></span></div>' +
+      '<div class="duo-bar" role="img"></div></div>' +
+      '<div class="duo-scale"><div class="duo-head">' +
+      '<span class="duo-name"></span><span class="duo-value"></span></div>' +
+      '<div class="duo-bar" role="img"></div></div>' +
+      '<div class="duo-mix-row"><span class="duo-swatch"></span>' +
+      '<span class="duo-mix"></span></div>';
+    this._legendBlock.append(this._duoLegend);
+    this._duoNames = [...this._duoLegend.querySelectorAll(".duo-name")];
+    this._duoValues = [...this._duoLegend.querySelectorAll(".duo-value")];
+    this._duoBars = [...this._duoLegend.querySelectorAll(".duo-bar")];
+    this._duoSwatch = this._duoLegend.querySelector(".duo-swatch");
+    this._duoMix = this._duoLegend.querySelector(".duo-mix");
     this._tip.style.whiteSpace = "pre-line";
     this._tip.style.textAlign = "left";
     this._stats.style.whiteSpace = "pre-line";
@@ -1791,7 +1791,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity) {
       throw new Error(
-        "Spot of Shade Pair: 'entity' must be a status sensor"
+        "Spot of Shade Duo: 'entity' must be a status sensor"
       );
     }
     this._config = {
@@ -1810,8 +1810,8 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     if (typeof this._config.entity_second !== "string") {
       this._config.entity_second = "";
     }
-    if (!COLOR_PAIRS[this._config.colors]) this._config.colors = "teal-amber";
-    if (!PAIR_SCALES.includes(this._config.scale)) {
+    if (!DUO_COLORS[this._config.colors]) this._config.colors = "teal-amber";
+    if (!DUO_SCALES.includes(this._config.scale)) {
       this._config.scale = "channel";
     }
     if (!LABEL_MODES.includes(this._config.labels)) {
@@ -1869,7 +1869,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     this._valuesSecond = null;
     this._imageEntities = [];
     this._lastTokens = [];
-    if (this._pairLegend) this._pairLegend.hidden = true;
+    if (this._duoLegend) this._duoLegend.hidden = true;
     this._syncLegendBlock();
   }
 
@@ -1903,7 +1903,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
       const data = await this._hass.callWS({
-        type: "spot_of_shade/pair",
+        type: "spot_of_shade/duo",
         entry_ids: entryKey.split("|"),
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
@@ -1952,7 +1952,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
         this._valuesSecond = null;
         this._pinned = false;
         this._tip.hidden = true;
-        this._pairLegend.hidden = true;
+        this._duoLegend.hidden = true;
         this._syncLegendBlock();
         const context = this._canvas.getContext("2d");
         if (context) {
@@ -2014,7 +2014,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
       return text || state?.attributes?.friendly_name || entities[index];
     });
     if (alignment.cellSize === null) {
-      return s.pairGridSize(
+      return s.duoGridSize(
         names[0],
         alignment.cellSizes[0],
         names[1],
@@ -2024,16 +2024,16 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     if (!alignment.azimuth.length && !alignment.elevation.length) {
       return s.gridMismatch;
     }
-    const parts = [s.pairGridAlignIntro(alignment.cellSize)];
+    const parts = [s.duoGridAlignIntro(alignment.cellSize)];
     for (const item of alignment.azimuth) {
       parts.push(
-        s.pairGridAlignAzimuth(names[item.index], item.from, item.to, item.max)
+        s.duoGridAlignAzimuth(names[item.index], item.from, item.to, item.max)
       );
     }
     for (const item of alignment.elevation) {
-      parts.push(s.pairGridAlignElevation(names[item.index], item.from, item.to));
+      parts.push(s.duoGridAlignElevation(names[item.index], item.from, item.to));
     }
-    parts.push(s.pairGridAlignFooter);
+    parts.push(s.duoGridAlignFooter);
     return parts.join(" ");
   }
 
@@ -2059,7 +2059,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
   }
 
   _scaleReferences() {
-    return pairReferences(this._data, this._config.crop, this._config.scale);
+    return duoReferences(this._data, this._config.crop, this._config.scale);
   }
 
   _updateChrome() {
@@ -2083,46 +2083,46 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     }
     this._canvas.setAttribute(
       "aria-label",
-      s.pairAria(title || "Spot of Shade", labels[0], labels[1])
+      s.duoAria(title || "Spot of Shade", labels[0], labels[1])
     );
     const references = this._scaleReferences();
     const show =
       this._config.show_legend && references.some((value) => value >= 0);
-    this._pairLegend.hidden = !show;
-    if (show) this._renderPairLegend(references, labels);
+    this._duoLegend.hidden = !show;
+    if (show) this._renderDuoLegend(references, labels);
     this._syncLegendBlock();
   }
 
-  _pairGradient(color) {
-    return pairGradient(color, this._config.brightness);
+  _duoGradient(color) {
+    return duoGradient(color, this._config.brightness);
   }
 
-  _renderPairLegend(references, labels) {
+  _renderDuoLegend(references, labels) {
     const colors =
-      COLOR_PAIRS[this._config.colors] || COLOR_PAIRS["teal-amber"];
+      DUO_COLORS[this._config.colors] || DUO_COLORS["teal-amber"];
     const formatter = this._numberFormatter();
     const value = (reference) =>
       reference >= 0 ? `${formatter.format(reference)} W` : null;
     for (let index = 0; index < 2; index += 1) {
       const text = value(references[index]);
-      this._pairNames[index].textContent = labels[index];
-      this._pairValues[index].textContent = text ?? "–";
-      this._pairBars[index].style.background = this._pairGradient(
+      this._duoNames[index].textContent = labels[index];
+      this._duoValues[index].textContent = text ?? "–";
+      this._duoBars[index].style.background = this._duoGradient(
         colors[index]
       );
-      this._pairBars[index].setAttribute(
+      this._duoBars[index].setAttribute(
         "aria-label",
         text ? `${labels[index]}: 0–${text}` : labels[index]
       );
     }
-    const mixed = pairColor(1, 1, colors, this._config.brightness);
-    this._pairSwatch.style.background = `rgb(${mixed.join(",")})`;
-    this._pairMix.textContent = strings(this._hass).pairMix;
+    const mixed = duoColor(1, 1, colors, this._config.brightness);
+    this._duoSwatch.style.background = `rgb(${mixed.join(",")})`;
+    this._duoMix.textContent = strings(this._hass).duoMix;
   }
 
   _syncLegendBlock() {
     this._legendBlock.hidden =
-      !this._pairLegend || this._pairLegend.hidden;
+      !this._duoLegend || this._duoLegend.hidden;
   }
 
   _updateReadings() {
@@ -2143,7 +2143,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     if (!first || !second) return;
     const references = this._scaleReferences();
     const colors =
-      COLOR_PAIRS[this._config.colors] || COLOR_PAIRS["teal-amber"];
+      DUO_COLORS[this._config.colors] || DUO_COLORS["teal-amber"];
     const curve = this._config.brightness;
     const offscreen = document.createElement("canvas");
     offscreen.width = view.columns;
@@ -2460,7 +2460,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
 }
 
 
-class SpotOfShadePairCardEditor extends HTMLElementBase {
+class SpotOfShadeDuoCardEditor extends HTMLElementBase {
   constructor() {
     super();
     this._hass = null;
@@ -2474,7 +2474,7 @@ class SpotOfShadePairCardEditor extends HTMLElementBase {
 
   _template(lang) {
     const e = STRINGS[lang].editor;
-    const p = STRINGS[lang].pairEditor;
+    const p = STRINGS[lang].duoEditor;
     return `
       <style>
         .row { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
@@ -2593,11 +2593,11 @@ class SpotOfShadePairCardEditor extends HTMLElementBase {
     set("label_second", this._config.label_second || "");
     set(
       "colors",
-      COLOR_PAIRS[this._config.colors] ? this._config.colors : "teal-amber"
+      DUO_COLORS[this._config.colors] ? this._config.colors : "teal-amber"
     );
     set(
       "scale",
-      PAIR_SCALES.includes(this._config.scale) ? this._config.scale : "channel"
+      DUO_SCALES.includes(this._config.scale) ? this._config.scale : "channel"
     );
     set(
       "brightness",
@@ -2664,10 +2664,10 @@ function _statusEntities(hass) {
 if (typeof customElements !== "undefined") {
   customElements.define("spot-of-shade-card", SpotOfShadeCard);
   customElements.define("spot-of-shade-card-editor", SpotOfShadeCardEditor);
-  customElements.define("spot-of-shade-pair-card", SpotOfShadePairCard);
+  customElements.define("spot-of-shade-duo-card", SpotOfShadeDuoCard);
   customElements.define(
-    "spot-of-shade-pair-card-editor",
-    SpotOfShadePairCardEditor
+    "spot-of-shade-duo-card-editor",
+    SpotOfShadeDuoCardEditor
   );
 
   globalThis.customCards = globalThis.customCards || [];
@@ -2678,9 +2678,9 @@ if (typeof customElements !== "undefined") {
     preview: true,
   });
   globalThis.customCards.push({
-    type: "spot-of-shade-pair-card",
-    name: "Spot of Shade Pair",
-    description: STRINGS.en.pairDescription,
+    type: "spot-of-shade-duo-card",
+    name: "Spot of Shade Duo",
+    description: STRINGS.en.duoDescription,
     preview: true,
   });
 
@@ -2697,15 +2697,15 @@ export {
   brightnessOf,
   cellAt,
   cellReading,
-  COLOR_PAIRS,
+  DUO_COLORS,
   entityOptionLabel,
   entitySignature,
   gridAlignment,
   labelsMode,
-  PAIR_SCALES,
-  pairColor,
-  pairGradient,
-  pairReferences,
+  DUO_SCALES,
+  duoColor,
+  duoGradient,
+  duoReferences,
   readingFromState,
   sourceAge,
   STRINGS,

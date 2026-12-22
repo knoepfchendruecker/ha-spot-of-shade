@@ -8,7 +8,7 @@ the stored maximum at the current position.
 
 It does not replace the [heatmap image](../README.md#the-image-entity), which
 stays the picture for notifications, the app and the watch. To overlay two
-services in one card, see [The pair card](pair-card.md).
+services in one card, see [The duo card](duo-card.md).
 
 ## Adding the card
 
