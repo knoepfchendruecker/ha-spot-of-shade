@@ -289,8 +289,9 @@ service's entry ID, and how to save a link with Home Assistant's
 The integration serves an interactive Lovelace card: the value behind a cell on
 hover, the sun's path and current position, the solstice range, and an optional
 readout of the latest value and the stored maximum at the current position. It
-does not replace the heatmap image, which stays the picture for notifications,
-the app and the watch.
+does not replace the heatmap image, which stays the picture for surfaces that
+show the image entity instead of a Lovelace card, such as notifications and
+widgets.
 
 Add the card and pick **Spot of Shade**. In the visual editor, choose the
 service's status sensor; **Show code editor** switches to YAML. Or add it
@@ -303,6 +304,10 @@ entity: sensor.east_status
 
 All options and behaviour are in [The card](docs/card.md).
 
+Two services can be overlaid in one heatmap with **Spot of Shade Duo**, for
+example battery charging and discharging. It is a separate card with its own
+options; see [The duo card](docs/duo-card.md).
+
 ## Documentation
 
 | Topic | Document |
@@ -311,6 +316,7 @@ All options and behaviour are in [The card](docs/card.md).
 | Template helpers for voltage/current inputs and signed battery sensors | [Sensor helpers](docs/helpers.md) |
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
+| Two services overlaid in one heatmap | [The duo card](docs/duo-card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
 | Data, storage, diagnostics, and sharing | [Data](docs/data.md) |

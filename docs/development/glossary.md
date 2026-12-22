@@ -20,6 +20,9 @@ that code is touched. Code, comments and product documentation stay English.
 | Sun lines | Sonnenbahn, Sonnenwenden-Bahnen, Horizont | sun path, solstice paths, horizon | |
 | Azimuth labels | Azimut-Beschriftung; Keine, Gradzahlen, Himmelsrichtungen | azimuth labels; none, degrees, compass letters | Use "Keine" for the none mode, not "Aus". |
 | Card readings | Werte an der aktuellen Sonnenposition, Zuletzt, Maximum hier, Beides | readings at the current sun position, latest, maximum here, both | In the editor the option is "Maximum" because the option label already names the position. |
+| Duo card | Duo-Karte | duo card | The separate card overlaying two services; not "comparison card" or "overlay card". |
+| Channel | Kanal | channel | One of the two colours of the duo card, fed by one service; `scale: channel` and `scale: shared`. |
+| Cell lattice | Rasterausrichtung | cell lattice | Bounds lie on the same cell lattice when their starts differ by a multiple of the cell size; not "Zelleiter". |
 | Card controls | Legende, Statistik, Helligkeitskurve, Zuschnitt | legend, statistics, brightness curve, crop | |
 | Kept in English in `de.json` | Device Class, Recorder, Download, Limit | | Do not translate these terms. |
 

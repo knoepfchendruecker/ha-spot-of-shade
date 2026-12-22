@@ -7,7 +7,9 @@ June and December solstices, and an optional readout of the latest value and
 the stored maximum at the current position.
 
 It does not replace the [heatmap image](../README.md#the-image-entity), which
-stays the picture for notifications, the app and the watch.
+stays the picture for surfaces that show the image entity instead of a card,
+such as notifications and widgets. To overlay two services in one card, see
+[The duo card](duo-card.md).
 
 ## Adding the card
 
@@ -58,7 +60,9 @@ lets it overflow into the section below.
 
 Hover or tap a cell for its power, number of measurements and sun position.
 The dashed line marks the horizon, the thin curves the June and December
-solstice paths, and the yellow dot the sun's current position.
+solstice paths, and the yellow dot the sun's current position. The day's path
+stays readable over bright and dark cells; the solstice paths are faint and
+may be covered by measured cells.
 
 The optional `readings` annotates the current sun position: `latest` the
 latest value of the service's source sensor, `max` the stored maximum of the

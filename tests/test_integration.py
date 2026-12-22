@@ -108,6 +108,34 @@ def _entity_id(hass: HomeAssistant, domain: str, unique_id: str) -> str | None:
     return registry.async_get_entity_id(domain, DOMAIN, unique_id)
 
 
+async def _setup_duo_entries(
+    hass: HomeAssistant,
+    first_data: dict | None = None,
+    second_data: dict | None = None,
+) -> tuple[MockConfigEntry, MockConfigEntry]:
+    """Two loaded services on the same home, one per direction."""
+    assert await async_setup_component(hass, "persistent_notification", {})
+    hass.states.async_set("sensor.pv_charge", "0", _power(0))
+    hass.states.async_set("sensor.pv_discharge", "0", _power(0))
+    entries = []
+    for entry_id, title, sensor, extra in (
+        ("chargeentry", "Laden", "sensor.pv_charge", first_data),
+        ("dischargeentry", "Entladen", "sensor.pv_discharge", second_data),
+    ):
+        data = dict(ENTRY_DATA)
+        data.update(extra or {})
+        data[CONF_NAME] = title
+        data[CONF_POWER_SENSOR] = sensor
+        entry = MockConfigEntry(
+            domain=DOMAIN, data=data, title=title, entry_id=entry_id
+        )
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        entries.append(entry)
+    await hass.async_block_till_done()
+    return entries[0], entries[1]
+
+
 async def test_setup_creates_entities(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     assert entry.state is ConfigEntryState.LOADED
@@ -5652,7 +5680,7 @@ async def test_card_heatmap_payload(
     assert message["success"], message
     result = message["result"]
 
-    assert result["api_version"] == 2
+    assert result["api_version"] == 3
     assert result["entry_id"] == entry.entry_id
     assert result["title"] == "Ost"
     assert result["status_entity"] and result["status_entity"].endswith("_status")
@@ -5702,6 +5730,254 @@ async def test_card_heatmap_payload(
     assert changed["result"]["stats"]["samples"] == 2
     assert changed["result"]["values"]["payload"] != result["values"]["payload"]
     assert len(calls) == 2
+
+
+async def test_duo_payload_unions_grids_and_keeps_channels(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """Two entries land on one union grid with separate maxima and counts."""
+    from custom_components.spot_of_shade.codec import decode
+    from custom_components.spot_of_shade.heatmap import NO_VALUE
+
+    charge, discharge = await _setup_duo_entries(
+        hass,
+        {CONF_ELEVATION_MIN: -10, CONF_CELL_SIZE: 2},
+        {CONF_ELEVATION_MIN: -90, CONF_CELL_SIZE: 2},
+    )
+    now = dt_util.utcnow()
+    assert charge.runtime_data.data.add_sample(
+        180, 30, 1000, at=now, schedule_save=False
+    )
+    assert discharge.runtime_data.data.add_sample(
+        180, 30, 300, at=now, schedule_save=False
+    )
+    assert discharge.runtime_data.data.add_sample(
+        0, -60, 150, at=now, schedule_save=False
+    )
+    charge.runtime_data.async_refresh_suggestion()
+    discharge.runtime_data.async_refresh_suggestion()
+
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+    result = message["result"]
+
+    assert result["api_version"] == 3
+    grid = result["grid"]
+    assert grid["cell_size"] == 2
+    assert grid["azimuth_min"] == 0
+    assert grid["azimuth_span"] == 360
+    assert grid["elevation_min"] == -90
+    assert grid["elevation_max"] == 90
+    assert grid["columns"] == 180
+    assert grid["rows"] == 91
+    # the auto window follows the measured floor with its padding
+    assert result["window"]["elevation_min"] <= -60
+    assert result["location"]["latitude"] == pytest.approx(52.46, abs=0.01)
+
+    channels = result["channels"]
+    assert [channel["title"] for channel in channels] == ["Laden", "Entladen"]
+    assert [channel["entry_id"] for channel in channels] == [
+        charge.entry_id,
+        discharge.entry_id,
+    ]
+    assert channels[0]["status_entity"] == _entity_id(
+        hass, "sensor", "chargeentry_status"
+    )
+    assert channels[1]["image_entity"] == _entity_id(
+        hass, "image", "dischargeentry_heatmap"
+    )
+    assert channels[0]["reference"] == 1000
+    assert channels[1]["reference"] == 300
+    assert result["reference"] == 1000
+    assert channels[0]["window_reference"] == 1000
+    assert channels[1]["window_reference"] == 300
+    assert result["window_reference"] == 1000
+    assert channels[0]["stats"] == {"filled_cells": 1, "samples": 1}
+    assert channels[1]["stats"] == {"filled_cells": 2, "samples": 2}
+
+    cells = grid["columns"] * grid["rows"]
+    first_maxima, first_counts = decode(channels[0]["values"]["payload"], cells)
+    second_maxima, second_counts = decode(channels[1]["values"]["payload"], cells)
+    assert channels[0]["values"]["cells"] == cells
+    assert channels[1]["values"]["cells"] == cells
+
+    # 180 degrees / 30 degrees: row (30 + 90) / 2 = 60, column 180 / 2 = 90
+    shared = 60 * 180 + 90
+    assert first_maxima[shared] == 1000
+    assert first_counts[shared] == 1
+    assert second_maxima[shared] == 300
+    assert second_counts[shared] == 1
+    # 0 degrees / -60 degrees: row (-60 + 90) / 2 = 15, column 0
+    night = 15 * 180
+    assert first_maxima[night] == NO_VALUE
+    assert first_counts[night] == 0
+    assert second_maxima[night] == 150
+    assert second_counts[night] == 1
+    # the union grid is wider than the charge entry: cells outside stay unseen
+    outside = 45 * 180 + 90
+    assert first_maxima[outside] == NO_VALUE
+    assert second_maxima[outside] == NO_VALUE
+
+
+async def test_duo_refuses_a_grid_mismatch(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_duo_entries(
+        hass, {CONF_CELL_SIZE: 1}, {CONF_CELL_SIZE: 2}
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "grid_mismatch"
+
+
+async def test_duo_refuses_shifted_lattices(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_duo_entries(
+        hass,
+        {CONF_CELL_SIZE: 2, CONF_AZIMUTH_MIN: 0},
+        {CONF_CELL_SIZE: 2, CONF_AZIMUTH_MIN: 1},
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "grid_mismatch"
+
+
+async def test_duo_refuses_a_location_mismatch(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_duo_entries(
+        hass,
+        {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}},
+        {CONF_LOCATION: {"latitude": 52.50, "longitude": 13.32}},
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "location_mismatch"
+
+
+async def test_duo_accepts_a_location_within_tolerance(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_duo_entries(
+        hass,
+        {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}},
+        {CONF_LOCATION: {"latitude": 52.469, "longitude": 13.32}},
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+
+
+async def test_duo_refuses_the_same_entry_twice(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, _discharge = await _setup_duo_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, charge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "same_entry"
+
+
+async def test_duo_reports_unknown_and_unloaded_entries(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_duo_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, "does-not-exist"],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_found"
+    assert await hass.config_entries.async_unload(discharge.entry_id)
+    await client.send_json(
+        {
+            "id": 2,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_loaded"
+
+
+async def test_duo_requires_read_access_to_both_entries(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, discharge = await _setup_duo_entries(hass)
+    first_status = _entity_id(hass, "sensor", "chargeentry_status")
+    first_image = _entity_id(hass, "image", "chargeentry_heatmap")
+    assert first_status and first_image
+    user = MockUser(name="restricted")
+    user.mock_policy(
+        {"entities": {"entity_ids": {first_status: True, first_image: True}}}
+    )
+    user.add_to_hass(hass)
+    refresh = await hass.auth.async_create_refresh_token(user, client_id="test")
+    token = hass.auth.async_create_access_token(refresh)
+    client = await hass_ws_client(hass, access_token=token)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [charge.entry_id, discharge.entry_id],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "unauthorized"
 
 
 async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:

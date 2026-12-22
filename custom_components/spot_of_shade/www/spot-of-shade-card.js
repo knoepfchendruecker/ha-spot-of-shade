@@ -8,7 +8,7 @@
 
 // version of this card module, independent of the integration version
 const CARD_VERSION = "0.1.1";
-const API_VERSION = 2;
+const API_VERSION = 3;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
 const READING_MODES = ["none", "latest", "max", "both"];
@@ -54,6 +54,13 @@ const PALETTES = {
   ],
 };
 
+const DUO_COLORS = {
+  "teal-amber": [[0, 179, 134], [255, 122, 26]],
+  "blue-orange": [[40, 110, 255], [255, 140, 0]],
+  "green-magenta": [[0, 190, 90], [215, 45, 190]],
+};
+const DUO_SCALES = ["channel", "shared"];
+
 const BEARINGS = {
   de: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
   en: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
@@ -65,9 +72,11 @@ const STRINGS = {
     noMarker: (entity) =>
       `The entity ${entity} carries no Spot of Shade marker.`,
     apiTooOld:
-      "The integration is too old for this card (card API ≥ 2 required).",
+      "The integration is too old for this card (card API ≥ 3 required).",
     apiTooNew:
-      "This card is too old for the installed integration (newer card API).",
+      "The installed integration uses a newer card API than the card script " +
+      "loaded in your browser supports. Reload without cache: ⇧⌘R on macOS, " +
+      "⌥⌘R in Safari, Ctrl+Shift+R on Windows/Linux.",
     uncompressable: "This browser cannot decompress the payload.",
     unknownFormat: "Unknown data format.",
     cellCount: "The cell count does not match the grid.",
@@ -86,6 +95,33 @@ const STRINGS = {
     overLimit: (limit) => `(over the limit ${limit} W)`,
     nowTitle: (value, ago) => `Latest ${value} · reported ${ago}`,
     maxTitle: (value, samples) => `Cell max ${value} · ${samples}`,
+    duoDescription:
+      "Two Spot of Shade services overlaid: one colour per service, mixed, " +
+      "where both were measured at the same sun position.",
+    gridMismatch:
+      "The two services do not use the same cell size and grid alignment.",
+    locationMismatch:
+      "The two services are configured for different locations.",
+    sameEntry: "Choose two different services.",
+    chooseSecond: "Choose a second status sensor.",
+    duoGridSize: (first, firstSize, second, secondSize) =>
+      `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
+      "Set both services to the same cell size under Reconfigure.",
+    duoGridAlignIntro: (cellSize) =>
+      "Both services need the same cell size and grid alignment " +
+      `(${cellSize}° cells).`,
+    duoGridAlignAzimuth: (label, to, max) =>
+      `${label}: set "Azimuth from" to ${to}° and keep "Azimuth to" at ` +
+      `${max}°.`,
+    duoGridAlignAzimuthFull: (label, from, to) =>
+      `${label}: set both "Azimuth from" and "Azimuth to" from ${from}° ` +
+      `to ${to}° (full circle).`,
+    duoGridAlignElevation: (label, from, to) =>
+      `${label}: set "Elevation down to" to ${to}° (currently ${from}°).`,
+    duoGridAlignFooter:
+      "A lower start expands the grid and drops no measurements.",
+    duoAria: (title, first, second) =>
+      `${title}: ${first} and ${second} overlaid`,
     description:
       "Heatmap: power per sun position, with measured values along the sun " +
       "paths.",
@@ -117,15 +153,32 @@ const STRINGS = {
       viridis: "Viridis (green-yellow)",
       gray: "Greyscale",
     },
+    duoEditor: {
+      entity: "Status sensor (first channel)",
+      entitySecond: "Status sensor (second channel)",
+      label: "Name of the first channel (optional)",
+      labelSecond: "Name of the second channel (optional)",
+      colors: "Colour pair",
+      colorTealAmber: "Teal and amber",
+      colorBlueOrange: "Blue and orange",
+      colorGreenMagenta: "Green and magenta",
+      scale: "Brightness scale",
+      scaleChannel: "Per channel",
+      scaleShared: "Shared scale",
+      cropAuto: "Service windows",
+      labelsAuto: "Same as first service",
+    },
   },
   de: {
     loading: "Lade Heatmap …",
     noMarker: (entity) =>
       `Die Entität ${entity} trägt keine Spot-of-Shade-Kennung.`,
     apiTooOld:
-      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 2 nötig).",
+      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 3 nötig).",
     apiTooNew:
-      "Diese Karte ist zu alt für die installierte Integration (neuere Karten-API).",
+      "Die installierte Integration nutzt eine neuere Karten-API, als das im " +
+      "Browser geladene Kartenskript unterstützt. Lade die Seite ohne Cache " +
+      "neu: ⇧⌘R unter macOS, ⌥⌘R in Safari, Strg+Umschalt+R unter Windows/Linux.",
     uncompressable: "Dieser Browser kann die Daten nicht entpacken.",
     unknownFormat: "Unbekanntes Datenformat.",
     cellCount: "Die Anzahl der Zellen passt nicht zum Raster.",
@@ -144,6 +197,33 @@ const STRINGS = {
     overLimit: (limit) => `(über dem Limit ${limit} W)`,
     nowTitle: (value, ago) => `Zuletzt ${value} · gemeldet ${ago}`,
     maxTitle: (value, samples) => `Maximum hier ${value} · ${samples}`,
+    duoDescription:
+      "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt, " +
+      "wo beide an derselben Sonnenposition gemessen haben.",
+    gridMismatch:
+      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Rasterausrichtung.",
+    locationMismatch:
+      "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
+    sameEntry: "Wähle zwei verschiedene Dienste.",
+    chooseSecond: "Wähle einen zweiten Status-Sensor.",
+    duoGridSize: (first, firstSize, second, secondSize) =>
+      `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
+      "Stelle bei beiden Diensten unter Neu konfigurieren dieselbe Zellgröße ein.",
+    duoGridAlignIntro: (cellSize) =>
+      "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
+      `(${cellSize}°-Zellen).`,
+    duoGridAlignAzimuth: (label, to, max) =>
+      `${label}: „Azimut von“ auf ${to}° setzen, „Azimut bis“ bleibt ${max}°.`,
+    duoGridAlignAzimuthFull: (label, from, to) =>
+      `${label}: „Azimut von“ und „Azimut bis“ von ${from}° auf ${to}° ` +
+      "setzen (voller Kreis).",
+    duoGridAlignElevation: (label, from, to) =>
+      `${label}: „Höhenwinkel bis“ auf ${to}° setzen (statt ${from}°).`,
+    duoGridAlignFooter:
+      "Ein niedrigerer Beginn erweitert das Raster und schneidet keine " +
+      "Messwerte ab.",
+    duoAria: (title, first, second) =>
+      `${title}: ${first} und ${second} überlagert`,
     // not rendered: the card picker only knows the English description
     description:
       "Heatmap: Leistung je Sonnenposition, mit Messwerten entlang der " +
@@ -175,6 +255,21 @@ const STRINGS = {
       magma: "Magma (kräftig)",
       viridis: "Viridis (grün-gelb)",
       gray: "Graustufen",
+    },
+    duoEditor: {
+      entity: "Status-Sensor (erster Kanal)",
+      entitySecond: "Status-Sensor (zweiter Kanal)",
+      label: "Name des ersten Kanals (optional)",
+      labelSecond: "Name des zweiten Kanals (optional)",
+      colors: "Farbpaar",
+      colorTealAmber: "Türkis und Bernstein",
+      colorBlueOrange: "Blau und Orange",
+      colorGreenMagenta: "Grün und Magenta",
+      scale: "Helligkeitsskala",
+      scaleChannel: "Je Kanal",
+      scaleShared: "Gemeinsame Skala",
+      cropAuto: "Dienstfenster",
+      labelsAuto: "Wie beim ersten Dienst",
     },
   },
 };
@@ -218,6 +313,85 @@ function cellReading(values, index) {
   const count = values.counts[index];
   if (maximum === values.sentinel || !count) return null;
   return { watt: maximum, count };
+}
+
+function duoColor(shareFirst, shareSecond, colors, brightnessMode) {
+  const scheme = colors || DUO_COLORS["teal-amber"];
+  const first = brightnessOf(Math.max(0, Math.min(1, shareFirst)), brightnessMode);
+  const second = brightnessOf(Math.max(0, Math.min(1, shareSecond)), brightnessMode);
+  return [0, 1, 2].map((channel) =>
+    Math.min(
+      255,
+      Math.round(scheme[0][channel] * first + scheme[1][channel] * second)
+    )
+  );
+}
+
+function duoReferences(data, crop, scale) {
+  if (!data) return [-1, -1];
+  const full = crop === "full";
+  if (scale === "shared") {
+    const shared = full ? data.reference : data.window_reference;
+    return [shared, shared];
+  }
+  const channels = data.channels || [];
+  return [0, 1].map((index) => {
+    const channel = channels[index];
+    if (!channel) return -1;
+    return full ? channel.reference : channel.window_reference;
+  });
+}
+
+function duoGradient(color, brightnessMode, steps = 12) {
+  const parts = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const share = step / steps;
+    const factor = brightnessOf(share, brightnessMode);
+    const rgb = color.map((value) => Math.round(value * factor));
+    parts.push(
+      `rgb(${rgb.join(",")}) ${Math.round(share * 100)}%`
+    );
+  }
+  return `linear-gradient(to right, ${parts.join(",")})`;
+}
+
+function gridAlignment(first, second) {
+  if (!first || !second) return null;
+  const firstSize = Number(first.cell_size);
+  const secondSize = Number(second.cell_size);
+  if (!Number.isFinite(firstSize) || !Number.isFinite(secondSize)) return null;
+  if (firstSize !== secondSize) {
+    return {
+      cellSize: null,
+      cellSizes: [firstSize, secondSize],
+      azimuth: [],
+      elevation: [],
+    };
+  }
+  const size = firstSize;
+  const azimuth = [];
+  const elevation = [];
+  [first, second].forEach((grid, index) => {
+    const start = Number(grid.azimuth_min);
+    const span = Number(grid.azimuth_span);
+    if (Number.isFinite(start) && Number.isFinite(span)) {
+      const aligned = Math.floor(start / size) * size;
+      if (aligned !== start) {
+        // a full circle keeps its shape only when both bounds move together
+        const full = span === 360;
+        const upper = full ? aligned : (start + span) % 360 || 360;
+        azimuth.push({ index, from: start, to: aligned, max: upper, full });
+      }
+    }
+    const floor = Number(grid.elevation_min);
+    if (Number.isFinite(floor)) {
+      const aligned = Math.floor(floor / size) * size;
+      if (aligned !== floor) {
+        elevation.push({ index, from: floor, to: aligned });
+      }
+    }
+  });
+  return { cellSize: size, cellSizes: [size, size], azimuth, elevation };
 }
 
 function readingFromState(state, age) {
@@ -310,6 +484,19 @@ const HELPERS = `
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
   .mtip[hidden] { display: none; }
+  .duo-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
+                 color: var(--secondary-text-color, #888); }
+  .duo-legend[hidden] { display: none; }
+  .duo-cap { font-size: 0.72rem; color: var(--secondary-text-color, #888);
+             line-height: 1.45; margin-bottom: 4px; white-space: pre-line; }
+  .duo-cap[hidden] { display: none; }
+  .duo-scale { display: flex; flex-direction: column; gap: 2px; }
+  .duo-scale.has-max { padding-top: 9px; }
+  .duo-scale.has-latest { padding-bottom: 10px; }
+  .duo-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
+  .duo-name { color: var(--primary-text-color, #111); }
+  .duo-value { font-variant-numeric: tabular-nums; }
+  .duo-bar { position: relative; height: 10px; border-radius: 3px; background: transparent; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -441,11 +628,7 @@ class SpotOfShadeCard extends HTMLElementBase {
         this._pinned = false;
         this._tip.hidden = true;
       }
-      if (
-        this._mtipPinned &&
-        !path.includes(this._mkMax) &&
-        !path.includes(this._mkNow)
-      ) {
+      if (this._mtipPinned && !this._isMarkerPath(path)) {
         this._mtipPinned = false;
         this._mtip.hidden = true;
         this._mtipFor = null;
@@ -468,6 +651,11 @@ class SpotOfShadeCard extends HTMLElementBase {
       if (this._data) this._load(true);
       this._sunTick();
     };
+    this._onColorScheme = () => {
+      if (this._data) this._draw();
+    };
+    this._background = null;
+    this._themeObserver = null;
   }
 
   connectedCallback() {
@@ -478,6 +666,20 @@ class SpotOfShadeCard extends HTMLElementBase {
     document.addEventListener("pointerdown", this._onDocPointer, true);
     document.addEventListener("keydown", this._onKey);
     document.addEventListener("visibilitychange", this._onVisibility);
+    globalThis
+      .matchMedia?.("(prefers-color-scheme: dark)")
+      ?.addEventListener("change", this._onColorScheme);
+    if (typeof MutationObserver !== "undefined") {
+      this._themeObserver = new MutationObserver(() => this._syncTheme());
+      for (const target of [document.documentElement, document.body]) {
+        if (target) {
+          this._themeObserver.observe(target, {
+            attributes: true,
+            attributeFilter: ["style", "class", "data-theme"],
+          });
+        }
+      }
+    }
     if (this._config && this._hass) {
       if (this._data) {
         this._updateChrome();
@@ -504,6 +706,13 @@ class SpotOfShadeCard extends HTMLElementBase {
     document.removeEventListener("pointerdown", this._onDocPointer, true);
     document.removeEventListener("keydown", this._onKey);
     document.removeEventListener("visibilitychange", this._onVisibility);
+    globalThis
+      .matchMedia?.("(prefers-color-scheme: dark)")
+      ?.removeEventListener("change", this._onColorScheme);
+    if (this._themeObserver) {
+      this._themeObserver.disconnect();
+      this._themeObserver = null;
+    }
     this._pinned = false;
     this._tip.hidden = true;
     this._mtipPinned = false;
@@ -672,50 +881,8 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
   }
 
-  async _decode(data) {
-    const s = strings(this._hass);
-    if (!("DecompressionStream" in globalThis)) {
-      throw new Error(s.uncompressable);
-    }
-    if (data.values?.codec !== "u32u16-zlib-b64") {
-      throw new Error(s.unknownFormat);
-    }
-    const grid = data.grid;
-    const cells = data.values.cells;
-    if (cells !== grid.columns * grid.rows) {
-      throw new Error(s.cellCount);
-    }
-    const sentinel = Number(data.values.sentinel);
-    const maxCount = Number(data.values.max_count);
-    if (
-      !Number.isInteger(sentinel) ||
-      sentinel < 0 ||
-      sentinel > 0xffffffff ||
-      !Number.isInteger(maxCount) ||
-      maxCount <= 0 ||
-      maxCount > 0xffff
-    ) {
-      throw new Error(s.unknownFormat);
-    }
-    const raw = Uint8Array.from(atob(data.values.payload), (c) =>
-      c.charCodeAt(0)
-    );
-    const stream = new Blob([raw]).stream().pipeThrough(
-      new DecompressionStream("deflate")
-    );
-    const buffer = await new Response(stream).arrayBuffer();
-    if (buffer.byteLength !== cells * 6) {
-      throw new Error(s.payloadLength);
-    }
-    const view = new DataView(buffer);
-    const maxima = new Uint32Array(cells);
-    const counts = new Uint16Array(cells);
-    for (let index = 0; index < cells; index += 1) {
-      maxima[index] = view.getUint32(index * 4, true);
-      counts[index] = view.getUint16(cells * 4 + index * 2, true);
-      if (counts[index] > maxCount) throw new Error(s.unknownFormat);
-    }
-    return { maxima, counts, sentinel };
+  _decode(data) {
+    return decodeValues(data.grid, data.values, strings(this._hass));
   }
 
   _errorCode(error) {
@@ -755,6 +922,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       if (!this._entryId && this._resolveEntry()) this._start();
       return;
     }
+    this._syncTheme();
     this._updateReadings();
     if (!this._imageEntity) return;
     const token = this._hass.states[this._imageEntity]?.state;
@@ -1015,9 +1183,21 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._legendBlock.hidden = this._cap.hidden && this._legend.hidden;
   }
 
+  _isMarkerPath(path) {
+    return (
+      path.includes(this._mkMax) ||
+      path.includes(this._mkNow) ||
+      (this._duoMarkers || []).some((marker) => path.includes(marker))
+    );
+  }
+
+  _markersHidden() {
+    return this._legend.hidden;
+  }
+
   _showMarkerTip(marker, title) {
     const text = title.textContent;
-    if (!text || marker.style.display === "none" || this._legend.hidden) {
+    if (!text || marker.style.display === "none" || this._markersHidden()) {
       this._mtip.hidden = true;
       return;
     }
@@ -1103,6 +1283,21 @@ class SpotOfShadeCard extends HTMLElementBase {
     return ((view.azimuth_max - view.azimuth_min + 360) % 360) || 360;
   }
 
+  _themeBackground() {
+    const style = getComputedStyle(this);
+    return (
+      style.getPropertyValue("--primary-background-color").trim() ||
+      style.getPropertyValue("--card-background-color").trim() ||
+      "#ffffff"
+    );
+  }
+
+  _syncTheme() {
+    if (this._data && this._themeBackground() !== this._background) {
+      this._draw();
+    }
+  }
+
   _draw() {
     const data = this._data;
     const values = this._values;
@@ -1131,9 +1326,12 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
     const style = getComputedStyle(this);
+    const background = this._themeBackground();
+    this._background = background;
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, cssWidth, cssHeight);
     const muted = style.getPropertyValue("--secondary-text-color").trim() || "#888";
     const divider = style.getPropertyValue("--divider-color").trim() || "#ccc";
-    const text = style.getPropertyValue("--primary-text-color").trim() || "#111";
 
     const left = 38;
     const right = 10;
@@ -1161,7 +1359,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._paintHorizon(ctx, x0, y0, cell, view, values, muted);
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
     this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
-    this._paintToday(ctx, x0, y0, plotW, plotH, view, text);
+    this._paintToday(ctx, x0, y0, plotW, plotH, view);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
     if (this._pinned && this._tipPoint) {
@@ -1328,7 +1526,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
-  _paintToday(ctx, x0, y0, plotW, plotH, view, text) {
+  _paintToday(ctx, x0, y0, plotW, plotH, view) {
     if (!this._config.show_sun) return;
     const today = this._data.sun_paths?.today;
     if (!today) return;
@@ -1339,9 +1537,11 @@ class SpotOfShadeCard extends HTMLElementBase {
     // the clip path stays active, but the rectangle must leave the current
     // path - otherwise the stroke below draws it as a frame around the plot
     ctx.beginPath();
-    ctx.strokeStyle = text;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 1.1;
+    // difference keeps the thin line readable on dark and light cells alike
+    ctx.globalCompositeOperation = "difference";
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1;
     let previous = null;
     for (const [azimuth, elevation] of today) {
       const x = this._azimuthX(azimuth, x0, plotW, view);
@@ -1372,11 +1572,13 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (y < y0 || y > y0 + plotH) return;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, this._sun.is_up ? 5 : 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = this._sun.is_up ? "#ffd35a" : "transparent";
-    if (this._sun.is_up) ctx.fill();
+    ctx.arc(x, y, this._sun.is_up ? 5 : 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = this._sun.is_up
+      ? "#ffd35a"
+      : this._background || "transparent";
+    ctx.fill();
     ctx.strokeStyle = "#ffd35a";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = this._sun.is_up ? 1.6 : 2;
     ctx.stroke();
     ctx.restore();
   }
@@ -1516,6 +1718,800 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (code === "not_found") return s.notFound;
     if (code === "unauthorized") return s.unauthorized;
     return s.loadFailed(code);
+  }
+}
+
+
+async function decodeValues(grid, values, s) {
+  if (!("DecompressionStream" in globalThis)) {
+    throw new Error(s.uncompressable);
+  }
+  if (values?.codec !== "u32u16-zlib-b64") {
+    throw new Error(s.unknownFormat);
+  }
+  const cells = values.cells;
+  if (cells !== grid.columns * grid.rows) {
+    throw new Error(s.cellCount);
+  }
+  const sentinel = Number(values.sentinel);
+  const maxCount = Number(values.max_count);
+  if (
+    !Number.isInteger(sentinel) ||
+    sentinel < 0 ||
+    sentinel > 0xffffffff ||
+    !Number.isInteger(maxCount) ||
+    maxCount <= 0 ||
+    maxCount > 0xffff
+  ) {
+    throw new Error(s.unknownFormat);
+  }
+  const raw = Uint8Array.from(atob(values.payload), (c) => c.charCodeAt(0));
+  const stream = new Blob([raw]).stream().pipeThrough(
+    new DecompressionStream("deflate")
+  );
+  const buffer = await new Response(stream).arrayBuffer();
+  if (buffer.byteLength !== cells * 6) {
+    throw new Error(s.payloadLength);
+  }
+  const view = new DataView(buffer);
+  const maxima = new Uint32Array(cells);
+  const counts = new Uint16Array(cells);
+  for (let index = 0; index < cells; index += 1) {
+    maxima[index] = view.getUint32(index * 4, true);
+    counts[index] = view.getUint16(cells * 4 + index * 2, true);
+    if (counts[index] > maxCount) throw new Error(s.unknownFormat);
+  }
+  return { maxima, counts, sentinel };
+}
+
+
+/* ------------------------------------------------------------- duo card -- */
+
+class SpotOfShadeDuoCard extends SpotOfShadeCard {
+  static getConfigElement() {
+    return document.createElement("spot-of-shade-duo-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const entities = _statusEntities(hass);
+    return {
+      entity: entities[0] || "",
+      entity_second: entities[1] || "",
+    };
+  }
+
+  constructor() {
+    super();
+    this._valuesSecond = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._duoCap = document.createElement("div");
+    this._duoCap.className = "duo-cap";
+    this._duoCap.hidden = true;
+    this._duoLegend = document.createElement("div");
+    this._duoLegend.className = "duo-legend";
+    this._duoLegend.hidden = true;
+    const marker =
+      '<svg class="mk max" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="0,0 10,0 5,8"/></svg>' +
+      '<svg class="mk now" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="5,0 10,8 0,8"/></svg>';
+    this._duoLegend.innerHTML =
+      '<div class="duo-scale"><div class="duo-head">' +
+      '<span class="duo-name"></span><span class="duo-value"></span></div>' +
+      '<div class="duo-bar" role="img">' + marker + '</div></div>' +
+      '<div class="duo-scale"><div class="duo-head">' +
+      '<span class="duo-name"></span><span class="duo-value"></span></div>' +
+      '<div class="duo-bar" role="img">' + marker + '</div></div>';
+    this._legendBlock.append(this._duoCap);
+    this._legendBlock.append(this._duoLegend);
+    this._duoScales = [...this._duoLegend.querySelectorAll(".duo-scale")];
+    this._duoNames = [...this._duoLegend.querySelectorAll(".duo-name")];
+    this._duoValues = [...this._duoLegend.querySelectorAll(".duo-value")];
+    this._duoBars = [...this._duoLegend.querySelectorAll(".duo-bar")];
+    this._duoMaxMarks = [...this._duoLegend.querySelectorAll(".mk.max")];
+    this._duoNowMarks = [...this._duoLegend.querySelectorAll(".mk.now")];
+    this._duoMaxTitles = this._duoMaxMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._duoNowTitles = this._duoNowMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._duoMarkers = [...this._duoMaxMarks, ...this._duoNowMarks];
+    this._sourceReported = [null, null];
+    for (const [mark, title] of [
+      ...this._duoMaxMarks.map((mark, index) => [mark, this._duoMaxTitles[index]]),
+      ...this._duoNowMarks.map((mark, index) => [mark, this._duoNowTitles[index]]),
+    ]) {
+      mark.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch" && !this._mtipPinned) {
+          this._showMarkerTip(mark, title);
+        }
+      });
+      mark.addEventListener("pointerleave", () => {
+        if (this._mtipPinned) return;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+      mark.addEventListener("pointerdown", () => {
+        this._mtipPinned = !this._mtipPinned;
+        if (!this._mtipPinned) {
+          this._mtip.hidden = true;
+          this._mtipFor = null;
+          return;
+        }
+        this._showMarkerTip(mark, title);
+      });
+      mark.addEventListener("pointercancel", () => {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+    }
+    this._tip.style.whiteSpace = "pre-line";
+    this._tip.style.textAlign = "left";
+    this._stats.style.whiteSpace = "pre-line";
+  }
+
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error(
+        "Spot of Shade Duo: 'entity' must be a status sensor"
+      );
+    }
+    this._config = {
+      entity_second: "",
+      colors: "teal-amber",
+      brightness: "sqrt",
+      crop: "auto",
+      labels: "auto",
+      scale: "channel",
+      show_sun: true,
+      show_solstice: true,
+      show_legend: true,
+      show_stats: true,
+      readings: "both",
+      ...config,
+    };
+    if (typeof this._config.entity_second !== "string") {
+      this._config.entity_second = "";
+    }
+    if (!DUO_COLORS[this._config.colors]) this._config.colors = "teal-amber";
+    if (!DUO_SCALES.includes(this._config.scale)) {
+      this._config.scale = "channel";
+    }
+    if (!LABEL_MODES.includes(this._config.labels)) {
+      this._config.labels = "auto";
+    }
+    if (!["linear", "sqrt"].includes(this._config.brightness)) {
+      this._config.brightness = "sqrt";
+    }
+    if (!["auto", "full"].includes(this._config.crop)) {
+      this._config.crop = "auto";
+    }
+    if (!READING_MODES.includes(this._config.readings)) {
+      this._config.readings = "both";
+    }
+    this._start();
+  }
+
+  _resolveEntry() {
+    const first =
+      this._hass?.states?.[this._config?.entity]?.attributes?.entry_id;
+    const second =
+      this._hass?.states?.[this._config?.entity_second]?.attributes?.entry_id;
+    if (first && second) return `${first}|${second}`;
+    return null;
+  }
+
+  _start() {
+    if (!this._hass || !this._config) return;
+    const entryId = this._resolveEntry();
+    if (!entryId) {
+      this._resetForEntry(null);
+      const s = strings(this._hass);
+      const first =
+        this._hass?.states?.[this._config.entity]?.attributes?.entry_id;
+      let message;
+      if (!first) {
+        message = s.noMarker(this._config.entity);
+      } else if (!this._config.entity_second) {
+        message = s.chooseSecond;
+      } else {
+        message = s.noMarker(this._config.entity_second);
+      }
+      this._showMessage(message, true);
+      return;
+    }
+    if (entryId !== this._entryId) {
+      this._resetForEntry(entryId);
+    } else if (this._data) {
+      this._updateChrome();
+      this._draw();
+      return;
+    }
+    if (!this._loading) this._load();
+  }
+
+  _resetForEntry(entryId) {
+    super._resetForEntry(entryId);
+    this._valuesSecond = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._sourceReported = [null, null];
+    if (this._duoLegend) this._duoLegend.hidden = true;
+    this._clearDuoReadings();
+    this._syncLegendBlock();
+  }
+
+  _onHass() {
+    if (!this._data) {
+      if (!this._entryId && this._resolveEntry()) this._start();
+      return;
+    }
+    this._syncTheme();
+    this._updateReadings();
+    if (!this._imageEntities.length) return;
+    let changed = false;
+    this._imageEntities.forEach((entity, index) => {
+      const token = entity ? this._hass.states[entity]?.state : null;
+      if (token && token !== this._lastTokens[index]) {
+        this._lastTokens[index] = token;
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    if (document.visibilityState !== "visible") return;
+    if (this._debounce) clearTimeout(this._debounce);
+    this._debounce = setTimeout(() => this._load(true), 2000);
+  }
+
+  async _load(quiet = false) {
+    if (!this._entryId || !this._hass || this._loading) return;
+    const generation = this._generation;
+    const entryKey = this._entryId;
+    const seq = ++this._fetchSeq;
+    this._loading = true;
+    if (!quiet) this._showMessage(strings(this._hass).loading);
+    try {
+      const data = await this._hass.callWS({
+        type: "spot_of_shade/duo",
+        entry_ids: entryKey.split("|"),
+      });
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      const apiState = apiVersionState(data?.api_version);
+      if (apiState === "old") {
+        this._showMessage(strings(this._hass).apiTooOld, true);
+        return;
+      }
+      if (apiState === "new") {
+        this._showMessage(strings(this._hass).apiTooNew, true);
+        return;
+      }
+      const decoded = await this._decode(data);
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      this._data = data;
+      this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
+      this._lastTokens = this._imageEntities.map((entity) =>
+        entity ? this._hass.states[entity]?.state : null
+      );
+      this._values = decoded[0];
+      this._valuesSecond = decoded[1];
+      this._error = null;
+      this._retryAttempt = 0;
+      this._hideMessage();
+      this._updateChrome();
+      this._draw();
+      this._startTimers();
+      this._sunTick();
+    } catch (err) {
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      const code = this._errorCode(err);
+      if (code === "not_found" || code === "unauthorized") {
+        this._resetForEntry(null);
+        this._showMessage(this._errorText(err), true);
+        return;
+      }
+      if (
+        code === "grid_mismatch" ||
+        code === "location_mismatch" ||
+        code === "same_entry"
+      ) {
+        this._data = null;
+        this._values = null;
+        this._valuesSecond = null;
+        this._pinned = false;
+        this._tip.hidden = true;
+        this._duoLegend.hidden = true;
+        this._syncLegendBlock();
+        const context = this._canvas.getContext("2d");
+        if (context) {
+          context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        }
+        this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
+        return;
+      }
+      if (!this._data) this._showMessage(this._errorText(err), true);
+      this._scheduleRetry();
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  async _decode(data) {
+    const s = strings(this._hass);
+    const channels = data.channels || [];
+    if (channels.length !== 2) throw new Error(s.unknownFormat);
+    const result = [];
+    for (const channel of channels) {
+      result.push(await decodeValues(data.grid, channel.values, s));
+    }
+    return result;
+  }
+
+  async _sunTick() {
+    if (!this._entryId || !this._hass) return;
+    if (document.visibilityState !== "visible") return;
+    const generation = this._generation;
+    const [firstId, secondId] = this._entryId.split("|");
+    const [firstResult, secondResult] = await Promise.allSettled([
+      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: firstId }),
+      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: secondId }),
+    ]);
+    if (generation !== this._generation || !this.isConnected) return;
+    const first =
+      firstResult.status === "fulfilled" ? firstResult.value : null;
+    const second =
+      secondResult.status === "fulfilled" ? secondResult.value : null;
+    if (!first && !second) return;
+    if (first) this._sun = first;
+    else if (!this._sun) this._sun = second;
+    const reported = [...(this._sourceReported || [null, null])];
+    if (first) reported[0] = first.source_reported ?? null;
+    if (second) reported[1] = second.source_reported ?? null;
+    this._sourceReported = reported;
+    this._draw();
+    this._updateReadings();
+  }
+
+  _gridMismatchText() {
+    const s = strings(this._hass);
+    const first = this._hass?.states?.[this._config.entity];
+    const second = this._hass?.states?.[this._config.entity_second];
+    const alignment = gridAlignment(
+      first?.attributes?.grid,
+      second?.attributes?.grid
+    );
+    if (!alignment) return s.gridMismatch;
+    const configured = [this._config.label, this._config.label_second];
+    const entities = [this._config.entity, this._config.entity_second];
+    const names = [first, second].map((state, index) => {
+      const text =
+        typeof configured[index] === "string" ? configured[index].trim() : "";
+      return text || state?.attributes?.friendly_name || entities[index];
+    });
+    if (alignment.cellSize === null) {
+      return s.duoGridSize(
+        names[0],
+        alignment.cellSizes[0],
+        names[1],
+        alignment.cellSizes[1]
+      );
+    }
+    if (!alignment.azimuth.length && !alignment.elevation.length) {
+      return s.gridMismatch;
+    }
+    const parts = [s.duoGridAlignIntro(alignment.cellSize)];
+    for (const item of alignment.azimuth) {
+      parts.push(
+        item.full
+          ? s.duoGridAlignAzimuthFull(
+              names[item.index],
+              item.from,
+              item.to
+            )
+          : s.duoGridAlignAzimuth(names[item.index], item.to, item.max)
+      );
+    }
+    for (const item of alignment.elevation) {
+      parts.push(s.duoGridAlignElevation(names[item.index], item.from, item.to));
+    }
+    parts.push(s.duoGridAlignFooter);
+    return parts.join(" ");
+  }
+
+  _errorText(error) {
+    const s = strings(this._hass);
+    const code = error?.code || error?.message || String(error);
+    if (code === "grid_mismatch") return this._gridMismatchText();
+    if (code === "location_mismatch") return s.locationMismatch;
+    if (code === "same_entry") return s.sameEntry;
+    return super._errorText(error);
+  }
+
+  _channelLabels() {
+    const channels = this._data?.channels || [];
+    const label = (value, index) => {
+      const text = typeof value === "string" ? value.trim() : "";
+      return text || channels[index]?.title || "";
+    };
+    return [
+      label(this._config.label, 0),
+      label(this._config.label_second, 1),
+    ];
+  }
+
+  _scaleReferences() {
+    return duoReferences(this._data, this._config.crop, this._config.scale);
+  }
+
+  _updateChrome() {
+    const data = this._data;
+    if (!data) return;
+    const s = strings(this._hass);
+    const labels = this._channelLabels();
+    const title = this._config.title || labels.join(" · ");
+    this._title.textContent = title;
+    if (!this._config.show_stats) {
+      this._stats.textContent = "";
+    } else {
+      const formatter = this._numberFormatter();
+      this._stats.textContent = (data.channels || [])
+        .map((channel, index) => {
+          const cells = formatter.format(channel.stats?.filled_cells ?? 0);
+          const samples = formatter.format(channel.stats?.samples ?? 0);
+          return `${labels[index]}: ${s.stats(cells, samples)}`;
+        })
+        .join("\n");
+    }
+    this._canvas.setAttribute(
+      "aria-label",
+      s.duoAria(title || "Spot of Shade", labels[0], labels[1])
+    );
+    const references = this._scaleReferences();
+    const show =
+      this._config.show_legend && references.some((value) => value >= 0);
+    this._duoLegend.hidden = !show;
+    if (show) this._renderDuoLegend(references, labels);
+    this._updateReadings();
+    this._syncLegendBlock();
+  }
+
+  _duoGradient(color) {
+    return duoGradient(color, this._config.brightness);
+  }
+
+  _renderDuoLegend(references, labels) {
+    const colors =
+      DUO_COLORS[this._config.colors] || DUO_COLORS["teal-amber"];
+    const formatter = this._numberFormatter();
+    const value = (reference) =>
+      reference >= 0 ? `${formatter.format(reference)} W` : null;
+    for (let index = 0; index < 2; index += 1) {
+      const text = value(references[index]);
+      this._duoNames[index].textContent = labels[index];
+      this._duoValues[index].textContent = text ?? "–";
+      this._duoBars[index].style.background = this._duoGradient(
+        colors[index]
+      );
+      this._duoBars[index].setAttribute(
+        "aria-label",
+        text ? `${labels[index]}: 0–${text}` : labels[index]
+      );
+    }
+  }
+
+  _syncLegendBlock() {
+    this._legendBlock.hidden =
+      (!this._duoCap || this._duoCap.hidden) &&
+      (!this._duoLegend || this._duoLegend.hidden);
+  }
+
+  _markersHidden() {
+    return !this._duoLegend || this._duoLegend.hidden;
+  }
+
+  _clearDuoReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (this._duoCap) this._duoCap.hidden = true;
+    for (const mark of this._duoMarkers || []) mark.style.display = "none";
+    for (const scale of this._duoScales || []) {
+      scale.classList.remove("has-max", "has-latest");
+    }
+    this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
+  }
+
+  _updateReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (!this._data || !this._values || !this._valuesSecond) {
+      this._clearDuoReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const mode = this._readingsMode();
+    if (mode === "none") {
+      this._clearDuoReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const references = this._scaleReferences();
+    const labels = this._channelLabels();
+    const showMax = mode === "max" || mode === "both";
+    const showLatest = mode === "latest" || mode === "both";
+    const lines = [];
+    for (let index = 0; index < 2; index += 1) {
+      const values = index === 0 ? this._values : this._valuesSecond;
+      const entity =
+        index === 0 ? this._config.entity : this._config.entity_second;
+      const status = this._hass?.states?.[entity];
+      const source = status?.attributes?.power_sensor;
+      const limitValue = Number(status?.attributes?.max_power);
+      const limit =
+        Number.isFinite(limitValue) && limitValue > 0 ? limitValue : 0;
+      const scale = this._duoScales[index];
+      scale.classList.toggle("has-max", showMax);
+      scale.classList.toggle("has-latest", showLatest);
+      const parts = [];
+      if (showLatest) {
+        const sourceState = source ? this._hass?.states?.[source] : null;
+        const reading = sourceState
+          ? readingFromState(
+              sourceState,
+              sourceAge(this._sourceReported?.[index] ?? null)
+            )
+          : { watt: null, age: null, stale: false };
+        const over =
+          reading.watt !== null && limit > 0 && reading.watt > limit;
+        const value =
+          reading.watt === null
+            ? null
+            : `${formatter.format(Math.round(reading.watt))} W`;
+        let text = `${s.latest} `;
+        if (value === null) {
+          text += "–";
+          if (reading.stale && reading.age !== null) {
+            text += ` (${this._ago(reading.age)})`;
+          }
+        } else {
+          text += value;
+          if (over) text += ` ${s.overLimit(formatter.format(limit))}`;
+        }
+        parts.push(text);
+        const mark = this._duoNowMarks[index];
+        if (value !== null && references[index] > 0) {
+          this._place(mark, reading.watt / references[index]);
+          mark.classList.toggle("over", over);
+          mark.style.display = "block";
+          const ago =
+            reading.age === null ? null : this._ago(reading.age);
+          this._duoNowTitles[index].textContent =
+            ago === null ? `${s.latest} ${value}` : s.nowTitle(value, ago);
+        } else {
+          mark.style.display = "none";
+        }
+      } else {
+        this._duoNowMarks[index].style.display = "none";
+      }
+      if (showMax) {
+        let cell = null;
+        if (this._sun) {
+          const cellIndex = this._cellAt(
+            this._sun.azimuth,
+            this._sun.elevation
+          );
+          if (cellIndex !== null) cell = cellReading(values, cellIndex);
+        }
+        let text = `${s.maxHere} `;
+        const mark = this._duoMaxMarks[index];
+        if (cell === null) {
+          text += "–";
+          mark.style.display = "none";
+        } else {
+          const value = `${formatter.format(cell.watt)} W`;
+          text += value;
+          if (references[index] > 0) {
+            this._place(mark, cell.watt / references[index]);
+            mark.style.display = "block";
+            this._duoMaxTitles[index].textContent = s.maxTitle(
+              value,
+              s.samples(formatter.format(cell.count))
+            );
+          } else {
+            mark.style.display = "none";
+          }
+        }
+        parts.push(text);
+      } else {
+        this._duoMaxMarks[index].style.display = "none";
+      }
+      lines.push(`${labels[index]}: ${parts.join(" · ")}`);
+    }
+    this._duoCap.textContent = lines.join("\n");
+    this._duoCap.hidden = false;
+    this._syncLegendBlock();
+    if (this._mtipFor) {
+      const { marker, title } = this._mtipFor;
+      const visible =
+        marker.style.display !== "none" &&
+        title.textContent &&
+        !this._duoLegend.hidden;
+      if (visible) {
+        this._showMarkerTip(marker, title);
+      } else {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    }
+  }
+
+  _paintCells(ctx, x0, y0, cell, view) {
+    const data = this._data;
+    const grid = data.grid;
+    const first = this._values;
+    const second = this._valuesSecond;
+    if (!first || !second) return;
+    const references = this._scaleReferences();
+    const colors =
+      DUO_COLORS[this._config.colors] || DUO_COLORS["teal-amber"];
+    const curve = this._config.brightness;
+    const offscreen = document.createElement("canvas");
+    offscreen.width = view.columns;
+    offscreen.height = view.rows;
+    const offCtx = offscreen.getContext("2d");
+    const image = offCtx.createImageData(view.columns, view.rows);
+    const pixels = image.data;
+    const contribution = (values, reference, index) => {
+      const maximum = values.maxima[index];
+      const count = values.counts[index];
+      if (
+        maximum === values.sentinel ||
+        !count ||
+        maximum <= 0 ||
+        reference <= 0
+      ) {
+        return 0;
+      }
+      return brightnessOf(Math.min(1, maximum / reference), curve);
+    };
+    for (let row = 0; row < view.rows; row += 1) {
+      const storageRow = view.row0 + (view.rows - 1 - row);
+      for (let col = 0; col < view.columns; col += 1) {
+        const storageCol = view.column0 + col;
+        const index = storageRow * grid.columns + storageCol;
+        const firstShare = contribution(first, references[0], index);
+        const secondShare = contribution(second, references[1], index);
+        if (firstShare === 0 && secondShare === 0) continue;
+        const at = (row * view.columns + col) * 4;
+        for (let channel = 0; channel < 3; channel += 1) {
+          pixels[at + channel] = Math.min(
+            255,
+            Math.round(
+              colors[0][channel] * firstShare +
+                colors[1][channel] * secondShare
+            )
+          );
+        }
+        pixels[at + 3] = 255;
+      }
+    }
+    offCtx.putImageData(image, 0, 0);
+    const previous = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(offscreen, x0, y0, cell * view.columns, cell * view.rows);
+    ctx.imageSmoothingEnabled = previous;
+  }
+
+  _paintHorizon(ctx, x0, y0, cell, view, values, muted) {
+    const grid = this._data.grid;
+    if (view.elevation_min > 0 || view.elevation_max < 0) return;
+    const row = Math.floor((0 - view.elevation_min) / grid.cell_size);
+    if (row < 0 || row >= view.rows) return;
+    const y = Math.round(y0 + (view.rows - 1 - row + 0.5) * cell) + 0.5;
+    const plotW = cell * view.columns;
+    const period = 9;
+    const dash = 4;
+    const other = this._valuesSecond || values;
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    let start = -1;
+    for (let px = 0; px <= plotW; px += 1) {
+      const column =
+        px < plotW ? Math.min(view.columns - 1, Math.floor(px / cell)) : -1;
+      let free = false;
+      if (column >= 0) {
+        const index =
+          (view.row0 + row) * grid.columns + view.column0 + column;
+        const unseen = (reading) =>
+          reading.maxima[index] === reading.sentinel ||
+          reading.counts[index] === 0;
+        free = unseen(values) && unseen(other);
+      }
+      const on = free && px % period < dash;
+      if (on && start < 0) start = px;
+      if (!on && start >= 0) {
+        ctx.moveTo(x0 + start, y);
+        ctx.lineTo(x0 + px - 1, y);
+        start = -1;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _showTipAt(px, py) {
+    if (!this._plot || !this._data || !this._values || !this._valuesSecond) {
+      return;
+    }
+    const plot = this._plot;
+    if (
+      px < plot.x ||
+      py < plot.y ||
+      px >= plot.x + plot.w ||
+      py >= plot.y + plot.h
+    ) {
+      this._tip.hidden = true;
+      return;
+    }
+    const col = Math.min(
+      plot.window.columns - 1,
+      Math.floor((px - plot.x) / plot.cell)
+    );
+    const displayRow = Math.min(
+      plot.window.rows - 1,
+      Math.floor((py - plot.y) / plot.cell)
+    );
+    const storageRow = plot.window.row0 + (plot.window.rows - 1 - displayRow);
+    const grid = this._data.grid;
+    const index = storageRow * grid.columns + plot.window.column0 + col;
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const labels = this._channelLabels();
+    const lines = [];
+    for (const [reading, label] of [
+      [cellReading(this._values, index), labels[0]],
+      [cellReading(this._valuesSecond, index), labels[1]],
+    ]) {
+      lines.push(
+        reading === null
+          ? `${label}: ${s.noMeasurement}`
+          : `${label}: ${formatter.format(reading.watt)} W · ` +
+              s.samples(formatter.format(reading.count))
+      );
+    }
+    const offset = (grid.cell_size - 1) / 2;
+    const azimuth =
+      (grid.azimuth_min + (plot.window.column0 + col) * grid.cell_size + offset) %
+      360;
+    const elevation =
+      grid.elevation_min + storageRow * grid.cell_size + offset;
+    lines.push(`${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`);
+    this._tip.textContent = lines.join("\n");
+    this._tip.hidden = false;
+    const rect = this._canvas.getBoundingClientRect();
+    const width = this._tip.offsetWidth;
+    const height = this._tip.offsetHeight;
+    const left = Math.min(
+      rect.width - width / 2 - 4,
+      Math.max(width / 2 + 4, px)
+    );
+    const top = Math.min(rect.height - 4, Math.max(height * 1.2 + 4, py));
+    this._tip.style.left = `${left}px`;
+    this._tip.style.top = `${top}px`;
   }
 }
 
@@ -1684,6 +2680,206 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
   }
 }
 
+
+class SpotOfShadeDuoCardEditor extends HTMLElementBase {
+  constructor() {
+    super();
+    this._hass = null;
+    this._config = null;
+    this._lang = "en";
+    this._signature = null;
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = this._template("en");
+    this.shadowRoot.addEventListener("change", () => this._changed());
+  }
+
+  _template(lang) {
+    const e = STRINGS[lang].editor;
+    const p = STRINGS[lang].duoEditor;
+    return `
+      <style>
+        .row { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+        label { font-size: .8rem; color: var(--secondary-text-color, #888); }
+        select, input[type=text] { padding: 6px; border-radius: 4px;
+          border: 1px solid var(--divider-color, #ccc);
+          background: var(--card-background-color, #fff); color: inherit; }
+        .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+        .checks label { display: flex; gap: 4px; align-items: center; color: inherit; }
+      </style>
+      <div class="row"><label>${p.entity}</label>
+        <select name="entity"></select></div>
+      <div class="row"><label>${p.entitySecond}</label>
+        <select name="entity_second"></select></div>
+      <div class="row"><label>${e.title}</label>
+        <input type="text" name="title"></div>
+      <div class="row"><label>${p.label}</label>
+        <input type="text" name="label"></div>
+      <div class="row"><label>${p.labelSecond}</label>
+        <input type="text" name="label_second"></div>
+      <div class="row"><label>${p.colors}</label>
+        <select name="colors">
+          <option value="teal-amber">${p.colorTealAmber}</option>
+          <option value="blue-orange">${p.colorBlueOrange}</option>
+          <option value="green-magenta">${p.colorGreenMagenta}</option>
+        </select></div>
+      <div class="row"><label>${p.scale}</label>
+        <select name="scale">
+          <option value="channel">${p.scaleChannel}</option>
+          <option value="shared">${p.scaleShared}</option>
+        </select></div>
+      <div class="row"><label>${e.brightness}</label>
+        <select name="brightness"><option value="sqrt">${e.sqrt}</option>
+          <option value="linear">${e.linear}</option></select></div>
+      <div class="row"><label>${e.crop}</label>
+        <select name="crop"><option value="auto">${p.cropAuto}</option>
+          <option value="full">${e.full}</option></select></div>
+      <div class="row"><label>${e.labels}</label>
+        <select name="labels"><option value="auto">${p.labelsAuto}</option>
+          <option value="none">${e.none}</option>
+          <option value="degrees">${e.degrees}</option>
+          <option value="bearings">${e.bearings}</option></select></div>
+      <div class="row"><label>${e.readings}</label>
+        <select name="readings"><option value="none">${e.readingsNone}</option>
+          <option value="latest">${e.readingsLatest}</option>
+          <option value="max">${e.readingsMax}</option>
+          <option value="both">${e.readingsBoth}</option></select></div>
+      <div class="checks">
+        <label><input type="checkbox" name="show_sun"> ${e.showSun}</label>
+        <label><input type="checkbox" name="show_solstice">
+          ${e.showSolstice}</label>
+        <label><input type="checkbox" name="show_legend"> ${e.showLegend}</label>
+        <label><input type="checkbox" name="show_stats"> ${e.showStats}</label>
+      </div>`;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const lang = uiLanguage(hass);
+    if (lang !== this._lang) {
+      this._lang = lang;
+      this.shadowRoot.innerHTML = this._template(lang);
+      this._signature = null;
+      this._render();
+    }
+    this._renderEntities();
+  }
+
+  setConfig(config) {
+    this._config = config;
+    this._render();
+  }
+
+  _renderEntities() {
+    const entities = _statusEntities(this._hass);
+    const currents = [
+      this._config?.entity || "",
+      this._config?.entity_second || "",
+    ];
+    const signature = [
+      ...currents,
+      ...entities,
+      ...entities.map((entity) => entityOptionLabel(entity, this._hass)),
+    ].join("\u0000");
+    if (signature === this._signature) return;
+    this._signature = signature;
+    for (const [name, current] of [
+      ["entity", currents[0]],
+      ["entity_second", currents[1]],
+    ]) {
+      const select = this.shadowRoot.querySelector(`select[name=${name}]`);
+      if (!select) continue;
+      select.innerHTML = "";
+      for (const entity of entities) {
+        const option = document.createElement("option");
+        option.value = entity;
+        option.textContent = entityOptionLabel(entity, this._hass);
+        select.append(option);
+      }
+      if (current && !entities.includes(current)) {
+        const option = document.createElement("option");
+        option.value = current;
+        option.textContent = current;
+        select.append(option);
+      }
+      select.value = current;
+    }
+  }
+
+  _render() {
+    if (!this._config) return;
+    this._renderEntities();
+    const set = (name, value) => {
+      const field = this.shadowRoot.querySelector(`[name=${name}]`);
+      if (field) field.value = value;
+    };
+    set("entity", this._config.entity || "");
+    set("entity_second", this._config.entity_second || "");
+    set("title", this._config.title || "");
+    set("label", this._config.label || "");
+    set("label_second", this._config.label_second || "");
+    set(
+      "colors",
+      DUO_COLORS[this._config.colors] ? this._config.colors : "teal-amber"
+    );
+    set(
+      "scale",
+      DUO_SCALES.includes(this._config.scale) ? this._config.scale : "channel"
+    );
+    set(
+      "brightness",
+      this._config.brightness === "linear" ? "linear" : "sqrt"
+    );
+    set("crop", this._config.crop === "full" ? "full" : "auto");
+    set(
+      "labels",
+      LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto"
+    );
+    set(
+      "readings",
+      READING_MODES.includes(this._config.readings)
+        ? this._config.readings
+        : "both"
+    );
+    for (const name of ["show_sun", "show_solstice", "show_legend", "show_stats"]) {
+      const field = this.shadowRoot.querySelector(`[name=${name}]`);
+      if (field) field.checked = this._config[name] !== false;
+    }
+  }
+
+  _changed() {
+    const read = (name) =>
+      this.shadowRoot.querySelector(`[name=${name}]`)?.value;
+    const checked = (name) =>
+      this.shadowRoot.querySelector(`[name=${name}]`)?.checked;
+    const config = {
+      ...this._config,
+      entity: read("entity"),
+      entity_second: read("entity_second"),
+      title: read("title") || undefined,
+      label: read("label") || undefined,
+      label_second: read("label_second") || undefined,
+      colors: read("colors"),
+      scale: read("scale"),
+      brightness: read("brightness"),
+      crop: read("crop"),
+      labels: read("labels"),
+      readings: read("readings"),
+      show_sun: checked("show_sun"),
+      show_solstice: checked("show_solstice"),
+      show_legend: checked("show_legend"),
+      show_stats: checked("show_stats"),
+    };
+    this._config = config;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+}
+
 function _statusEntities(hass) {
   if (!hass?.entities) return [];
   return Object.entries(hass.entities)
@@ -1701,12 +2897,23 @@ function _statusEntities(hass) {
 if (typeof customElements !== "undefined") {
   customElements.define("spot-of-shade-card", SpotOfShadeCard);
   customElements.define("spot-of-shade-card-editor", SpotOfShadeCardEditor);
+  customElements.define("spot-of-shade-duo-card", SpotOfShadeDuoCard);
+  customElements.define(
+    "spot-of-shade-duo-card-editor",
+    SpotOfShadeDuoCardEditor
+  );
 
   globalThis.customCards = globalThis.customCards || [];
   globalThis.customCards.push({
     type: "spot-of-shade-card",
     name: "Spot of Shade",
     description: STRINGS.en.description,
+    preview: true,
+  });
+  globalThis.customCards.push({
+    type: "spot-of-shade-duo-card",
+    name: "Spot of Shade Duo",
+    description: STRINGS.en.duoDescription,
     preview: true,
   });
 
@@ -1723,9 +2930,15 @@ export {
   brightnessOf,
   cellAt,
   cellReading,
+  DUO_COLORS,
   entityOptionLabel,
   entitySignature,
+  gridAlignment,
   labelsMode,
+  DUO_SCALES,
+  duoColor,
+  duoGradient,
+  duoReferences,
   readingFromState,
   sourceAge,
   STRINGS,

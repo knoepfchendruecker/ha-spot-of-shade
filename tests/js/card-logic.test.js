@@ -7,9 +7,15 @@ import {
   brightnessOf,
   cellAt,
   cellReading,
+  DUO_COLORS,
   entityOptionLabel,
   entitySignature,
+  gridAlignment,
   labelsMode,
+  DUO_SCALES,
+  duoColor,
+  duoGradient,
+  duoReferences,
   readingFromState,
   sourceAge,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
@@ -267,11 +273,11 @@ Deno.test("entitySignature moves only when the list, a name or the selection doe
 });
 
 Deno.test("apiVersionState accepts only the known card API version", () => {
-  equal(apiVersionState(2), "ok", "version 2");
-  equal(apiVersionState(1), "old", "older than this card");
+  equal(apiVersionState(3), "ok", "version 3");
+  equal(apiVersionState(2), "old", "older than this card");
   equal(apiVersionState(0), "old", "missing/old");
   equal(apiVersionState(undefined), "old", "undefined");
-  equal(apiVersionState(3), "new", "newer than this card");
+  equal(apiVersionState(4), "new", "newer than this card");
 });
 
 Deno.test("cellReading keeps a measured zero and drops never-measured cells", () => {
@@ -283,4 +289,154 @@ Deno.test("cellReading keeps a measured zero and drops never-measured cells", ()
   equal(cellReading(values, 0), { watt: 0, count: 2 }, "measured zero");
   equal(cellReading(values, 1), null, "zero count");
   equal(cellReading(values, 2), null, "sentinel");
+});
+
+Deno.test("duoColor adds the two channel shares over black", () => {
+  const colors = DUO_COLORS["teal-amber"];
+  equal(duoColor(0, 0, colors, "linear"), [0, 0, 0], "nothing stays black");
+  equal(duoColor(1, 0, colors, "linear"), colors[0], "first only");
+  equal(duoColor(0, 1, colors, "linear"), colors[1], "second only");
+  equal(
+    duoColor(1, 1, colors, "linear"),
+    colors[0].map((value, index) => Math.min(255, value + colors[1][index])),
+    "both add up and clamp at 255"
+  );
+  equal(
+    duoColor(0.25, 0, colors, "sqrt"),
+    colors[0].map((value) => Math.round(value * 0.5)),
+    "the brightness curve applies to each channel"
+  );
+  equal(
+    duoColor(-1, 2, colors, "linear"),
+    [0, 1, 2].map((index) =>
+      Math.min(255, colors[0][index] * 0 + colors[1][index] * 1)
+    ),
+    "shares are clamped to 0..1"
+  );
+});
+
+Deno.test("every colour pair has a mixed colour of its own", () => {
+  for (const [name, colors] of Object.entries(DUO_COLORS)) {
+    const mixed = duoColor(1, 1, colors, "linear");
+    const first = duoColor(1, 0, colors, "linear");
+    const second = duoColor(0, 1, colors, "linear");
+    if (deepEqual(mixed, first) || deepEqual(mixed, second)) {
+      throw new Error(`${name}: mixed colour is not distinct`);
+    }
+  }
+});
+
+Deno.test("duoReferences follows crop and scale", () => {
+  const data = {
+    reference: 1000,
+    window_reference: 500,
+    channels: [
+      { reference: 1000, window_reference: 500 },
+      { reference: 200, window_reference: 100 },
+    ],
+  };
+  equal(duoReferences(data, "auto", "channel"), [500, 100], "own maxima in the window");
+  equal(duoReferences(data, "full", "channel"), [1000, 200], "own maxima in the grid");
+  equal(duoReferences(data, "auto", "shared"), [500, 500], "shared window maximum");
+  equal(duoReferences(data, "full", "shared"), [1000, 1000], "shared grid maximum");
+  equal(duoReferences(data, "auto", "other"), [500, 100], "unknown scale falls back to channel");
+  equal(duoReferences(null, "auto", "channel"), [-1, -1], "no data");
+  equal(
+    duoReferences({ reference: 10, window_reference: 5, channels: [] }, "auto", "channel"),
+    [-1, -1],
+    "missing channels"
+  );
+  equal(DUO_SCALES, ["channel", "shared"], "settled scale values");
+});
+
+Deno.test("duoGradient builds a ramp matching the brightness curve", () => {
+  const color = [0, 179, 134];
+  const linear = duoGradient(color, "linear", 4);
+  equal(
+    linear,
+    "linear-gradient(to right, " +
+      "rgb(0,0,0) 0%,rgb(0,45,34) 25%,rgb(0,90,67) 50%," +
+      "rgb(0,134,101) 75%,rgb(0,179,134) 100%)",
+    "linear ramp"
+  );
+  const sqrt = duoGradient(color, "sqrt", 4);
+  if (!sqrt.includes("rgb(0,90,67) 25%")) {
+    throw new Error(`sqrt ramp does not follow sqrt: ${sqrt}`);
+  }
+  if (!sqrt.includes("rgb(0,179,134) 100%")) {
+    throw new Error(`sqrt ramp does not end at full colour: ${sqrt}`);
+  }
+  if (!sqrt.startsWith("linear-gradient(to right, rgb(0,0,0) 0%,")) {
+    throw new Error(`sqrt ramp must start dark: ${sqrt}`);
+  }
+  const fallback = duoGradient(color, "unknown", 4);
+  if (fallback !== sqrt) {
+    throw new Error("unknown brightness mode must fall back to sqrt");
+  }
+  const stops = duoGradient(color, "sqrt").split("rgb(").length - 1;
+  if (stops !== 13) {
+    throw new Error(`default ramp must have 13 stops, got ${stops}`);
+  }
+});
+
+Deno.test("gridAlignment suggests lower starts without cutting upper bounds", () => {
+  const charge = {
+    cell_size: 3,
+    azimuth_min: 40,
+    azimuth_span: 280,
+    elevation_min: -12,
+  };
+  const discharge = {
+    cell_size: 3,
+    azimuth_min: 0,
+    azimuth_span: 360,
+    elevation_min: -90,
+  };
+  equal(
+    gridAlignment(charge, discharge),
+    {
+      cellSize: 3,
+      cellSizes: [3, 3],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 320, full: false }],
+      elevation: [],
+    },
+    "azimuth start rounds down, upper bound stays"
+  );
+  equal(
+    gridAlignment(
+      { ...charge, azimuth_min: 39, elevation_min: -10 },
+      discharge
+    ),
+    {
+      cellSize: 3,
+      cellSizes: [3, 3],
+      azimuth: [],
+      elevation: [{ index: 0, from: -10, to: -12 }],
+    },
+    "negative elevation start rounds down"
+  );
+  equal(
+    gridAlignment({ ...charge, azimuth_min: 39 }, discharge),
+    { cellSize: 3, cellSizes: [3, 3], azimuth: [], elevation: [] },
+    "aligned grids need no change"
+  );
+  equal(
+    gridAlignment(
+      { ...charge, azimuth_min: 40, azimuth_span: 360 },
+      { ...discharge, azimuth_min: 0, azimuth_span: 360 }
+    ),
+    {
+      cellSize: 3,
+      cellSizes: [3, 3],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 39, full: true }],
+      elevation: [],
+    },
+    "a full circle moves both bounds together"
+  );
+  equal(
+    gridAlignment({ ...charge, cell_size: 2 }, discharge),
+    { cellSize: null, cellSizes: [2, 3], azimuth: [], elevation: [] },
+    "cell size mismatch reports both sizes"
+  );
+  equal(gridAlignment(null, discharge), null, "missing grid");
 });

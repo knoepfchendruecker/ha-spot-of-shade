@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Spot of Shade Duo**, a separate Lovelace card that overlays two services
+  in one heatmap with additive colours, per-channel statistics, live readings
+  at the current sun position and a combined tooltip. The services stay
+  independent and the stored data is unchanged; the card checks that both use
+  the same cell size, grid and location.
+- the day's sun path uses a thin difference-blended line so it stays readable
+  on dark and light cells without covering them, and the sun marker keeps a
+  background-filled ring below the horizon so it stays visible on bright cells
+- a sensor helper for solar power used directly in the house, including the
+  cap at house consumption during export and the standby threshold
+
 ## 0.3.0 (2026-12-21)
 
 First public release. Earlier builds 0.1.0–0.2.0 were private pre-releases and
