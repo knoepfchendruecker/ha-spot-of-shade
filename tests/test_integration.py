@@ -4261,7 +4261,7 @@ async def test_an_import_step_aborts_when_the_entry_disappears(
 async def test_an_unsupported_unit_issue_follows_the_unit(
     hass: HomeAssistant, freezer
 ) -> None:
-    """A second unusable unit must replace the first on the reduo card."""
+    """A second unusable unit must replace the first on the repair card."""
     from homeassistant.helpers import issue_registry as ir
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
