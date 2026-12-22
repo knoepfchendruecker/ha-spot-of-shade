@@ -8,7 +8,7 @@
 
 // version of this card module, independent of the integration version
 const CARD_VERSION = "0.1.1";
-const API_VERSION = 2;
+const API_VERSION = 3;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
 const READING_MODES = ["none", "latest", "max", "both"];
@@ -54,6 +54,13 @@ const PALETTES = {
   ],
 };
 
+const COLOR_PAIRS = {
+  "teal-amber": [[0, 179, 134], [255, 122, 26]],
+  "blue-orange": [[40, 110, 255], [255, 140, 0]],
+  "green-magenta": [[0, 190, 90], [215, 45, 190]],
+};
+const PAIR_SCALES = ["channel", "shared"];
+
 const BEARINGS = {
   de: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
   en: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
@@ -65,7 +72,7 @@ const STRINGS = {
     noMarker: (entity) =>
       `The entity ${entity} carries no Spot of Shade marker.`,
     apiTooOld:
-      "The integration is too old for this card (card API ≥ 2 required).",
+      "The integration is too old for this card (card API ≥ 3 required).",
     apiTooNew:
       "This card is too old for the installed integration (newer card API).",
     uncompressable: "This browser cannot decompress the payload.",
@@ -86,6 +93,17 @@ const STRINGS = {
     overLimit: (limit) => `(over the limit ${limit} W)`,
     nowTitle: (value, ago) => `Latest ${value} · reported ${ago}`,
     maxTitle: (value, samples) => `Cell max ${value} · ${samples}`,
+    pairDescription:
+      "Two Spot of Shade services overlaid: one colour per service, mixed " +
+      "where both were measured at the same sun position.",
+    gridMismatch:
+      "The two services do not use the same cell size and grid alignment.",
+    locationMismatch:
+      "The two services are configured for different locations.",
+    sameEntry: "Choose two different services.",
+    pairMix: "Mixed colour: both",
+    pairAria: (title, first, second) =>
+      `${title}: ${first} and ${second} overlaid`,
     description:
       "Heatmap: power per sun position, with measured values along the sun " +
       "paths.",
@@ -117,13 +135,26 @@ const STRINGS = {
       viridis: "Viridis (green-yellow)",
       gray: "Greyscale",
     },
+    pairEditor: {
+      entity: "Status sensor (first colour)",
+      entitySecond: "Status sensor (second colour)",
+      label: "Name of the first colour (optional)",
+      labelSecond: "Name of the second colour (optional)",
+      colors: "Colour pair",
+      colorTealAmber: "Teal and amber",
+      colorBlueOrange: "Blue and orange",
+      colorGreenMagenta: "Green and magenta",
+      scale: "Brightness scale",
+      scaleChannel: "Per channel",
+      scaleShared: "Shared",
+    },
   },
   de: {
     loading: "Lade Heatmap …",
     noMarker: (entity) =>
       `Die Entität ${entity} trägt keine Spot-of-Shade-Kennung.`,
     apiTooOld:
-      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 2 nötig).",
+      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 3 nötig).",
     apiTooNew:
       "Diese Karte ist zu alt für die installierte Integration (neuere Karten-API).",
     uncompressable: "Dieser Browser kann die Daten nicht entpacken.",
@@ -144,6 +175,17 @@ const STRINGS = {
     overLimit: (limit) => `(über dem Limit ${limit} W)`,
     nowTitle: (value, ago) => `Zuletzt ${value} · gemeldet ${ago}`,
     maxTitle: (value, samples) => `Maximum hier ${value} · ${samples}`,
+    pairDescription:
+      "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt " +
+      "wo beide an derselben Sonnenposition gemessen haben.",
+    gridMismatch:
+      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Zelleiter.",
+    locationMismatch:
+      "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
+    sameEntry: "Wähle zwei verschiedene Dienste.",
+    pairMix: "Mischfarbe: beides",
+    pairAria: (title, first, second) =>
+      `${title}: ${first} und ${second} überlagert`,
     // not rendered: the card picker only knows the English description
     description:
       "Heatmap: Leistung je Sonnenposition, mit Messwerten entlang der " +
@@ -175,6 +217,19 @@ const STRINGS = {
       magma: "Magma (kräftig)",
       viridis: "Viridis (grün-gelb)",
       gray: "Graustufen",
+    },
+    pairEditor: {
+      entity: "Status-Sensor (erste Farbe)",
+      entitySecond: "Status-Sensor (zweite Farbe)",
+      label: "Name der ersten Farbe (optional)",
+      labelSecond: "Name der zweiten Farbe (optional)",
+      colors: "Farbpaar",
+      colorTealAmber: "Türkis und Bernstein",
+      colorBlueOrange: "Blau und Orange",
+      colorGreenMagenta: "Grün und Magenta",
+      scale: "Helligkeitsskala",
+      scaleChannel: "Je Kanal",
+      scaleShared: "Gemeinsam",
     },
   },
 };
@@ -218,6 +273,33 @@ function cellReading(values, index) {
   const count = values.counts[index];
   if (maximum === values.sentinel || !count) return null;
   return { watt: maximum, count };
+}
+
+function pairColor(shareFirst, shareSecond, colors, brightnessMode) {
+  const pair = colors || COLOR_PAIRS["teal-amber"];
+  const first = brightnessOf(Math.max(0, Math.min(1, shareFirst)), brightnessMode);
+  const second = brightnessOf(Math.max(0, Math.min(1, shareSecond)), brightnessMode);
+  return [0, 1, 2].map((channel) =>
+    Math.min(
+      255,
+      Math.round(pair[0][channel] * first + pair[1][channel] * second)
+    )
+  );
+}
+
+function pairReferences(data, crop, scale) {
+  if (!data) return [-1, -1];
+  const full = crop === "full";
+  if (scale === "shared") {
+    const shared = full ? data.reference : data.window_reference;
+    return [shared, shared];
+  }
+  const channels = data.channels || [];
+  return [0, 1].map((index) => {
+    const channel = channels[index];
+    if (!channel) return -1;
+    return full ? channel.reference : channel.window_reference;
+  });
 }
 
 function readingFromState(state, age) {
@@ -310,6 +392,13 @@ const HELPERS = `
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
   .mtip[hidden] { display: none; }
+  .pair-legend { display: flex; gap: 12px; align-items: center; font-size: 0.72rem;
+                 color: var(--secondary-text-color, #888); }
+  .pair-legend[hidden] { display: none; }
+  .pair-sq { width: 112px; height: 112px; flex: 0 0 auto; display: block;
+             border-radius: 4px; border: 1px solid var(--divider-color, #ccc); }
+  .pair-axes { display: flex; flex-direction: column; gap: 3px; line-height: 1.35; }
+  .pair-axes .pair-mix { margin-top: 4px; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -672,50 +761,8 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
   }
 
-  async _decode(data) {
-    const s = strings(this._hass);
-    if (!("DecompressionStream" in globalThis)) {
-      throw new Error(s.uncompressable);
-    }
-    if (data.values?.codec !== "u32u16-zlib-b64") {
-      throw new Error(s.unknownFormat);
-    }
-    const grid = data.grid;
-    const cells = data.values.cells;
-    if (cells !== grid.columns * grid.rows) {
-      throw new Error(s.cellCount);
-    }
-    const sentinel = Number(data.values.sentinel);
-    const maxCount = Number(data.values.max_count);
-    if (
-      !Number.isInteger(sentinel) ||
-      sentinel < 0 ||
-      sentinel > 0xffffffff ||
-      !Number.isInteger(maxCount) ||
-      maxCount <= 0 ||
-      maxCount > 0xffff
-    ) {
-      throw new Error(s.unknownFormat);
-    }
-    const raw = Uint8Array.from(atob(data.values.payload), (c) =>
-      c.charCodeAt(0)
-    );
-    const stream = new Blob([raw]).stream().pipeThrough(
-      new DecompressionStream("deflate")
-    );
-    const buffer = await new Response(stream).arrayBuffer();
-    if (buffer.byteLength !== cells * 6) {
-      throw new Error(s.payloadLength);
-    }
-    const view = new DataView(buffer);
-    const maxima = new Uint32Array(cells);
-    const counts = new Uint16Array(cells);
-    for (let index = 0; index < cells; index += 1) {
-      maxima[index] = view.getUint32(index * 4, true);
-      counts[index] = view.getUint16(cells * 4 + index * 2, true);
-      if (counts[index] > maxCount) throw new Error(s.unknownFormat);
-    }
-    return { maxima, counts, sentinel };
+  _decode(data) {
+    return decodeValues(data.grid, data.values, strings(this._hass));
   }
 
   _errorCode(error) {
@@ -1519,6 +1566,532 @@ class SpotOfShadeCard extends HTMLElementBase {
   }
 }
 
+
+async function decodeValues(grid, values, s) {
+  if (!("DecompressionStream" in globalThis)) {
+    throw new Error(s.uncompressable);
+  }
+  if (values?.codec !== "u32u16-zlib-b64") {
+    throw new Error(s.unknownFormat);
+  }
+  const cells = values.cells;
+  if (cells !== grid.columns * grid.rows) {
+    throw new Error(s.cellCount);
+  }
+  const sentinel = Number(values.sentinel);
+  const maxCount = Number(values.max_count);
+  if (
+    !Number.isInteger(sentinel) ||
+    sentinel < 0 ||
+    sentinel > 0xffffffff ||
+    !Number.isInteger(maxCount) ||
+    maxCount <= 0 ||
+    maxCount > 0xffff
+  ) {
+    throw new Error(s.unknownFormat);
+  }
+  const raw = Uint8Array.from(atob(values.payload), (c) => c.charCodeAt(0));
+  const stream = new Blob([raw]).stream().pipeThrough(
+    new DecompressionStream("deflate")
+  );
+  const buffer = await new Response(stream).arrayBuffer();
+  if (buffer.byteLength !== cells * 6) {
+    throw new Error(s.payloadLength);
+  }
+  const view = new DataView(buffer);
+  const maxima = new Uint32Array(cells);
+  const counts = new Uint16Array(cells);
+  for (let index = 0; index < cells; index += 1) {
+    maxima[index] = view.getUint32(index * 4, true);
+    counts[index] = view.getUint16(cells * 4 + index * 2, true);
+    if (counts[index] > maxCount) throw new Error(s.unknownFormat);
+  }
+  return { maxima, counts, sentinel };
+}
+
+
+/* ------------------------------------------------------------- pair card -- */
+
+class SpotOfShadePairCard extends SpotOfShadeCard {
+  static getConfigElement() {
+    return document.createElement("spot-of-shade-pair-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const entities = _statusEntities(hass);
+    return {
+      entity: entities[0] || "",
+      entity_second: entities[1] || entities[0] || "",
+    };
+  }
+
+  constructor() {
+    super();
+    this._valuesSecond = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._pairLegend = document.createElement("div");
+    this._pairLegend.className = "pair-legend";
+    this._pairLegend.hidden = true;
+    this._pairLegend.innerHTML =
+      '<canvas class="pair-sq" width="112" height="112" role="img"></canvas>' +
+      '<div class="pair-axes"><div class="pair-one"></div>' +
+      '<div class="pair-two"></div><div class="pair-mix"></div></div>';
+    this._legendBlock.append(this._pairLegend);
+    this._pairSq = this._pairLegend.querySelector(".pair-sq");
+    this._pairOne = this._pairLegend.querySelector(".pair-one");
+    this._pairTwo = this._pairLegend.querySelector(".pair-two");
+    this._pairMix = this._pairLegend.querySelector(".pair-mix");
+    this._tip.style.whiteSpace = "pre-line";
+    this._tip.style.textAlign = "left";
+  }
+
+  setConfig(config) {
+    if (
+      !config ||
+      typeof config.entity !== "string" ||
+      !config.entity ||
+      typeof config.entity_second !== "string" ||
+      !config.entity_second
+    ) {
+      throw new Error(
+        "Spot of Shade Pair: 'entity' and 'entity_second' must be status sensors"
+      );
+    }
+    this._config = {
+      colors: "teal-amber",
+      brightness: "sqrt",
+      crop: "auto",
+      labels: "auto",
+      scale: "channel",
+      show_sun: true,
+      show_solstice: true,
+      show_legend: true,
+      ...config,
+    };
+    if (!COLOR_PAIRS[this._config.colors]) this._config.colors = "teal-amber";
+    if (!PAIR_SCALES.includes(this._config.scale)) {
+      this._config.scale = "channel";
+    }
+    if (!LABEL_MODES.includes(this._config.labels)) {
+      this._config.labels = "auto";
+    }
+    if (!["linear", "sqrt"].includes(this._config.brightness)) {
+      this._config.brightness = "sqrt";
+    }
+    if (!["auto", "full"].includes(this._config.crop)) {
+      this._config.crop = "auto";
+    }
+    this._start();
+  }
+
+  _resolveEntry() {
+    const first =
+      this._hass?.states?.[this._config?.entity]?.attributes?.entry_id;
+    const second =
+      this._hass?.states?.[this._config?.entity_second]?.attributes?.entry_id;
+    if (first && second) return `${first}|${second}`;
+    return null;
+  }
+
+  _start() {
+    if (!this._hass || !this._config) return;
+    const entryId = this._resolveEntry();
+    if (!entryId) {
+      this._resetForEntry(null);
+      const first =
+        this._hass?.states?.[this._config.entity]?.attributes?.entry_id;
+      const missing = first ? this._config.entity_second : this._config.entity;
+      this._showMessage(strings(this._hass).noMarker(missing), true);
+      return;
+    }
+    if (entryId !== this._entryId) {
+      this._resetForEntry(entryId);
+    } else if (this._data) {
+      this._updateChrome();
+      this._draw();
+      return;
+    }
+    if (!this._loading) this._load();
+  }
+
+  _resetForEntry(entryId) {
+    super._resetForEntry(entryId);
+    this._valuesSecond = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    if (this._pairLegend) this._pairLegend.hidden = true;
+    this._syncLegendBlock();
+  }
+
+  _onHass() {
+    if (!this._data) {
+      if (!this._entryId && this._resolveEntry()) this._start();
+      return;
+    }
+    if (!this._imageEntities.length) return;
+    let changed = false;
+    this._imageEntities.forEach((entity, index) => {
+      const token = entity ? this._hass.states[entity]?.state : null;
+      if (token && token !== this._lastTokens[index]) {
+        this._lastTokens[index] = token;
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    if (document.visibilityState !== "visible") return;
+    if (this._debounce) clearTimeout(this._debounce);
+    this._debounce = setTimeout(() => this._load(true), 2000);
+  }
+
+  async _load(quiet = false) {
+    if (!this._entryId || !this._hass || this._loading) return;
+    const generation = this._generation;
+    const entryKey = this._entryId;
+    const seq = ++this._fetchSeq;
+    this._loading = true;
+    if (!quiet) this._showMessage(strings(this._hass).loading);
+    try {
+      const data = await this._hass.callWS({
+        type: "spot_of_shade/pair",
+        entry_ids: entryKey.split("|"),
+      });
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      const apiState = apiVersionState(data?.api_version);
+      if (apiState === "old") {
+        this._showMessage(strings(this._hass).apiTooOld, true);
+        return;
+      }
+      if (apiState === "new") {
+        this._showMessage(strings(this._hass).apiTooNew, true);
+        return;
+      }
+      const decoded = await this._decode(data);
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      this._data = data;
+      this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
+      this._lastTokens = this._imageEntities.map((entity) =>
+        entity ? this._hass.states[entity]?.state : null
+      );
+      this._values = decoded[0];
+      this._valuesSecond = decoded[1];
+      this._error = null;
+      this._retryAttempt = 0;
+      this._hideMessage();
+      this._updateChrome();
+      this._draw();
+      this._startTimers();
+      this._sunTick();
+    } catch (err) {
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      const code = this._errorCode(err);
+      if (code === "not_found" || code === "unauthorized") {
+        this._resetForEntry(null);
+        this._showMessage(this._errorText(err), true);
+        return;
+      }
+      if (
+        code === "grid_mismatch" ||
+        code === "location_mismatch" ||
+        code === "same_entry"
+      ) {
+        this._resetForEntry(entryKey);
+        this._showMessage(this._errorText(err), true);
+        return;
+      }
+      if (!this._data) this._showMessage(this._errorText(err), true);
+      this._scheduleRetry();
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  async _decode(data) {
+    const s = strings(this._hass);
+    const channels = data.channels || [];
+    if (channels.length !== 2) throw new Error(s.unknownFormat);
+    const result = [];
+    for (const channel of channels) {
+      result.push(await decodeValues(data.grid, channel.values, s));
+    }
+    return result;
+  }
+
+  async _sunTick() {
+    if (!this._entryId || !this._hass) return;
+    if (document.visibilityState !== "visible") return;
+    const generation = this._generation;
+    try {
+      const sun = await this._hass.callWS({
+        type: "spot_of_shade/sun",
+        entry_id: this._entryId.split("|")[0],
+      });
+      if (generation !== this._generation || !this.isConnected) return;
+      this._sun = sun;
+      this._draw();
+    } catch {
+      /* the path and the stored data remain usable without the marker */
+    }
+  }
+
+  _errorText(error) {
+    const s = strings(this._hass);
+    const code = error?.code || error?.message || String(error);
+    if (code === "grid_mismatch") return s.gridMismatch;
+    if (code === "location_mismatch") return s.locationMismatch;
+    if (code === "same_entry") return s.sameEntry;
+    return super._errorText(error);
+  }
+
+  _channelLabels() {
+    const channels = this._data?.channels || [];
+    const label = (value, index) => {
+      const text = typeof value === "string" ? value.trim() : "";
+      return text || channels[index]?.title || "";
+    };
+    return [
+      label(this._config.label, 0),
+      label(this._config.label_second, 1),
+    ];
+  }
+
+  _scaleReferences() {
+    return pairReferences(this._data, this._config.crop, this._config.scale);
+  }
+
+  _updateChrome() {
+    const data = this._data;
+    if (!data) return;
+    const s = strings(this._hass);
+    const labels = this._channelLabels();
+    const title =
+      this._config.title ||
+      (data.channels || []).map((channel) => channel.title).join(" · ");
+    this._title.textContent = title;
+    this._stats.textContent = "";
+    this._canvas.setAttribute(
+      "aria-label",
+      s.pairAria(title || "Spot of Shade", labels[0], labels[1])
+    );
+    const references = this._scaleReferences();
+    const show =
+      this._config.show_legend && references.some((value) => value >= 0);
+    this._pairLegend.hidden = !show;
+    if (show) this._renderPairLegend(references, labels);
+    this._syncLegendBlock();
+  }
+
+  _renderPairLegend(references, labels) {
+    const colors =
+      COLOR_PAIRS[this._config.colors] || COLOR_PAIRS["teal-amber"];
+    const canvas = this._pairSq;
+    const width = canvas.width;
+    const height = canvas.height;
+    const context = canvas.getContext("2d");
+    const image = context.createImageData(width, height);
+    const pixels = image.data;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const shareFirst = x / (width - 1);
+        const shareSecond = 1 - y / (height - 1);
+        const rgb = pairColor(
+          shareFirst,
+          shareSecond,
+          colors,
+          this._config.brightness
+        );
+        const at = (y * width + x) * 4;
+        pixels[at] = rgb[0];
+        pixels[at + 1] = rgb[1];
+        pixels[at + 2] = rgb[2];
+        pixels[at + 3] = 255;
+      }
+    }
+    context.putImageData(image, 0, 0);
+    const formatter = this._numberFormatter();
+    const value = (reference) =>
+      reference >= 0 ? `${formatter.format(reference)} W` : "–";
+    this._pairOne.textContent = `${labels[0]} → ${value(references[0])}`;
+    this._pairTwo.textContent = `${labels[1]} ↑ ${value(references[1])}`;
+    this._pairMix.textContent = strings(this._hass).pairMix;
+  }
+
+  _syncLegendBlock() {
+    this._legendBlock.hidden =
+      !this._pairLegend || this._pairLegend.hidden;
+  }
+
+  _updateReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
+    this._syncLegendBlock();
+  }
+
+  _paintCells(ctx, x0, y0, cell, view) {
+    const data = this._data;
+    const grid = data.grid;
+    const first = this._values;
+    const second = this._valuesSecond;
+    if (!first || !second) return;
+    const references = this._scaleReferences();
+    const colors =
+      COLOR_PAIRS[this._config.colors] || COLOR_PAIRS["teal-amber"];
+    const curve = this._config.brightness;
+    const offscreen = document.createElement("canvas");
+    offscreen.width = view.columns;
+    offscreen.height = view.rows;
+    const offCtx = offscreen.getContext("2d");
+    const image = offCtx.createImageData(view.columns, view.rows);
+    const pixels = image.data;
+    const contribution = (values, reference, index) => {
+      const maximum = values.maxima[index];
+      const count = values.counts[index];
+      if (
+        maximum === values.sentinel ||
+        !count ||
+        maximum <= 0 ||
+        reference <= 0
+      ) {
+        return 0;
+      }
+      return brightnessOf(Math.min(1, maximum / reference), curve);
+    };
+    for (let row = 0; row < view.rows; row += 1) {
+      const storageRow = view.row0 + (view.rows - 1 - row);
+      for (let col = 0; col < view.columns; col += 1) {
+        const storageCol = view.column0 + col;
+        const index = storageRow * grid.columns + storageCol;
+        const firstShare = contribution(first, references[0], index);
+        const secondShare = contribution(second, references[1], index);
+        if (firstShare === 0 && secondShare === 0) continue;
+        const at = (row * view.columns + col) * 4;
+        for (let channel = 0; channel < 3; channel += 1) {
+          pixels[at + channel] = Math.min(
+            255,
+            Math.round(
+              colors[0][channel] * firstShare +
+                colors[1][channel] * secondShare
+            )
+          );
+        }
+        pixels[at + 3] = 255;
+      }
+    }
+    offCtx.putImageData(image, 0, 0);
+    const previous = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(offscreen, x0, y0, cell * view.columns, cell * view.rows);
+    ctx.imageSmoothingEnabled = previous;
+  }
+
+  _paintHorizon(ctx, x0, y0, cell, view, values, muted) {
+    const grid = this._data.grid;
+    if (view.elevation_min > 0 || view.elevation_max < 0) return;
+    const row = Math.floor((0 - view.elevation_min) / grid.cell_size);
+    if (row < 0 || row >= view.rows) return;
+    const y = Math.round(y0 + (view.rows - 1 - row + 0.5) * cell) + 0.5;
+    const plotW = cell * view.columns;
+    const period = 9;
+    const dash = 4;
+    const other = this._valuesSecond || values;
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    let start = -1;
+    for (let px = 0; px <= plotW; px += 1) {
+      const column =
+        px < plotW ? Math.min(view.columns - 1, Math.floor(px / cell)) : -1;
+      let free = false;
+      if (column >= 0) {
+        const index =
+          (view.row0 + row) * grid.columns + view.column0 + column;
+        const unseen = (reading) =>
+          reading.maxima[index] === reading.sentinel ||
+          reading.counts[index] === 0;
+        free = unseen(values) && unseen(other);
+      }
+      const on = free && px % period < dash;
+      if (on && start < 0) start = px;
+      if (!on && start >= 0) {
+        ctx.moveTo(x0 + start, y);
+        ctx.lineTo(x0 + px - 1, y);
+        start = -1;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _showTipAt(px, py) {
+    if (!this._plot || !this._data || !this._values || !this._valuesSecond) {
+      return;
+    }
+    const plot = this._plot;
+    if (
+      px < plot.x ||
+      py < plot.y ||
+      px >= plot.x + plot.w ||
+      py >= plot.y + plot.h
+    ) {
+      this._tip.hidden = true;
+      return;
+    }
+    const col = Math.min(
+      plot.window.columns - 1,
+      Math.floor((px - plot.x) / plot.cell)
+    );
+    const displayRow = Math.min(
+      plot.window.rows - 1,
+      Math.floor((py - plot.y) / plot.cell)
+    );
+    const storageRow = plot.window.row0 + (plot.window.rows - 1 - displayRow);
+    const grid = this._data.grid;
+    const index = storageRow * grid.columns + plot.window.column0 + col;
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const labels = this._channelLabels();
+    const lines = [];
+    for (const [reading, label] of [
+      [cellReading(this._values, index), labels[0]],
+      [cellReading(this._valuesSecond, index), labels[1]],
+    ]) {
+      lines.push(
+        reading === null
+          ? `${label}: ${s.noMeasurement}`
+          : `${label}: ${formatter.format(reading.watt)} W · ` +
+              s.samples(formatter.format(reading.count))
+      );
+    }
+    const offset = (grid.cell_size - 1) / 2;
+    const azimuth =
+      (grid.azimuth_min + (plot.window.column0 + col) * grid.cell_size + offset) %
+      360;
+    const elevation =
+      grid.elevation_min + storageRow * grid.cell_size + offset;
+    lines.push(`${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`);
+    this._tip.textContent = lines.join("\n");
+    this._tip.hidden = false;
+    const rect = this._canvas.getBoundingClientRect();
+    const width = this._tip.offsetWidth;
+    const height = this._tip.offsetHeight;
+    const left = Math.min(
+      rect.width - width / 2 - 4,
+      Math.max(width / 2 + 4, px)
+    );
+    const top = Math.min(rect.height - 4, Math.max(height * 1.2 + 4, py));
+    this._tip.style.left = `${left}px`;
+    this._tip.style.top = `${top}px`;
+  }
+}
+
 /* --------------------------------------------------------------- editor -- */
 
 class SpotOfShadeCardEditor extends HTMLElementBase {
@@ -1684,6 +2257,192 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
   }
 }
 
+
+class SpotOfShadePairCardEditor extends HTMLElementBase {
+  constructor() {
+    super();
+    this._hass = null;
+    this._config = null;
+    this._lang = "en";
+    this._signature = null;
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = this._template("en");
+    this.shadowRoot.addEventListener("change", () => this._changed());
+  }
+
+  _template(lang) {
+    const e = STRINGS[lang].editor;
+    const p = STRINGS[lang].pairEditor;
+    return `
+      <style>
+        .row { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+        label { font-size: .8rem; color: var(--secondary-text-color, #888); }
+        select, input[type=text] { padding: 6px; border-radius: 4px;
+          border: 1px solid var(--divider-color, #ccc);
+          background: var(--card-background-color, #fff); color: inherit; }
+        .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+        .checks label { display: flex; gap: 4px; align-items: center; color: inherit; }
+      </style>
+      <div class="row"><label>${p.entity}</label>
+        <select name="entity"></select></div>
+      <div class="row"><label>${p.entitySecond}</label>
+        <select name="entity_second"></select></div>
+      <div class="row"><label>${e.title}</label>
+        <input type="text" name="title"></div>
+      <div class="row"><label>${p.label}</label>
+        <input type="text" name="label"></div>
+      <div class="row"><label>${p.labelSecond}</label>
+        <input type="text" name="label_second"></div>
+      <div class="row"><label>${p.colors}</label>
+        <select name="colors">
+          <option value="teal-amber">${p.colorTealAmber}</option>
+          <option value="blue-orange">${p.colorBlueOrange}</option>
+          <option value="green-magenta">${p.colorGreenMagenta}</option>
+        </select></div>
+      <div class="row"><label>${p.scale}</label>
+        <select name="scale">
+          <option value="channel">${p.scaleChannel}</option>
+          <option value="shared">${p.scaleShared}</option>
+        </select></div>
+      <div class="row"><label>${e.brightness}</label>
+        <select name="brightness"><option value="sqrt">${e.sqrt}</option>
+          <option value="linear">${e.linear}</option></select></div>
+      <div class="row"><label>${e.crop}</label>
+        <select name="crop"><option value="auto">${e.auto}</option>
+          <option value="full">${e.full}</option></select></div>
+      <div class="row"><label>${e.labels}</label>
+        <select name="labels"><option value="auto">${e.auto}</option>
+          <option value="none">${e.none}</option>
+          <option value="degrees">${e.degrees}</option>
+          <option value="bearings">${e.bearings}</option></select></div>
+      <div class="checks">
+        <label><input type="checkbox" name="show_sun"> ${e.showSun}</label>
+        <label><input type="checkbox" name="show_solstice">
+          ${e.showSolstice}</label>
+        <label><input type="checkbox" name="show_legend"> ${e.showLegend}</label>
+      </div>`;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const lang = uiLanguage(hass);
+    if (lang !== this._lang) {
+      this._lang = lang;
+      this.shadowRoot.innerHTML = this._template(lang);
+      this._signature = null;
+      this._render();
+    }
+    this._renderEntities();
+  }
+
+  setConfig(config) {
+    this._config = config;
+    this._render();
+  }
+
+  _renderEntities() {
+    const entities = _statusEntities(this._hass);
+    const currents = [
+      this._config?.entity || "",
+      this._config?.entity_second || "",
+    ];
+    const signature = [
+      ...currents,
+      ...entities,
+      ...entities.map((entity) => entityOptionLabel(entity, this._hass)),
+    ].join("\u0000");
+    if (signature === this._signature) return;
+    this._signature = signature;
+    for (const [name, current] of [
+      ["entity", currents[0]],
+      ["entity_second", currents[1]],
+    ]) {
+      const select = this.shadowRoot.querySelector(`select[name=${name}]`);
+      if (!select) continue;
+      select.innerHTML = "";
+      for (const entity of entities) {
+        const option = document.createElement("option");
+        option.value = entity;
+        option.textContent = entityOptionLabel(entity, this._hass);
+        select.append(option);
+      }
+      if (current && !entities.includes(current)) {
+        const option = document.createElement("option");
+        option.value = current;
+        option.textContent = current;
+        select.append(option);
+      }
+      select.value = current;
+    }
+  }
+
+  _render() {
+    if (!this._config) return;
+    this._renderEntities();
+    const set = (name, value) => {
+      const field = this.shadowRoot.querySelector(`[name=${name}]`);
+      if (field) field.value = value;
+    };
+    set("entity", this._config.entity || "");
+    set("entity_second", this._config.entity_second || "");
+    set("title", this._config.title || "");
+    set("label", this._config.label || "");
+    set("label_second", this._config.label_second || "");
+    set(
+      "colors",
+      COLOR_PAIRS[this._config.colors] ? this._config.colors : "teal-amber"
+    );
+    set(
+      "scale",
+      PAIR_SCALES.includes(this._config.scale) ? this._config.scale : "channel"
+    );
+    set(
+      "brightness",
+      this._config.brightness === "linear" ? "linear" : "sqrt"
+    );
+    set("crop", this._config.crop === "full" ? "full" : "auto");
+    set(
+      "labels",
+      LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto"
+    );
+    for (const name of ["show_sun", "show_solstice", "show_legend"]) {
+      const field = this.shadowRoot.querySelector(`[name=${name}]`);
+      if (field) field.checked = this._config[name] !== false;
+    }
+  }
+
+  _changed() {
+    const read = (name) =>
+      this.shadowRoot.querySelector(`[name=${name}]`)?.value;
+    const checked = (name) =>
+      this.shadowRoot.querySelector(`[name=${name}]`)?.checked;
+    const config = {
+      ...this._config,
+      entity: read("entity"),
+      entity_second: read("entity_second"),
+      title: read("title") || undefined,
+      label: read("label") || undefined,
+      label_second: read("label_second") || undefined,
+      colors: read("colors"),
+      scale: read("scale"),
+      brightness: read("brightness"),
+      crop: read("crop"),
+      labels: read("labels"),
+      show_sun: checked("show_sun"),
+      show_solstice: checked("show_solstice"),
+      show_legend: checked("show_legend"),
+    };
+    this._config = config;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+}
+
 function _statusEntities(hass) {
   if (!hass?.entities) return [];
   return Object.entries(hass.entities)
@@ -1701,12 +2460,23 @@ function _statusEntities(hass) {
 if (typeof customElements !== "undefined") {
   customElements.define("spot-of-shade-card", SpotOfShadeCard);
   customElements.define("spot-of-shade-card-editor", SpotOfShadeCardEditor);
+  customElements.define("spot-of-shade-pair-card", SpotOfShadePairCard);
+  customElements.define(
+    "spot-of-shade-pair-card-editor",
+    SpotOfShadePairCardEditor
+  );
 
   globalThis.customCards = globalThis.customCards || [];
   globalThis.customCards.push({
     type: "spot-of-shade-card",
     name: "Spot of Shade",
     description: STRINGS.en.description,
+    preview: true,
+  });
+  globalThis.customCards.push({
+    type: "spot-of-shade-pair-card",
+    name: "Spot of Shade Pair",
+    description: STRINGS.en.pairDescription,
     preview: true,
   });
 
@@ -1723,9 +2493,13 @@ export {
   brightnessOf,
   cellAt,
   cellReading,
+  COLOR_PAIRS,
   entityOptionLabel,
   entitySignature,
   labelsMode,
+  PAIR_SCALES,
+  pairColor,
+  pairReferences,
   readingFromState,
   sourceAge,
   STRINGS,
