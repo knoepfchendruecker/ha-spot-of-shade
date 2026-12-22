@@ -481,11 +481,16 @@ const HELPERS = `
   .duo-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
                  color: var(--secondary-text-color, #888); }
   .duo-legend[hidden] { display: none; }
+  .duo-cap { font-size: 0.72rem; color: var(--secondary-text-color, #888);
+             line-height: 1.45; margin-bottom: 4px; }
+  .duo-cap[hidden] { display: none; }
   .duo-scale { display: flex; flex-direction: column; gap: 2px; }
+  .duo-scale.has-max { padding-top: 9px; }
+  .duo-scale.has-latest { padding-bottom: 10px; }
   .duo-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
   .duo-name { color: var(--primary-text-color, #111); }
   .duo-value { font-variant-numeric: tabular-nums; }
-  .duo-bar { height: 10px; border-radius: 3px; background: transparent; }
+  .duo-bar { position: relative; height: 10px; border-radius: 3px; background: transparent; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -617,11 +622,7 @@ class SpotOfShadeCard extends HTMLElementBase {
         this._pinned = false;
         this._tip.hidden = true;
       }
-      if (
-        this._mtipPinned &&
-        !path.includes(this._mkMax) &&
-        !path.includes(this._mkNow)
-      ) {
+      if (this._mtipPinned && !this._isMarkerPath(path)) {
         this._mtipPinned = false;
         this._mtip.hidden = true;
         this._mtipFor = null;
@@ -1174,6 +1175,14 @@ class SpotOfShadeCard extends HTMLElementBase {
 
   _syncLegendBlock() {
     this._legendBlock.hidden = this._cap.hidden && this._legend.hidden;
+  }
+
+  _isMarkerPath(path) {
+    return (
+      path.includes(this._mkMax) ||
+      path.includes(this._mkNow) ||
+      (this._duoMarkers || []).some((marker) => path.includes(marker))
+    );
   }
 
   _showMarkerTip(marker, title) {
@@ -1767,17 +1776,64 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     this._duoLegend = document.createElement("div");
     this._duoLegend.className = "duo-legend";
     this._duoLegend.hidden = true;
+    const marker =
+      '<svg class="mk max" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="0,0 10,0 5,8"/></svg>' +
+      '<svg class="mk now" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="5,0 10,8 0,8"/></svg>';
     this._duoLegend.innerHTML =
+      '<div class="duo-cap" hidden></div>' +
       '<div class="duo-scale"><div class="duo-head">' +
       '<span class="duo-name"></span><span class="duo-value"></span></div>' +
-      '<div class="duo-bar" role="img"></div></div>' +
+      '<div class="duo-bar" role="img">' + marker + '</div></div>' +
       '<div class="duo-scale"><div class="duo-head">' +
       '<span class="duo-name"></span><span class="duo-value"></span></div>' +
-      '<div class="duo-bar" role="img"></div></div>';
+      '<div class="duo-bar" role="img">' + marker + '</div></div>';
     this._legendBlock.append(this._duoLegend);
+    this._duoCap = this._duoLegend.querySelector(".duo-cap");
+    this._duoScales = [...this._duoLegend.querySelectorAll(".duo-scale")];
     this._duoNames = [...this._duoLegend.querySelectorAll(".duo-name")];
     this._duoValues = [...this._duoLegend.querySelectorAll(".duo-value")];
     this._duoBars = [...this._duoLegend.querySelectorAll(".duo-bar")];
+    this._duoMaxMarks = [...this._duoLegend.querySelectorAll(".mk.max")];
+    this._duoNowMarks = [...this._duoLegend.querySelectorAll(".mk.now")];
+    this._duoMaxTitles = this._duoMaxMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._duoNowTitles = this._duoNowMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._duoMarkers = [...this._duoMaxMarks, ...this._duoNowMarks];
+    this._sourceReported = [null, null];
+    for (const [mark, title] of [
+      ...this._duoMaxMarks.map((mark, index) => [mark, this._duoMaxTitles[index]]),
+      ...this._duoNowMarks.map((mark, index) => [mark, this._duoNowTitles[index]]),
+    ]) {
+      mark.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch" && !this._mtipPinned) {
+          this._showMarkerTip(mark, title);
+        }
+      });
+      mark.addEventListener("pointerleave", () => {
+        if (this._mtipPinned) return;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+      mark.addEventListener("pointerdown", () => {
+        this._mtipPinned = !this._mtipPinned;
+        if (!this._mtipPinned) {
+          this._mtip.hidden = true;
+          this._mtipFor = null;
+          return;
+        }
+        this._showMarkerTip(mark, title);
+      });
+      mark.addEventListener("pointercancel", () => {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+    }
     this._tip.style.whiteSpace = "pre-line";
     this._tip.style.textAlign = "left";
     this._stats.style.whiteSpace = "pre-line";
@@ -1800,6 +1856,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       show_solstice: true,
       show_legend: true,
       show_stats: true,
+      readings: "both",
       ...config,
     };
     if (typeof this._config.entity_second !== "string") {
@@ -1817,6 +1874,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     }
     if (!["auto", "full"].includes(this._config.crop)) {
       this._config.crop = "auto";
+    }
+    if (!READING_MODES.includes(this._config.readings)) {
+      this._config.readings = "both";
     }
     this._start();
   }
@@ -1864,7 +1924,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     this._valuesSecond = null;
     this._imageEntities = [];
     this._lastTokens = [];
+    this._sourceReported = [null, null];
     if (this._duoLegend) this._duoLegend.hidden = true;
+    this._clearDuoReadings();
     this._syncLegendBlock();
   }
 
@@ -1874,6 +1936,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       return;
     }
     this._syncTheme();
+    this._updateReadings();
     if (!this._imageEntities.length) return;
     let changed = false;
     this._imageEntities.forEach((entity, index) => {
@@ -1979,14 +2042,20 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     if (!this._entryId || !this._hass) return;
     if (document.visibilityState !== "visible") return;
     const generation = this._generation;
+    const [firstId, secondId] = this._entryId.split("|");
     try {
-      const sun = await this._hass.callWS({
-        type: "spot_of_shade/sun",
-        entry_id: this._entryId.split("|")[0],
-      });
+      const [first, second] = await Promise.all([
+        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: firstId }),
+        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: secondId }),
+      ]);
       if (generation !== this._generation || !this.isConnected) return;
-      this._sun = sun;
+      this._sun = first;
+      this._sourceReported = [
+        first?.source_reported ?? null,
+        second?.source_reported ?? null,
+      ];
       this._draw();
+      this._updateReadings();
     } catch {
       /* the path and the stored data remain usable without the marker */
     }
@@ -2085,6 +2154,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       this._config.show_legend && references.some((value) => value >= 0);
     this._duoLegend.hidden = !show;
     if (show) this._renderDuoLegend(references, labels);
+    this._updateReadings();
     this._syncLegendBlock();
   }
 
@@ -2117,14 +2187,146 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       !this._duoLegend || this._duoLegend.hidden;
   }
 
+  _clearDuoReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (this._duoCap) this._duoCap.hidden = true;
+    for (const mark of this._duoMarkers || []) mark.style.display = "none";
+    for (const scale of this._duoScales || []) {
+      scale.classList.remove("has-max", "has-latest");
+    }
+    this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
+  }
+
   _updateReadings() {
     this._cap.hidden = true;
     this._mkMax.style.display = "none";
     this._mkNow.style.display = "none";
-    this._mtip.hidden = true;
-    this._mtipPinned = false;
-    this._mtipFor = null;
+    if (!this._data || !this._values || !this._valuesSecond) {
+      this._clearDuoReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const mode = this._readingsMode();
+    if (mode === "none") {
+      this._clearDuoReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const references = this._scaleReferences();
+    const labels = this._channelLabels();
+    const showMax = mode === "max" || mode === "both";
+    const showLatest = mode === "latest" || mode === "both";
+    const lines = [];
+    for (let index = 0; index < 2; index += 1) {
+      const values = index === 0 ? this._values : this._valuesSecond;
+      const entity =
+        index === 0 ? this._config.entity : this._config.entity_second;
+      const status = this._hass?.states?.[entity];
+      const source = status?.attributes?.power_sensor;
+      const limitValue = Number(status?.attributes?.max_power);
+      const limit =
+        Number.isFinite(limitValue) && limitValue > 0 ? limitValue : 0;
+      const scale = this._duoScales[index];
+      scale.classList.toggle("has-max", showMax);
+      scale.classList.toggle("has-latest", showLatest);
+      const parts = [];
+      if (showLatest) {
+        const sourceState = source ? this._hass?.states?.[source] : null;
+        const reading = sourceState
+          ? readingFromState(
+              sourceState,
+              sourceAge(this._sourceReported?.[index] ?? null)
+            )
+          : { watt: null, age: null, stale: false };
+        const over =
+          reading.watt !== null && limit > 0 && reading.watt > limit;
+        const value =
+          reading.watt === null
+            ? null
+            : `${formatter.format(Math.round(reading.watt))} W`;
+        let text = `${s.latest} `;
+        if (value === null) {
+          text += "–";
+          if (reading.stale && reading.age !== null) {
+            text += ` (${this._ago(reading.age)})`;
+          }
+        } else {
+          text += value;
+          if (over) text += ` ${s.overLimit(formatter.format(limit))}`;
+        }
+        parts.push(text);
+        const mark = this._duoNowMarks[index];
+        if (value !== null && references[index] > 0) {
+          this._place(mark, reading.watt / references[index]);
+          mark.classList.toggle("over", over);
+          mark.style.display = "block";
+          const ago =
+            reading.age === null ? null : this._ago(reading.age);
+          this._duoNowTitles[index].textContent =
+            ago === null ? `${s.latest} ${value}` : s.nowTitle(value, ago);
+        } else {
+          mark.style.display = "none";
+        }
+      } else {
+        this._duoNowMarks[index].style.display = "none";
+      }
+      if (showMax) {
+        let cell = null;
+        if (this._sun) {
+          const cellIndex = this._cellAt(
+            this._sun.azimuth,
+            this._sun.elevation
+          );
+          if (cellIndex !== null) cell = cellReading(values, cellIndex);
+        }
+        let text = `${s.maxHere} `;
+        const mark = this._duoMaxMarks[index];
+        if (cell === null) {
+          text += "–";
+          mark.style.display = "none";
+        } else {
+          const value = `${formatter.format(cell.watt)} W`;
+          text += value;
+          if (references[index] > 0) {
+            this._place(mark, cell.watt / references[index]);
+            mark.style.display = "block";
+            this._duoMaxTitles[index].textContent = s.maxTitle(
+              value,
+              s.samples(formatter.format(cell.count))
+            );
+          } else {
+            mark.style.display = "none";
+          }
+        }
+        parts.push(text);
+      } else {
+        this._duoMaxMarks[index].style.display = "none";
+      }
+      lines.push(`${labels[index]}: ${parts.join(" · ")}`);
+    }
+    this._duoCap.textContent = lines.join("\n");
+    this._duoCap.hidden = false;
     this._syncLegendBlock();
+    if (this._mtipFor) {
+      const { marker, title } = this._mtipFor;
+      const visible =
+        marker.style.display !== "none" &&
+        title.textContent &&
+        !this._duoLegend.hidden;
+      if (visible) {
+        this._showMarkerTip(marker, title);
+      } else {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    }
   }
 
   _paintCells(ctx, x0, y0, cell, view) {
@@ -2509,6 +2711,11 @@ class SpotOfShadeDuoCardEditor extends HTMLElementBase {
           <option value="none">${e.none}</option>
           <option value="degrees">${e.degrees}</option>
           <option value="bearings">${e.bearings}</option></select></div>
+      <div class="row"><label>${e.readings}</label>
+        <select name="readings"><option value="none">${e.readingsNone}</option>
+          <option value="latest">${e.readingsLatest}</option>
+          <option value="max">${e.readingsMax}</option>
+          <option value="both">${e.readingsBoth}</option></select></div>
       <div class="checks">
         <label><input type="checkbox" name="show_sun"> ${e.showSun}</label>
         <label><input type="checkbox" name="show_solstice">
@@ -2600,6 +2807,12 @@ class SpotOfShadeDuoCardEditor extends HTMLElementBase {
       "labels",
       LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto"
     );
+    set(
+      "readings",
+      READING_MODES.includes(this._config.readings)
+        ? this._config.readings
+        : "both"
+    );
     for (const name of ["show_sun", "show_solstice", "show_legend", "show_stats"]) {
       const field = this.shadowRoot.querySelector(`[name=${name}]`);
       if (field) field.checked = this._config[name] !== false;
@@ -2623,6 +2836,7 @@ class SpotOfShadeDuoCardEditor extends HTMLElementBase {
       brightness: read("brightness"),
       crop: read("crop"),
       labels: read("labels"),
+      readings: read("readings"),
       show_sun: checked("show_sun"),
       show_solstice: checked("show_solstice"),
       show_legend: checked("show_legend"),

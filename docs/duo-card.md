@@ -32,6 +32,7 @@ show_sun: true
 show_solstice: true
 show_legend: true
 show_stats: true
+readings: both
 ```
 
 `entity` is required; without `entity_second` the card asks for a second
@@ -45,6 +46,14 @@ card](card.md); the legend is the two-ramp legend described below. With
 `show_stats` (default) the header shows filled cells and measurements for each
 channel separately. There is no combined sum: the two services measure
 different directions and report at their own intervals.
+
+`readings` works like on the single card and defaults to `both`: each channel's
+bar carries an outline marker above for the stored maximum of the current cell
+and a yellow marker below for the live value of its source sensor, and two
+lines above the legend name the numbers. A live value older than 30 minutes or
+above the service's limit is marked as on the single card. The markers have
+tooltips with the sample count or report age; set `readings: none` to hide
+them.
 
 ## Reading the card
 
