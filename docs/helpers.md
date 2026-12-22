@@ -100,12 +100,25 @@ the grid import sensor (positive import, negative export) and drops the standby
 below 15 W. Replace the three entity ids and adjust the threshold to the
 inverter's standby:
 
+The state template holds the last value for 60 seconds, like the voltage and
+current helper above. Keep `{% set _ = now() %}` as the first line so the
+condition evaluates the clock and the 60-second window expires without a source
+change.
+
 ```jinja
-{% set neo = states('sensor.inverter_output') | float(0) %}
-{% set dis = states('sensor.battery_discharge') | float(0) %}
+{% set _ = now() %}
+{% set inverter = states('sensor.inverter_output') | float(0) %}
+{% set discharge = states('sensor.battery_discharge') | float(0) %}
 {% set grid = states('sensor.grid_import') | float(0) %}
-{% set direct = [[neo - dis, neo + grid] | min, 0] | max %}
-{{ direct if direct >= 15 else 0 }}
+{% if this is defined
+      and this.last_updated is defined
+      and this.state not in ['unknown', 'unavailable']
+      and (now() - this.last_updated).total_seconds() < 60 %}
+  {{ this.state }}
+{% else %}
+  {% set direct = [[inverter - discharge, inverter + grid] | min, 0] | max %}
+  {{ direct if direct >= 15 else 0 }}
+{% endif %}
 ```
 
 The availability template has to name all three sources:
@@ -116,9 +129,12 @@ The availability template has to name all three sources:
    and has_value('sensor.grid_import') }}
 ```
 
-With a positive grid import, `neo + grid` is larger than `neo - dis`, so the
-minimum is the simple difference. With a negative grid import, it caps the
-direct share at what the house actually consumed. The sensors report at
-different intervals; expect short spikes where one source updates before the
-other. They are most visible where battery discharge and direct solar are
-similar, and are a property of the source data, not a fault of the template.
+With a positive grid import, `inverter + grid` is larger than
+`inverter - discharge`, so the minimum is the simple difference. With a
+negative grid import, it caps the direct share at what the house actually
+consumed. The three sources report at different intervals; the 60-second hold
+keeps their short timing differences from becoming extra states and recorder
+rows, and limits the helper to one new numeric value per minute. Availability
+changes pass immediately. The spikes are most visible where battery discharge
+and direct solar are similar, and are a property of the source data, not a
+fault of the template.

@@ -59,11 +59,9 @@ lets it overflow into the section below.
 
 Hover or tap a cell for its power, number of measurements and sun position.
 The dashed line marks the horizon, the thin curves the June and December
-solstice paths, and the yellow dot the sun's current position. The day's sun
-path is drawn as a 1 px line in difference mode, so it stays readable on dark
-and light cells without a wide halo covering them; the solstice paths keep
-their faint theme-coloured line and may disappear under measured cells, which
-matter more.
+solstice paths, and the yellow dot the sun's current position. The day's path
+stays readable over bright and dark cells; the solstice paths are faint and
+may be covered by measured cells.
 
 The optional `readings` annotates the current sun position: `latest` the
 latest value of the service's source sensor, `max` the stored maximum of the
