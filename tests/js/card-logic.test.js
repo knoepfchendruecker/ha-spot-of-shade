@@ -10,6 +10,7 @@ import {
   COLOR_PAIRS,
   entityOptionLabel,
   entitySignature,
+  gridAlignment,
   labelsMode,
   PAIR_SCALES,
   pairColor,
@@ -374,4 +375,53 @@ Deno.test("pairGradient builds a ramp matching the brightness curve", () => {
   if (stops !== 13) {
     throw new Error(`default ramp must have 13 stops, got ${stops}`);
   }
+});
+
+Deno.test("gridAlignment suggests lower starts without cutting upper bounds", () => {
+  const charge = {
+    cell_size: 3,
+    azimuth_min: 40,
+    azimuth_span: 280,
+    elevation_min: -12,
+  };
+  const discharge = {
+    cell_size: 3,
+    azimuth_min: 0,
+    azimuth_span: 360,
+    elevation_min: -90,
+  };
+  equal(
+    gridAlignment(charge, discharge),
+    {
+      cellSize: 3,
+      cellSizes: [3, 3],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 320 }],
+      elevation: [],
+    },
+    "azimuth start rounds down, upper bound stays"
+  );
+  equal(
+    gridAlignment(
+      { ...charge, azimuth_min: 39, elevation_min: -10 },
+      discharge
+    ),
+    {
+      cellSize: 3,
+      cellSizes: [3, 3],
+      azimuth: [],
+      elevation: [{ index: 0, from: -10, to: -12 }],
+    },
+    "negative elevation start rounds down"
+  );
+  equal(
+    gridAlignment({ ...charge, azimuth_min: 39 }, discharge),
+    { cellSize: 3, cellSizes: [3, 3], azimuth: [], elevation: [] },
+    "aligned grids need no change"
+  );
+  equal(
+    gridAlignment({ ...charge, cell_size: 2 }, discharge),
+    { cellSize: null, cellSizes: [2, 3], azimuth: [], elevation: [] },
+    "cell size mismatch reports both sizes"
+  );
+  equal(gridAlignment(null, discharge), null, "missing grid");
 });

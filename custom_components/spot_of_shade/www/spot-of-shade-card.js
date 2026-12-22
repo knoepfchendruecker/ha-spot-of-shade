@@ -101,6 +101,19 @@ const STRINGS = {
     locationMismatch:
       "The two services are configured for different locations.",
     sameEntry: "Choose two different services.",
+    pairGridSize: (first, firstSize, second, secondSize) =>
+      `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
+      "Set both services to the same cell size in Reconfigure.",
+    pairGridAlignIntro: (cellSize) =>
+      "Both services need the same cell size and grid alignment " +
+      `(${cellSize}° cells).`,
+    pairGridAlignAzimuth: (label, from, to, max) =>
+      `${label}: set the azimuth start from ${from}° to ${to}° and keep ` +
+      `the upper bound at ${max}°.`,
+    pairGridAlignElevation: (label, from, to) =>
+      `${label}: set the elevation start from ${from}° to ${to}°.`,
+    pairGridAlignFooter:
+      "A lower start expands the grid and cuts no measurements.",
     pairMix: "Mixed colour: both",
     pairAria: (title, first, second) =>
       `${title}: ${first} and ${second} overlaid`,
@@ -147,6 +160,8 @@ const STRINGS = {
       scale: "Brightness scale",
       scaleChannel: "Per channel",
       scaleShared: "Shared",
+      cropAuto: "Service windows",
+      labelsAuto: "As first service",
     },
   },
   de: {
@@ -183,6 +198,20 @@ const STRINGS = {
     locationMismatch:
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
+    pairGridSize: (first, firstSize, second, secondSize) =>
+      `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
+      "Stelle in Neu konfigurieren bei beiden dieselbe Zellgröße ein.",
+    pairGridAlignIntro: (cellSize) =>
+      "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
+      `(${cellSize}°-Zellen).`,
+    pairGridAlignAzimuth: (label, from, to, max) =>
+      `${label}: Azimut-Beginn von ${from}° auf ${to}° setzen, die ` +
+      `Obergrenze bleibt bei ${max}°.`,
+    pairGridAlignElevation: (label, from, to) =>
+      `${label}: unteren Höhenwinkel von ${from}° auf ${to}° setzen.`,
+    pairGridAlignFooter:
+      "Ein niedrigerer Beginn erweitert das Raster und schneidet keine " +
+      "Messwerte ab.",
     pairMix: "Mischfarbe: beides",
     pairAria: (title, first, second) =>
       `${title}: ${first} und ${second} überlagert`,
@@ -230,6 +259,8 @@ const STRINGS = {
       scale: "Helligkeitsskala",
       scaleChannel: "Je Kanal",
       scaleShared: "Gemeinsam",
+      cropAuto: "Dienstfenster",
+      labelsAuto: "Wie erster Dienst",
     },
   },
 };
@@ -312,6 +343,43 @@ function pairGradient(color, brightnessMode, steps = 12) {
     );
   }
   return `linear-gradient(to right, ${parts.join(",")})`;
+}
+
+function gridAlignment(first, second) {
+  if (!first || !second) return null;
+  const firstSize = Number(first.cell_size);
+  const secondSize = Number(second.cell_size);
+  if (!Number.isFinite(firstSize) || !Number.isFinite(secondSize)) return null;
+  if (firstSize !== secondSize) {
+    return {
+      cellSize: null,
+      cellSizes: [firstSize, secondSize],
+      azimuth: [],
+      elevation: [],
+    };
+  }
+  const size = firstSize;
+  const azimuth = [];
+  const elevation = [];
+  [first, second].forEach((grid, index) => {
+    const start = Number(grid.azimuth_min);
+    const span = Number(grid.azimuth_span);
+    if (Number.isFinite(start) && Number.isFinite(span)) {
+      const aligned = Math.floor(start / size) * size;
+      if (aligned !== start) {
+        const upper = (start + span) % 360 || 360;
+        azimuth.push({ index, from: start, to: aligned, max: upper });
+      }
+    }
+    const floor = Number(grid.elevation_min);
+    if (Number.isFinite(floor)) {
+      const aligned = Math.floor(floor / size) * size;
+      if (aligned !== floor) {
+        elevation.push({ index, from: floor, to: aligned });
+      }
+    }
+  });
+  return { cellSize: size, cellSizes: [size, size], azimuth, elevation };
 }
 
 function readingFromState(state, age) {
@@ -573,6 +641,10 @@ class SpotOfShadeCard extends HTMLElementBase {
       if (this._data) this._load(true);
       this._sunTick();
     };
+    this._onColorScheme = () => {
+      if (this._data) this._draw();
+    };
+    this._background = null;
   }
 
   connectedCallback() {
@@ -583,6 +655,9 @@ class SpotOfShadeCard extends HTMLElementBase {
     document.addEventListener("pointerdown", this._onDocPointer, true);
     document.addEventListener("keydown", this._onKey);
     document.addEventListener("visibilitychange", this._onVisibility);
+    globalThis
+      .matchMedia?.("(prefers-color-scheme: dark)")
+      ?.addEventListener("change", this._onColorScheme);
     if (this._config && this._hass) {
       if (this._data) {
         this._updateChrome();
@@ -609,6 +684,9 @@ class SpotOfShadeCard extends HTMLElementBase {
     document.removeEventListener("pointerdown", this._onDocPointer, true);
     document.removeEventListener("keydown", this._onKey);
     document.removeEventListener("visibilitychange", this._onVisibility);
+    globalThis
+      .matchMedia?.("(prefers-color-scheme: dark)")
+      ?.removeEventListener("change", this._onColorScheme);
     this._pinned = false;
     this._tip.hidden = true;
     this._mtipPinned = false;
@@ -818,6 +896,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       if (!this._entryId && this._resolveEntry()) this._start();
       return;
     }
+    this._syncTheme();
     this._updateReadings();
     if (!this._imageEntity) return;
     const token = this._hass.states[this._imageEntity]?.state;
@@ -1166,6 +1245,21 @@ class SpotOfShadeCard extends HTMLElementBase {
     return ((view.azimuth_max - view.azimuth_min + 360) % 360) || 360;
   }
 
+  _themeBackground() {
+    const style = getComputedStyle(this);
+    return (
+      style.getPropertyValue("--primary-background-color").trim() ||
+      style.getPropertyValue("--card-background-color").trim() ||
+      "#ffffff"
+    );
+  }
+
+  _syncTheme() {
+    if (this._data && this._themeBackground() !== this._background) {
+      this._draw();
+    }
+  }
+
   _draw() {
     const data = this._data;
     const values = this._values;
@@ -1194,9 +1288,12 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
     const style = getComputedStyle(this);
+    const background = this._themeBackground();
+    this._background = background;
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, cssWidth, cssHeight);
     const muted = style.getPropertyValue("--secondary-text-color").trim() || "#888";
     const divider = style.getPropertyValue("--divider-color").trim() || "#ccc";
-    const text = style.getPropertyValue("--primary-text-color").trim() || "#111";
 
     const left = 38;
     const right = 10;
@@ -1224,7 +1321,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._paintHorizon(ctx, x0, y0, cell, view, values, muted);
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
     this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
-    this._paintToday(ctx, x0, y0, plotW, plotH, view, text);
+    this._paintToday(ctx, x0, y0, plotW, plotH, view);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
     if (this._pinned && this._tipPoint) {
@@ -1391,7 +1488,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
-  _paintToday(ctx, x0, y0, plotW, plotH, view, text) {
+  _paintToday(ctx, x0, y0, plotW, plotH, view) {
     if (!this._config.show_sun) return;
     const today = this._data.sun_paths?.today;
     if (!today) return;
@@ -1402,9 +1499,11 @@ class SpotOfShadeCard extends HTMLElementBase {
     // the clip path stays active, but the rectangle must leave the current
     // path - otherwise the stroke below draws it as a frame around the plot
     ctx.beginPath();
-    ctx.strokeStyle = text;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 1.1;
+    // difference keeps the thin line readable on dark and light cells alike
+    ctx.globalCompositeOperation = "difference";
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 1;
     let previous = null;
     for (const [azimuth, elevation] of today) {
       const x = this._azimuthX(azimuth, x0, plotW, view);
@@ -1666,6 +1765,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     this._pairMix = this._pairLegend.querySelector(".pair-mix");
     this._tip.style.whiteSpace = "pre-line";
     this._tip.style.textAlign = "left";
+    this._stats.style.whiteSpace = "pre-line";
   }
 
   setConfig(config) {
@@ -1689,6 +1789,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
       show_sun: true,
       show_solstice: true,
       show_legend: true,
+      show_stats: true,
       ...config,
     };
     if (!COLOR_PAIRS[this._config.colors]) this._config.colors = "teal-amber";
@@ -1751,6 +1852,7 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
       if (!this._entryId && this._resolveEntry()) this._start();
       return;
     }
+    this._syncTheme();
     if (!this._imageEntities.length) return;
     let changed = false;
     this._imageEntities.forEach((entity, index) => {
@@ -1869,10 +1971,50 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     }
   }
 
+  _gridMismatchText() {
+    const s = strings(this._hass);
+    const first = this._hass?.states?.[this._config.entity];
+    const second = this._hass?.states?.[this._config.entity_second];
+    const alignment = gridAlignment(
+      first?.attributes?.grid,
+      second?.attributes?.grid
+    );
+    if (!alignment) return s.gridMismatch;
+    const configured = [this._config.label, this._config.label_second];
+    const entities = [this._config.entity, this._config.entity_second];
+    const names = [first, second].map((state, index) => {
+      const text =
+        typeof configured[index] === "string" ? configured[index].trim() : "";
+      return text || state?.attributes?.friendly_name || entities[index];
+    });
+    if (alignment.cellSize === null) {
+      return s.pairGridSize(
+        names[0],
+        alignment.cellSizes[0],
+        names[1],
+        alignment.cellSizes[1]
+      );
+    }
+    if (!alignment.azimuth.length && !alignment.elevation.length) {
+      return s.gridMismatch;
+    }
+    const parts = [s.pairGridAlignIntro(alignment.cellSize)];
+    for (const item of alignment.azimuth) {
+      parts.push(
+        s.pairGridAlignAzimuth(names[item.index], item.from, item.to, item.max)
+      );
+    }
+    for (const item of alignment.elevation) {
+      parts.push(s.pairGridAlignElevation(names[item.index], item.from, item.to));
+    }
+    parts.push(s.pairGridAlignFooter);
+    return parts.join(" ");
+  }
+
   _errorText(error) {
     const s = strings(this._hass);
     const code = error?.code || error?.message || String(error);
-    if (code === "grid_mismatch") return s.gridMismatch;
+    if (code === "grid_mismatch") return this._gridMismatchText();
     if (code === "location_mismatch") return s.locationMismatch;
     if (code === "same_entry") return s.sameEntry;
     return super._errorText(error);
@@ -1899,11 +2041,20 @@ class SpotOfShadePairCard extends SpotOfShadeCard {
     if (!data) return;
     const s = strings(this._hass);
     const labels = this._channelLabels();
-    const title =
-      this._config.title ||
-      (data.channels || []).map((channel) => channel.title).join(" · ");
+    const title = this._config.title || labels.join(" · ");
     this._title.textContent = title;
-    this._stats.textContent = "";
+    if (!this._config.show_stats) {
+      this._stats.textContent = "";
+    } else {
+      const formatter = this._numberFormatter();
+      this._stats.textContent = (data.channels || [])
+        .map((channel, index) => {
+          const cells = formatter.format(channel.stats?.filled_cells ?? 0);
+          const samples = formatter.format(channel.stats?.samples ?? 0);
+          return `${labels[index]}: ${s.stats(cells, samples)}`;
+        })
+        .join("\n");
+    }
     this._canvas.setAttribute(
       "aria-label",
       s.pairAria(title || "Spot of Shade", labels[0], labels[1])
@@ -2333,10 +2484,10 @@ class SpotOfShadePairCardEditor extends HTMLElementBase {
         <select name="brightness"><option value="sqrt">${e.sqrt}</option>
           <option value="linear">${e.linear}</option></select></div>
       <div class="row"><label>${e.crop}</label>
-        <select name="crop"><option value="auto">${e.auto}</option>
+        <select name="crop"><option value="auto">${p.cropAuto}</option>
           <option value="full">${e.full}</option></select></div>
       <div class="row"><label>${e.labels}</label>
-        <select name="labels"><option value="auto">${e.auto}</option>
+        <select name="labels"><option value="auto">${p.labelsAuto}</option>
           <option value="none">${e.none}</option>
           <option value="degrees">${e.degrees}</option>
           <option value="bearings">${e.bearings}</option></select></div>
@@ -2345,6 +2496,7 @@ class SpotOfShadePairCardEditor extends HTMLElementBase {
         <label><input type="checkbox" name="show_solstice">
           ${e.showSolstice}</label>
         <label><input type="checkbox" name="show_legend"> ${e.showLegend}</label>
+        <label><input type="checkbox" name="show_stats"> ${e.showStats}</label>
       </div>`;
   }
 
@@ -2430,7 +2582,7 @@ class SpotOfShadePairCardEditor extends HTMLElementBase {
       "labels",
       LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto"
     );
-    for (const name of ["show_sun", "show_solstice", "show_legend"]) {
+    for (const name of ["show_sun", "show_solstice", "show_legend", "show_stats"]) {
       const field = this.shadowRoot.querySelector(`[name=${name}]`);
       if (field) field.checked = this._config[name] !== false;
     }
@@ -2456,6 +2608,7 @@ class SpotOfShadePairCardEditor extends HTMLElementBase {
       show_sun: checked("show_sun"),
       show_solstice: checked("show_solstice"),
       show_legend: checked("show_legend"),
+      show_stats: checked("show_stats"),
     };
     this._config = config;
     this.dispatchEvent(
@@ -2521,6 +2674,7 @@ export {
   COLOR_PAIRS,
   entityOptionLabel,
   entitySignature,
+  gridAlignment,
   labelsMode,
   PAIR_SCALES,
   pairColor,

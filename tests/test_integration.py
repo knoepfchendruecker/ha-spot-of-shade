@@ -5800,6 +5800,8 @@ async def test_pair_payload_unions_grids_and_keeps_channels(
     assert channels[0]["window_reference"] == 1000
     assert channels[1]["window_reference"] == 300
     assert result["window_reference"] == 1000
+    assert channels[0]["stats"] == {"filled_cells": 1, "samples": 1}
+    assert channels[1]["stats"] == {"filled_cells": 2, "samples": 2}
 
     cells = grid["columns"] * grid["rows"]
     first_maxima, first_counts = decode(channels[0]["values"]["payload"], cells)

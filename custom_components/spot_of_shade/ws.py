@@ -258,6 +258,8 @@ def _pair_values(
                 "window_reference": pair.window_reference(
                     mapped_maxima, union, columns, rows
                 ),
+                "filled_cells": sum(1 for count in mapped_counts if count),
+                "samples": sum(mapped_counts),
             }
         )
     return result
@@ -357,6 +359,10 @@ async def ws_pair(
                 },
                 "reference": item["reference"],
                 "window_reference": item["window_reference"],
+                "stats": {
+                    "filled_cells": item["filled_cells"],
+                    "samples": item["samples"],
+                },
             }
         )
     payload: dict[str, Any] = {

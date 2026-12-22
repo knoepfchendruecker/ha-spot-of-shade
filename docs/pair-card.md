@@ -31,12 +31,17 @@ labels: auto
 show_sun: true
 show_solstice: true
 show_legend: true
+show_stats: true
 ```
 
 `entity` and `entity_second` are required. `title` is the card heading; without
-it the card joins the two service titles. `label` and `label_second` name the
-two colours in the legend and the tooltip; without them each channel takes its
-service title.
+it the card joins the two channel names. `label` and `label_second` name the
+two colours in the legend, the tooltip and the statistics; without them each
+channel takes its service title.
+
+With `show_stats` (default) the header shows filled cells and measurements for
+each channel separately. There is no combined sum: the two services measure
+different directions and report at their own intervals.
 
 ## Reading the card
 
@@ -94,8 +99,11 @@ Swap the two services to swap the colours.
 ## Crop
 
 - `crop: auto` (default) shows the bounding box of the two services' own
-  windows, so each service's crop setting still shapes the combined view.
+  windows, so each service's crop setting still shapes the combined view. In
+  the editor the option is called **Service windows**.
 - `crop: full` shows the whole union grid of both services.
+- `labels: auto` takes the azimuth label setting of the first service; the
+  editor calls it **As first service**.
 
 ## Requirements
 
@@ -116,6 +124,20 @@ instead of drawing a shifted picture; the card retries in the background, so a
 corrected service appears without reloading the dashboard. The signed-in user
 needs read permission for the status and image entity of both services.
 
+### Aligning the grids
+
+The simplest rule is: give both services the same cell size and make both
+lower bounds multiples of the cell size, leaving the upper bounds alone. For a
+charge service with 3° cells from 40° to 320° azimuth, set the azimuth start to
+39° and keep 320°; the grid starts one degree earlier and still covers every
+azimuth it accepted before. A lower elevation start is rounded down the same
+way, for example −10° to −12° with 3° cells; the upper bound stays at 90°.
+
+The card computes this suggestion from the two status sensors when a grid
+mismatch occurs and names the values to change. Reconfiguring a service
+regrids its stored measurements onto the new grid by cell centre, keeps the
+maxima and adds the counts; lowering a bound drops no cells.
+
 ## Limits
 
 The card is built for exactly two channels. Three or more colours mixed
@@ -125,6 +147,6 @@ which a sun-position map does not show. For further flows use another card or
 the individual service cards.
 
 There is no pair image entity and no pair PNG: notifications, the app and the
-watch keep showing the single-service images. The pair card has no statistics
-line and no live readings at the current sun position; the individual cards
-provide both.
+watch keep showing the single-service images. The pair card has no live
+readings at the current sun position; its statistics are per channel. The
+individual cards provide both.
