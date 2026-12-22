@@ -482,7 +482,7 @@ const HELPERS = `
                  color: var(--secondary-text-color, #888); }
   .duo-legend[hidden] { display: none; }
   .duo-cap { font-size: 0.72rem; color: var(--secondary-text-color, #888);
-             line-height: 1.45; margin-bottom: 4px; }
+             line-height: 1.45; margin-bottom: 4px; white-space: pre-line; }
   .duo-cap[hidden] { display: none; }
   .duo-scale { display: flex; flex-direction: column; gap: 2px; }
   .duo-scale.has-max { padding-top: 9px; }
@@ -1185,9 +1185,13 @@ class SpotOfShadeCard extends HTMLElementBase {
     );
   }
 
+  _markersHidden() {
+    return this._legend.hidden;
+  }
+
   _showMarkerTip(marker, title) {
     const text = title.textContent;
-    if (!text || marker.style.display === "none" || this._legend.hidden) {
+    if (!text || marker.style.display === "none" || this._markersHidden()) {
       this._mtip.hidden = true;
       return;
     }
@@ -1773,6 +1777,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     this._valuesSecond = null;
     this._imageEntities = [];
     this._lastTokens = [];
+    this._duoCap = document.createElement("div");
+    this._duoCap.className = "duo-cap";
+    this._duoCap.hidden = true;
     this._duoLegend = document.createElement("div");
     this._duoLegend.className = "duo-legend";
     this._duoLegend.hidden = true;
@@ -1782,15 +1789,14 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       '<svg class="mk now" viewBox="0 0 10 8" aria-hidden="true">' +
       '<title></title><polygon points="5,0 10,8 0,8"/></svg>';
     this._duoLegend.innerHTML =
-      '<div class="duo-cap" hidden></div>' +
       '<div class="duo-scale"><div class="duo-head">' +
       '<span class="duo-name"></span><span class="duo-value"></span></div>' +
       '<div class="duo-bar" role="img">' + marker + '</div></div>' +
       '<div class="duo-scale"><div class="duo-head">' +
       '<span class="duo-name"></span><span class="duo-value"></span></div>' +
       '<div class="duo-bar" role="img">' + marker + '</div></div>';
+    this._legendBlock.append(this._duoCap);
     this._legendBlock.append(this._duoLegend);
-    this._duoCap = this._duoLegend.querySelector(".duo-cap");
     this._duoScales = [...this._duoLegend.querySelectorAll(".duo-scale")];
     this._duoNames = [...this._duoLegend.querySelectorAll(".duo-name")];
     this._duoValues = [...this._duoLegend.querySelectorAll(".duo-value")];
@@ -2043,22 +2049,24 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     if (document.visibilityState !== "visible") return;
     const generation = this._generation;
     const [firstId, secondId] = this._entryId.split("|");
-    try {
-      const [first, second] = await Promise.all([
-        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: firstId }),
-        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: secondId }),
-      ]);
-      if (generation !== this._generation || !this.isConnected) return;
-      this._sun = first;
-      this._sourceReported = [
-        first?.source_reported ?? null,
-        second?.source_reported ?? null,
-      ];
-      this._draw();
-      this._updateReadings();
-    } catch {
-      /* the path and the stored data remain usable without the marker */
-    }
+    const [firstResult, secondResult] = await Promise.allSettled([
+      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: firstId }),
+      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: secondId }),
+    ]);
+    if (generation !== this._generation || !this.isConnected) return;
+    const first =
+      firstResult.status === "fulfilled" ? firstResult.value : null;
+    const second =
+      secondResult.status === "fulfilled" ? secondResult.value : null;
+    if (!first && !second) return;
+    if (first) this._sun = first;
+    else if (!this._sun) this._sun = second;
+    const reported = [...(this._sourceReported || [null, null])];
+    if (first) reported[0] = first.source_reported ?? null;
+    if (second) reported[1] = second.source_reported ?? null;
+    this._sourceReported = reported;
+    this._draw();
+    this._updateReadings();
   }
 
   _gridMismatchText() {
@@ -2184,7 +2192,12 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
 
   _syncLegendBlock() {
     this._legendBlock.hidden =
-      !this._duoLegend || this._duoLegend.hidden;
+      (!this._duoCap || this._duoCap.hidden) &&
+      (!this._duoLegend || this._duoLegend.hidden);
+  }
+
+  _markersHidden() {
+    return !this._duoLegend || this._duoLegend.hidden;
   }
 
   _clearDuoReadings() {
