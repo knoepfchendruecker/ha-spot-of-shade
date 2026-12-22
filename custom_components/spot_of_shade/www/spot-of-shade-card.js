@@ -108,8 +108,8 @@ const STRINGS = {
       "Both services need the same cell size and grid alignment " +
       `(${cellSize}° cells).`,
     pairGridAlignAzimuth: (label, from, to, max) =>
-      `${label}: set the azimuth start from ${from}° to ${to}° and keep ` +
-      `the upper bound at ${max}°.`,
+      `${label}: set the azimuth start from ${from}° to ${to}° and the ` +
+      `upper bound to ${max}°.`,
     pairGridAlignElevation: (label, from, to) =>
       `${label}: set the elevation start from ${from}° to ${to}°.`,
     pairGridAlignFooter:
@@ -205,8 +205,8 @@ const STRINGS = {
       "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
       `(${cellSize}°-Zellen).`,
     pairGridAlignAzimuth: (label, from, to, max) =>
-      `${label}: Azimut-Beginn von ${from}° auf ${to}° setzen, die ` +
-      `Obergrenze bleibt bei ${max}°.`,
+      `${label}: Azimut-Beginn von ${from}° auf ${to}° und Obergrenze ` +
+      `auf ${max}° setzen.`,
     pairGridAlignElevation: (label, from, to) =>
       `${label}: unteren Höhenwinkel von ${from}° auf ${to}° setzen.`,
     pairGridAlignFooter:
@@ -367,7 +367,8 @@ function gridAlignment(first, second) {
     if (Number.isFinite(start) && Number.isFinite(span)) {
       const aligned = Math.floor(start / size) * size;
       if (aligned !== start) {
-        const upper = (start + span) % 360 || 360;
+        // a full circle keeps its shape only when both bounds move together
+        const upper = span === 360 ? aligned : (start + span) % 360 || 360;
         azimuth.push({ index, from: start, to: aligned, max: upper });
       }
     }

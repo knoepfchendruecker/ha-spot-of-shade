@@ -102,8 +102,9 @@ Swap the two services to swap the colours.
   windows, so each service's crop setting still shapes the combined view. In
   the editor the option is called **Service windows**.
 - `crop: full` shows the whole union grid of both services.
-- `labels: auto` takes the azimuth label setting of the first service; the
-  editor calls it **As first service**.
+
+`labels: auto` takes the azimuth label setting of the first service; the editor
+calls it **As first service**.
 
 ## Requirements
 
@@ -131,7 +132,9 @@ lower bounds multiples of the cell size, leaving the upper bounds alone. For a
 charge service with 3° cells from 40° to 320° azimuth, set the azimuth start to
 39° and keep 320°; the grid starts one degree earlier and still covers every
 azimuth it accepted before. A lower elevation start is rounded down the same
-way, for example −10° to −12° with 3° cells; the upper bound stays at 90°.
+way, for example −10° to −12° with 3° cells; the upper bound stays at 90°. A
+full-circle grid with an unaligned anchor moves both bounds together instead,
+for example 40° to 40° becomes 39° to 39°, so it stays a full circle.
 
 The card computes this suggestion from the two status sensors when a grid
 mismatch occurs and names the values to change. Reconfiguring a service

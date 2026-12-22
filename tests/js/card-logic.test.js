@@ -419,6 +419,19 @@ Deno.test("gridAlignment suggests lower starts without cutting upper bounds", ()
     "aligned grids need no change"
   );
   equal(
+    gridAlignment(
+      { ...charge, azimuth_min: 40, azimuth_span: 360 },
+      { ...discharge, azimuth_min: 0, azimuth_span: 360 }
+    ),
+    {
+      cellSize: 3,
+      cellSizes: [3, 3],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 39 }],
+      elevation: [],
+    },
+    "a full circle moves both bounds together"
+  );
+  equal(
     gridAlignment({ ...charge, cell_size: 2 }, discharge),
     { cellSize: null, cellSizes: [2, 3], azimuth: [], elevation: [] },
     "cell size mismatch reports both sizes"
