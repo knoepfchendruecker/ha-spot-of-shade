@@ -34,8 +34,9 @@ show_legend: true
 show_stats: true
 ```
 
-`entity` and `entity_second` are required. `title` is the card heading; without
-it the card joins the two channel names. `label` and `label_second` name the
+`entity` is required; without `entity_second` the card asks for a second
+status sensor. `title` is the card heading; without it the card joins the two
+channel names. `label` and `label_second` name the
 two colours in the legend, the tooltip and the statistics; without them each
 channel takes its service title.
 
