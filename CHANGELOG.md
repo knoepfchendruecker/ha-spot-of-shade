@@ -8,7 +8,8 @@
   independent and the stored data is unchanged; the card checks that both use
   the same cell size, grid and location.
 - the day's sun path uses a thin difference-blended line so it stays readable
-  on dark and light cells without covering them
+  on dark and light cells without covering them, and the sun marker keeps a
+  background-filled ring below the horizon so it stays visible on bright cells
 - a sensor helper for solar power used directly in the house, including the
   cap at house consumption during export and the standby threshold
 
