@@ -27,7 +27,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import bounds, codec, duo
+from . import bounds, codec, duo, trio
 from .const import CARD_API_VERSION, DOMAIN
 from .heatmap import NO_VALUE, Grid
 from .model import effective_location
@@ -42,6 +42,7 @@ def async_register_card_api(hass: HomeAssistant) -> None:
     """Register the card commands once per Home Assistant instance."""
     websocket_api.async_register_command(hass, ws_heatmap)
     websocket_api.async_register_command(hass, ws_duo)
+    websocket_api.async_register_command(hass, ws_trio)
     websocket_api.async_register_command(hass, ws_sun)
 
 
@@ -385,6 +386,157 @@ async def ws_duo(
             item["window_reference"] for item in values
         ),
         "labels": first.config.labels,
+        "location": {
+            "latitude": round(first_lat, 2),
+            "longitude": round(first_lon, 2),
+        },
+        "timezone": hass.config.time_zone,
+        "sun_paths": paths,
+    }
+    connection.send_result(msg["id"], payload)
+
+
+def _trio_values(
+    union: Grid,
+    columns: tuple[int, int],
+    rows: tuple[int, int],
+    snapshots: list[tuple[Grid, list[int], list[int]]],
+) -> list[dict[str, Any]]:
+    """Map and encode all three entries onto the union grid off the loop."""
+    result: list[dict[str, Any]] = []
+    for grid, maxima, counts in snapshots:
+        mapped_maxima, mapped_counts = trio.remap_into(
+            grid, maxima, counts, union
+        )
+        result.append(
+            {
+                "payload": codec.encode(mapped_maxima, mapped_counts),
+                "reference": max(mapped_maxima, default=NO_VALUE),
+                "window_reference": trio.window_reference(
+                    mapped_maxima, union, columns, rows
+                ),
+                "filled_cells": sum(1 for count in mapped_counts if count),
+                "samples": sum(mapped_counts),
+            }
+        )
+    return result
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "spot_of_shade/trio",
+        vol.Required("entry_ids"): vol.All(
+            [cv.string], vol.Length(min=3, max=3)
+        ),
+    }
+)
+@async_response
+async def ws_trio(
+    hass: HomeAssistant,
+    connection: ws_connection.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return everything a card needs to draw three entries overlaid."""
+    entry_ids = msg["entry_ids"]
+    if len(set(entry_ids)) != 3:
+        connection.send_error(msg["id"], "same_entry", "same_entry")
+        return
+    loaded = []
+    for entry_id in entry_ids:
+        runtime, error = _runtime(hass, entry_id)
+        if runtime is None:
+            code = error or "not_found"
+            connection.send_error(msg["id"], code, f"{code}: {entry_id}")
+            return
+        status_entity, image_entity = _entities(hass, entry_id)
+        if not _may_read(connection, (status_entity, image_entity)):
+            connection.send_error(msg["id"], "unauthorized", "No read access")
+            return
+        loaded.append((runtime, status_entity, image_entity))
+    grids = [runtime.data.grid for runtime, _status, _image in loaded]
+    try:
+        union = trio.union_grids(grids)
+    except trio.TrioError as err:
+        connection.send_error(msg["id"], err.code, err.code)
+        return
+    locations = [
+        effective_location(hass, runtime.config)[:2]
+        for runtime, _status, _image in loaded
+    ]
+    if trio.locations_mismatch(locations, union.cell_size):
+        connection.send_error(
+            msg["id"], "location_mismatch", "location_mismatch"
+        )
+        return
+    window = trio.union_window(
+        grids,
+        [runtime.window for runtime, _status, _image in loaded],
+        union,
+    )
+    columns = window.columns or (0, union.columns - 1)
+    rows = window.rows or (0, union.rows - 1)
+    snapshots = [
+        (
+            grid,
+            list(runtime.data.heatmap.maxima),
+            list(runtime.data.heatmap.counts),
+        )
+        for (runtime, _status, _image), grid in zip(loaded, grids, strict=True)
+    ]
+    values = await hass.async_add_executor_job(
+        _trio_values, union, columns, rows, snapshots
+    )
+    today = dt_util.now().date()
+    paths = await _sun_paths(hass, loaded[0][0], today)
+    window_info = bounds.window_details(union, window)
+    channels = []
+    for item, (runtime, status_entity, image_entity) in zip(
+        values, loaded, strict=True
+    ):
+        channels.append(
+            {
+                "entry_id": runtime.entry.entry_id,
+                "title": runtime.entry.title,
+                "status_entity": status_entity,
+                "image_entity": image_entity,
+                "labels": runtime.config.labels,
+                "values": {
+                    "codec": codec.CODEC_NAME,
+                    "payload": item["payload"],
+                    "cells": union.size,
+                    "row_zero": "elevation_min",
+                    "sentinel": codec.NO_VALUE_U32,
+                    "max_count": codec.MAX_COUNT,
+                },
+                "reference": item["reference"],
+                "window_reference": item["window_reference"],
+                "stats": {
+                    "filled_cells": item["filled_cells"],
+                    "samples": item["samples"],
+                },
+            }
+        )
+    first_lat, first_lon = locations[0]
+    payload: dict[str, Any] = {
+        "api_version": CARD_API_VERSION,
+        "grid": {
+            **union.as_dict(),
+            "columns": union.columns,
+            "rows": union.rows,
+        },
+        "window": {
+            **window_info,
+            "column0": columns[0],
+            "row0": rows[0],
+            "columns": columns[1] - columns[0] + 1,
+            "rows": rows[1] - rows[0] + 1,
+        },
+        "channels": channels,
+        "reference": max(item["reference"] for item in values),
+        "window_reference": max(
+            item["window_reference"] for item in values
+        ),
+        "labels": loaded[0][0].config.labels,
         "location": {
             "latitude": round(first_lat, 2),
             "longitude": round(first_lon, 2),
