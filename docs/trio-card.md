@@ -14,6 +14,13 @@ whose stored value is the largest share of its reference at that sun position.
 It is a card-only view: the three services stay independent, the stored data is
 unchanged, and there is no combined image entity or PNG.
 
+![The Spot of Shade Trio card: battery charge, direct solar power and battery discharge over the sun position, with three colour ramps and readings](images/card-trio-charge-direct-discharge.png)
+
+*The trio card for a home battery: charging in bluish green, direct solar power
+in blue and discharging in vermillion, with the dominant channel shown in each
+cell. The three lines above the legend show the live reading and cell maximum
+at the current sun position; each ramp shows one channel's reference.*
+
 Typical use is a home battery: one service records charging, one records
 direct solar power used in the house and one records discharging, each fed by
 its own template helper (see
