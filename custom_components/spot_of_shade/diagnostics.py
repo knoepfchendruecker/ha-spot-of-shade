@@ -8,7 +8,12 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_LOCATION, DOMAIN, LOCATION_DECIMALS, SAMPLE_MIN_SPACING
+from .const import (
+    CONF_LOCATION,
+    DIAGNOSTIC_LOCATION_DECIMALS,
+    DOMAIN,
+    SAMPLE_MIN_SPACING,
+)
 from .model import SpotOfShadeConfig, effective_location
 from .runtime import SpotOfShadeRuntime
 
@@ -16,8 +21,8 @@ from .runtime import SpotOfShadeRuntime
 def _rounded_location(latitude: float, longitude: float) -> dict[str, float]:
     """Coordinates at diagnostic precision, not at home-address precision."""
     return {
-        "latitude": round(latitude, LOCATION_DECIMALS),
-        "longitude": round(longitude, LOCATION_DECIMALS),
+        "latitude": round(latitude, DIAGNOSTIC_LOCATION_DECIMALS),
+        "longitude": round(longitude, DIAGNOSTIC_LOCATION_DECIMALS),
     }
 
 

@@ -63,11 +63,11 @@ def test_location_is_rounded_to_two_decimals() -> None:
         CONF_LOCATION: {"latitude": 52.51234, "longitude": 13.45678},
     }
     config = SpotOfShadeConfig.from_dict(data)
-    assert config.latitude == 52.51
-    assert config.longitude == 13.46
+    assert config.latitude == 52.5123
+    assert config.longitude == 13.4568
     assert config.as_dict()[CONF_LOCATION] == {
-        "latitude": 52.51,
-        "longitude": 13.46,
+        "latitude": 52.5123,
+        "longitude": 13.4568,
     }
 
 

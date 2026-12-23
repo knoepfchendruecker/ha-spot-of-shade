@@ -13,9 +13,11 @@ MANUFACTURER: Final = "Spot of Shade"
 #: additive field inside an existing payload
 CARD_API_VERSION: Final = 3
 
-#: two decimals are about a kilometre - enough for the sun path, far less
-#: location detail than an address; used for the stored entry location too
-LOCATION_DECIMALS: Final = 2
+#: stored entry locations keep four decimals (about 11 m): precise for the sun
+#: path while avoiding long coordinate fractions from the setup form
+LOCATION_DECIMALS: Final = 4
+#: diagnostics go further down to two decimals (about a kilometre)
+DIAGNOSTIC_LOCATION_DECIMALS: Final = 2
 
 # --- config entry keys -------------------------------------------------------
 CONF_NAME: Final = "name"
