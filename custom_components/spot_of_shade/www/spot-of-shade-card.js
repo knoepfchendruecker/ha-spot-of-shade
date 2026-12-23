@@ -108,7 +108,8 @@ const STRINGS = {
     chooseSecond: "Choose a second status sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
-      'Set both services under Reconfigure to the same "Grid resolution".',
+      'Set the "Grid resolution" to the same value on both services under ' +
+      "Reconfigure.",
     duoGridAlignIntro: (cellSize) =>
       "Both services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,
@@ -136,8 +137,8 @@ const STRINGS = {
     chooseThird: "Choose a third status sensor.",
     trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells, ` +
-      `${third} uses ${thirdSize}° cells. Set all three services under ` +
-      'Reconfigure to the same "Grid resolution".',
+      `${third} uses ${thirdSize}° cells. Set the "Grid resolution" to the ` +
+      "same value on all three services under Reconfigure.",
     trioGridAlignIntro: (cellSize) =>
       "All three services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,

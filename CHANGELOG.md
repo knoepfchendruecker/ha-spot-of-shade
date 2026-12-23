@@ -9,7 +9,7 @@
   overlays three services in one heatmap. Each cell shows only the dominant
   channel against that channel's own reference, with a fixed Okabe-Ito palette,
   per-channel readings and a tooltip listing all three channels; statistics are
-  off by default, the editor shows an Experiment pill with the experimental note, and
+  off by default, the editor shows an Experiment badge with the experimental note, and
   the card checks cell size, grid and location across all three services.
   Stored data is unchanged; the card API version moves to 4.
 - the duo and trio cards share one sun-position request per marker update, and
