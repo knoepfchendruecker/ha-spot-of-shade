@@ -21,7 +21,8 @@
   cards
 - user-facing numbers drop decimal fractions: card tooltips show whole-degree
   positions, notifications round seconds and watts, grid labels show whole MB
-  or KB, and entry locations are stored rounded to five decimals
+  or KB, entry locations are stored rounded to five decimals, and diagnostics
+  show locations rounded to two decimals
 - **Spot of Shade Duo**, a separate Lovelace card that overlays two services
   in one heatmap with additive colours, per-channel statistics, live readings
   at the current sun position and a combined tooltip. The services stay
