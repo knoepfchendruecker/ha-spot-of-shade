@@ -127,7 +127,7 @@ Swap the two services to swap the colours.
 
 - `crop: auto` (default) shows the bounding box of the two services' own
   windows, so each service's crop setting still shapes the combined view. In
-  the editor the option is called **Service windows**.
+  the editor the option is called **Service crops**.
 - `crop: full` shows the whole union grid of both services.
 
 `labels: auto` takes the azimuth label setting of the first service; the editor
