@@ -155,18 +155,14 @@ def test_selector_labels_carry_size_and_memory() -> None:
     )
     bins = {option["value"]: option["label"] for option in _cell_options(grid)}
     # 360 columns need a factor of 2 to reach the target side
-    assert bins["1"] == "1° – 726×380 px · 4.7 MB"
+    assert bins["1"] == "1° – 726×380 px · 5 MB"
     # 120 columns need 6 - the factor is not the user's choice any more
-    assert bins["3"] == "3° – 726×398 px · 0.5 MB"
+    assert bins["3"] == "3° – 726×398 px · 527 KB"
     # labels change the line below the picture, and the label says so
     none = {option["value"]: option["label"] for option in _cell_options(grid, "none")}
-    assert none["1"] == "1° – 726×368 px · 4.7 MB"
-    # German shows a decimal comma in the memory figure
-    german = {
-        option["value"]: option["label"]
-        for option in _cell_options(grid, "degrees", "de")
-    }
-    assert german["1"] == "1° – 726×380 px · 4,7 MB"
+    assert none["1"] == "1° – 726×368 px · 5 MB"
+    # the label no longer depends on a decimal separator
+    assert bins["5"] == "5° – 726×416 px · 192 KB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:

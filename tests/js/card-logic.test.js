@@ -19,6 +19,7 @@ import {
   duoReferences,
   readingFromState,
   sourceAge,
+  uiLanguage,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
 
 function deepEqual(a, b) {
@@ -446,7 +447,7 @@ Deno.test("azimuthLabels thins degree labels to the card width", () => {
   const measure = (text) => text.length * 7;
   const wide = azimuthLabels({
     labels: "degrees",
-    german: false,
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
     span: 360,
     azimuthMin: 0,
     plotW: 900,
@@ -456,7 +457,7 @@ Deno.test("azimuthLabels thins degree labels to the card width", () => {
   equal(wide[0], { azimuth: 0, label: "0°" }, "first wide label");
   const narrow = azimuthLabels({
     labels: "degrees",
-    german: false,
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
     span: 360,
     azimuthMin: 0,
     plotW: 300,
@@ -469,7 +470,7 @@ Deno.test("azimuthLabels thins degree labels to the card width", () => {
   );
   const tiny = azimuthLabels({
     labels: "degrees",
-    german: false,
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
     span: 360,
     azimuthMin: 0,
     plotW: 150,
@@ -482,7 +483,7 @@ Deno.test("azimuthLabels shows all compass directions when they fit", () => {
   const measure = () => 18;
   const wide = azimuthLabels({
     labels: "bearings",
-    german: true,
+    bearings: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
     span: 360,
     azimuthMin: 0,
     plotW: 300,
@@ -495,7 +496,7 @@ Deno.test("azimuthLabels shows all compass directions when they fit", () => {
   );
   const narrow = azimuthLabels({
     labels: "bearings",
-    german: false,
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
     span: 360,
     azimuthMin: 0,
     plotW: 180,
@@ -509,7 +510,7 @@ Deno.test("azimuthLabels shows all compass directions when they fit", () => {
   equal(
     azimuthLabels({
       labels: "bearings",
-      german: false,
+      bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
       span: 360,
       azimuthMin: 0,
       plotW: 300,
@@ -523,7 +524,7 @@ Deno.test("azimuthLabels shows all compass directions when they fit", () => {
 Deno.test("azimuthLabels follows a wrapped partial arc", () => {
   const list = azimuthLabels({
     labels: "bearings",
-    german: false,
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
     span: 120,
     azimuthMin: 300,
     plotW: 300,
@@ -537,7 +538,7 @@ Deno.test("azimuthLabels follows a wrapped partial arc", () => {
   equal(
     azimuthLabels({
       labels: "none",
-      german: false,
+      bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
       span: 360,
       azimuthMin: 0,
       plotW: 900,
@@ -546,4 +547,12 @@ Deno.test("azimuthLabels follows a wrapped partial arc", () => {
     [],
     "none draws no labels"
   );
+});
+
+Deno.test("uiLanguage falls back to English only for unknown languages", () => {
+  equal(uiLanguage({ language: "de" }), "de", "plain German");
+  equal(uiLanguage({ language: "de-DE" }), "de", "German regional tag");
+  equal(uiLanguage({ language: "en-GB" }), "en", "English regional tag");
+  equal(uiLanguage({ language: "fr-FR" }), "en", "unsupported language falls back");
+  equal(uiLanguage(null), "en", "missing hass");
 });

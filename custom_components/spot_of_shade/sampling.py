@@ -87,12 +87,6 @@ class SamplingAnalysis:
         }
 
 
-def format_decimal(value: float, language: str, digits: int = 1) -> str:
-    """Format a decimal for the UI; German uses a comma, the translations cover de."""
-    text = f"{value:.{digits}f}"
-    return text.replace(".", ",") if language.lower().startswith("de") else text
-
-
 def format_seconds(seconds: float | None) -> str:
     """Format a duration for the UI: 5 min, 4:58 min, 40 s."""
     if seconds is None:

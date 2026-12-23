@@ -8,13 +8,9 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_LOCATION, DOMAIN, SAMPLE_MIN_SPACING
+from .const import CONF_LOCATION, DOMAIN, LOCATION_DECIMALS, SAMPLE_MIN_SPACING
 from .model import SpotOfShadeConfig, effective_location
 from .runtime import SpotOfShadeRuntime
-
-#: two decimals are about a kilometre - enough to reproduce a sun path, and far
-#: less of an address than five
-LOCATION_DECIMALS = 2
 
 
 def _rounded_location(latitude: float, longitude: float) -> dict[str, float]:

@@ -38,9 +38,9 @@ at when the picture is not cut as expected or an import seems to have done
 nothing — and it still works while the status sensor says `sensor_missing`.
 
 The file names the location, rounded to two decimals — about a kilometre, enough
-for a sun path, and both copies are rounded (the effective one and the one stored
-in the config). `location.source` says whether it came from the service or from
-Home Assistant. That is still your area, so don't paste the file into a public
+for a sun path. The stored entry location uses the same precision, so all copies
+match. `location.source` says whether it came from the service or from Home
+Assistant. That is still your area, so don't paste the file into a public
 issue without a look.
 
 The on-disk layout, last-import record and status sensor contract fields are

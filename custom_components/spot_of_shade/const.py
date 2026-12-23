@@ -13,6 +13,10 @@ MANUFACTURER: Final = "Spot of Shade"
 #: additive field inside an existing payload
 CARD_API_VERSION: Final = 3
 
+#: two decimals are about a kilometre - enough for the sun path, far less
+#: location detail than an address; used for the stored entry location too
+LOCATION_DECIMALS: Final = 2
+
 # --- config entry keys -------------------------------------------------------
 CONF_NAME: Final = "name"
 CONF_POWER_SENSOR: Final = "power_sensor"

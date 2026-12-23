@@ -274,11 +274,12 @@ const STRINGS = {
   },
 };
 
-/** de or en for the card's own texts, from the Home Assistant UI language. */
+/** A language with its own entry in STRINGS, from the Home Assistant UI. */
 function uiLanguage(hass) {
-  return String(hass?.language || "en").toLowerCase().startsWith("de")
-    ? "de"
-    : "en";
+  const code = String(hass?.language || "en")
+    .toLowerCase()
+    .split(/[-_]/)[0];
+  return Object.prototype.hasOwnProperty.call(STRINGS, code) ? code : "en";
 }
 
 function strings(hass) {
@@ -394,17 +395,16 @@ function gridAlignment(first, second) {
   return { cellSize: size, cellSizes: [size, size], azimuth, elevation };
 }
 
-function azimuthLabel(labels, german, azimuth) {
+function azimuthLabel(labels, bearings, azimuth) {
   const value = ((azimuth % 360) + 360) % 360;
-  const names = BEARINGS[german ? "de" : "en"];
   return labels === "bearings"
-    ? names[Math.round(value / 45) % 8]
+    ? bearings[Math.round(value / 45) % 8]
     : `${Math.round(value)}°`;
 }
 
 function azimuthLabels({
   labels,
-  german,
+  bearings,
   span,
   azimuthMin,
   plotW,
@@ -414,7 +414,7 @@ function azimuthLabels({
   if (labels === "none" || !(span > 0) || !(plotW > 0)) return [];
   const labelAt = (azimuth) => ({
     azimuth: ((azimuth % 360) + 360) % 360,
-    label: azimuthLabel(labels, german, azimuth),
+    label: azimuthLabel(labels, bearings, azimuth),
   });
   const candidates = (step) => {
     const result = [];
@@ -1629,7 +1629,7 @@ class SpotOfShadeCard extends HTMLElementBase {
 
   _paintAxes(ctx, x0, y0, plotW, plotH, view, muted) {
     const labels = this._labelsMode();
-    const german = (this._hass?.language || "en").startsWith("de");
+    const bearings = BEARINGS[uiLanguage(this._hass)] || BEARINGS.en;
     ctx.save();
     ctx.fillStyle = muted;
     ctx.font = '11px "Segoe UI", system-ui, sans-serif';
@@ -1640,7 +1640,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     let lastRight = -Infinity;
     const put = (azimuth, label) => {
       const value = ((azimuth % 360) + 360) % 360;
-      const text = label ?? azimuthLabel(labels, german, azimuth);
+      const text = label;
       const x = this._azimuthX(value, x0, plotW, view);
       if (x === null) return false;
       const width = ctx.measureText(text).width;
@@ -1661,7 +1661,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     if (labels !== "none") {
       const entries = azimuthLabels({
         labels,
-        german,
+        bearings,
         span,
         azimuthMin: view.azimuth_min,
         plotW,
@@ -1670,7 +1670,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       for (const entry of entries) put(entry.azimuth, entry.label);
       if (drawn === 0) {
         const mid = (view.azimuth_min + span / 2) % 360;
-        put(mid, azimuthLabel(labels, german, mid));
+        put(mid, azimuthLabel(labels, bearings, mid));
       }
     }
     ctx.textAlign = "right";
@@ -1740,7 +1740,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       body =
         `${formatter.format(reading.watt)} W · ` +
         `${s.samples(formatter.format(reading.count))} · ` +
-        `${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`;
+        `${Math.round(azimuth)}° / ${Math.round(elevation)}°`;
     }
     this._tip.textContent = body;
     this._tip.hidden = false;
@@ -2558,7 +2558,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       360;
     const elevation =
       grid.elevation_min + storageRow * grid.cell_size + offset;
-    lines.push(`${azimuth.toFixed(1)}° / ${elevation.toFixed(1)}°`);
+    lines.push(`${Math.round(azimuth)}° / ${Math.round(elevation)}°`);
     this._tip.textContent = lines.join("\n");
     this._tip.hidden = false;
     const rect = this._canvas.getBoundingClientRect();
@@ -3002,4 +3002,5 @@ export {
   readingFromState,
   sourceAge,
   STRINGS,
+  uiLanguage,
 };
