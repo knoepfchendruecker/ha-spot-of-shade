@@ -394,6 +394,14 @@ function gridAlignment(first, second) {
   return { cellSize: size, cellSizes: [size, size], azimuth, elevation };
 }
 
+function azimuthLabel(labels, german, azimuth) {
+  const value = ((azimuth % 360) + 360) % 360;
+  const names = BEARINGS[german ? "de" : "en"];
+  return labels === "bearings"
+    ? names[Math.round(value / 45) % 8]
+    : `${Math.round(value)}°`;
+}
+
 function azimuthLabels({
   labels,
   german,
@@ -404,17 +412,10 @@ function azimuthLabels({
   gap = 8,
 }) {
   if (labels === "none" || !(span > 0) || !(plotW > 0)) return [];
-  const names = BEARINGS[german ? "de" : "en"];
-  const labelAt = (azimuth) => {
-    const value = ((azimuth % 360) + 360) % 360;
-    return {
-      azimuth: value,
-      label:
-        labels === "bearings"
-          ? names[Math.round(value / 45) % 8]
-          : `${value}°`,
-    };
-  };
+  const labelAt = (azimuth) => ({
+    azimuth: ((azimuth % 360) + 360) % 360,
+    label: azimuthLabel(labels, german, azimuth),
+  });
   const candidates = (step) => {
     const result = [];
     for (let azimuth = Math.ceil(azimuthMin / step) * step;
@@ -1635,16 +1636,11 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const span = this._span(view);
-    const names = BEARINGS[german ? "de" : "en"];
     let drawn = 0;
     let lastRight = -Infinity;
     const put = (azimuth, label) => {
       const value = ((azimuth % 360) + 360) % 360;
-      const text =
-        label ??
-        (labels === "bearings"
-          ? names[Math.round(value / 45) % 8]
-          : `${value}°`);
+      const text = label ?? azimuthLabel(labels, german, azimuth);
       const x = this._azimuthX(value, x0, plotW, view);
       if (x === null) return false;
       const width = ctx.measureText(text).width;
@@ -1673,12 +1669,8 @@ class SpotOfShadeCard extends HTMLElementBase {
       });
       for (const entry of entries) put(entry.azimuth, entry.label);
       if (drawn === 0) {
-        const mid = ((view.azimuth_min + span / 2) % 360 + 360) % 360;
-        const text =
-          labels === "bearings"
-            ? names[Math.round(mid / 45) % 8]
-            : `${Math.round(mid)}°`;
-        put(mid, text);
+        const mid = (view.azimuth_min + span / 2) % 360;
+        put(mid, azimuthLabel(labels, german, mid));
       }
     }
     ctx.textAlign = "right";

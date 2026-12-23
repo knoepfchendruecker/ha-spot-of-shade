@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- azimuth labels thin out in narrow cards, show all eight compass directions
+  when they fit and fall back to the four cardinal directions in very narrow
+  cards
 - **Spot of Shade Duo**, a separate Lovelace card that overlays two services
   in one heatmap with additive colours, per-channel statistics, live readings
   at the current sun position and a combined tooltip. The services stay
