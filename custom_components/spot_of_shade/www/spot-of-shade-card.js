@@ -294,13 +294,16 @@ function brightnessOf(share, mode) {
   return mode === "linear" ? share : Math.sqrt(share);
 }
 
+/** Round to whole degrees, halves away from zero like the Python grid. */
+function roundDegrees(value) {
+  return value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
+}
+
 function cellAt(grid, azimuth, elevation) {
   if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) return null;
-  const round = (value) =>
-    value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
-  const el = round(elevation);
+  const el = roundDegrees(elevation);
   if (el < grid.elevation_min || el > grid.elevation_max) return null;
-  const az = ((round(azimuth) % 360) + 360) % 360;
+  const az = ((roundDegrees(azimuth) % 360) + 360) % 360;
   const offset = ((az - grid.azimuth_min) % 360 + 360) % 360;
   if (offset >= grid.azimuth_span) return null;
   const column = Math.floor(offset / grid.cell_size);
@@ -399,7 +402,7 @@ function azimuthLabel(labels, bearings, azimuth) {
   const value = ((azimuth % 360) + 360) % 360;
   return labels === "bearings"
     ? bearings[Math.round(value / 45) % 8]
-    : `${Math.round(value)}°`;
+    : `${roundDegrees(value)}°`;
 }
 
 function azimuthLabels({
@@ -1740,7 +1743,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       body =
         `${formatter.format(reading.watt)} W · ` +
         `${s.samples(formatter.format(reading.count))} · ` +
-        `${Math.round(azimuth)}° / ${Math.round(elevation)}°`;
+        `${roundDegrees(azimuth)}° / ${roundDegrees(elevation)}°`;
     }
     this._tip.textContent = body;
     this._tip.hidden = false;
@@ -2558,7 +2561,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       360;
     const elevation =
       grid.elevation_min + storageRow * grid.cell_size + offset;
-    lines.push(`${Math.round(azimuth)}° / ${Math.round(elevation)}°`);
+    lines.push(`${roundDegrees(azimuth)}° / ${roundDegrees(elevation)}°`);
     this._tip.textContent = lines.join("\n");
     this._tip.hidden = false;
     const rect = this._canvas.getBoundingClientRect();
@@ -3000,6 +3003,7 @@ export {
   duoGradient,
   duoReferences,
   readingFromState,
+  roundDegrees,
   sourceAge,
   STRINGS,
   uiLanguage,

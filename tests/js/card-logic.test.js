@@ -18,6 +18,7 @@ import {
   duoGradient,
   duoReferences,
   readingFromState,
+  roundDegrees,
   sourceAge,
   uiLanguage,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
@@ -555,4 +556,12 @@ Deno.test("uiLanguage falls back to English only for unknown languages", () => {
   equal(uiLanguage({ language: "en-GB" }), "en", "English regional tag");
   equal(uiLanguage({ language: "fr-FR" }), "en", "unsupported language falls back");
   equal(uiLanguage(null), "en", "missing hass");
+});
+
+Deno.test("roundDegrees rounds halves away from zero", () => {
+  equal(roundDegrees(0.5), 1, "positive half");
+  equal(roundDegrees(-0.5), -1, "negative half");
+  equal(roundDegrees(-89.5), -90, "cell centre below the horizon");
+  equal(roundDegrees(359.5), 360, "wraps like the grid");
+  equal(roundDegrees(181.4), 181, "below half");
 });
