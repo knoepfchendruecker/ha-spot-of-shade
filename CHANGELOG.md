@@ -5,11 +5,11 @@
 - the June and December solstice curves stay readable over measured cells in
   the cards, and the card docs note that they show the daylight arc while the
   day's path continues below the horizon
-- **Spot of Shade Trio** (experimental, Lab), a separate Lovelace card that
+- **Spot of Shade Trio** (experimental, marked **Experiment** in the editor), a separate Lovelace card that
   overlays three services in one heatmap. Each cell shows only the dominant
   channel against that channel's own reference, with a fixed Okabe-Ito palette,
   per-channel readings and a tooltip listing all three channels; statistics are
-  off by default, the editor shows a Lab pill with the experimental note, and
+  off by default, the editor shows an Experiment pill with the experimental note, and
   the card checks cell size, grid and location across all three services.
   Stored data is unchanged; the card API version moves to 4.
 - the duo and trio cards share one sun-position request per marker update, and

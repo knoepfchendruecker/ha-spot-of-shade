@@ -100,14 +100,15 @@ const STRINGS = {
       "Two Spot of Shade services overlaid: one colour per service, mixed, " +
       "where both were measured at the same sun position.",
     gridMismatch:
-      "The two services do not use the same cell size and a shared cell lattice.",
+      "The two services do not match: they need the same cell size and a shared " +
+      "cell lattice.",
     locationMismatch:
       "The two services are configured for different locations.",
     sameEntry: "Choose two different services.",
     chooseSecond: "Choose a second status sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
-      "Set both services to the same cell size under Reconfigure.",
+      'Set both services under Reconfigure to the same "Grid resolution".',
     duoGridAlignIntro: (cellSize) =>
       "Both services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,
@@ -124,19 +125,19 @@ const STRINGS = {
     duoAria: (title, first, second) =>
       `${title}: ${first} and ${second} overlaid`,
     trioDescription:
-      "Experimental: three services, dominant channel only. May change or " +
-      "be removed.",
+      "Experimental: three services overlaid, dominant channel only. The card " +
+      "may change or be removed.",
     trioGridMismatch:
-      "The three services do not use the same cell size and a shared cell " +
-      "lattice.",
+      "The three services do not match: they need the same cell size and a " +
+      "shared cell lattice.",
     trioLocationMismatch:
       "The three services are configured for different locations.",
     trioSameEntry: "Choose three different services.",
     chooseThird: "Choose a third status sensor.",
     trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells, ` +
-      `${third} uses ${thirdSize}° cells. Set all three services to the same ` +
-      "cell size under Reconfigure.",
+      `${third} uses ${thirdSize}° cells. Set all three services under ` +
+      'Reconfigure to the same "Grid resolution".',
     trioGridAlignIntro: (cellSize) =>
       "All three services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,
@@ -189,9 +190,10 @@ const STRINGS = {
       labelsAuto: "Same as first service",
     },
     trioEditor: {
-      lab: "Lab",
+      lab: "Experiment",
       note:
-        "Three services, dominant channel only. May change or be removed.",
+        "Three services overlaid, dominant channel only. The card may change " +
+        "or be removed.",
       entity: "Status sensor (first channel)",
       entitySecond: "Status sensor (second channel)",
       entityThird: "Status sensor (third channel)",
@@ -234,15 +236,16 @@ const STRINGS = {
       "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt, " +
       "wo beide an derselben Sonnenposition gemessen haben.",
     gridMismatch:
-      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und eine gemeinsame " +
-      "Rasterausrichtung.",
+      "Die beiden Dienste passen nicht zusammen: nötig sind dieselbe Zellgröße " +
+      "und eine gemeinsame Rasterausrichtung.",
     locationMismatch:
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
     chooseSecond: "Wähle einen zweiten Status-Sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
-      "Stelle bei beiden Diensten unter Neu konfigurieren dieselbe Zellgröße ein.",
+      "Stelle bei beiden Diensten unter Neu konfigurieren die " +
+      "„Raster-Auflösung“ gleich ein.",
     duoGridAlignIntro: (cellSize) =>
       "Beide Dienste brauchen dieselbe Zellgröße und eine gemeinsame " +
       `Rasterausrichtung (${cellSize}°-Zellen).`,
@@ -259,11 +262,11 @@ const STRINGS = {
     duoAria: (title, first, second) =>
       `${title}: ${first} und ${second} überlagert`,
     trioDescription:
-      "Experimentell: drei Dienste, nur der dominierende Kanal. Kann sich " +
-      "ändern oder entfallen.",
+      "Experimentell: drei Dienste überlagert, nur der dominierende Kanal. Die " +
+      "Karte kann sich ändern oder entfallen.",
     trioGridMismatch:
-      "Die drei Dienste nutzen nicht dieselbe Zellgröße und eine gemeinsame " +
-      "Rasterausrichtung.",
+      "Die drei Dienste passen nicht zusammen: nötig sind dieselbe Zellgröße " +
+      "und eine gemeinsame Rasterausrichtung.",
     trioLocationMismatch:
       "Die drei Dienste sind für unterschiedliche Standorte eingerichtet.",
     trioSameEntry: "Wähle drei verschiedene Dienste.",
@@ -271,7 +274,7 @@ const STRINGS = {
     trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen, ` +
       `${third} nutzt ${thirdSize}°-Zellen. Stelle bei allen drei Diensten ` +
-      "unter Neu konfigurieren dieselbe Zellgröße ein.",
+      "unter Neu konfigurieren die „Raster-Auflösung“ gleich ein.",
     trioGridAlignIntro: (cellSize) =>
       "Alle drei Dienste brauchen dieselbe Zellgröße und eine gemeinsame " +
       `Rasterausrichtung (${cellSize}°-Zellen).`,
@@ -325,10 +328,10 @@ const STRINGS = {
       labelsAuto: "Wie beim ersten Dienst",
     },
     trioEditor: {
-      lab: "Labor",
+      lab: "Experiment",
       note:
-        "Drei Dienste, nur der dominierende Kanal. Kann sich ändern oder " +
-        "entfallen.",
+        "Drei Dienste überlagert, nur der dominierende Kanal. Die Karte kann " +
+        "sich ändern oder entfallen.",
       entity: "Status-Sensor (erster Kanal)",
       entitySecond: "Status-Sensor (zweiter Kanal)",
       entityThird: "Status-Sensor (dritter Kanal)",
