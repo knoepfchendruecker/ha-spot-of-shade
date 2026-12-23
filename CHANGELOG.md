@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Spot of Shade Trio** (experimental, Lab), a separate Lovelace card that
+  overlays three services in one heatmap. Each cell shows only the dominant
+  channel against that channel's own reference, with a fixed Okabe-Ito palette,
+  per-channel readings and a tooltip listing all three channels; statistics are
+  off by default and the card checks cell size, grid and location across all
+  three services. Stored data is unchanged; the card API version moves to 4.
 - azimuth labels thin out in narrow cards, show all eight compass directions
   when they fit and fall back to the four cardinal directions in very narrow
   cards

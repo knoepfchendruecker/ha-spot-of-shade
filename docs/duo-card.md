@@ -167,5 +167,8 @@ dimensions, and the flows of a real battery depend on its state of charge,
 which a sun-position map does not show. For further flows use another card or
 the individual service cards.
 
+Three services can be combined in the experimental [trio card](trio-card.md),
+which shows only the dominant channel per cell.
+
 There is no duo image entity and no duo PNG: surfaces that show the image
 entity instead of a Lovelace card keep showing the single-service images.

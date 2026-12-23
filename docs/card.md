@@ -9,7 +9,7 @@ the stored maximum at the current position.
 It does not replace the [heatmap image](../README.md#the-image-entity), which
 stays the picture for surfaces that show the image entity instead of a card,
 such as notifications and widgets. To overlay two services in one card, see
-[The duo card](duo-card.md).
+[The duo card](duo-card.md); for three services, see [The trio card](trio-card.md).
 
 ## Adding the card
 
