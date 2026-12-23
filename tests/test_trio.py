@@ -161,6 +161,7 @@ def test_window_reference_still_ignores_outside_cells() -> None:
         == 200
     )
 
+
 def test_locations_mismatch_checks_every_pair() -> None:
     base = (52.46, 13.32)
     near = (52.475, 13.32)
