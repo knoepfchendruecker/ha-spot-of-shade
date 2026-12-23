@@ -16,7 +16,8 @@ CARD_API_VERSION: Final = 4
 #: stored entry locations keep five decimals (about 1 m): precise for the sun
 #: path while avoiding long coordinate fractions from the setup form
 LOCATION_DECIMALS: Final = 5
-#: diagnostics go further down to two decimals (about a kilometre)
+#: diagnostics show two decimals (about a kilometre): enough for the sun path
+#: and troubleshooting location mismatches without home-address precision
 DIAGNOSTIC_LOCATION_DECIMALS: Final = 2
 
 # --- config entry keys -------------------------------------------------------

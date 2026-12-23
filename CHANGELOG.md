@@ -1,17 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-23)
 
 - the June and December solstice curves stay readable over measured cells in
   the cards, and the card docs note that they show the daylight arc while the
   day's path continues below the horizon
-- **Spot of Shade Trio** (experimental, marked **Experiment** in the editor), a separate Lovelace card that
-  overlays three services in one heatmap. Each cell shows only the dominant
-  channel against that channel's own reference, with a fixed Okabe-Ito palette,
-  per-channel readings and a tooltip listing all three channels; statistics are
-  off by default, the editor shows an Experiment badge with the experimental note, and
-  the card checks cell size, grid and location across all three services.
-  Stored data is unchanged; the card API version moves to 4.
+- **Spot of Shade Trio** (experimental, marked **Experiment** in the editor), a
+  separate Lovelace card that overlays three services in one heatmap. Each cell
+  shows only the dominant channel against that channel's own reference, with a
+  fixed Okabe-Ito palette, per-channel readings and a tooltip listing all three
+  channels; statistics are off by default, the editor shows an Experiment badge
+  with the experimental note, and the card checks cell size, grid and location
+  across all three services. Stored data is unchanged; the card API version
+  moves to 4.
 - the duo and trio cards share one sun-position request per marker update, and
   the marker update interval of all cards follows the card resolution between
   one and five minutes instead of a fixed minute
@@ -20,7 +21,8 @@
   cards
 - user-facing numbers drop decimal fractions: card tooltips show whole-degree
   positions, notifications round seconds and watts, grid labels show whole MB
-  or KB, and entry locations are stored rounded to five decimals
+  or KB, entry locations are stored rounded to five decimals, and diagnostics
+  show locations rounded to two decimals
 - **Spot of Shade Duo**, a separate Lovelace card that overlays two services
   in one heatmap with additive colours, per-channel statistics, live readings
   at the current sun position and a combined tooltip. The services stay
