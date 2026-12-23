@@ -3,7 +3,7 @@
 The duo card overlays two Spot of Shade services in one heatmap. Each service
 keeps its own colour, and a cell where both have measurements shows the mixed
 colour. It is a card-only view: the two services stay independent, the stored
-data is unchanged, and there is no combined image entity.
+data is unchanged, and there is no combined image entity or PNG.
 
 Typical use is a battery: one service records charging, the other discharging,
 each fed by its own template helper (see
@@ -58,11 +58,11 @@ different directions and report at their own intervals.
 bar carries an outline marker above for the stored maximum of the current cell
 and a yellow marker below for the live value of its source sensor. Two lines
 above the legend show each channel's live value and cell maximum, or only the
-selected one. A live value older than 30 minutes or above the service's limit
-is marked as on the single card. The lines stay visible when `show_legend` is
-off, while the markers are hidden with the legend. The markers have tooltips
-with the sample count or report age; set `readings: none` to hide the lines and
-markers.
+selected reading. A live value older than 30 minutes or above the service's
+limit is marked the same way as on the single card. The lines stay visible when
+`show_legend` is off, while the markers are hidden with the legend. The markers
+have tooltips with the sample count or the age of the last report; set
+`readings: none` to hide the lines and markers.
 
 ## Reading the card
 
@@ -81,9 +81,10 @@ A measured 0 W contributes no colour; the tooltip still tells it apart from
 
 Hover or tap a cell for one line per channel with its stored maximum and
 measurement count, or `No measurement` when the channel has no value in that
-cell, followed by the cell's sun position. Because it floats near the pointer
-and grows with long channel names, it may cover part of the heatmap in narrow
-cards or with long labels; use `label` and `label_second` to shorten the names.
+cell. The cell's sun position follows at the end. Because it floats near the
+pointer and grows with long channel names, it may cover part of the heatmap in
+narrow cards or with long labels; use `label` and `label_second` to shorten the
+names.
 The dashed horizon, the sun path, the solstice paths and the azimuth labels work
 as in [The card](card.md); the dashed horizon is drawn only where neither
 channel has a measurement.
@@ -184,5 +185,5 @@ the individual service cards.
 Three services can be combined in the experimental [trio card](trio-card.md),
 which shows only the dominant channel per cell.
 
-There is no duo image entity and no duo PNG: surfaces that show the image
-entity instead of a Lovelace card keep showing the single-service images.
+Surfaces that show an image entity instead of a Lovelace card keep showing the
+single-service images.

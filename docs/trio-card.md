@@ -1,6 +1,6 @@
 # The trio card (experimental)
 
-> **Lab** marks experimental cards in Spot of Shade. The trio card is
+> **Experiment** marks experimental cards in Spot of Shade. The trio card is
 > experimental: its options, behaviour and colours may change between releases,
 > and the card itself may be removed in a future release. Changes are recorded
 > in the changelog and release notes. The stored data and the other cards are
@@ -12,7 +12,7 @@ largest stored value in the current crop, or in the whole union grid with
 `crop: full`. Every cell shows the dominant channel only, meaning the channel
 whose stored value is the largest share of its reference at that sun position.
 It is a card-only view: the three services stay independent, the stored data is
-unchanged, and there is no combined image entity.
+unchanged, and there is no combined image entity or PNG.
 
 Typical use is a home battery: one service records charging, one records
 direct solar power used in the house and one records discharging, each fed by
@@ -62,11 +62,11 @@ default; for very narrow cards set `readings: none` as well.
 bar carries an outline marker above for the stored maximum of the current cell
 and a yellow marker below for the live value of its source sensor. Three lines
 above the legend show each channel's live value and cell maximum, or only the
-selected one. A live value older than 30 minutes or above the service's limit
-is marked as on the single card. The lines stay visible when `show_legend` is
-off, while the markers are hidden with the legend. The markers have tooltips
-with the sample count or report age; set `readings: none` to hide the lines and
-markers.
+selected reading. A live value older than 30 minutes or above the service's
+limit is marked the same way as on the single card. The lines stay visible when
+`show_legend` is off, while the markers are hidden with the legend. The markers
+have tooltips with the sample count or the age of the last report; set
+`readings: none` to hide the lines and markers.
 
 ## Reading the card
 
@@ -88,19 +88,20 @@ tooltip. This is a known limit of the three-channel view, not a drawing error.
 - equal shares in two channels: the earlier channel in the list wins
 
 The tooltip lists one line per channel with its stored maximum and measurement
-count, or `No measurement` when the channel has no value in that cell, followed
-by the cell's sun position; channels that are not drawn are listed too. Because
-it floats near the pointer and grows with long channel names, it may cover part
-of the heatmap in narrow cards or with long labels; use `label`, `label_second`
-and `label_third` to shorten the names. The dashed horizon, the sun path, the
-solstice paths and the azimuth labels work as in [The card](card.md); the dashed
-horizon is drawn only where none of the three channels has a measurement.
+count, or `No measurement` when the channel has no value in that cell. Channels
+that are not drawn are listed too, and the cell's sun position follows at the
+end. Because it floats near the pointer and grows with long channel names, it
+may cover part of the heatmap in narrow cards or with long labels; use `label`,
+`label_second` and `label_third` to shorten the names. The dashed horizon, the
+sun path, the solstice paths and the azimuth labels work as in
+[The card](card.md); the dashed horizon is drawn only where none of the three
+channels has a measurement.
 
 The legend has three separate colour ramps, one per channel. Each runs from near
-black for small positive shares to the channel's colour at its reference: the
-largest stored value in the current crop, shown as the number at the end of the
-bar, or in the whole union grid with `crop: full`. The reference is per channel,
-not a shared maximum. A measured 0 W adds no colour and shows the card
+black for small positive shares to the channel's colour at its reference. The
+reference is the largest stored value in the current crop, shown as the number
+at the end of the bar, or in the whole union grid with `crop: full`; it is per
+channel, not a shared maximum. A measured 0 W adds no colour and shows the card
 background.
 
 ### Colours
@@ -172,7 +173,7 @@ the grid and therefore drops no cells.
 
 ## Limits
 
-The card is built for exactly three channels. There is no trio image entity
-and no trio PNG: surfaces that show the image entity instead of a Lovelace card
-keep showing the single-service images. For two services use [the duo
-card](duo-card.md); for more than three services use the single-service cards.
+The card is built for exactly three channels. Surfaces that show an image
+entity instead of a Lovelace card keep showing the single-service images. For
+two services use [the duo card](duo-card.md); for more than three services use
+the single-service cards.

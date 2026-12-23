@@ -18,6 +18,7 @@ const SAME_IN_BOTH = new Set([
   "editor.palette",
   "editor.readingsMax",
   "editor.solar",
+  "trioEditor.lab",
 ]);
 
 function leaves(tree, path = "") {
@@ -126,8 +127,14 @@ Deno.test("compass letters cover the eight directions in both languages", () => 
 
 Deno.test("duo grid hints use the current reconfigure field labels", () => {
   const labels = {
-    en: strings.config.step.reconfigure_bounds.data,
-    de: stringsDe.config.step.reconfigure_bounds.data,
+    en: {
+      ...strings.config.step.reconfigure_bounds.data,
+      ...strings.config.step.reconfigure_resolution.data,
+    },
+    de: {
+      ...stringsDe.config.step.reconfigure_bounds.data,
+      ...stringsDe.config.step.reconfigure_resolution.data,
+    },
   };
   for (const language of ["en", "de"]) {
     const s = STRINGS[language];
@@ -141,6 +148,8 @@ Deno.test("duo grid hints use the current reconfigure field labels", () => {
         ["azimuth_min", "azimuth_max"],
       ],
       [s.duoGridAlignElevation("Charge", -10, -12), ["elevation_min"]],
+      [s.duoGridSize("Charge", 2, "Discharge", 3), ["cell_size"]],
+      [s.trioGridSize("Charge", 2, "Direct", 3, "Discharge", 3), ["cell_size"]],
     ];
     for (const [hint, keys] of expectations) {
       for (const key of keys) {
