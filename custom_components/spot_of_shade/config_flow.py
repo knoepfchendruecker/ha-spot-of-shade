@@ -206,9 +206,10 @@ BYTES_PER_CELL = 72
 
 def _format_memory(megabytes: float) -> str:
     """Memory of a grid in whole MB, or whole KB below one megabyte."""
-    if megabytes < 1:
-        return f"{round(megabytes * 1000)} KB"
-    return f"{round(megabytes)} MB"
+    kilobytes = round(megabytes * 1000)
+    if kilobytes < 1000:
+        return f"{kilobytes} KB"
+    return f"{round(kilobytes / 1000)} MB"
 
 
 def _cell_options(

@@ -28,6 +28,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.spot_of_shade import backfill, font, messages
 from custom_components.spot_of_shade.config_flow import (
     _cell_options,
+    _format_memory,
     _retention_placeholders,
     recommended_scale,
 )
@@ -163,6 +164,8 @@ def test_selector_labels_carry_size_and_memory() -> None:
     assert none["1"] == "1° – 726×368 px · 5 MB"
     # the label no longer depends on a decimal separator
     assert bins["5"] == "5° – 726×416 px · 192 KB"
+    assert _format_memory(0.9996) == "1 MB"
+    assert _format_memory(0.527) == "527 KB"
 
 
 def test_retention_placeholders(monkeypatch) -> None:

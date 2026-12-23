@@ -124,9 +124,9 @@ file:
 - the Lovelace card has its own `STRINGS` table and follows the **user's**
   language (`uiLanguage()`).
 
-One corner: the numbers inside flow texts are formatted with
-`hass.config.language` (`format_decimal`), not the user's language, so an
-English instance shows dot decimals to a German user.
+Flow texts avoid decimal fractions: durations are whole seconds, memory is
+whole MB or KB, and degrees are whole numbers, so there is no decimal separator
+to localise.
 
 Product prose is English: code, comments, docstrings, tests, `README.md`,
 `docs/`, CHANGELOG and GitHub. The repository carries no German prose outside
