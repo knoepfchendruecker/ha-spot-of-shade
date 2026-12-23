@@ -37,12 +37,15 @@ contain the stored cell values (maxima and counts). It is the first thing to loo
 at when the picture is not cut as expected or an import seems to have done
 nothing — and it still works while the status sensor says `sensor_missing`.
 
-The file shows the location rounded to two decimals — about a kilometre, enough
-for a sun path — in both copies (the effective one and the one stored in the
-config); the stored entry location itself keeps five decimals (about a metre),
-so it stays precise without long coordinate fractions. `location.source` says
-whether it came from the service or from Home Assistant. That is still your area, so don't paste the file into a public
-issue without a look.
+The diagnostics file rounds the location to two decimals (about a kilometre)
+in both copies: the effective location and the one stored in the config. The
+config entry itself keeps five decimals (about one metre), keeping the entry
+accurate on reconfigure without carrying long coordinate fractions from the
+setup form. Two decimals are enough to check the sun path, keep shared
+diagnostics files away from home-address precision, and still show location
+differences relevant to the Duo and Trio location checks. `location.source`
+says whether the value came from the service or from Home Assistant. That is
+still your area, so don't paste the file into a public issue without a look.
 
 The on-disk layout, last-import record and status sensor contract fields are
 documented in [internals](development/internals.md#storage-format).
