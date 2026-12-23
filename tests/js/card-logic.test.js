@@ -4,6 +4,7 @@
 
 import {
   apiVersionState,
+  azimuthLabels,
   brightnessOf,
   cellAt,
   cellReading,
@@ -439,4 +440,110 @@ Deno.test("gridAlignment suggests lower starts without cutting upper bounds", ()
     "cell size mismatch reports both sizes"
   );
   equal(gridAlignment(null, discharge), null, "missing grid");
+});
+
+Deno.test("azimuthLabels thins degree labels to the card width", () => {
+  const measure = (text) => text.length * 7;
+  const wide = azimuthLabels({
+    labels: "degrees",
+    german: false,
+    span: 360,
+    azimuthMin: 0,
+    plotW: 900,
+    measureText: measure,
+  });
+  equal(wide.length, 12, "wide full circle keeps 30-degree labels");
+  equal(wide[0], { azimuth: 0, label: "0°" }, "first wide label");
+  const narrow = azimuthLabels({
+    labels: "degrees",
+    german: false,
+    span: 360,
+    azimuthMin: 0,
+    plotW: 300,
+    measureText: measure,
+  });
+  equal(
+    narrow.map((item) => item.azimuth),
+    [0, 45, 90, 135, 180, 225, 270, 315],
+    "narrow full circle steps up to 45 degrees"
+  );
+  const tiny = azimuthLabels({
+    labels: "degrees",
+    german: false,
+    span: 360,
+    azimuthMin: 0,
+    plotW: 150,
+    measureText: measure,
+  });
+  equal(tiny.length, 4, "very narrow full circle keeps four degree labels");
+});
+
+Deno.test("azimuthLabels shows all compass directions when they fit", () => {
+  const measure = () => 18;
+  const wide = azimuthLabels({
+    labels: "bearings",
+    german: true,
+    span: 360,
+    azimuthMin: 0,
+    plotW: 300,
+    measureText: measure,
+  });
+  equal(
+    wide.map((item) => item.label),
+    ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
+    "eight German compass letters"
+  );
+  const narrow = azimuthLabels({
+    labels: "bearings",
+    german: false,
+    span: 360,
+    azimuthMin: 0,
+    plotW: 180,
+    measureText: measure,
+  });
+  equal(
+    narrow.map((item) => item.label),
+    ["N", "E", "S", "W"],
+    "narrow circle falls back to four cardinal directions"
+  );
+  equal(
+    azimuthLabels({
+      labels: "bearings",
+      german: false,
+      span: 360,
+      azimuthMin: 0,
+      plotW: 300,
+      measureText: measure,
+    })[1],
+    { azimuth: 45, label: "NE" },
+    "intermediate directions appear between the cardinals"
+  );
+});
+
+Deno.test("azimuthLabels follows a wrapped partial arc", () => {
+  const list = azimuthLabels({
+    labels: "bearings",
+    german: false,
+    span: 120,
+    azimuthMin: 300,
+    plotW: 300,
+    measureText: () => 10,
+  });
+  equal(
+    list.map((item) => item.label),
+    ["NW", "N", "NE"],
+    "wrapped arc labels in order"
+  );
+  equal(
+    azimuthLabels({
+      labels: "none",
+      german: false,
+      span: 360,
+      azimuthMin: 0,
+      plotW: 900,
+      measureText: () => 10,
+    }),
+    [],
+    "none draws no labels"
+  );
 });

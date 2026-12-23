@@ -394,6 +394,49 @@ function gridAlignment(first, second) {
   return { cellSize: size, cellSizes: [size, size], azimuth, elevation };
 }
 
+function azimuthLabels({
+  labels,
+  german,
+  span,
+  azimuthMin,
+  plotW,
+  measureText,
+  gap = 8,
+}) {
+  if (labels === "none" || !(span > 0) || !(plotW > 0)) return [];
+  const names = BEARINGS[german ? "de" : "en"];
+  const labelAt = (azimuth) => {
+    const value = ((azimuth % 360) + 360) % 360;
+    return {
+      azimuth: value,
+      label:
+        labels === "bearings"
+          ? names[Math.round(value / 45) % 8]
+          : `${value}°`,
+    };
+  };
+  const candidates = (step) => {
+    const result = [];
+    for (let azimuth = Math.ceil(azimuthMin / step) * step;
+         azimuth < azimuthMin + span; azimuth += step) {
+      result.push(labelAt(azimuth));
+    }
+    return result;
+  };
+  const base = span <= 60 ? 10 : span <= 120 ? 15 : 30;
+  const steps =
+    labels === "bearings"
+      ? [45, 90]
+      : [10, 15, 30, 45, 60, 90, 120, 180].filter((step) => step >= base);
+  for (const step of steps) {
+    const list = candidates(step);
+    if (!list.length) continue;
+    const width = Math.max(...list.map((item) => measureText(item.label)));
+    if ((plotW * step) / span >= width + gap) return list;
+  }
+  return [];
+}
+
 function readingFromState(state, age) {
   const raw =
     state.state === "unavailable" || state.state === "unknown"
@@ -1592,27 +1635,51 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const span = this._span(view);
-    const step = span <= 60 ? 10 : span <= 120 ? 15 : 30;
     const names = BEARINGS[german ? "de" : "en"];
     let drawn = 0;
-    const put = (azimuth) => {
+    let lastRight = -Infinity;
+    const put = (azimuth, label) => {
       const value = ((azimuth % 360) + 360) % 360;
-      const label =
-        labels === "bearings" ? names[Math.round(value / 45) % 8] : `${value}°`;
+      const text =
+        label ??
+        (labels === "bearings"
+          ? names[Math.round(value / 45) % 8]
+          : `${value}°`);
       const x = this._azimuthX(value, x0, plotW, view);
-      if (x === null) return;
-      const width = ctx.measureText(label).width;
-      if (x - width / 2 < x0 || x + width / 2 > x0 + plotW) return;
-      ctx.fillText(label, x, y0 + plotH + 8);
+      if (x === null) return false;
+      const width = ctx.measureText(text).width;
+      if (width > plotW) return false;
+      // keep edge labels (north at 0°) fully inside the plot
+      const cx = Math.min(
+        x0 + plotW - width / 2,
+        Math.max(x0 + width / 2, x)
+      );
+      const left = cx - width / 2;
+      const right = cx + width / 2;
+      if (left < lastRight + 4) return false;
+      ctx.fillText(text, cx, y0 + plotH + 8);
+      lastRight = right;
       drawn += 1;
+      return true;
     };
     if (labels !== "none") {
-      for (let azimuth = Math.ceil(view.azimuth_min / step) * step;
-           azimuth <= view.azimuth_min + span; azimuth += step) {
-        if (labels === "bearings" && Math.abs(azimuth % 45) > 0.001) continue;
-        put(azimuth);
+      const entries = azimuthLabels({
+        labels,
+        german,
+        span,
+        azimuthMin: view.azimuth_min,
+        plotW,
+        measureText: (text) => ctx.measureText(text).width,
+      });
+      for (const entry of entries) put(entry.azimuth, entry.label);
+      if (drawn === 0) {
+        const mid = ((view.azimuth_min + span / 2) % 360 + 360) % 360;
+        const text =
+          labels === "bearings"
+            ? names[Math.round(mid / 45) % 8]
+            : `${Math.round(mid)}°`;
+        put(mid, text);
       }
-      if (drawn === 0) put(view.azimuth_min + span / 2);
     }
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
@@ -2926,6 +2993,7 @@ if (typeof customElements !== "undefined") {
 
 export {
   apiVersionState,
+  azimuthLabels,
   BEARINGS,
   brightnessOf,
   cellAt,
