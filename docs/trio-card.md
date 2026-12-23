@@ -1,8 +1,9 @@
 # The trio card (experimental)
 
 > **Lab:** the trio card is experimental. Its options, behaviour and colours
-> may change or be removed without notice. The stored data and the other cards
-> are not affected.
+> may change between releases, and the card itself may be removed in a future
+> release. Changes are recorded in the changelog and release notes. The stored
+> data and the other cards are not affected.
 
 The trio card overlays three Spot of Shade services in one heatmap. Each
 service keeps its own fixed colour, and every cell shows the dominant channel
