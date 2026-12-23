@@ -1,16 +1,18 @@
 # The trio card (experimental)
 
-> **Lab:** the trio card is experimental. Its options, behaviour and colours
-> may change between releases, and the card itself may be removed in a future
-> release. Changes are recorded in the changelog and release notes. The stored
-> data and the other cards are not affected.
+> **Lab** marks experimental cards in Spot of Shade. The trio card is
+> experimental: its options, behaviour and colours may change between releases,
+> and the card itself may be removed in a future release. Changes are recorded
+> in the changelog and release notes. The stored data and the other cards are
+> not affected.
 
 The trio card overlays three Spot of Shade services in one heatmap. Each
-service keeps its own fixed colour, and every cell shows the dominant channel
-only: the service whose measurement reaches the largest share of its own
-maximum at that sun position. It is a card-only view: the three services stay
-independent, the stored data is unchanged, and there is no combined image
-entity.
+service keeps its own fixed colour and is scaled to its own reference: the
+largest stored value in the current crop, or in the whole union grid with
+`crop: full`. Every cell shows the dominant channel only, meaning the channel
+whose stored value is the largest share of its reference at that sun position.
+It is a card-only view: the three services stay independent, the stored data is
+unchanged, and there is no combined image entity.
 
 Typical use is a home battery: one service records charging, one records
 direct solar power used in the house and one records discharging, each fed by
@@ -21,8 +23,7 @@ services, for example three roof orientations.
 ## Adding the card
 
 Pick **Spot of Shade Trio** in the dashboard editor and choose the three status
-sensors. The editor carries a Lab pill and the experimental note at the top.
-Or add it as YAML:
+sensors. Or add it as YAML:
 
 ```yaml
 type: custom:spot-of-shade-trio-card
@@ -59,11 +60,13 @@ default; for very narrow cards set `readings: none` as well.
 
 `readings` works like on the single card and defaults to `both`: each channel's
 bar carries an outline marker above for the stored maximum of the current cell
-and a yellow marker below for the live value of its source sensor, and three
-lines above the legend name the numbers. A live value older than 30 minutes or
-above the service's limit is marked as on the single card. The markers have
-tooltips with the sample count or report age; set `readings: none` to hide
-them.
+and a yellow marker below for the live value of its source sensor. Three lines
+above the legend show each channel's live value and cell maximum, or only the
+selected one. A live value older than 30 minutes or above the service's limit
+is marked as on the single card. The lines stay visible when `show_legend` is
+off, while the markers are hidden with the legend. The markers have tooltips
+with the sample count or report age; set `readings: none` to hide the lines and
+markers.
 
 ## Reading the card
 
@@ -84,17 +87,26 @@ tooltip. This is a known limit of the three-channel view, not a drawing error.
 - otherwise: the dominant channel's colour, brighter with its share
 - equal shares in two channels: the earlier channel in the list wins
 
-The tooltip always lists all three stored maxima with their measurement counts
-and the cell's sun position, including channels that are not drawn. The dashed
-horizon, the sun path, the solstice paths and the azimuth labels work as in
-[The card](card.md); the dashed horizon is drawn only where none of the three
-channels has a measurement. The legend has three separate colour ramps, one
-per channel, each running from black at 0 to the channel's colour at its
-reference.
+The tooltip lists one line per channel with its stored maximum and measurement
+count, or `No measurement` when the channel has no value in that cell, followed
+by the cell's sun position; channels that are not drawn are listed too. Because
+it floats near the pointer and grows with long channel names, it may cover part
+of the heatmap in narrow cards or with long labels; use `label`, `label_second`
+and `label_third` to shorten the names. The dashed horizon, the sun path, the
+solstice paths and the azimuth labels work as in [The card](card.md); the dashed
+horizon is drawn only where none of the three channels has a measurement.
+
+The legend has three separate colour ramps, one per channel. Each runs from near
+black for small positive shares to the channel's colour at its reference: the
+largest stored value in the current crop, shown as the number at the end of the
+bar, or in the whole union grid with `crop: full`. The reference is per channel,
+not a shared maximum. A measured 0 W adds no colour and shows the card
+background.
 
 ### Colours
 
-The palette is fixed and checked for colour vision deficiency (Okabe-Ito):
+The colours use the Okabe-Ito palette, which stays distinguishable for common
+forms of colour vision deficiency:
 
 | Channel | Colour |
 | --- | --- |
@@ -102,8 +114,8 @@ The palette is fixed and checked for colour vision deficiency (Okabe-Ito):
 | second | blue `#0072B2` |
 | third | vermillion `#D55E00` |
 
-The three ramps, channel names and tooltip values give a second, colour-independent
-mapping. A colour scheme option may be added later; it does not exist yet.
+The channel names and tooltip values give a mapping that does not rely on colour
+alone. There is no colour scheme setting.
 
 `brightness: sqrt` (default) boosts low shares; `linear` maps them
 proportionally.
@@ -149,13 +161,18 @@ A full-circle grid with an unaligned anchor moves both bounds together instead,
 for example 40° to 40° becomes 39° to 39°, so it stays a full circle.
 
 The card computes this suggestion from the three status sensors when a grid
-mismatch occurs and names the values to change. Reconfiguring a service
-regrids its stored measurements onto the new grid by cell centre, keeps the
-maxima and adds the counts; lowering a bound drops no cells.
+mismatch occurs and names the values to change. Reconfiguring a service regrids
+its stored measurements onto the new grid by cell centre: a target cell keeps
+the largest maximum of the old cells mapped to it and sums their counts. A
+coarser cell size therefore merges old cells into fewer, less detailed cells;
+the smaller maxima of merged cells are no longer kept separately. A finer grid
+maps each old cell into one new cell without inventing detail. Cells whose
+centre falls outside the new bounds are dropped; lowering a lower bound expands
+the grid and therefore drops no cells.
 
 ## Limits
 
 The card is built for exactly three channels. There is no trio image entity
-and no trio PNG: surfaces that show the image entity instead of a Lovelace
-card keep showing the single-service images. For two services use [the duo
-card](duo-card.md); for more flows or a single flow use the individual cards.
+and no trio PNG: surfaces that show the image entity instead of a Lovelace card
+keep showing the single-service images. For two services use [the duo
+card](duo-card.md); for more than three services use the single-service cards.

@@ -100,7 +100,7 @@ const STRINGS = {
       "Two Spot of Shade services overlaid: one colour per service, mixed, " +
       "where both were measured at the same sun position.",
     gridMismatch:
-      "The two services do not use the same cell size and grid alignment.",
+      "The two services do not use the same cell size and a shared cell lattice.",
     locationMismatch:
       "The two services are configured for different locations.",
     sameEntry: "Choose two different services.",
@@ -109,7 +109,7 @@ const STRINGS = {
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
       "Set both services to the same cell size under Reconfigure.",
     duoGridAlignIntro: (cellSize) =>
-      "Both services need the same cell size and grid alignment " +
+      "Both services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,
     duoGridAlignAzimuth: (label, to, max) =>
       `${label}: set "Azimuth from" to ${to}° and keep "Azimuth to" at ` +
@@ -127,7 +127,8 @@ const STRINGS = {
       "Experimental: three services, dominant channel only. May change or " +
       "be removed.",
     trioGridMismatch:
-      "The three services do not use the same cell size and grid alignment.",
+      "The three services do not use the same cell size and a shared cell " +
+      "lattice.",
     trioLocationMismatch:
       "The three services are configured for different locations.",
     trioSameEntry: "Choose three different services.",
@@ -137,7 +138,7 @@ const STRINGS = {
       `${third} uses ${thirdSize}° cells. Set all three services to the same ` +
       "cell size under Reconfigure.",
     trioGridAlignIntro: (cellSize) =>
-      "All three services need the same cell size and grid alignment " +
+      "All three services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,
     trioAria: (title, first, second, third) =>
       `${title}: ${first}, ${second} and ${third} overlaid`,
@@ -233,7 +234,8 @@ const STRINGS = {
       "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt, " +
       "wo beide an derselben Sonnenposition gemessen haben.",
     gridMismatch:
-      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Rasterausrichtung.",
+      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und eine gemeinsame " +
+      "Rasterausrichtung.",
     locationMismatch:
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
@@ -242,8 +244,8 @@ const STRINGS = {
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
       "Stelle bei beiden Diensten unter Neu konfigurieren dieselbe Zellgröße ein.",
     duoGridAlignIntro: (cellSize) =>
-      "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
-      `(${cellSize}°-Zellen).`,
+      "Beide Dienste brauchen dieselbe Zellgröße und eine gemeinsame " +
+      `Rasterausrichtung (${cellSize}°-Zellen).`,
     duoGridAlignAzimuth: (label, to, max) =>
       `${label}: „Azimut von“ auf ${to}° setzen, „Azimut bis“ bleibt ${max}°.`,
     duoGridAlignAzimuthFull: (label, from, to) =>
@@ -260,7 +262,8 @@ const STRINGS = {
       "Experimentell: drei Dienste, nur der dominierende Kanal. Kann sich " +
       "ändern oder entfallen.",
     trioGridMismatch:
-      "Die drei Dienste nutzen nicht dieselbe Zellgröße und Rasterausrichtung.",
+      "Die drei Dienste nutzen nicht dieselbe Zellgröße und eine gemeinsame " +
+      "Rasterausrichtung.",
     trioLocationMismatch:
       "Die drei Dienste sind für unterschiedliche Standorte eingerichtet.",
     trioSameEntry: "Wähle drei verschiedene Dienste.",
@@ -270,8 +273,8 @@ const STRINGS = {
       `${third} nutzt ${thirdSize}°-Zellen. Stelle bei allen drei Diensten ` +
       "unter Neu konfigurieren dieselbe Zellgröße ein.",
     trioGridAlignIntro: (cellSize) =>
-      "Alle drei Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
-      `(${cellSize}°-Zellen).`,
+      "Alle drei Dienste brauchen dieselbe Zellgröße und eine gemeinsame " +
+      `Rasterausrichtung (${cellSize}°-Zellen).`,
     trioAria: (title, first, second, third) =>
       `${title}: ${first}, ${second} und ${third} überlagert`,
     // not rendered: the card picker only knows the English description
