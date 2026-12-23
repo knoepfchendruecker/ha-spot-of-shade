@@ -101,7 +101,7 @@ from .const import (
     TARGET_IMAGE_SIDE,
 )
 from .errors import BackfillError
-from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid
+from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid, round_degrees
 from .http import download_link
 from .image import view_for
 from .model import SpotOfShadeConfig, stale_after_hours
@@ -523,8 +523,8 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                 "longitude": round(self.hass.config.longitude, LOCATION_DECIMALS),
             }
         placeholders = {
-            "latitude": f"{self.hass.config.latitude:.4f}",
-            "longitude": f"{self.hass.config.longitude:.4f}",
+            "latitude": f"{self.hass.config.latitude:.5f}",
+            "longitude": f"{self.hass.config.longitude:.5f}",
         }
         step_id = STEP_LOCATION
         if self._reconfiguring:
@@ -709,7 +709,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             "jump": (
                 "-"
                 if analysis is None or analysis.azimuth_jump_p95 is None
-                else str(round(analysis.azimuth_jump_p95))
+                else str(round_degrees(analysis.azimuth_jump_p95))
             ),
             "recommendation": f"{measured}°",
             "target_px": str(TARGET_IMAGE_SIDE),

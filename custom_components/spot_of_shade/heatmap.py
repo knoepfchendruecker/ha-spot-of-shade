@@ -31,18 +31,21 @@ MAX_COUNT: Final = 65535
 MAX_VALUE: Final = 0xFFFFFFFE
 
 
-def round_degrees(value: float) -> int:
-    """Round to whole degrees, halves away from zero (359.5 -> 360)."""
+def round_half_away(value: float) -> int:
+    """Round to a whole number, halves away from zero (359.5 -> 360)."""
     if value >= 0:
         return math.floor(value + 0.5)
     return math.ceil(value - 0.5)
+
+
+def round_degrees(value: float) -> int:
+    """Round to whole degrees, halves away from zero (359.5 -> 360)."""
+    return round_half_away(value)
 
 
 def round_watt(value: float) -> int:
     """Round power to whole watts, halves away from zero like the angles."""
-    if value >= 0:
-        return math.floor(value + 0.5)
-    return math.ceil(value - 0.5)
+    return round_half_away(value)
 
 
 @dataclass(frozen=True)

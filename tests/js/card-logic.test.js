@@ -4,6 +4,7 @@
 
 import {
   apiVersionState,
+  azimuthLabel,
   azimuthLabels,
   brightnessOf,
   cellAt,
@@ -564,4 +565,11 @@ Deno.test("roundDegrees rounds halves away from zero", () => {
   equal(roundDegrees(-89.5), -90, "cell centre below the horizon");
   equal(roundDegrees(359.5), 360, "wraps like the grid");
   equal(roundDegrees(181.4), 181, "below half");
+});
+
+Deno.test("azimuthLabel wraps 360 degrees back to 0", () => {
+  const en = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  equal(azimuthLabel("degrees", en, 359.5), "0°", "whole degrees wrap");
+  equal(azimuthLabel("degrees", en, -0.5), "0°", "negative half wraps");
+  equal(azimuthLabel("bearings", en, 359.9), "N", "north at the seam");
 });

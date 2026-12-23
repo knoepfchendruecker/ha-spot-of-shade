@@ -42,7 +42,7 @@ from .const import (
 from .data import SpotOfShadeData
 from .errors import BackfillError
 from .export import Exporter
-from .heatmap import Grid
+from .heatmap import Grid, round_watt
 from .importer import Importer
 from .model import SpotOfShadeConfig, effective_location
 from .sampler import Sampler
@@ -397,7 +397,7 @@ class SpotOfShadeRuntime:
             "name": self.config.name,
             "entity": self.config.power_sensor,
             "limit": str(self.config.max_power),
-            "value": str(round(watt)),
+            "value": str(round_watt(watt)),
         }
         try:
             title = await messages.title(self.hass, "value_over_limit", **placeholders)

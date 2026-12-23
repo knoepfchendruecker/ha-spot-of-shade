@@ -37,10 +37,11 @@ contain the stored cell values (maxima and counts). It is the first thing to loo
 at when the picture is not cut as expected or an import seems to have done
 nothing — and it still works while the status sensor says `sensor_missing`.
 
-The file names the location, rounded to two decimals — about a kilometre, enough
-for a sun path. The stored entry location keeps five decimals, so it stays
-precise for the sun path without long coordinate fractions. `location.source`
-says whether it came from the service or from Home Assistant. That is still your area, so don't paste the file into a public
+The file shows the location rounded to two decimals — about a kilometre, enough
+for a sun path — in both copies (the effective one and the one stored in the
+config); the stored entry location itself keeps five decimals (about a metre),
+so it stays precise without long coordinate fractions. `location.source` says
+whether it came from the service or from Home Assistant. That is still your area, so don't paste the file into a public
 issue without a look.
 
 The on-disk layout, last-import record and status sensor contract fields are

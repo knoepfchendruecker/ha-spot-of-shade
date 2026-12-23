@@ -400,9 +400,11 @@ function gridAlignment(first, second) {
 
 function azimuthLabel(labels, bearings, azimuth) {
   const value = ((azimuth % 360) + 360) % 360;
-  return labels === "bearings"
-    ? bearings[Math.round(value / 45) % 8]
-    : `${roundDegrees(value)}°`;
+  if (labels === "bearings") {
+    return bearings[Math.round(value / 45) % 8];
+  }
+  const rounded = ((roundDegrees(value) % 360) + 360) % 360;
+  return `${rounded}°`;
 }
 
 function azimuthLabels({
@@ -1643,10 +1645,9 @@ class SpotOfShadeCard extends HTMLElementBase {
     let lastRight = -Infinity;
     const put = (azimuth, label) => {
       const value = ((azimuth % 360) + 360) % 360;
-      const text = label;
       const x = this._azimuthX(value, x0, plotW, view);
       if (x === null) return false;
-      const width = ctx.measureText(text).width;
+      const width = ctx.measureText(label).width;
       if (width > plotW) return false;
       // keep edge labels (north at 0°) fully inside the plot
       const cx = Math.min(
@@ -1656,7 +1657,7 @@ class SpotOfShadeCard extends HTMLElementBase {
       const left = cx - width / 2;
       const right = cx + width / 2;
       if (left < lastRight + 4) return false;
-      ctx.fillText(text, cx, y0 + plotH + 8);
+      ctx.fillText(label, cx, y0 + plotH + 8);
       lastRight = right;
       drawn += 1;
       return true;
@@ -1740,10 +1741,11 @@ class SpotOfShadeCard extends HTMLElementBase {
         360;
       const elevation =
         grid.elevation_min + storageRow * grid.cell_size + offset;
+      const shownAzimuth = ((roundDegrees(azimuth) % 360) + 360) % 360;
       body =
         `${formatter.format(reading.watt)} W · ` +
         `${s.samples(formatter.format(reading.count))} · ` +
-        `${roundDegrees(azimuth)}° / ${roundDegrees(elevation)}°`;
+        `${shownAzimuth}° / ${roundDegrees(elevation)}°`;
     }
     this._tip.textContent = body;
     this._tip.hidden = false;
@@ -2561,7 +2563,8 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       360;
     const elevation =
       grid.elevation_min + storageRow * grid.cell_size + offset;
-    lines.push(`${roundDegrees(azimuth)}° / ${roundDegrees(elevation)}°`);
+    const shownAzimuth = ((roundDegrees(azimuth) % 360) + 360) % 360;
+    lines.push(`${shownAzimuth}° / ${roundDegrees(elevation)}°`);
     this._tip.textContent = lines.join("\n");
     this._tip.hidden = false;
     const rect = this._canvas.getBoundingClientRect();
@@ -2988,6 +2991,7 @@ if (typeof customElements !== "undefined") {
 
 export {
   apiVersionState,
+  azimuthLabel,
   azimuthLabels,
   BEARINGS,
   brightnessOf,
