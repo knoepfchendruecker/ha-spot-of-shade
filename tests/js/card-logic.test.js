@@ -13,14 +13,18 @@ import {
   entityOptionLabel,
   entitySignature,
   gridAlignment,
+  gridAlignmentMany,
   labelsMode,
   DUO_SCALES,
+  TRIO_COLORS,
   duoColor,
   duoGradient,
   duoReferences,
   readingFromState,
   roundDegrees,
   sourceAge,
+  trioColor,
+  trioReferences,
   uiLanguage,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
 
@@ -277,11 +281,11 @@ Deno.test("entitySignature moves only when the list, a name or the selection doe
 });
 
 Deno.test("apiVersionState accepts only the known card API version", () => {
-  equal(apiVersionState(3), "ok", "version 3");
-  equal(apiVersionState(2), "old", "older than this card");
+  equal(apiVersionState(4), "ok", "version 4");
+  equal(apiVersionState(3), "old", "older than this card");
   equal(apiVersionState(0), "old", "missing/old");
   equal(apiVersionState(undefined), "old", "undefined");
-  equal(apiVersionState(4), "new", "newer than this card");
+  equal(apiVersionState(5), "new", "newer than this card");
 });
 
 Deno.test("cellReading keeps a measured zero and drops never-measured cells", () => {
@@ -572,4 +576,101 @@ Deno.test("azimuthLabel wraps 360 degrees back to 0", () => {
   equal(azimuthLabel("degrees", en, 359.5), "0°", "whole degrees wrap");
   equal(azimuthLabel("degrees", en, -0.5), "0°", "negative half wraps");
   equal(azimuthLabel("bearings", en, 359.9), "N", "north at the seam");
+});
+
+Deno.test("gridAlignmentMany suggests the same alignment for three grids", () => {
+  const first = {
+    cell_size: 3,
+    azimuth_min: 40,
+    azimuth_span: 280,
+    elevation_min: -9,
+  };
+  const second = {
+    cell_size: 3,
+    azimuth_min: 0,
+    azimuth_span: 360,
+    elevation_min: -12,
+  };
+  const third = {
+    cell_size: 3,
+    azimuth_min: 39,
+    azimuth_span: 360,
+    elevation_min: -12,
+  };
+  const alignment = gridAlignmentMany([first, second, third]);
+  equal(
+    alignment,
+    {
+      cellSize: 3,
+      cellSizes: [3, 3, 3],
+      azimuth: [{ index: 0, from: 40, to: 39, max: 320, full: false }],
+      elevation: [],
+    },
+    "only the unaligned grid needs a hint"
+  );
+  equal(
+    gridAlignmentMany([first, { ...second, cell_size: 2 }, third]),
+    {
+      cellSize: null,
+      cellSizes: [3, 2, 3],
+      azimuth: [],
+      elevation: [],
+    },
+    "cell size mismatch reports all three sizes"
+  );
+  equal(gridAlignmentMany([first, second, null]), null, "missing grid");
+});
+
+Deno.test("trioColor paints only the dominant channel", () => {
+  equal(trioColor([0, 0, 0], "linear"), [0, 0, 0], "nothing stays black");
+  equal(
+    trioColor([1, 0, 0], "linear"),
+    TRIO_COLORS[0],
+    "first channel only"
+  );
+  equal(
+    trioColor([0.2, 0.9, 0.4], "linear"),
+    TRIO_COLORS[1].map((value) => Math.round(value * 0.9)),
+    "second channel wins"
+  );
+  equal(
+    trioColor([0.2, 0.9, 0.4], "sqrt"),
+    TRIO_COLORS[1].map((value) => Math.round(value * Math.sqrt(0.9))),
+    "brightness follows the dominant share"
+  );
+  equal(
+    trioColor([1, 1, 0], "linear"),
+    TRIO_COLORS[0],
+    "a tie keeps the earlier channel"
+  );
+  equal(
+    trioColor([0, 2, 0], "linear"),
+    TRIO_COLORS[1],
+    "a share above one is clamped to the full colour"
+  );
+  equal(
+    trioColor([-1, -2, -3], "linear"),
+    [0, 0, 0],
+    "negative shares paint nothing"
+  );
+});
+
+Deno.test("trioReferences follows the crop and falls back to -1", () => {
+  const data = {
+    reference: 1000,
+    window_reference: 500,
+    channels: [
+      { reference: 1000, window_reference: 500 },
+      { reference: 800, window_reference: 300 },
+      { reference: 600, window_reference: 400 },
+    ],
+  };
+  equal(trioReferences(data, "auto"), [500, 300, 400], "window references");
+  equal(trioReferences(data, "full"), [1000, 800, 600], "grid references");
+  equal(trioReferences(null, "auto"), [-1, -1, -1], "no data");
+  equal(
+    trioReferences({ channels: [] }, "full"),
+    [-1, -1, -1],
+    "missing channels"
+  );
 });
