@@ -56,11 +56,13 @@ different directions and report at their own intervals.
 
 `readings` works like on the single card and defaults to `both`: each channel's
 bar carries an outline marker above for the stored maximum of the current cell
-and a yellow marker below for the live value of its source sensor, and two
-lines above the legend name the numbers. A live value older than 30 minutes or
-above the service's limit is marked as on the single card. The markers have
-tooltips with the sample count or report age; set `readings: none` to hide
-them.
+and a yellow marker below for the live value of its source sensor. Two lines
+above the legend show each channel's live value and cell maximum, or only the
+selected one. A live value older than 30 minutes or above the service's limit
+is marked as on the single card. The lines stay visible when `show_legend` is
+off, while the markers are hidden with the legend. The markers have tooltips
+with the sample count or report age; set `readings: none` to hide the lines and
+markers.
 
 ## Reading the card
 
@@ -77,12 +79,19 @@ usually on different days. It does not mean both happened at the same moment.
 A measured 0 W contributes no colour; the tooltip still tells it apart from
 "no measurement".
 
-Hover or tap a cell for both stored maxima with their measurement counts and
-the cell's sun position. The dashed horizon, the sun path, the solstice paths
-and the azimuth labels work as in [The card](card.md); the dashed horizon is
-drawn only where neither channel has a measurement. The legend has two separate
-colour ramps, one per channel, each running from black at 0 to the channel's
-colour at its reference.
+Hover or tap a cell for one line per channel with its stored maximum and
+measurement count, or `No measurement` when the channel has no value in that
+cell, followed by the cell's sun position. Because it floats near the pointer
+and grows with long channel names, it may cover part of the heatmap in narrow
+cards or with long labels; use `label` and `label_second` to shorten the names.
+The dashed horizon, the sun path, the solstice paths and the azimuth labels work
+as in [The card](card.md); the dashed horizon is drawn only where neither
+channel has a measurement.
+
+The legend has two separate colour ramps, one per channel. Each runs from near
+black for small positive shares to the channel's colour at its reference, shown
+as the number at the end of the bar. A measured 0 W adds no colour and shows the
+card background.
 
 ### Brightness scale
 
@@ -118,7 +127,7 @@ Swap the two services to swap the colours.
 
 - `crop: auto` (default) shows the bounding box of the two services' own
   windows, so each service's crop setting still shapes the combined view. In
-  the editor the option is called **Service windows**.
+  the editor the option is called **Service crops**.
 - `crop: full` shows the whole union grid of both services.
 
 `labels: auto` takes the azimuth label setting of the first service; the editor
@@ -155,9 +164,14 @@ full-circle grid with an unaligned anchor moves both bounds together instead,
 for example 40° to 40° becomes 39° to 39°, so it stays a full circle.
 
 The card computes this suggestion from the two status sensors when a grid
-mismatch occurs and names the values to change. Reconfiguring a service
-regrids its stored measurements onto the new grid by cell centre, keeps the
-maxima and adds the counts; lowering a bound drops no cells.
+mismatch occurs and names the values to change. Reconfiguring a service regrids
+its stored measurements onto the new grid by cell centre: a target cell keeps
+the largest maximum of the old cells mapped to it and sums their counts. A
+coarser cell size therefore merges old cells into fewer, less detailed cells;
+the smaller maxima of merged cells are no longer kept separately. A finer grid
+maps each old cell into one new cell without inventing detail. Cells whose
+centre falls outside the new bounds are dropped; lowering a lower bound expands
+the grid and therefore drops no cells.
 
 ## Limits
 
@@ -166,6 +180,9 @@ additively cannot be told apart reliably, their legend would need more than two
 dimensions, and the flows of a real battery depend on its state of charge,
 which a sun-position map does not show. For further flows use another card or
 the individual service cards.
+
+Three services can be combined in the experimental [trio card](trio-card.md),
+which shows only the dominant channel per cell.
 
 There is no duo image entity and no duo PNG: surfaces that show the image
 entity instead of a Lovelace card keep showing the single-service images.

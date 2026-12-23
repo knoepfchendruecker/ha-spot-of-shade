@@ -8,7 +8,7 @@
 
 // version of this card module, independent of the integration version
 const CARD_VERSION = "0.1.1";
-const API_VERSION = 3;
+const API_VERSION = 4;
 /** a "latest" reading older than this no longer claims to be current */
 const READING_MAX_AGE = 30 * 60;
 const READING_MODES = ["none", "latest", "max", "both"];
@@ -60,6 +60,7 @@ const DUO_COLORS = {
   "green-magenta": [[0, 190, 90], [215, 45, 190]],
 };
 const DUO_SCALES = ["channel", "shared"];
+const TRIO_COLORS = [[0, 158, 115], [0, 114, 178], [213, 94, 0]];
 
 const BEARINGS = {
   de: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
@@ -72,7 +73,7 @@ const STRINGS = {
     noMarker: (entity) =>
       `The entity ${entity} carries no Spot of Shade marker.`,
     apiTooOld:
-      "The integration is too old for this card (card API ≥ 3 required).",
+      "The integration is too old for this card (card API ≥ 4 required).",
     apiTooNew:
       "The installed integration uses a newer card API than the card script " +
       "loaded in your browser supports. Reload without cache: ⇧⌘R on macOS, " +
@@ -99,7 +100,7 @@ const STRINGS = {
       "Two Spot of Shade services overlaid: one colour per service, mixed, " +
       "where both were measured at the same sun position.",
     gridMismatch:
-      "The two services do not use the same cell size and grid alignment.",
+      "The two services do not use the same cell size and a shared cell lattice.",
     locationMismatch:
       "The two services are configured for different locations.",
     sameEntry: "Choose two different services.",
@@ -108,7 +109,7 @@ const STRINGS = {
       `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells. ` +
       "Set both services to the same cell size under Reconfigure.",
     duoGridAlignIntro: (cellSize) =>
-      "Both services need the same cell size and grid alignment " +
+      "Both services need the same cell size and a shared cell lattice " +
       `(${cellSize}° cells).`,
     duoGridAlignAzimuth: (label, to, max) =>
       `${label}: set "Azimuth from" to ${to}° and keep "Azimuth to" at ` +
@@ -122,6 +123,25 @@ const STRINGS = {
       "A lower start expands the grid and drops no measurements.",
     duoAria: (title, first, second) =>
       `${title}: ${first} and ${second} overlaid`,
+    trioDescription:
+      "Experimental: three services, dominant channel only. May change or " +
+      "be removed.",
+    trioGridMismatch:
+      "The three services do not use the same cell size and a shared cell " +
+      "lattice.",
+    trioLocationMismatch:
+      "The three services are configured for different locations.",
+    trioSameEntry: "Choose three different services.",
+    chooseThird: "Choose a third status sensor.",
+    trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>
+      `${first} uses ${firstSize}° cells, ${second} uses ${secondSize}° cells, ` +
+      `${third} uses ${thirdSize}° cells. Set all three services to the same ` +
+      "cell size under Reconfigure.",
+    trioGridAlignIntro: (cellSize) =>
+      "All three services need the same cell size and a shared cell lattice " +
+      `(${cellSize}° cells).`,
+    trioAria: (title, first, second, third) =>
+      `${title}: ${first}, ${second} and ${third} overlaid`,
     description:
       "Heatmap: power per sun position, with measured values along the sun " +
       "paths.",
@@ -165,7 +185,20 @@ const STRINGS = {
       scale: "Brightness scale",
       scaleChannel: "Per channel",
       scaleShared: "Shared scale",
-      cropAuto: "Service windows",
+      cropAuto: "Service crops",
+      labelsAuto: "Same as first service",
+    },
+    trioEditor: {
+      lab: "Lab",
+      note:
+        "Three services, dominant channel only. May change or be removed.",
+      entity: "Status sensor (first channel)",
+      entitySecond: "Status sensor (second channel)",
+      entityThird: "Status sensor (third channel)",
+      label: "Name of the first channel (optional)",
+      labelSecond: "Name of the second channel (optional)",
+      labelThird: "Name of the third channel (optional)",
+      cropAuto: "Service crops",
       labelsAuto: "Same as first service",
     },
   },
@@ -174,7 +207,7 @@ const STRINGS = {
     noMarker: (entity) =>
       `Die Entität ${entity} trägt keine Spot-of-Shade-Kennung.`,
     apiTooOld:
-      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 3 nötig).",
+      "Die Integration ist zu alt für diese Karte (Karten-API ≥ 4 nötig).",
     apiTooNew:
       "Die installierte Integration nutzt eine neuere Karten-API, als das im " +
       "Browser geladene Kartenskript unterstützt. Lade die Seite ohne Cache " +
@@ -201,7 +234,8 @@ const STRINGS = {
       "Zwei Spot-of-Shade-Dienste überlagert: eine Farbe je Dienst, gemischt, " +
       "wo beide an derselben Sonnenposition gemessen haben.",
     gridMismatch:
-      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und Rasterausrichtung.",
+      "Die beiden Dienste nutzen nicht dieselbe Zellgröße und eine gemeinsame " +
+      "Rasterausrichtung.",
     locationMismatch:
       "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
@@ -210,8 +244,8 @@ const STRINGS = {
       `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen. ` +
       "Stelle bei beiden Diensten unter Neu konfigurieren dieselbe Zellgröße ein.",
     duoGridAlignIntro: (cellSize) =>
-      "Beide Dienste brauchen dieselbe Zellgröße und Rasterausrichtung " +
-      `(${cellSize}°-Zellen).`,
+      "Beide Dienste brauchen dieselbe Zellgröße und eine gemeinsame " +
+      `Rasterausrichtung (${cellSize}°-Zellen).`,
     duoGridAlignAzimuth: (label, to, max) =>
       `${label}: „Azimut von“ auf ${to}° setzen, „Azimut bis“ bleibt ${max}°.`,
     duoGridAlignAzimuthFull: (label, from, to) =>
@@ -224,6 +258,25 @@ const STRINGS = {
       "Messwerte ab.",
     duoAria: (title, first, second) =>
       `${title}: ${first} und ${second} überlagert`,
+    trioDescription:
+      "Experimentell: drei Dienste, nur der dominierende Kanal. Kann sich " +
+      "ändern oder entfallen.",
+    trioGridMismatch:
+      "Die drei Dienste nutzen nicht dieselbe Zellgröße und eine gemeinsame " +
+      "Rasterausrichtung.",
+    trioLocationMismatch:
+      "Die drei Dienste sind für unterschiedliche Standorte eingerichtet.",
+    trioSameEntry: "Wähle drei verschiedene Dienste.",
+    chooseThird: "Wähle einen dritten Status-Sensor.",
+    trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>
+      `${first} nutzt ${firstSize}°-Zellen, ${second} nutzt ${secondSize}°-Zellen, ` +
+      `${third} nutzt ${thirdSize}°-Zellen. Stelle bei allen drei Diensten ` +
+      "unter Neu konfigurieren dieselbe Zellgröße ein.",
+    trioGridAlignIntro: (cellSize) =>
+      "Alle drei Dienste brauchen dieselbe Zellgröße und eine gemeinsame " +
+      `Rasterausrichtung (${cellSize}°-Zellen).`,
+    trioAria: (title, first, second, third) =>
+      `${title}: ${first}, ${second} und ${third} überlagert`,
     // not rendered: the card picker only knows the English description
     description:
       "Heatmap: Leistung je Sonnenposition, mit Messwerten entlang der " +
@@ -268,7 +321,21 @@ const STRINGS = {
       scale: "Helligkeitsskala",
       scaleChannel: "Je Kanal",
       scaleShared: "Gemeinsame Skala",
-      cropAuto: "Dienstfenster",
+      cropAuto: "Zuschnitt der Dienste",
+      labelsAuto: "Wie beim ersten Dienst",
+    },
+    trioEditor: {
+      lab: "Labor",
+      note:
+        "Drei Dienste, nur der dominierende Kanal. Kann sich ändern oder " +
+        "entfallen.",
+      entity: "Status-Sensor (erster Kanal)",
+      entitySecond: "Status-Sensor (zweiter Kanal)",
+      entityThird: "Status-Sensor (dritter Kanal)",
+      label: "Name des ersten Kanals (optional)",
+      labelSecond: "Name des zweiten Kanals (optional)",
+      labelThird: "Name des dritten Kanals (optional)",
+      cropAuto: "Zuschnitt der Dienste",
       labelsAuto: "Wie beim ersten Dienst",
     },
   },
@@ -297,6 +364,23 @@ function brightnessOf(share, mode) {
 /** Round to whole degrees, halves away from zero like the Python grid. */
 function roundDegrees(value) {
   return value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
+}
+
+/**
+ * Seconds between sun marker updates so it moves about one pixel per step.
+ * Clamped to one to five minutes; degrades to one minute without a plot.
+ */
+function sunTickSeconds(pixelsPerDegree, degreesPerMinute = 0.3) {
+  if (
+    !Number.isFinite(pixelsPerDegree) ||
+    pixelsPerDegree <= 0 ||
+    !Number.isFinite(degreesPerMinute) ||
+    degreesPerMinute <= 0
+  ) {
+    return 60;
+  }
+  const seconds = 60 / (pixelsPerDegree * degreesPerMinute);
+  return Math.max(60, Math.min(300, Math.round(seconds / 10) * 10));
 }
 
 function cellAt(grid, azimuth, elevation) {
@@ -346,6 +430,32 @@ function duoReferences(data, crop, scale) {
   });
 }
 
+function trioReferences(data, crop) {
+  if (!data) return [-1, -1, -1];
+  const full = crop === "full";
+  const channels = data.channels || [];
+  return [0, 1, 2].map((index) => {
+    const channel = channels[index];
+    if (!channel) return -1;
+    return full ? channel.reference : channel.window_reference;
+  });
+}
+
+function trioColor(shares, brightnessMode, colors = TRIO_COLORS) {
+  let dominant = -1;
+  let best = 0;
+  for (let channel = 0; channel < 3; channel += 1) {
+    const share = Number(shares?.[channel] ?? 0);
+    if (share > best) {
+      best = share;
+      dominant = channel;
+    }
+  }
+  if (dominant < 0) return [0, 0, 0];
+  const factor = brightnessOf(Math.max(0, Math.min(1, best)), brightnessMode);
+  return colors[dominant].map((value) => Math.round(value * factor));
+}
+
 function duoGradient(color, brightnessMode, steps = 12) {
   const parts = [];
   for (let step = 0; step <= steps; step += 1) {
@@ -359,23 +469,18 @@ function duoGradient(color, brightnessMode, steps = 12) {
   return `linear-gradient(to right, ${parts.join(",")})`;
 }
 
-function gridAlignment(first, second) {
-  if (!first || !second) return null;
-  const firstSize = Number(first.cell_size);
-  const secondSize = Number(second.cell_size);
-  if (!Number.isFinite(firstSize) || !Number.isFinite(secondSize)) return null;
-  if (firstSize !== secondSize) {
-    return {
-      cellSize: null,
-      cellSizes: [firstSize, secondSize],
-      azimuth: [],
-      elevation: [],
-    };
+function gridAlignmentMany(grids) {
+  if (!Array.isArray(grids) || !grids.length) return null;
+  if (grids.some((grid) => !grid)) return null;
+  const sizes = grids.map((grid) => Number(grid.cell_size));
+  if (sizes.some((size) => !Number.isFinite(size))) return null;
+  const size = sizes[0];
+  if (sizes.some((item) => item !== size)) {
+    return { cellSize: null, cellSizes: sizes, azimuth: [], elevation: [] };
   }
-  const size = firstSize;
   const azimuth = [];
   const elevation = [];
-  [first, second].forEach((grid, index) => {
+  grids.forEach((grid, index) => {
     const start = Number(grid.azimuth_min);
     const span = Number(grid.azimuth_span);
     if (Number.isFinite(start) && Number.isFinite(span)) {
@@ -395,7 +500,11 @@ function gridAlignment(first, second) {
       }
     }
   });
-  return { cellSize: size, cellSizes: [size, size], azimuth, elevation };
+  return { cellSize: size, cellSizes: sizes, azimuth, elevation };
+}
+
+function gridAlignment(first, second) {
+  return gridAlignmentMany([first, second]);
 }
 
 function azimuthLabel(labels, bearings, azimuth) {
@@ -533,19 +642,19 @@ const HELPERS = `
     box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translate(-50%, -120%);
   }
   .mtip[hidden] { display: none; }
-  .duo-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
+  .duo-legend, .trio-legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem;
                  color: var(--secondary-text-color, #888); }
-  .duo-legend[hidden] { display: none; }
-  .duo-cap { font-size: 0.72rem; color: var(--secondary-text-color, #888);
+  .duo-legend[hidden], .trio-legend[hidden] { display: none; }
+  .duo-cap, .trio-cap { font-size: 0.72rem; color: var(--secondary-text-color, #888);
              line-height: 1.45; margin-bottom: 4px; white-space: pre-line; }
-  .duo-cap[hidden] { display: none; }
-  .duo-scale { display: flex; flex-direction: column; gap: 2px; }
-  .duo-scale.has-max { padding-top: 9px; }
-  .duo-scale.has-latest { padding-bottom: 10px; }
-  .duo-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
-  .duo-name { color: var(--primary-text-color, #111); }
-  .duo-value { font-variant-numeric: tabular-nums; }
-  .duo-bar { position: relative; height: 10px; border-radius: 3px; background: transparent; }
+  .duo-cap[hidden], .trio-cap[hidden] { display: none; }
+  .duo-scale, .trio-scale { display: flex; flex-direction: column; gap: 2px; }
+  .duo-scale.has-max, .trio-scale.has-max { padding-top: 9px; }
+  .duo-scale.has-latest, .trio-scale.has-latest { padding-bottom: 10px; }
+  .duo-head, .trio-head { display: flex; justify-content: space-between; gap: 8px; line-height: 1.3; }
+  .duo-name, .trio-name { color: var(--primary-text-color, #111); }
+  .duo-value, .trio-value { font-variant-numeric: tabular-nums; }
+  .duo-bar, .trio-bar { position: relative; height: 10px; border-radius: 3px; background: transparent; }
   .msg { color: var(--secondary-text-color, #888); font-size: 0.85rem; padding: 10px 0; }
   .msg.error { color: var(--error-color, #c62828); }
 `;
@@ -951,19 +1060,40 @@ class SpotOfShadeCard extends HTMLElementBase {
   _startTimers() {
     if (!this.isConnected) return;
     this._stopTimers();
-    this._sunTimer = setInterval(() => this._sunTick(), 60_000);
+    this._sunActive = true;
+    this._scheduleSunTick();
     this._refreshTimer = setInterval(() => {
       if (document.visibilityState === "visible") this._load(true);
     }, 300_000);
   }
 
   _stopTimers() {
-    if (this._sunTimer) clearInterval(this._sunTimer);
+    this._sunActive = false;
+    if (this._sunTimer) clearTimeout(this._sunTimer);
     if (this._refreshTimer) clearInterval(this._refreshTimer);
     if (this._debounce) clearTimeout(this._debounce);
     this._sunTimer = null;
     this._refreshTimer = null;
     this._debounce = null;
+  }
+
+  _sunDelayMs() {
+    const grid = this._data?.grid;
+    const plot = this._plot;
+    if (!grid || !plot || !(grid.cell_size > 0) || !(plot.cell > 0)) {
+      return 60_000;
+    }
+    return sunTickSeconds(plot.cell / grid.cell_size) * 1000;
+  }
+
+  _scheduleSunTick() {
+    if (!this.isConnected || !this._sunActive) return;
+    this._sunTimer = setTimeout(() => {
+      this._sunTimer = null;
+      Promise.resolve(this._sunTick()).finally(() => {
+        if (this.isConnected && this._sunActive) this._scheduleSunTick();
+      });
+    }, this._sunDelayMs());
   }
 
   _onHass() {
@@ -1002,6 +1132,48 @@ class SpotOfShadeCard extends HTMLElementBase {
     } catch {
       /* the path and the stored data remain usable without the marker */
     }
+  }
+
+  async _sunBatchOrFallback(entryIds) {
+    try {
+      const sun = await this._hass.callWS({
+        type: "spot_of_shade/sun",
+        entry_ids: entryIds,
+      });
+      if (sun && Array.isArray(sun.source_reported)) {
+        return { sun, reported: sun.source_reported };
+      }
+    } catch {
+      /* an integration before the batch field answers the old way below */
+    }
+    const results = await Promise.allSettled(
+      entryIds.map((entryId) =>
+        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: entryId })
+      )
+    );
+    const suns = results.map((result) =>
+      result.status === "fulfilled" ? result.value : null
+    );
+    const sun = suns.find(Boolean) ?? null;
+    if (!sun) return null;
+    return {
+      sun,
+      reported: suns.map((item) => item?.source_reported ?? null),
+    };
+  }
+
+  async _sunTickMany(entryIds) {
+    if (!this._entryId || !this._hass || !entryIds.length) return;
+    if (document.visibilityState !== "visible") return;
+    const generation = this._generation;
+    const result = await this._sunBatchOrFallback(entryIds);
+    if (generation !== this._generation || !this.isConnected || !result) {
+      return;
+    }
+    this._sun = result.sun;
+    this._sourceReported = result.reported;
+    this._draw();
+    this._updateReadings();
   }
 
   _updateChrome() {
@@ -1407,7 +1579,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._paintCells(ctx, x0, y0, cell, view, values);
     this._paintHorizon(ctx, x0, y0, cell, view, values, muted);
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
-    this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
+    this._paintEnvelope(ctx, x0, y0, plotW, plotH, view);
     this._paintToday(ctx, x0, y0, plotW, plotH, view);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
@@ -1530,7 +1702,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
-  _paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted) {
+  _paintEnvelope(ctx, x0, y0, plotW, plotH, view) {
     if (!this._config.show_solstice) return;
     const paths = this._data.sun_paths;
     if (!paths) return;
@@ -1539,9 +1711,12 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.beginPath();
     ctx.rect(x0, y0, plotW, plotH);
     ctx.clip();
-    ctx.strokeStyle = muted;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 0.8;
+    // difference keeps the curves readable over the background and coloured
+    // cells alike; slightly thinner and fainter than the day's path
+    ctx.globalCompositeOperation = "difference";
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = 0.42;
+    ctx.lineWidth = 0.9;
     // Two curves, not a filled band: the December profile only exists between
     // its sunrise and sunset azimuths, so a filled polygon would close with a
     // vertical edge there and wash out the cells in between.
@@ -2117,28 +2292,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
   }
 
   async _sunTick() {
-    if (!this._entryId || !this._hass) return;
-    if (document.visibilityState !== "visible") return;
-    const generation = this._generation;
-    const [firstId, secondId] = this._entryId.split("|");
-    const [firstResult, secondResult] = await Promise.allSettled([
-      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: firstId }),
-      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: secondId }),
-    ]);
-    if (generation !== this._generation || !this.isConnected) return;
-    const first =
-      firstResult.status === "fulfilled" ? firstResult.value : null;
-    const second =
-      secondResult.status === "fulfilled" ? secondResult.value : null;
-    if (!first && !second) return;
-    if (first) this._sun = first;
-    else if (!this._sun) this._sun = second;
-    const reported = [...(this._sourceReported || [null, null])];
-    if (first) reported[0] = first.source_reported ?? null;
-    if (second) reported[1] = second.source_reported ?? null;
-    this._sourceReported = reported;
-    this._draw();
-    this._updateReadings();
+    if (this._entryId) {
+      await this._sunTickMany(this._entryId.split("|"));
+    }
   }
 
   _gridMismatchText() {
@@ -2580,6 +2736,769 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
   }
 }
 
+/* ------------------------------------------------------------ trio card -- */
+
+class SpotOfShadeTrioCard extends SpotOfShadeCard {
+  static getConfigElement() {
+    return document.createElement("spot-of-shade-trio-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const entities = _statusEntities(hass);
+    return {
+      entity: entities[0] || "",
+      entity_second: entities[1] || "",
+      entity_third: entities[2] || "",
+    };
+  }
+
+  constructor() {
+    super();
+    this._valuesSecond = null;
+    this._valuesThird = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._trioCap = document.createElement("div");
+    this._trioCap.className = "trio-cap";
+    this._trioCap.hidden = true;
+    this._trioLegend = document.createElement("div");
+    this._trioLegend.className = "trio-legend";
+    this._trioLegend.hidden = true;
+    const marker =
+      '<svg class="mk max" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="0,0 10,0 5,8"/></svg>' +
+      '<svg class="mk now" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="5,0 10,8 0,8"/></svg>';
+    const scale =
+      '<div class="trio-scale"><div class="trio-head">' +
+      '<span class="trio-name"></span><span class="trio-value"></span></div>' +
+      '<div class="trio-bar" role="img">' + marker + '</div></div>';
+    this._trioLegend.innerHTML = scale + scale + scale;
+    this._legendBlock.append(this._trioCap);
+    this._legendBlock.append(this._trioLegend);
+    this._trioScales = [...this._trioLegend.querySelectorAll(".trio-scale")];
+    this._trioNames = [...this._trioLegend.querySelectorAll(".trio-name")];
+    this._trioValues = [...this._trioLegend.querySelectorAll(".trio-value")];
+    this._trioBars = [...this._trioLegend.querySelectorAll(".trio-bar")];
+    this._trioMaxMarks = [...this._trioLegend.querySelectorAll(".mk.max")];
+    this._trioNowMarks = [...this._trioLegend.querySelectorAll(".mk.now")];
+    this._trioMaxTitles = this._trioMaxMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._trioNowTitles = this._trioNowMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._trioMarkers = [...this._trioMaxMarks, ...this._trioNowMarks];
+    this._sourceReported = [null, null, null];
+    for (const [mark, title] of [
+      ...this._trioMaxMarks.map((mark, index) => [mark, this._trioMaxTitles[index]]),
+      ...this._trioNowMarks.map((mark, index) => [mark, this._trioNowTitles[index]]),
+    ]) {
+      mark.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch" && !this._mtipPinned) {
+          this._showMarkerTip(mark, title);
+        }
+      });
+      mark.addEventListener("pointerleave", () => {
+        if (this._mtipPinned) return;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+      mark.addEventListener("pointerdown", () => {
+        this._mtipPinned = !this._mtipPinned;
+        if (!this._mtipPinned) {
+          this._mtip.hidden = true;
+          this._mtipFor = null;
+          return;
+        }
+        this._showMarkerTip(mark, title);
+      });
+      mark.addEventListener("pointercancel", () => {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+    }
+    this._tip.style.whiteSpace = "pre-line";
+    this._tip.style.textAlign = "left";
+    this._stats.style.whiteSpace = "pre-line";
+  }
+
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error(
+        "Spot of Shade Trio: 'entity' must be a status sensor"
+      );
+    }
+    this._config = {
+      entity_second: "",
+      entity_third: "",
+      brightness: "sqrt",
+      crop: "auto",
+      labels: "auto",
+      show_sun: true,
+      show_solstice: true,
+      show_legend: true,
+      show_stats: false,
+      readings: "both",
+      ...config,
+    };
+    if (typeof this._config.entity_second !== "string") {
+      this._config.entity_second = "";
+    }
+    if (typeof this._config.entity_third !== "string") {
+      this._config.entity_third = "";
+    }
+    if (!LABEL_MODES.includes(this._config.labels)) {
+      this._config.labels = "auto";
+    }
+    if (!["linear", "sqrt"].includes(this._config.brightness)) {
+      this._config.brightness = "sqrt";
+    }
+    if (!["auto", "full"].includes(this._config.crop)) {
+      this._config.crop = "auto";
+    }
+    if (!READING_MODES.includes(this._config.readings)) {
+      this._config.readings = "both";
+    }
+    this._start();
+  }
+
+  _resolveEntry() {
+    const id = (entity) =>
+      this._hass?.states?.[entity]?.attributes?.entry_id;
+    const first = id(this._config?.entity);
+    const second = id(this._config?.entity_second);
+    const third = id(this._config?.entity_third);
+    if (first && second && third) return `${first}|${second}|${third}`;
+    return null;
+  }
+
+  _start() {
+    if (!this._hass || !this._config) return;
+    const entryId = this._resolveEntry();
+    if (!entryId) {
+      this._resetForEntry(null);
+      const s = strings(this._hass);
+      const id = (entity) =>
+        this._hass?.states?.[entity]?.attributes?.entry_id;
+      const first = id(this._config.entity);
+      const second = id(this._config.entity_second);
+      let message;
+      if (!first) {
+        message = s.noMarker(this._config.entity);
+      } else if (!this._config.entity_second) {
+        message = s.chooseSecond;
+      } else if (!second) {
+        message = s.noMarker(this._config.entity_second);
+      } else if (!this._config.entity_third) {
+        message = s.chooseThird;
+      } else {
+        message = s.noMarker(this._config.entity_third);
+      }
+      this._showMessage(message, true);
+      return;
+    }
+    if (entryId !== this._entryId) {
+      this._resetForEntry(entryId);
+    } else if (this._data) {
+      this._updateChrome();
+      this._draw();
+      return;
+    }
+    if (!this._loading) this._load();
+  }
+
+  _resetForEntry(entryId) {
+    super._resetForEntry(entryId);
+    this._valuesSecond = null;
+    this._valuesThird = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._sourceReported = [null, null, null];
+    if (this._trioLegend) this._trioLegend.hidden = true;
+    this._clearTrioReadings();
+    this._syncLegendBlock();
+  }
+
+  _onHass() {
+    if (!this._data) {
+      if (!this._entryId && this._resolveEntry()) this._start();
+      return;
+    }
+    this._syncTheme();
+    this._updateReadings();
+    if (!this._imageEntities.length) return;
+    let changed = false;
+    this._imageEntities.forEach((entity, index) => {
+      const token = entity ? this._hass.states[entity]?.state : null;
+      if (token && token !== this._lastTokens[index]) {
+        this._lastTokens[index] = token;
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    if (document.visibilityState !== "visible") return;
+    if (this._debounce) clearTimeout(this._debounce);
+    this._debounce = setTimeout(() => this._load(true), 2000);
+  }
+
+  async _load(quiet = false) {
+    if (!this._entryId || !this._hass || this._loading) return;
+    const generation = this._generation;
+    const entryKey = this._entryId;
+    const seq = ++this._fetchSeq;
+    this._loading = true;
+    if (!quiet) this._showMessage(strings(this._hass).loading);
+    try {
+      const data = await this._hass.callWS({
+        type: "spot_of_shade/trio",
+        entry_ids: entryKey.split("|"),
+      });
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      const apiState = apiVersionState(data?.api_version);
+      if (apiState === "old") {
+        this._showMessage(strings(this._hass).apiTooOld, true);
+        return;
+      }
+      if (apiState === "new") {
+        this._showMessage(strings(this._hass).apiTooNew, true);
+        return;
+      }
+      const decoded = await this._decode(data);
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      this._data = data;
+      this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
+      this._lastTokens = this._imageEntities.map((entity) =>
+        entity ? this._hass.states[entity]?.state : null
+      );
+      this._values = decoded[0];
+      this._valuesSecond = decoded[1];
+      this._valuesThird = decoded[2];
+      this._error = null;
+      this._retryAttempt = 0;
+      this._hideMessage();
+      this._updateChrome();
+      this._draw();
+      this._startTimers();
+      this._sunTick();
+    } catch (err) {
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      const code = this._errorCode(err);
+      if (code === "not_found" || code === "unauthorized") {
+        this._resetForEntry(null);
+        this._showMessage(this._errorText(err), true);
+        return;
+      }
+      if (
+        code === "grid_mismatch" ||
+        code === "location_mismatch" ||
+        code === "same_entry"
+      ) {
+        this._data = null;
+        this._values = null;
+        this._valuesSecond = null;
+        this._valuesThird = null;
+        this._pinned = false;
+        this._tip.hidden = true;
+        this._trioLegend.hidden = true;
+        this._syncLegendBlock();
+        const context = this._canvas.getContext("2d");
+        if (context) {
+          context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        }
+        this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
+        return;
+      }
+      if (!this._data) this._showMessage(this._errorText(err), true);
+      this._scheduleRetry();
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  async _decode(data) {
+    const s = strings(this._hass);
+    const channels = data.channels || [];
+    if (channels.length !== 3) throw new Error(s.unknownFormat);
+    const result = [];
+    for (const channel of channels) {
+      result.push(await decodeValues(data.grid, channel.values, s));
+    }
+    return result;
+  }
+
+  async _sunTick() {
+    if (this._entryId) {
+      await this._sunTickMany(this._entryId.split("|"));
+    }
+  }
+
+  _gridMismatchText() {
+    const s = strings(this._hass);
+    const configured = [
+      this._config.label,
+      this._config.label_second,
+      this._config.label_third,
+    ];
+    const entities = [
+      this._config.entity,
+      this._config.entity_second,
+      this._config.entity_third,
+    ];
+    const states = entities.map((entity) => this._hass?.states?.[entity]);
+    const alignment = gridAlignmentMany(
+      states.map((state) => state?.attributes?.grid)
+    );
+    if (!alignment) return s.trioGridMismatch;
+    const names = states.map((state, index) => {
+      const text =
+        typeof configured[index] === "string" ? configured[index].trim() : "";
+      return text || state?.attributes?.friendly_name || entities[index];
+    });
+    if (alignment.cellSize === null) {
+      return s.trioGridSize(
+        names[0],
+        alignment.cellSizes[0],
+        names[1],
+        alignment.cellSizes[1],
+        names[2],
+        alignment.cellSizes[2]
+      );
+    }
+    if (!alignment.azimuth.length && !alignment.elevation.length) {
+      return s.trioGridMismatch;
+    }
+    const parts = [s.trioGridAlignIntro(alignment.cellSize)];
+    for (const item of alignment.azimuth) {
+      parts.push(
+        item.full
+          ? s.duoGridAlignAzimuthFull(
+              names[item.index],
+              item.from,
+              item.to
+            )
+          : s.duoGridAlignAzimuth(names[item.index], item.to, item.max)
+      );
+    }
+    for (const item of alignment.elevation) {
+      parts.push(s.duoGridAlignElevation(names[item.index], item.from, item.to));
+    }
+    parts.push(s.duoGridAlignFooter);
+    return parts.join(" ");
+  }
+
+  _errorText(error) {
+    const s = strings(this._hass);
+    const code = error?.code || error?.message || String(error);
+    if (code === "grid_mismatch") return this._gridMismatchText();
+    if (code === "location_mismatch") return s.trioLocationMismatch;
+    if (code === "same_entry") return s.trioSameEntry;
+    return super._errorText(error);
+  }
+
+  _channelLabels() {
+    const channels = this._data?.channels || [];
+    const label = (value, index) => {
+      const text = typeof value === "string" ? value.trim() : "";
+      return text || channels[index]?.title || "";
+    };
+    return [
+      label(this._config.label, 0),
+      label(this._config.label_second, 1),
+      label(this._config.label_third, 2),
+    ];
+  }
+
+  _scaleReferences() {
+    return trioReferences(this._data, this._config.crop);
+  }
+
+  _updateChrome() {
+    const data = this._data;
+    if (!data) return;
+    const s = strings(this._hass);
+    const labels = this._channelLabels();
+    const title = this._config.title || labels.join(" · ");
+    this._title.textContent = title;
+    if (!this._config.show_stats) {
+      this._stats.textContent = "";
+    } else {
+      const formatter = this._numberFormatter();
+      this._stats.textContent = (data.channels || [])
+        .map((channel, index) => {
+          const cells = formatter.format(channel.stats?.filled_cells ?? 0);
+          const samples = formatter.format(channel.stats?.samples ?? 0);
+          return `${labels[index]}: ${s.stats(cells, samples)}`;
+        })
+        .join("\n");
+    }
+    this._canvas.setAttribute(
+      "aria-label",
+      s.trioAria(title || "Spot of Shade", labels[0], labels[1], labels[2])
+    );
+    const references = this._scaleReferences();
+    const show =
+      this._config.show_legend && references.some((value) => value >= 0);
+    this._trioLegend.hidden = !show;
+    if (show) this._renderTrioLegend(references, labels);
+    this._updateReadings();
+    this._syncLegendBlock();
+  }
+
+  _renderTrioLegend(references, labels) {
+    const formatter = this._numberFormatter();
+    const value = (reference) =>
+      reference >= 0 ? `${formatter.format(reference)} W` : null;
+    for (let index = 0; index < 3; index += 1) {
+      const text = value(references[index]);
+      this._trioNames[index].textContent = labels[index];
+      this._trioValues[index].textContent = text ?? "–";
+      this._trioBars[index].style.background = duoGradient(
+        TRIO_COLORS[index],
+        this._config.brightness
+      );
+      this._trioBars[index].setAttribute(
+        "aria-label",
+        text ? `${labels[index]}: 0–${text}` : labels[index]
+      );
+    }
+  }
+
+  _syncLegendBlock() {
+    this._legendBlock.hidden =
+      (!this._trioCap || this._trioCap.hidden) &&
+      (!this._trioLegend || this._trioLegend.hidden);
+  }
+
+  _markersHidden() {
+    return !this._trioLegend || this._trioLegend.hidden;
+  }
+
+  _isMarkerPath(path) {
+    return (
+      super._isMarkerPath(path) ||
+      (this._trioMarkers || []).some((marker) => path.includes(marker))
+    );
+  }
+
+  _clearTrioReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (this._trioCap) this._trioCap.hidden = true;
+    for (const mark of this._trioMarkers || []) mark.style.display = "none";
+    for (const scale of this._trioScales || []) {
+      scale.classList.remove("has-max", "has-latest");
+    }
+    this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
+  }
+
+  _updateReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (
+      !this._data ||
+      !this._values ||
+      !this._valuesSecond ||
+      !this._valuesThird
+    ) {
+      this._clearTrioReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const mode = this._readingsMode();
+    if (mode === "none") {
+      this._clearTrioReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const references = this._scaleReferences();
+    const labels = this._channelLabels();
+    const showMax = mode === "max" || mode === "both";
+    const showLatest = mode === "latest" || mode === "both";
+    const channels = [this._values, this._valuesSecond, this._valuesThird];
+    const entities = [
+      this._config.entity,
+      this._config.entity_second,
+      this._config.entity_third,
+    ];
+    const lines = [];
+    for (let index = 0; index < 3; index += 1) {
+      const values = channels[index];
+      const entity = entities[index];
+      const status = this._hass?.states?.[entity];
+      const source = status?.attributes?.power_sensor;
+      const limitValue = Number(status?.attributes?.max_power);
+      const limit =
+        Number.isFinite(limitValue) && limitValue > 0 ? limitValue : 0;
+      const scale = this._trioScales[index];
+      scale.classList.toggle("has-max", showMax);
+      scale.classList.toggle("has-latest", showLatest);
+      const parts = [];
+      if (showLatest) {
+        const sourceState = source ? this._hass?.states?.[source] : null;
+        const reading = sourceState
+          ? readingFromState(
+              sourceState,
+              sourceAge(this._sourceReported?.[index] ?? null)
+            )
+          : { watt: null, age: null, stale: false };
+        const over =
+          reading.watt !== null && limit > 0 && reading.watt > limit;
+        const value =
+          reading.watt === null
+            ? null
+            : `${formatter.format(Math.round(reading.watt))} W`;
+        let text = `${s.latest} `;
+        if (value === null) {
+          text += "–";
+          if (reading.stale && reading.age !== null) {
+            text += ` (${this._ago(reading.age)})`;
+          }
+        } else {
+          text += value;
+          if (over) text += ` ${s.overLimit(formatter.format(limit))}`;
+        }
+        parts.push(text);
+        const mark = this._trioNowMarks[index];
+        if (value !== null && references[index] > 0) {
+          this._place(mark, reading.watt / references[index]);
+          mark.classList.toggle("over", over);
+          mark.style.display = "block";
+          const ago =
+            reading.age === null ? null : this._ago(reading.age);
+          this._trioNowTitles[index].textContent =
+            ago === null ? `${s.latest} ${value}` : s.nowTitle(value, ago);
+        } else {
+          mark.style.display = "none";
+        }
+      } else {
+        this._trioNowMarks[index].style.display = "none";
+      }
+      if (showMax) {
+        let cell = null;
+        if (this._sun) {
+          const cellIndex = this._cellAt(
+            this._sun.azimuth,
+            this._sun.elevation
+          );
+          if (cellIndex !== null) cell = cellReading(values, cellIndex);
+        }
+        let text = `${s.maxHere} `;
+        const mark = this._trioMaxMarks[index];
+        if (cell === null) {
+          text += "–";
+          mark.style.display = "none";
+        } else {
+          const value = `${formatter.format(cell.watt)} W`;
+          text += value;
+          if (references[index] > 0) {
+            this._place(mark, cell.watt / references[index]);
+            mark.style.display = "block";
+            this._trioMaxTitles[index].textContent = s.maxTitle(
+              value,
+              s.samples(formatter.format(cell.count))
+            );
+          } else {
+            mark.style.display = "none";
+          }
+        }
+        parts.push(text);
+      } else {
+        this._trioMaxMarks[index].style.display = "none";
+      }
+      lines.push(`${labels[index]}: ${parts.join(" · ")}`);
+    }
+    this._trioCap.textContent = lines.join("\n");
+    this._trioCap.hidden = false;
+    this._syncLegendBlock();
+    if (this._mtipFor) {
+      const { marker, title } = this._mtipFor;
+      const visible =
+        marker.style.display !== "none" &&
+        title.textContent &&
+        !this._trioLegend.hidden;
+      if (visible) {
+        this._showMarkerTip(marker, title);
+      } else {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    }
+  }
+
+  _paintCells(ctx, x0, y0, cell, view) {
+    const data = this._data;
+    const grid = data.grid;
+    const channels = [this._values, this._valuesSecond, this._valuesThird];
+    if (channels.some((values) => !values)) return;
+    const references = this._scaleReferences();
+    const curve = this._config.brightness;
+    const offscreen = document.createElement("canvas");
+    offscreen.width = view.columns;
+    offscreen.height = view.rows;
+    const offCtx = offscreen.getContext("2d");
+    const image = offCtx.createImageData(view.columns, view.rows);
+    const pixels = image.data;
+    const shareOf = (values, reference, index) => {
+      const maximum = values.maxima[index];
+      const count = values.counts[index];
+      if (
+        maximum === values.sentinel ||
+        !count ||
+        maximum <= 0 ||
+        reference <= 0
+      ) {
+        return 0;
+      }
+      return Math.min(1, maximum / reference);
+    };
+    for (let row = 0; row < view.rows; row += 1) {
+      const storageRow = view.row0 + (view.rows - 1 - row);
+      for (let col = 0; col < view.columns; col += 1) {
+        const storageCol = view.column0 + col;
+        const index = storageRow * grid.columns + storageCol;
+        const shares = channels.map((values, channel) =>
+          shareOf(values, references[channel], index)
+        );
+        if (!(shares[0] > 0 || shares[1] > 0 || shares[2] > 0)) continue;
+        const rgb = trioColor(shares, curve);
+        const at = (row * view.columns + col) * 4;
+        pixels[at] = rgb[0];
+        pixels[at + 1] = rgb[1];
+        pixels[at + 2] = rgb[2];
+        pixels[at + 3] = 255;
+      }
+    }
+    offCtx.putImageData(image, 0, 0);
+    const previous = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(offscreen, x0, y0, cell * view.columns, cell * view.rows);
+    ctx.imageSmoothingEnabled = previous;
+  }
+
+  _paintHorizon(ctx, x0, y0, cell, view, values, muted) {
+    const grid = this._data.grid;
+    if (view.elevation_min > 0 || view.elevation_max < 0) return;
+    const row = Math.floor((0 - view.elevation_min) / grid.cell_size);
+    if (row < 0 || row >= view.rows) return;
+    const y = Math.round(y0 + (view.rows - 1 - row + 0.5) * cell) + 0.5;
+    const plotW = cell * view.columns;
+    const period = 9;
+    const dash = 4;
+    const readings = [values, this._valuesSecond, this._valuesThird].filter(
+      Boolean
+    );
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    let start = -1;
+    for (let px = 0; px <= plotW; px += 1) {
+      const column =
+        px < plotW ? Math.min(view.columns - 1, Math.floor(px / cell)) : -1;
+      let free = false;
+      if (column >= 0) {
+        const index =
+          (view.row0 + row) * grid.columns + view.column0 + column;
+        const unseen = (reading) =>
+          reading.maxima[index] === reading.sentinel ||
+          reading.counts[index] === 0;
+        free = readings.every(unseen);
+      }
+      const on = free && px % period < dash;
+      if (on && start < 0) start = px;
+      if (!on && start >= 0) {
+        ctx.moveTo(x0 + start, y);
+        ctx.lineTo(x0 + px - 1, y);
+        start = -1;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _showTipAt(px, py) {
+    if (
+      !this._plot ||
+      !this._data ||
+      !this._values ||
+      !this._valuesSecond ||
+      !this._valuesThird
+    ) {
+      return;
+    }
+    const plot = this._plot;
+    if (
+      px < plot.x ||
+      py < plot.y ||
+      px >= plot.x + plot.w ||
+      py >= plot.y + plot.h
+    ) {
+      this._tip.hidden = true;
+      return;
+    }
+    const col = Math.min(
+      plot.window.columns - 1,
+      Math.floor((px - plot.x) / plot.cell)
+    );
+    const displayRow = Math.min(
+      plot.window.rows - 1,
+      Math.floor((py - plot.y) / plot.cell)
+    );
+    const storageRow = plot.window.row0 + (plot.window.rows - 1 - displayRow);
+    const grid = this._data.grid;
+    const index = storageRow * grid.columns + plot.window.column0 + col;
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const labels = this._channelLabels();
+    const readings = [this._values, this._valuesSecond, this._valuesThird];
+    const lines = [];
+    for (let channel = 0; channel < 3; channel += 1) {
+      const reading = cellReading(readings[channel], index);
+      const label = labels[channel];
+      lines.push(
+        reading === null
+          ? `${label}: ${s.noMeasurement}`
+          : `${label}: ${formatter.format(reading.watt)} W · ` +
+              s.samples(formatter.format(reading.count))
+      );
+    }
+    const offset = (grid.cell_size - 1) / 2;
+    const azimuth =
+      (grid.azimuth_min + (plot.window.column0 + col) * grid.cell_size + offset) %
+      360;
+    const elevation =
+      grid.elevation_min + storageRow * grid.cell_size + offset;
+    const shownAzimuth = ((roundDegrees(azimuth) % 360) + 360) % 360;
+    lines.push(`${shownAzimuth}° / ${roundDegrees(elevation)}°`);
+    this._tip.textContent = lines.join("\n");
+    this._tip.hidden = false;
+    const rect = this._canvas.getBoundingClientRect();
+    const width = this._tip.offsetWidth;
+    const height = this._tip.offsetHeight;
+    const left = Math.min(
+      rect.width - width / 2 - 4,
+      Math.max(width / 2 + 4, px)
+    );
+    const top = Math.min(rect.height - 4, Math.max(height * 1.2 + 4, py));
+    this._tip.style.left = `${left}px`;
+    this._tip.style.top = `${top}px`;
+  }
+}
+
+
 /* --------------------------------------------------------------- editor -- */
 
 class SpotOfShadeCardEditor extends HTMLElementBase {
@@ -2945,6 +3864,216 @@ class SpotOfShadeDuoCardEditor extends HTMLElementBase {
   }
 }
 
+class SpotOfShadeTrioCardEditor extends HTMLElementBase {
+  constructor() {
+    super();
+    this._hass = null;
+    this._config = null;
+    this._lang = "en";
+    this._signature = null;
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = this._template("en");
+    this.shadowRoot.addEventListener("change", () => this._changed());
+  }
+
+  _template(lang) {
+    const e = STRINGS[lang].editor;
+    const p = STRINGS[lang].trioEditor;
+    return `
+      <style>
+        .row { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+        label { font-size: .8rem; color: var(--secondary-text-color, #888); }
+        select, input[type=text] { padding: 6px; border-radius: 4px;
+          border: 1px solid var(--divider-color, #ccc);
+          background: var(--card-background-color, #fff); color: inherit; }
+        .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+        .checks label { display: flex; gap: 4px; align-items: center; color: inherit; }
+        .lab-note { display: flex; align-items: flex-start; gap: 8px;
+          padding: 8px 10px; border: 1px solid var(--divider-color, #d7dbe0);
+          border-radius: 8px; background: var(--secondary-background-color, #f7f8fa);
+          font-size: .82rem; line-height: 1.35; margin: 4px 0 10px; }
+        .lab-pill { display: inline-flex; align-items: center; gap: 4px; flex: none;
+          padding: 1px 7px 2px; border-radius: 999px;
+          border: 1px solid #b7791f;
+          border: 1px solid color-mix(in srgb, var(--warning-color, #ffa600) 62%, var(--primary-text-color, #212121));
+          color: var(--primary-text-color, #212121);
+          background: rgba(183,121,31,.18);
+          background: color-mix(in srgb, color-mix(in srgb, var(--warning-color, #ffa600) 62%, var(--primary-text-color, #212121)) 18%, var(--card-background-color, #fff));
+          font-size: .68rem; font-weight: 700; letter-spacing: .03em; line-height: 1.35; }
+        .lab-pill svg { width: 10px; height: 10px; display: block;
+          color: #b7791f;
+          color: color-mix(in srgb, var(--warning-color, #ffa600) 62%, var(--primary-text-color, #212121)); }
+        .note-text { padding-top: 1px; }
+      </style>
+      <div class="lab-note">
+        <span class="lab-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a1.5 1.5 0 0 0 1.3 2.2h11.4A1.5 1.5 0 0 0 19 18l-5-9V3"/><path d="M8 15h8"/></svg>${p.lab}</span>
+        <span class="note-text">${p.note}</span>
+      </div>
+      <div class="row"><label>${p.entity}</label>
+        <select name="entity"></select></div>
+      <div class="row"><label>${p.entitySecond}</label>
+        <select name="entity_second"></select></div>
+      <div class="row"><label>${p.entityThird}</label>
+        <select name="entity_third"></select></div>
+      <div class="row"><label>${e.title}</label>
+        <input type="text" name="title"></div>
+      <div class="row"><label>${p.label}</label>
+        <input type="text" name="label"></div>
+      <div class="row"><label>${p.labelSecond}</label>
+        <input type="text" name="label_second"></div>
+      <div class="row"><label>${p.labelThird}</label>
+        <input type="text" name="label_third"></div>
+      <div class="row"><label>${e.brightness}</label>
+        <select name="brightness"><option value="sqrt">${e.sqrt}</option>
+          <option value="linear">${e.linear}</option></select></div>
+      <div class="row"><label>${e.crop}</label>
+        <select name="crop"><option value="auto">${p.cropAuto}</option>
+          <option value="full">${e.full}</option></select></div>
+      <div class="row"><label>${e.labels}</label>
+        <select name="labels"><option value="auto">${p.labelsAuto}</option>
+          <option value="none">${e.none}</option>
+          <option value="degrees">${e.degrees}</option>
+          <option value="bearings">${e.bearings}</option></select></div>
+      <div class="row"><label>${e.readings}</label>
+        <select name="readings"><option value="none">${e.readingsNone}</option>
+          <option value="latest">${e.readingsLatest}</option>
+          <option value="max">${e.readingsMax}</option>
+          <option value="both">${e.readingsBoth}</option></select></div>
+      <div class="checks">
+        <label><input type="checkbox" name="show_sun"> ${e.showSun}</label>
+        <label><input type="checkbox" name="show_solstice">
+          ${e.showSolstice}</label>
+        <label><input type="checkbox" name="show_legend"> ${e.showLegend}</label>
+        <label><input type="checkbox" name="show_stats"> ${e.showStats}</label>
+      </div>`;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const lang = uiLanguage(hass);
+    if (lang !== this._lang) {
+      this._lang = lang;
+      this.shadowRoot.innerHTML = this._template(lang);
+      this._signature = null;
+      this._render();
+    }
+    this._renderEntities();
+  }
+
+  setConfig(config) {
+    this._config = config;
+    this._render();
+  }
+
+  _renderEntities() {
+    const entities = _statusEntities(this._hass);
+    const currents = [
+      this._config?.entity || "",
+      this._config?.entity_second || "",
+      this._config?.entity_third || "",
+    ];
+    const signature = [
+      ...currents,
+      ...entities,
+      ...entities.map((entity) => entityOptionLabel(entity, this._hass)),
+    ].join("\u0000");
+    if (signature === this._signature) return;
+    this._signature = signature;
+    for (const [name, current] of [
+      ["entity", currents[0]],
+      ["entity_second", currents[1]],
+      ["entity_third", currents[2]],
+    ]) {
+      const select = this.shadowRoot.querySelector(`select[name=${name}]`);
+      if (!select) continue;
+      select.innerHTML = "";
+      for (const entity of entities) {
+        const option = document.createElement("option");
+        option.value = entity;
+        option.textContent = entityOptionLabel(entity, this._hass);
+        select.append(option);
+      }
+      if (current && !entities.includes(current)) {
+        const option = document.createElement("option");
+        option.value = current;
+        option.textContent = current;
+        select.append(option);
+      }
+      select.value = current;
+    }
+  }
+
+  _render() {
+    if (!this._config) return;
+    this._renderEntities();
+    const set = (name, value) => {
+      const field = this.shadowRoot.querySelector(`[name=${name}]`);
+      if (field) field.value = value;
+    };
+    set("entity", this._config.entity || "");
+    set("entity_second", this._config.entity_second || "");
+    set("entity_third", this._config.entity_third || "");
+    set("title", this._config.title || "");
+    set("label", this._config.label || "");
+    set("label_second", this._config.label_second || "");
+    set("label_third", this._config.label_third || "");
+    set(
+      "brightness",
+      this._config.brightness === "linear" ? "linear" : "sqrt"
+    );
+    set("crop", this._config.crop === "full" ? "full" : "auto");
+    set(
+      "labels",
+      LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto"
+    );
+    set(
+      "readings",
+      READING_MODES.includes(this._config.readings)
+        ? this._config.readings
+        : "both"
+    );
+    for (const name of ["show_sun", "show_solstice", "show_legend"]) {
+      const field = this.shadowRoot.querySelector(`[name=${name}]`);
+      if (field) field.checked = this._config[name] !== false;
+    }
+    const stats = this.shadowRoot.querySelector("[name=show_stats]");
+    if (stats) stats.checked = this._config.show_stats === true;
+  }
+
+  _changed() {
+    const read = (name) =>
+      this.shadowRoot.querySelector(`[name=${name}]`)?.value;
+    const checked = (name) =>
+      this.shadowRoot.querySelector(`[name=${name}]`)?.checked;
+    const config = {
+      ...this._config,
+      entity: read("entity"),
+      entity_second: read("entity_second"),
+      entity_third: read("entity_third"),
+      title: read("title") || undefined,
+      label: read("label") || undefined,
+      label_second: read("label_second") || undefined,
+      label_third: read("label_third") || undefined,
+      brightness: read("brightness"),
+      crop: read("crop"),
+      labels: read("labels"),
+      readings: read("readings"),
+      show_sun: checked("show_sun"),
+      show_solstice: checked("show_solstice"),
+      show_legend: checked("show_legend"),
+      show_stats: checked("show_stats"),
+    };
+    this._config = config;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+}
+
 function _statusEntities(hass) {
   if (!hass?.entities) return [];
   return Object.entries(hass.entities)
@@ -2967,6 +4096,11 @@ if (typeof customElements !== "undefined") {
     "spot-of-shade-duo-card-editor",
     SpotOfShadeDuoCardEditor
   );
+  customElements.define("spot-of-shade-trio-card", SpotOfShadeTrioCard);
+  customElements.define(
+    "spot-of-shade-trio-card-editor",
+    SpotOfShadeTrioCardEditor
+  );
 
   globalThis.customCards = globalThis.customCards || [];
   globalThis.customCards.push({
@@ -2979,6 +4113,12 @@ if (typeof customElements !== "undefined") {
     type: "spot-of-shade-duo-card",
     name: "Spot of Shade Duo",
     description: STRINGS.en.duoDescription,
+    preview: true,
+  });
+  globalThis.customCards.push({
+    type: "spot-of-shade-trio-card",
+    name: "Spot of Shade Trio",
+    description: STRINGS.en.trioDescription,
     preview: true,
   });
 
@@ -3001,8 +4141,10 @@ export {
   entityOptionLabel,
   entitySignature,
   gridAlignment,
+  gridAlignmentMany,
   labelsMode,
   DUO_SCALES,
+  TRIO_COLORS,
   duoColor,
   duoGradient,
   duoReferences,
@@ -3010,5 +4152,8 @@ export {
   roundDegrees,
   sourceAge,
   STRINGS,
+  sunTickSeconds,
+  trioColor,
+  trioReferences,
   uiLanguage,
 };

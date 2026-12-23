@@ -27,7 +27,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import bounds, codec, duo
+from . import bounds, codec, duo, overlay, trio
 from .const import CARD_API_VERSION, DOMAIN
 from .heatmap import NO_VALUE, Grid
 from .model import effective_location
@@ -42,6 +42,7 @@ def async_register_card_api(hass: HomeAssistant) -> None:
     """Register the card commands once per Home Assistant instance."""
     websocket_api.async_register_command(hass, ws_heatmap)
     websocket_api.async_register_command(hass, ws_duo)
+    websocket_api.async_register_command(hass, ws_trio)
     websocket_api.async_register_command(hass, ws_sun)
 
 
@@ -241,21 +242,23 @@ async def ws_heatmap(
         connection.send_result(msg["id"], payload)
 
 
-def _duo_values(
+def _channel_values(
     union: Grid,
     columns: tuple[int, int],
     rows: tuple[int, int],
     snapshots: list[tuple[Grid, list[int], list[int]]],
 ) -> list[dict[str, Any]]:
-    """Map and encode both entries onto the union grid off the event loop."""
+    """Map and encode each entry onto the union grid off the event loop."""
     result: list[dict[str, Any]] = []
     for grid, maxima, counts in snapshots:
-        mapped_maxima, mapped_counts = duo.remap_into(grid, maxima, counts, union)
+        mapped_maxima, mapped_counts = overlay.remap_into(
+            grid, maxima, counts, union
+        )
         result.append(
             {
                 "payload": codec.encode(mapped_maxima, mapped_counts),
                 "reference": max(mapped_maxima, default=NO_VALUE),
-                "window_reference": duo.window_reference(
+                "window_reference": overlay.window_reference(
                     mapped_maxima, union, columns, rows
                 ),
                 "filled_cells": sum(1 for count in mapped_counts if count),
@@ -328,7 +331,7 @@ async def ws_duo(
         for runtime, grid in ((first, first_grid), (second, second_grid))
     ]
     values = await hass.async_add_executor_job(
-        _duo_values, union, columns, rows, snapshots
+        _channel_values, union, columns, rows, snapshots
     )
     today = dt_util.now().date()
     paths = await _sun_paths(hass, first, today)
@@ -397,8 +400,153 @@ async def ws_duo(
 
 @websocket_command(
     {
+        vol.Required("type"): "spot_of_shade/trio",
+        vol.Required("entry_ids"): vol.All(
+            [cv.string], vol.Length(min=3, max=3)
+        ),
+    }
+)
+@async_response
+async def ws_trio(
+    hass: HomeAssistant,
+    connection: ws_connection.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return everything a card needs to draw three entries overlaid."""
+    entry_ids = msg["entry_ids"]
+    if len(set(entry_ids)) != 3:
+        connection.send_error(msg["id"], "same_entry", "same_entry")
+        return
+    loaded = []
+    for entry_id in entry_ids:
+        runtime, error = _runtime(hass, entry_id)
+        if runtime is None:
+            code = error or "not_found"
+            connection.send_error(msg["id"], code, f"{code}: {entry_id}")
+            return
+        status_entity, image_entity = _entities(hass, entry_id)
+        if not _may_read(connection, (status_entity, image_entity)):
+            connection.send_error(msg["id"], "unauthorized", "No read access")
+            return
+        loaded.append((runtime, status_entity, image_entity))
+    grids = [runtime.data.grid for runtime, _status, _image in loaded]
+    try:
+        union = trio.union_grids(grids)
+    except trio.TrioError as err:
+        connection.send_error(msg["id"], err.code, err.code)
+        return
+    locations = [
+        effective_location(hass, runtime.config)[:2]
+        for runtime, _status, _image in loaded
+    ]
+    if trio.locations_mismatch(locations, union.cell_size):
+        connection.send_error(
+            msg["id"], "location_mismatch", "location_mismatch"
+        )
+        return
+    window = trio.union_window(
+        grids,
+        [runtime.window for runtime, _status, _image in loaded],
+        union,
+    )
+    columns = window.columns or (0, union.columns - 1)
+    rows = window.rows or (0, union.rows - 1)
+    snapshots = [
+        (
+            grid,
+            list(runtime.data.heatmap.maxima),
+            list(runtime.data.heatmap.counts),
+        )
+        for (runtime, _status, _image), grid in zip(loaded, grids, strict=True)
+    ]
+    values = await hass.async_add_executor_job(
+        _channel_values, union, columns, rows, snapshots
+    )
+    today = dt_util.now().date()
+    paths = await _sun_paths(hass, loaded[0][0], today)
+    window_info = bounds.window_details(union, window)
+    channels = []
+    for item, (runtime, status_entity, image_entity) in zip(
+        values, loaded, strict=True
+    ):
+        channels.append(
+            {
+                "entry_id": runtime.entry.entry_id,
+                "title": runtime.entry.title,
+                "status_entity": status_entity,
+                "image_entity": image_entity,
+                "labels": runtime.config.labels,
+                "values": {
+                    "codec": codec.CODEC_NAME,
+                    "payload": item["payload"],
+                    "cells": union.size,
+                    "row_zero": "elevation_min",
+                    "sentinel": codec.NO_VALUE_U32,
+                    "max_count": codec.MAX_COUNT,
+                },
+                "reference": item["reference"],
+                "window_reference": item["window_reference"],
+                "stats": {
+                    "filled_cells": item["filled_cells"],
+                    "samples": item["samples"],
+                },
+            }
+        )
+    first_lat, first_lon = locations[0]
+    payload: dict[str, Any] = {
+        "api_version": CARD_API_VERSION,
+        "grid": {
+            **union.as_dict(),
+            "columns": union.columns,
+            "rows": union.rows,
+        },
+        "window": {
+            **window_info,
+            "column0": columns[0],
+            "row0": rows[0],
+            "columns": columns[1] - columns[0] + 1,
+            "rows": rows[1] - rows[0] + 1,
+        },
+        "channels": channels,
+        "reference": max(item["reference"] for item in values),
+        "window_reference": max(
+            item["window_reference"] for item in values
+        ),
+        "labels": loaded[0][0].config.labels,
+        "location": {
+            "latitude": round(first_lat, 2),
+            "longitude": round(first_lon, 2),
+        },
+        "timezone": hass.config.time_zone,
+        "sun_paths": paths,
+    }
+    connection.send_result(msg["id"], payload)
+
+
+def _source_reported(
+    hass: HomeAssistant,
+    connection: ws_connection.ActiveConnection,
+    runtime: SpotOfShadeRuntime,
+) -> str | None:
+    """The power sensor's report timestamp, when the caller may read it.
+
+    The frontend never receives ``last_reported`` (the compressed state carries
+    only last_changed/last_updated), so the card's freshness gate reads it here.
+    """
+    power_sensor = runtime.config.power_sensor
+    source_state = hass.states.get(power_sensor)
+    if source_state is None or not _may_read(connection, (power_sensor,)):
+        return None
+    return source_state.last_reported.isoformat()
+
+
+@websocket_command(
+    {
         vol.Required("type"): "spot_of_shade/sun",
-        vol.Required("entry_id"): cv.string,
+        vol.Optional("entry_id"): cv.string,
+        vol.Optional("entry_ids"): vol.All(
+            [cv.string], vol.Length(min=2, max=3)
+        ),
     }
 )
 @async_response
@@ -407,25 +555,56 @@ async def ws_sun(
     connection: ws_connection.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Return the current sun position for one entry."""
-    runtime, error = _runtime(hass, msg["entry_id"])
+    """Return the current sun position for one entry or a small batch."""
+    entry_ids = msg.get("entry_ids")
+    single_id = msg.get("entry_id")
+    if (entry_ids is None) == (single_id is None):
+        connection.send_error(msg["id"], "invalid_format", "invalid_format")
+        return
+    if entry_ids is not None:
+        if len(set(entry_ids)) != len(entry_ids):
+            connection.send_error(msg["id"], "same_entry", "same_entry")
+            return
+        loaded: list[SpotOfShadeRuntime] = []
+        for entry_id in entry_ids:
+            runtime, error = _runtime(hass, entry_id)
+            if runtime is None:
+                code = error or "not_found"
+                connection.send_error(msg["id"], code, f"{code}: {entry_id}")
+                return
+            status_entity, image_entity = _entities(hass, entry_id)
+            if not _may_read(connection, (status_entity, image_entity)):
+                connection.send_error(
+                    msg["id"], "unauthorized", "No read access"
+                )
+                return
+            loaded.append(runtime)
+        now = dt_util.utcnow()
+        azimuth, elevation = loaded[0].sun.at(now)
+        reported = [_source_reported(hass, connection, runtime) for runtime in loaded]
+        connection.send_result(
+            msg["id"],
+            {
+                "azimuth": round(azimuth, 1),
+                "elevation": round(elevation, 1),
+                "is_up": elevation > 0,
+                "at": now.isoformat(),
+                "source_reported": reported,
+            },
+        )
+        return
+    entry_id = single_id or ""
+    runtime, error = _runtime(hass, entry_id)
     if runtime is None:
         code = error or "not_found"
-        connection.send_error(msg["id"], code, f"{code}: {msg['entry_id']}")
+        connection.send_error(msg["id"], code, f"{code}: {entry_id}")
         return
-    status_entity, image_entity = _entities(hass, msg["entry_id"])
+    status_entity, image_entity = _entities(hass, entry_id)
     if not _may_read(connection, (status_entity, image_entity)):
         connection.send_error(msg["id"], "unauthorized", "No read access")
         return
     now = dt_util.utcnow()
     azimuth, elevation = runtime.sun.at(now)
-    # the frontend never receives `last_reported` (the compressed state carries
-    # only last_changed/last_updated), so the card's freshness gate reads it here
-    power_sensor = runtime.config.power_sensor
-    source_state = hass.states.get(power_sensor)
-    reported = None
-    if source_state is not None and _may_read(connection, (power_sensor,)):
-        reported = source_state.last_reported.isoformat()
     connection.send_result(
         msg["id"],
         {
@@ -433,6 +612,6 @@ async def ws_sun(
             "elevation": round(elevation, 1),
             "is_up": elevation > 0,
             "at": now.isoformat(),
-            "source_reported": reported,
+            "source_reported": _source_reported(hass, connection, runtime),
         },
     )

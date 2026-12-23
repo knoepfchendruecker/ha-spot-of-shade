@@ -309,6 +309,10 @@ Two services can be overlaid in one heatmap with **Spot of Shade Duo**, for
 example battery charging and discharging. It is a separate card with its own
 options; see [The duo card](docs/duo-card.md).
 
+Three services can be overlaid in the experimental **Spot of Shade Trio** card.
+Each cell shows only the dominant channel; the palette is fixed and statistics
+are off by default. See [The trio card](docs/trio-card.md).
+
 ## Documentation
 
 | Topic | Document |
@@ -318,6 +322,7 @@ options; see [The duo card](docs/duo-card.md).
 | Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Two services overlaid in one heatmap | [The duo card](docs/duo-card.md) |
+| Three services overlaid, dominant channel only (experimental) | [The trio card](docs/trio-card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
 | Data, storage, diagnostics, and sharing | [Data](docs/data.md) |
