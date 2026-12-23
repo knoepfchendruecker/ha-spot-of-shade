@@ -6,6 +6,12 @@ import {
   BEARINGS,
   STRINGS,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+import strings from "../../custom_components/spot_of_shade/strings.json" with {
+  type: "json",
+};
+import stringsDe from "../../custom_components/spot_of_shade/translations/de.json" with {
+  type: "json",
+};
 
 const SAME_IN_BOTH = new Set([
   "editor.linear",
@@ -114,6 +120,41 @@ Deno.test("compass letters cover the eight directions in both languages", () => 
     }
     if (new Set(letters).size !== 8) {
       throw new Error(`${language}: duplicate compass letter`);
+    }
+  }
+});
+
+Deno.test("duo grid hints use the current reconfigure field labels", () => {
+  const labels = {
+    en: strings.config.step.reconfigure_bounds.data,
+    de: stringsDe.config.step.reconfigure_bounds.data,
+  };
+  for (const language of ["en", "de"]) {
+    const s = STRINGS[language];
+    const expectations = [
+      [
+        s.duoGridAlignAzimuth("Charge", 39, 320),
+        ["azimuth_min", "azimuth_max"],
+      ],
+      [
+        s.duoGridAlignAzimuthFull("Charge", 40, 39),
+        ["azimuth_min", "azimuth_max"],
+      ],
+      [s.duoGridAlignElevation("Charge", -10, -12), ["elevation_min"]],
+    ];
+    for (const [hint, keys] of expectations) {
+      for (const key of keys) {
+        const label = labels[language][key];
+        if (!label) {
+          throw new Error(`${language}: missing reconfigure label for ${key}`);
+        }
+        if (!hint.includes(label)) {
+          throw new Error(
+            `${language}: hint ${JSON.stringify(hint)} misses the ${key} ` +
+              `label ${JSON.stringify(label)}`
+          );
+        }
+      }
     }
   }
 });
