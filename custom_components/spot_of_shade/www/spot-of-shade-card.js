@@ -1575,7 +1575,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._paintCells(ctx, x0, y0, cell, view, values);
     this._paintHorizon(ctx, x0, y0, cell, view, values, muted);
     if (cell >= 6) this._paintGrid(ctx, x0, y0, cell, view, divider);
-    this._paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted);
+    this._paintEnvelope(ctx, x0, y0, plotW, plotH, view);
     this._paintToday(ctx, x0, y0, plotW, plotH, view);
     this._paintAxes(ctx, x0, y0, plotW, plotH, view, muted);
     this._paintNow(ctx, x0, y0, plotW, plotH, view);
@@ -1698,7 +1698,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
-  _paintEnvelope(ctx, x0, y0, plotW, plotH, view, muted) {
+  _paintEnvelope(ctx, x0, y0, plotW, plotH, view) {
     if (!this._config.show_solstice) return;
     const paths = this._data.sun_paths;
     if (!paths) return;
@@ -1707,9 +1707,12 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.beginPath();
     ctx.rect(x0, y0, plotW, plotH);
     ctx.clip();
-    ctx.strokeStyle = muted;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 0.8;
+    // difference keeps the curves readable over the background and coloured
+    // cells alike; slightly thinner and fainter than the day's path
+    ctx.globalCompositeOperation = "difference";
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = 0.42;
+    ctx.lineWidth = 0.9;
     // Two curves, not a filled band: the December profile only exists between
     // its sunrise and sunset azimuths, so a filled polygon would close with a
     // vertical edge there and wash out the cells in between.

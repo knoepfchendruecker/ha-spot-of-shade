@@ -5813,6 +5813,11 @@ async def test_duo_payload_unions_grids_and_keeps_channels(
     # the auto window follows the measured floor with its padding
     assert result["window"]["elevation_min"] <= -60
     assert result["location"]["latitude"] == pytest.approx(52.46, abs=0.01)
+    paths = result["sun_paths"]
+    assert {len(paths["june"]), len(paths["december"])} == {360}
+    assert 280 <= len(paths["today"]) <= 290
+    assert any(value is not None for value in paths["june"])
+    assert any(value is not None for value in paths["december"])
 
     channels = result["channels"]
     assert [channel["title"] for channel in channels] == ["Laden", "Entladen"]
@@ -6066,6 +6071,11 @@ async def test_trio_payload_unions_three_grids_and_keeps_channels(
     assert grid["elevation_min"] == -90
     assert grid["columns"] == 180
     assert grid["rows"] == 91
+    paths = result["sun_paths"]
+    assert {len(paths["june"]), len(paths["december"])} == {360}
+    assert 280 <= len(paths["today"]) <= 290
+    assert any(value is not None for value in paths["june"])
+    assert any(value is not None for value in paths["december"])
     channels = result["channels"]
     assert [channel["title"] for channel in channels] == [
         "Laden",

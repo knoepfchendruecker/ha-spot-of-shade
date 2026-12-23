@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- the June and December solstice curves stay readable over measured cells in
+  the cards, and the card docs note that they show the daylight arc while the
+  day's path continues below the horizon
 - **Spot of Shade Trio** (experimental, Lab), a separate Lovelace card that
   overlays three services in one heatmap. Each cell shows only the dominant
   channel against that channel's own reference, with a fixed Okabe-Ito palette,
