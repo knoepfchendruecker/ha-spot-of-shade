@@ -23,6 +23,7 @@ import {
   readingFromState,
   roundDegrees,
   sourceAge,
+  sunTickSeconds,
   trioColor,
   trioReferences,
   uiLanguage,
@@ -673,4 +674,16 @@ Deno.test("trioReferences follows the crop and falls back to -1", () => {
     [-1, -1, -1],
     "missing channels"
   );
+});
+
+Deno.test("sunTickSeconds targets about one pixel of marker movement", () => {
+  equal(sunTickSeconds(2), 100, "250-degree wide card at 500 px");
+  equal(sunTickSeconds(1.667), 120, "300-degree wide card at 500 px");
+  equal(sunTickSeconds(4.17), 60, "narrow winter arc stays at the floor");
+  equal(sunTickSeconds(1), 200, "small card slows down");
+  equal(sunTickSeconds(0.5), 300, "very small card hits the ceiling");
+  equal(sunTickSeconds(2, 0.25), 120, "slower sun waits longer");
+  equal(sunTickSeconds(0), 60, "missing resolution stays at one minute");
+  equal(sunTickSeconds(undefined), 60, "undefined resolution");
+  equal(sunTickSeconds(2, 0), 60, "invalid speed stays at one minute");
 });

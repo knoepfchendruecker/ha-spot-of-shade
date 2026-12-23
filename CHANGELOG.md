@@ -8,6 +8,9 @@
   per-channel readings and a tooltip listing all three channels; statistics are
   off by default and the card checks cell size, grid and location across all
   three services. Stored data is unchanged; the card API version moves to 4.
+- the duo and trio cards share one sun-position request per marker update, and
+  the update interval follows the card resolution between one and five minutes
+  instead of a fixed minute
 - azimuth labels thin out in narrow cards, show all eight compass directions
   when they fit and fall back to the four cardinal directions in very narrow
   cards

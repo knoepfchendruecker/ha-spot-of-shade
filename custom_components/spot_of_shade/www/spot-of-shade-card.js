@@ -362,6 +362,23 @@ function roundDegrees(value) {
   return value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
 }
 
+/**
+ * Seconds between sun marker updates so it moves about one pixel per step.
+ * Clamped to one to five minutes; degrades to one minute without a plot.
+ */
+function sunTickSeconds(pixelsPerDegree, degreesPerMinute = 0.3) {
+  if (
+    !Number.isFinite(pixelsPerDegree) ||
+    pixelsPerDegree <= 0 ||
+    !Number.isFinite(degreesPerMinute) ||
+    degreesPerMinute <= 0
+  ) {
+    return 60;
+  }
+  const seconds = 60 / (pixelsPerDegree * degreesPerMinute);
+  return Math.max(60, Math.min(300, Math.round(seconds / 10) * 10));
+}
+
 function cellAt(grid, azimuth, elevation) {
   if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) return null;
   const el = roundDegrees(elevation);
@@ -1039,19 +1056,40 @@ class SpotOfShadeCard extends HTMLElementBase {
   _startTimers() {
     if (!this.isConnected) return;
     this._stopTimers();
-    this._sunTimer = setInterval(() => this._sunTick(), 60_000);
+    this._sunActive = true;
+    this._scheduleSunTick();
     this._refreshTimer = setInterval(() => {
       if (document.visibilityState === "visible") this._load(true);
     }, 300_000);
   }
 
   _stopTimers() {
-    if (this._sunTimer) clearInterval(this._sunTimer);
+    this._sunActive = false;
+    if (this._sunTimer) clearTimeout(this._sunTimer);
     if (this._refreshTimer) clearInterval(this._refreshTimer);
     if (this._debounce) clearTimeout(this._debounce);
     this._sunTimer = null;
     this._refreshTimer = null;
     this._debounce = null;
+  }
+
+  _sunDelayMs() {
+    const grid = this._data?.grid;
+    const plot = this._plot;
+    if (!grid || !plot || !(grid.cell_size > 0) || !(plot.cell > 0)) {
+      return 60_000;
+    }
+    return sunTickSeconds(plot.cell / grid.cell_size) * 1000;
+  }
+
+  _scheduleSunTick() {
+    if (!this.isConnected || !this._sunActive) return;
+    this._sunTimer = setTimeout(() => {
+      this._sunTimer = null;
+      Promise.resolve(this._sunTick()).finally(() => {
+        if (this.isConnected && this._sunActive) this._scheduleSunTick();
+      });
+    }, this._sunDelayMs());
   }
 
   _onHass() {
@@ -1090,6 +1128,48 @@ class SpotOfShadeCard extends HTMLElementBase {
     } catch {
       /* the path and the stored data remain usable without the marker */
     }
+  }
+
+  async _sunBatchOrFallback(entryIds) {
+    try {
+      const sun = await this._hass.callWS({
+        type: "spot_of_shade/sun",
+        entry_ids: entryIds,
+      });
+      if (sun && Array.isArray(sun.source_reported)) {
+        return { sun, reported: sun.source_reported };
+      }
+    } catch {
+      /* an integration before the batch field answers the old way below */
+    }
+    const results = await Promise.allSettled(
+      entryIds.map((entryId) =>
+        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: entryId })
+      )
+    );
+    const suns = results.map((result) =>
+      result.status === "fulfilled" ? result.value : null
+    );
+    const sun = suns.find(Boolean) ?? null;
+    if (!sun) return null;
+    return {
+      sun,
+      reported: suns.map((item) => item?.source_reported ?? null),
+    };
+  }
+
+  async _sunTickMany(entryIds) {
+    if (!this._entryId || !this._hass || !entryIds.length) return;
+    if (document.visibilityState !== "visible") return;
+    const generation = this._generation;
+    const result = await this._sunBatchOrFallback(entryIds);
+    if (generation !== this._generation || !this.isConnected || !result) {
+      return;
+    }
+    this._sun = result.sun;
+    this._sourceReported = result.reported;
+    this._draw();
+    this._updateReadings();
   }
 
   _updateChrome() {
@@ -2205,28 +2285,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
   }
 
   async _sunTick() {
-    if (!this._entryId || !this._hass) return;
-    if (document.visibilityState !== "visible") return;
-    const generation = this._generation;
-    const [firstId, secondId] = this._entryId.split("|");
-    const [firstResult, secondResult] = await Promise.allSettled([
-      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: firstId }),
-      this._hass.callWS({ type: "spot_of_shade/sun", entry_id: secondId }),
-    ]);
-    if (generation !== this._generation || !this.isConnected) return;
-    const first =
-      firstResult.status === "fulfilled" ? firstResult.value : null;
-    const second =
-      secondResult.status === "fulfilled" ? secondResult.value : null;
-    if (!first && !second) return;
-    if (first) this._sun = first;
-    else if (!this._sun) this._sun = second;
-    const reported = [...(this._sourceReported || [null, null])];
-    if (first) reported[0] = first.source_reported ?? null;
-    if (second) reported[1] = second.source_reported ?? null;
-    this._sourceReported = reported;
-    this._draw();
-    this._updateReadings();
+    if (this._entryId) {
+      await this._sunTickMany(this._entryId.split("|"));
+    }
   }
 
   _gridMismatchText() {
@@ -2964,29 +3025,9 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
   }
 
   async _sunTick() {
-    if (!this._entryId || !this._hass) return;
-    if (document.visibilityState !== "visible") return;
-    const generation = this._generation;
-    const entryIds = this._entryId.split("|");
-    const results = await Promise.allSettled(
-      entryIds.map((entryId) =>
-        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: entryId })
-      )
-    );
-    if (generation !== this._generation || !this.isConnected) return;
-    const suns = results.map((result) =>
-      result.status === "fulfilled" ? result.value : null
-    );
-    if (!suns.some(Boolean)) return;
-    if (suns[0]) this._sun = suns[0];
-    else if (!this._sun) this._sun = suns.find(Boolean) ?? null;
-    const reported = [...(this._sourceReported || [null, null, null])];
-    suns.forEach((sun, index) => {
-      if (sun) reported[index] = sun.source_reported ?? null;
-    });
-    this._sourceReported = reported;
-    this._draw();
-    this._updateReadings();
+    if (this._entryId) {
+      await this._sunTickMany(this._entryId.split("|"));
+    }
   }
 
   _gridMismatchText() {
@@ -4087,6 +4128,7 @@ export {
   roundDegrees,
   sourceAge,
   STRINGS,
+  sunTickSeconds,
   trioColor,
   trioReferences,
   uiLanguage,
