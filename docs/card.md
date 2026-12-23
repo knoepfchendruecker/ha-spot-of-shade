@@ -60,7 +60,9 @@ lets it overflow into the section below.
 
 Hover or tap a cell for its power, number of measurements and sun position.
 The dashed line marks the horizon, the thin curves the June and December
-solstice paths, and the yellow dot the sun's current position. The day's path
+solstice paths, and the yellow dot the sun's current position. Azimuth labels
+thin out in narrow cards; compass letters then fall back to the four cardinal
+directions. The static PNG keeps its fixed labels. The day's path
 stays readable over bright and dark cells; the solstice paths are faint and
 may be covered by measured cells.
 

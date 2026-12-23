@@ -20,7 +20,7 @@ from homeassistant.core import callback
 from . import backfill, messages, recorder
 from .const import DOMAIN
 from .errors import BackfillError
-from .sampling import format_decimal
+from .heatmap import round_half_away
 from .stats import CsvCounts, LtsCounts, RawCounts
 
 if TYPE_CHECKING:
@@ -269,10 +269,7 @@ class Importer:
                     lts_outside=lts_counts.outside,
                     lts_limit=lts_counts.limit,
                     lts_unusable=lts_counts.unusable,
-                    duration=format_decimal(
-                        record.duration if record else 0.0,
-                        runtime.hass.config.language,
-                    ),
+                    duration=str(round_half_away(record.duration if record else 0.0)),
                 )
             else:
                 csv_counts = (record.csv if record else None) or CsvCounts()
@@ -286,10 +283,7 @@ class Importer:
                     csv_outside=csv_counts.outside,
                     csv_limit=csv_counts.limit,
                     csv_unusable=csv_counts.unusable,
-                    duration=format_decimal(
-                        record.duration if record else 0.0,
-                        runtime.hass.config.language,
-                    ),
+                    duration=str(round_half_away(record.duration if record else 0.0)),
                 )
             await runtime.async_refresh_analysis()
 

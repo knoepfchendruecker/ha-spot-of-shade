@@ -2864,10 +2864,10 @@ async def test_unusable_csv_does_not_wipe_the_data(hass: HomeAssistant) -> None:
     assert "usable line" in note["message"]
 
 
-async def test_a_german_import_notification_uses_a_decimal_comma(
+async def test_a_german_import_notification_uses_whole_seconds(
     hass: HomeAssistant,
 ) -> None:
-    """The duration placeholder must not reach the German text with a point."""
+    """The duration placeholder is a whole number of seconds in both languages."""
     import re
 
     hass.config.language = "de"
@@ -2888,7 +2888,8 @@ async def test_a_german_import_notification_uses_a_decimal_comma(
 
     note = hass.data.get("persistent_notification", {}).get("spot_of_shade_testentry")
     assert note is not None
-    assert re.search(r"\d,\d s", note["message"])
+    assert re.search(r"\d+ s\.", note["message"])
+    assert not re.search(r"\d[.,]\d s", note["message"])
 
 
 async def test_csv_import_via_the_options_flow_can_reset_first(

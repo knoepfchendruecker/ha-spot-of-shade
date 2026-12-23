@@ -42,11 +42,10 @@ from .const import (
 from .data import SpotOfShadeData
 from .errors import BackfillError
 from .export import Exporter
-from .heatmap import Grid
+from .heatmap import Grid, round_watt
 from .importer import Importer
 from .model import SpotOfShadeConfig, effective_location
 from .sampler import Sampler
-from .sampling import format_decimal
 from .sunpos import SunPositioner
 
 _LOGGER = logging.getLogger(__name__)
@@ -398,7 +397,7 @@ class SpotOfShadeRuntime:
             "name": self.config.name,
             "entity": self.config.power_sensor,
             "limit": str(self.config.max_power),
-            "value": format_decimal(watt, self.hass.config.language),
+            "value": str(round_watt(watt)),
         }
         try:
             title = await messages.title(self.hass, "value_over_limit", **placeholders)

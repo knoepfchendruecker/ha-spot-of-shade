@@ -42,6 +42,7 @@ from .const import (
     LABELS_BEARINGS,
     LABELS_DEGREES,
     LABELS_NONE,
+    LOCATION_DECIMALS,
     MAX_SCALE,
     MIN_SCALE,
     STALE_AFTER_CHOICES,
@@ -107,6 +108,9 @@ class SpotOfShadeConfig:
             raise ValueError("location must be a mapping")
         latitude = location.get("latitude") if location else None
         longitude = location.get("longitude") if location else None
+        if latitude is not None and longitude is not None:
+            latitude = round(float(latitude), LOCATION_DECIMALS)
+            longitude = round(float(longitude), LOCATION_DECIMALS)
         grid = Grid.from_bounds(
             azimuth_min=int(data.get(CONF_AZIMUTH_MIN, DEFAULT_AZIMUTH_MIN)),
             azimuth_max=int(data.get(CONF_AZIMUTH_MAX, DEFAULT_AZIMUTH_MAX)),

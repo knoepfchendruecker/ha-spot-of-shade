@@ -4,6 +4,8 @@
 
 import {
   apiVersionState,
+  azimuthLabel,
+  azimuthLabels,
   brightnessOf,
   cellAt,
   cellReading,
@@ -17,7 +19,9 @@ import {
   duoGradient,
   duoReferences,
   readingFromState,
+  roundDegrees,
   sourceAge,
+  uiLanguage,
 } from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
 
 function deepEqual(a, b) {
@@ -439,4 +443,133 @@ Deno.test("gridAlignment suggests lower starts without cutting upper bounds", ()
     "cell size mismatch reports both sizes"
   );
   equal(gridAlignment(null, discharge), null, "missing grid");
+});
+
+Deno.test("azimuthLabels thins degree labels to the card width", () => {
+  const measure = (text) => text.length * 7;
+  const wide = azimuthLabels({
+    labels: "degrees",
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    span: 360,
+    azimuthMin: 0,
+    plotW: 900,
+    measureText: measure,
+  });
+  equal(wide.length, 12, "wide full circle keeps 30-degree labels");
+  equal(wide[0], { azimuth: 0, label: "0°" }, "first wide label");
+  const narrow = azimuthLabels({
+    labels: "degrees",
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    span: 360,
+    azimuthMin: 0,
+    plotW: 300,
+    measureText: measure,
+  });
+  equal(
+    narrow.map((item) => item.azimuth),
+    [0, 45, 90, 135, 180, 225, 270, 315],
+    "narrow full circle steps up to 45 degrees"
+  );
+  const tiny = azimuthLabels({
+    labels: "degrees",
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    span: 360,
+    azimuthMin: 0,
+    plotW: 150,
+    measureText: measure,
+  });
+  equal(tiny.length, 4, "very narrow full circle keeps four degree labels");
+});
+
+Deno.test("azimuthLabels shows all compass directions when they fit", () => {
+  const measure = () => 18;
+  const wide = azimuthLabels({
+    labels: "bearings",
+    bearings: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
+    span: 360,
+    azimuthMin: 0,
+    plotW: 300,
+    measureText: measure,
+  });
+  equal(
+    wide.map((item) => item.label),
+    ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
+    "eight German compass letters"
+  );
+  const narrow = azimuthLabels({
+    labels: "bearings",
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    span: 360,
+    azimuthMin: 0,
+    plotW: 180,
+    measureText: measure,
+  });
+  equal(
+    narrow.map((item) => item.label),
+    ["N", "E", "S", "W"],
+    "narrow circle falls back to four cardinal directions"
+  );
+  equal(
+    azimuthLabels({
+      labels: "bearings",
+      bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+      span: 360,
+      azimuthMin: 0,
+      plotW: 300,
+      measureText: measure,
+    })[1],
+    { azimuth: 45, label: "NE" },
+    "intermediate directions appear between the cardinals"
+  );
+});
+
+Deno.test("azimuthLabels follows a wrapped partial arc", () => {
+  const list = azimuthLabels({
+    labels: "bearings",
+    bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    span: 120,
+    azimuthMin: 300,
+    plotW: 300,
+    measureText: () => 10,
+  });
+  equal(
+    list.map((item) => item.label),
+    ["NW", "N", "NE"],
+    "wrapped arc labels in order"
+  );
+  equal(
+    azimuthLabels({
+      labels: "none",
+      bearings: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+      span: 360,
+      azimuthMin: 0,
+      plotW: 900,
+      measureText: () => 10,
+    }),
+    [],
+    "none draws no labels"
+  );
+});
+
+Deno.test("uiLanguage falls back to English only for unknown languages", () => {
+  equal(uiLanguage({ language: "de" }), "de", "plain German");
+  equal(uiLanguage({ language: "de-DE" }), "de", "German regional tag");
+  equal(uiLanguage({ language: "en-GB" }), "en", "English regional tag");
+  equal(uiLanguage({ language: "fr-FR" }), "en", "unsupported language falls back");
+  equal(uiLanguage(null), "en", "missing hass");
+});
+
+Deno.test("roundDegrees rounds halves away from zero", () => {
+  equal(roundDegrees(0.5), 1, "positive half");
+  equal(roundDegrees(-0.5), -1, "negative half");
+  equal(roundDegrees(-89.5), -90, "cell centre below the horizon");
+  equal(roundDegrees(359.5), 360, "wraps like the grid");
+  equal(roundDegrees(181.4), 181, "below half");
+});
+
+Deno.test("azimuthLabel wraps 360 degrees back to 0", () => {
+  const en = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  equal(azimuthLabel("degrees", en, 359.5), "0°", "whole degrees wrap");
+  equal(azimuthLabel("degrees", en, -0.5), "0°", "negative half wraps");
+  equal(azimuthLabel("bearings", en, 359.9), "N", "north at the seam");
 });

@@ -244,12 +244,3 @@ def test_the_percentile_uses_the_nearest_rank():
     assert _percentile(values, 0.95) == 28.0
     # an odd count has a real middle; round(2.5) used to pick the second value
     assert _percentile([1.0, 2.0, 3.0, 4.0, 5.0], 0.5) == 3.0
-
-
-def test_decimal_format_follows_the_language():
-    from spot_of_shade.sampling import format_decimal
-
-    assert format_decimal(4.25, "en") == "4.2"
-    assert format_decimal(4.25, "de") == "4,2"
-    assert format_decimal(4.25, "de-DE") == "4,2"
-    assert format_decimal(14.0, "de") == "14,0"

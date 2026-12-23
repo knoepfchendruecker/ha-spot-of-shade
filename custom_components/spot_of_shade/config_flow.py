@@ -93,6 +93,7 @@ from .const import (
     LABELS_BEARINGS,
     LABELS_DEGREES,
     LABELS_NONE,
+    LOCATION_DECIMALS,
     MAX_POWER_LIMIT,
     MAX_SCALE,
     MIN_SCALE,
@@ -100,7 +101,7 @@ from .const import (
     TARGET_IMAGE_SIDE,
 )
 from .errors import BackfillError
-from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid
+from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid, round_degrees
 from .http import download_link
 from .image import view_for
 from .model import SpotOfShadeConfig, stale_after_hours
@@ -110,7 +111,6 @@ from .runtime import SpotOfShadeRuntime
 from .sampling import (
     MIN_SAMPLES,
     SamplingAnalysis,
-    format_decimal,
     format_seconds,
     static_recommendation,
 )
@@ -204,8 +204,16 @@ def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int,
 BYTES_PER_CELL = 72
 
 
+def _format_memory(megabytes: float) -> str:
+    """Memory of a grid in whole MB, or whole KB below one megabyte."""
+    kilobytes = round(megabytes * 1000)
+    if kilobytes < 1000:
+        return f"{kilobytes} KB"
+    return f"{round(kilobytes / 1000)} MB"
+
+
 def _cell_options(
-    grid: Grid, labels: str = DEFAULT_LABELS, language: str = "en"
+    grid: Grid, labels: str = DEFAULT_LABELS
 ) -> list[SelectOptionDict]:
     """One option per cell width, labelled with the size and memory it costs.
 
@@ -225,7 +233,7 @@ def _cell_options(
                 "value": str(size),
                 "label": (
                     f"{size}° – {width}×{height} px · "
-                    f"{format_decimal(megabytes, language)} MB"
+                    f"{_format_memory(megabytes)}"
                 ),
             }
         )
@@ -482,8 +490,10 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             location = user_input.get(CONF_LOCATION) or None
             if location:
                 self._collected[CONF_LOCATION] = {
-                    "latitude": location["latitude"],
-                    "longitude": location["longitude"],
+                    "latitude": round(float(location["latitude"]), LOCATION_DECIMALS),
+                    "longitude": round(
+                        float(location["longitude"]), LOCATION_DECIMALS
+                    ),
                 }
             else:
                 self._collected.pop(CONF_LOCATION, None)
@@ -497,8 +507,8 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         suggested: Any
         if isinstance(existing, dict) and existing.get("latitude") is not None:
             suggested = {
-                "latitude": existing["latitude"],
-                "longitude": existing["longitude"],
+                "latitude": round(float(existing["latitude"]), LOCATION_DECIMALS),
+                "longitude": round(float(existing["longitude"]), LOCATION_DECIMALS),
             }
         elif self._reconfiguring:
             # an old entry that follows the home location must keep doing so:
@@ -509,12 +519,12 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             # stores, and a later move of the home location cannot drag its sun
             # positions along
             suggested = {
-                "latitude": self.hass.config.latitude,
-                "longitude": self.hass.config.longitude,
+                "latitude": round(self.hass.config.latitude, LOCATION_DECIMALS),
+                "longitude": round(self.hass.config.longitude, LOCATION_DECIMALS),
             }
         placeholders = {
-            "latitude": f"{self.hass.config.latitude:.4f}",
-            "longitude": f"{self.hass.config.longitude:.4f}",
+            "latitude": f"{self.hass.config.latitude:.5f}",
+            "longitude": f"{self.hass.config.longitude:.5f}",
         }
         step_id = STEP_LOCATION
         if self._reconfiguring:
@@ -699,9 +709,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             "jump": (
                 "-"
                 if analysis is None or analysis.azimuth_jump_p95 is None
-                else format_decimal(
-                    analysis.azimuth_jump_p95, self.hass.config.language
-                )
+                else str(round_degrees(analysis.azimuth_jump_p95))
             ),
             "recommendation": f"{measured}°",
             "target_px": str(TARGET_IMAGE_SIDE),
@@ -721,9 +729,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_CELL_SIZE, default=str(selected)
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=_cell_options(
-                                grid, self._labels(), self.hass.config.language
-                            ),
+                            options=_cell_options(grid, self._labels()),
                             mode=SelectSelectorMode.LIST,
                         )
                     ),
