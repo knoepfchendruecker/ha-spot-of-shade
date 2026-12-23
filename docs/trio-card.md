@@ -20,8 +20,8 @@ services, for example three roof orientations.
 ## Adding the card
 
 Pick **Spot of Shade Trio** in the dashboard editor and choose the three status
-sensors. The editor carries an experimental note at the top. Or add it as
-YAML:
+sensors. The editor carries a Lab pill and the experimental note at the top.
+Or add it as YAML:
 
 ```yaml
 type: custom:spot-of-shade-trio-card

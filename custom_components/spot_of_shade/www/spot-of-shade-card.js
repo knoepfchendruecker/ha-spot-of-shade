@@ -188,9 +188,9 @@ const STRINGS = {
       labelsAuto: "Same as first service",
     },
     trioEditor: {
+      lab: "Lab",
       note:
-        "Experimental: three services, dominant channel only. May change or " +
-        "be removed.",
+        "Three services, dominant channel only. May change or be removed.",
       entity: "Status sensor (first channel)",
       entitySecond: "Status sensor (second channel)",
       entityThird: "Status sensor (third channel)",
@@ -322,9 +322,10 @@ const STRINGS = {
       labelsAuto: "Wie beim ersten Dienst",
     },
     trioEditor: {
+      lab: "Labor",
       note:
-        "Experimentell: drei Dienste, nur der dominierende Kanal. Kann sich " +
-        "ändern oder entfallen.",
+        "Drei Dienste, nur der dominierende Kanal. Kann sich ändern oder " +
+        "entfallen.",
       entity: "Status-Sensor (erster Kanal)",
       entitySecond: "Status-Sensor (zweiter Kanal)",
       entityThird: "Status-Sensor (dritter Kanal)",
@@ -3884,10 +3885,25 @@ class SpotOfShadeTrioCardEditor extends HTMLElementBase {
           background: var(--card-background-color, #fff); color: inherit; }
         .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
         .checks label { display: flex; gap: 4px; align-items: center; color: inherit; }
-        .note { font-size: .78rem; color: var(--secondary-text-color, #888);
-          margin: 4px 0 8px; }
+        .lab-note { display: flex; align-items: flex-start; gap: 8px;
+          padding: 8px 10px; border: 1px solid var(--divider-color, #d7dbe0);
+          border-radius: 8px; background: var(--secondary-background-color, #f7f8fa);
+          font-size: .82rem; line-height: 1.35; margin: 4px 0 10px; }
+        .lab-pill { display: inline-flex; align-items: center; gap: 4px; flex: none;
+          padding: 1px 7px 2px; border-radius: 999px;
+          border: 1px solid var(--warning-color, #b7791f);
+          color: var(--primary-text-color, #212121);
+          background: rgba(183,121,31,.12);
+          background: color-mix(in srgb, var(--warning-color, #b7791f) 14%, transparent);
+          font-size: .68rem; font-weight: 700; letter-spacing: .03em; line-height: 1.35; }
+        .lab-pill svg { width: 10px; height: 10px; display: block;
+          color: var(--warning-color, #b7791f); }
+        .note-text { padding-top: 1px; }
       </style>
-      <div class="note">${p.note}</div>
+      <div class="lab-note">
+        <span class="lab-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a1.5 1.5 0 0 0 1.3 2.2h11.4A1.5 1.5 0 0 0 19 18l-5-9V3"/><path d="M8 15h8"/></svg>${p.lab}</span>
+        <span class="note-text">${p.note}</span>
+      </div>
       <div class="row"><label>${p.entity}</label>
         <select name="entity"></select></div>
       <div class="row"><label>${p.entitySecond}</label>
