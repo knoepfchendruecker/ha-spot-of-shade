@@ -3894,13 +3894,15 @@ class SpotOfShadeTrioCardEditor extends HTMLElementBase {
           font-size: .82rem; line-height: 1.35; margin: 4px 0 10px; }
         .lab-pill { display: inline-flex; align-items: center; gap: 4px; flex: none;
           padding: 1px 7px 2px; border-radius: 999px;
-          border: 1px solid var(--warning-color, #b7791f);
+          border: 1px solid #b7791f;
+          border: 1px solid color-mix(in srgb, var(--warning-color, #ffa600) 62%, var(--primary-text-color, #212121));
           color: var(--primary-text-color, #212121);
-          background: rgba(183,121,31,.12);
-          background: color-mix(in srgb, var(--warning-color, #b7791f) 14%, transparent);
+          background: rgba(183,121,31,.18);
+          background: color-mix(in srgb, color-mix(in srgb, var(--warning-color, #ffa600) 62%, var(--primary-text-color, #212121)) 18%, var(--card-background-color, #fff));
           font-size: .68rem; font-weight: 700; letter-spacing: .03em; line-height: 1.35; }
         .lab-pill svg { width: 10px; height: 10px; display: block;
-          color: var(--warning-color, #b7791f); }
+          color: #b7791f;
+          color: color-mix(in srgb, var(--warning-color, #ffa600) 62%, var(--primary-text-color, #212121)); }
         .note-text { padding-top: 1px; }
       </style>
       <div class="lab-note">
