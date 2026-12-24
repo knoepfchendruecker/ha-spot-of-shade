@@ -55,8 +55,9 @@ are superseded by this release.
   between CSV samples; large imports run in the background and keep Home
   Assistant responsive
 - CSV and production-onset horizon exports through ten-minute download links,
-  with adjustable band-share and peak-floor thresholds; import, export and reset
-  actions are available for automations and are admin-only
+  with adjustable band-share and peak-floor thresholds; the history import and
+  the two export actions are available for automations and are admin-only, and
+  data reset is an entry in the service's settings menu
 - diagnostics and reliability: compact status sensor, diagnostics download with
   import record and bounds suggestion, repair issues for missing or silent
   sensors, a warning above the configured upper limit, and a store that rejects
