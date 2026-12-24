@@ -151,9 +151,9 @@ cells outside one service's bounds simply have no measurements for that
 channel. A mismatch in cell size, lattice or location is reported in the card
 instead of drawing a shifted picture; the card retries in the background, so a
 corrected service appears without reloading the dashboard. For a location
-mismatch, set the same location on both services under Reconfigure → Sun
-position. The signed-in user needs read permission for the status and image
-entity of both services.
+mismatch, set the same location on both services under Reconfigure → Location.
+The signed-in user needs read permission for the status and image entity of
+both services.
 
 ### Aligning the grids
 

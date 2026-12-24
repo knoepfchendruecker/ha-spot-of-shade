@@ -140,7 +140,7 @@ Shade* opens the setup. Most steps can keep their defaults.
    enter an upper limit slightly above the highest power that sensor can
    realistically deliver. See [Choosing a sensor](#choosing-a-sensor) for the
    sensor that gives the sharpest picture.
-2. **Sun position, image, resolution.** The location is prefilled from Home
+2. **Location, image, resolution.** The location is prefilled from Home
    Assistant; the image and resolution steps start with suitable defaults.
    Continue unchanged. Later, *Configure* changes the image settings and
    *Reconfigure* the sensor, location, measurement range and resolution.
@@ -186,7 +186,7 @@ does not remove stored maxima.
 record, not an alarm. One day is the strict choice, a week or two suits a source
 that is quiet by nature, and *Never* turns the check off.
 
-### Sun position
+### Location
 
 Required. Prefilled with Home Assistant's home coordinates, rounded to five
 decimals (about one metre) so the form does not carry long coordinate fractions.

@@ -19,8 +19,8 @@
         }
       },
       "location": {
-        "title": "Sonnenstand",
-        "description": "Azimut und Höhenwinkel werden aus dem beim Dienst gespeicherten Standort ({latitude}, {longitude}) berechnet. Beim Anlegen sind die Koordinaten von Home Assistant vorausgefüllt. Spätere Änderungen des Home-Assistant-Standorts verschieben die Heatmap nicht.",
+        "title": "Standort",
+        "description": "Beim Dienst gespeicherter Standort der Anlage ({latitude}, {longitude}). Beim Anlegen sind die Koordinaten von Home Assistant vorausgefüllt.",
         "data": {
           "location": "Standort der Anlage"
         },
@@ -29,8 +29,8 @@
         }
       },
       "reconfigure_location": {
-        "title": "{name}: Sonnenstand",
-        "description": "Azimut und Höhenwinkel werden aus dem beim Dienst gespeicherten Standort ({latitude}, {longitude}) berechnet. Beim Anlegen sind die Koordinaten von Home Assistant vorausgefüllt. Spätere Änderungen des Home-Assistant-Standorts verschieben die Heatmap nicht.",
+        "title": "{name}: Standort",
+        "description": "Beim Dienst gespeicherter Standort der Anlage ({latitude}, {longitude}). Beim Anlegen sind die Koordinaten von Home Assistant vorausgefüllt.",
         "data": {
           "location": "Standort der Anlage"
         },
@@ -268,7 +268,7 @@
       "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
     },
     "location_missing": {
-      "message": "Für diesen Dienst ist kein Standort gespeichert. Wähle unter Neu konfigurieren → Sonnenstand einen Standort oder lege den Dienst neu an."
+      "message": "Für diesen Dienst ist kein Standort gespeichert. Trage unter Neu konfigurieren → Standort einen ein oder lege den Dienst neu an."
     },
     "unknown_entry": {
       "message": "Es gibt keinen Spot-of-Shade-Dienst mit der ID {entry_id}."
