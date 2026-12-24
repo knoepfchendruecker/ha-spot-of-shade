@@ -20,22 +20,22 @@
       },
       "location": {
         "title": "Sun position",
-        "description": "Azimuth and elevation are computed from Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the installation is somewhere else.",
+        "description": "Azimuth and elevation are computed from the location stored with this service ({latitude}, {longitude}). Home Assistant's coordinates are prefilled when the service is created. Later changes to Home Assistant's home location do not move the heatmap.",
         "data": {
           "location": "Installation location"
         },
         "data_description": {
-          "location": "Leave empty to use Home Assistant's coordinates."
+          "location": "Stored with this service."
         }
       },
       "reconfigure_location": {
         "title": "{name}: Sun position",
-        "description": "Azimuth and elevation are computed from Home Assistant's coordinates ({latitude}, {longitude}). Set a location here only if the installation is somewhere else.",
+        "description": "Azimuth and elevation are computed from the location stored with this service ({latitude}, {longitude}). Home Assistant's coordinates are prefilled when the service is created. Later changes to Home Assistant's home location do not move the heatmap.",
         "data": {
           "location": "Installation location"
         },
         "data_description": {
-          "location": "Leave empty to use Home Assistant's coordinates."
+          "location": "Stored with this service."
         }
       },
       "bounds": {
@@ -121,7 +121,8 @@
     },
     "error": {
       "invalid_unit": "The sensor reports a unit Spot of Shade does not support. Use W, kW or a sensor without a unit (treated as W).",
-      "invalid_elevation": "The lower elevation bound must be below 90°."
+      "invalid_elevation": "The lower elevation bound must be below 90°.",
+      "location_required": "Choose an installation location."
     },
     "abort": {
       "invalid_config": "The configuration is incomplete or invalid.",
@@ -265,6 +266,9 @@
   "exceptions": {
     "invalid_config": {
       "message": "The stored configuration is incomplete or invalid: {error}"
+    },
+    "location_missing": {
+      "message": "This service has no stored installation location. Choose one under Reconfigure → Sun position or add the service again."
     },
     "unknown_entry": {
       "message": "There is no Spot of Shade service with the id {entry_id}."

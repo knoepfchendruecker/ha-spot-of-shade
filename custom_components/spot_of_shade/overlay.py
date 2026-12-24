@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from .bounds import Window
 from .heatmap import NO_VALUE, Grid
 
-#: smallest accepted distance between the effective locations of two entries
+#: smallest accepted distance between the stored locations of two entries
 MIN_LOCATION_TOLERANCE: float = 0.01
 
 
@@ -38,7 +38,7 @@ def location_mismatch(
     second: tuple[float, float],
     cell_size: int,
 ) -> bool:
-    """Whether two effective locations differ enough to matter."""
+    """Whether two stored locations differ enough to matter."""
     tolerance = location_tolerance(cell_size)
     if abs(first[0] - second[0]) > tolerance:
         return True
@@ -50,7 +50,7 @@ def locations_mismatch(
     locations: Sequence[tuple[float, float]],
     cell_size: int,
 ) -> bool:
-    """Whether any pair of effective locations differs enough to matter."""
+    """Whether any pair of stored locations differs enough to matter."""
     return any(
         location_mismatch(locations[first], locations[second], cell_size)
         for first in range(len(locations))

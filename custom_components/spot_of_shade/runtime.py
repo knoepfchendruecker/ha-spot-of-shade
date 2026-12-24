@@ -44,7 +44,7 @@ from .errors import BackfillError
 from .export import Exporter
 from .heatmap import Grid, round_watt
 from .importer import Importer
-from .model import SpotOfShadeConfig, effective_location
+from .model import SpotOfShadeConfig
 from .sampler import Sampler
 from .sunpos import SunPositioner
 
@@ -538,16 +538,13 @@ class SpotOfShadeRuntime:
         extent = bounds.measure(self.data.heatmap)
         self._extent = extent
         self.extent_info = None if extent is None else extent.as_dict()
-        # the same rule as the observer: a freshly created entry carries no
-        # location, and without one the sun path is unknown
-        latitude, _longitude, _source = effective_location(self.hass, self.config)
         self.suggestion = bounds.suggest(
-            latitude=latitude, extent=extent, grid=self.data.grid
+            latitude=self.config.latitude, extent=extent, grid=self.data.grid
         ).as_dict()
         self.window = bounds.window_for(
             self.config.crop,
             extent=extent,
-            latitude=latitude,
+            latitude=self.config.latitude,
             grid=self.data.grid,
             manual={
                 "azimuth_min": self.config.crop_azimuth_min,

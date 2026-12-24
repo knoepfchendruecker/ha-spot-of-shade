@@ -5,6 +5,10 @@ recorder access, the store or anything that listens to Home Assistant events.
 It records the mechanics that are easy to get wrong, with the reason the code
 looks the way it does.
 
+- **The installation location is stored per service.** Home Assistant's
+  coordinates are only the prefilled default of the setup form. Clearing or
+  omitting it does not switch to a live fallback: the field is required and a
+  config entry without stored coordinates fails setup with `location_missing`.
 - **Download links in dialogs.** A config flow renders its description as
   markdown, and the frontend routes every click on a *same-origin* anchor that has
   no `target` to an in-app route (`layouts/home-assistant.ts` installs the global

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** each service now stores its installation location. The location
+  field is required, Home Assistant's coordinates are only the setup default,
+  and later changes to Home Assistant's home location no longer move the
+  heatmap. Services without a stored location cannot load and must be
+  reconfigured or added again.
+
 ## 0.4.0 (2026-12-23)
 
 - the June and December solstice curves stay readable over measured cells in

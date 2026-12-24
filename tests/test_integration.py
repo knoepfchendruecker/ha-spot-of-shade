@@ -340,6 +340,10 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
         },
     )
     assert result["step_id"] == "location"
+    assert _selector_default(result, CONF_LOCATION) == {
+        "latitude": round(hass.config.latitude, 5),
+        "longitude": round(hass.config.longitude, 5),
+    }
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     # the wizard asks for the picture first: the grid is storage, not display
@@ -374,6 +378,39 @@ async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
     # north of the equator the full circle keeps starting at north
     assert result["data"][CONF_AZIMUTH_MIN] == 0
     assert result["data"][CONF_AZIMUTH_MAX] == 360
+    assert result["data"][CONF_LOCATION] == {
+        "latitude": round(hass.config.latitude, 5),
+        "longitude": round(hass.config.longitude, 5),
+    }
+
+
+async def test_location_step_rejects_an_empty_selection(hass: HomeAssistant) -> None:
+    from custom_components.spot_of_shade.config_flow import SpotOfShadeConfigFlow
+
+    flow = SpotOfShadeConfigFlow()
+    flow.hass = hass
+    result = await flow.async_step_location({})
+    assert result["type"] == "form"
+    assert result["step_id"] == "location"
+    assert result["errors"] == {"base": "location_required"}
+
+    # clearing the map in the browser submits an empty mapping; it must reach
+    # the step's localized error instead of voluptuous' raw key paths
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    started = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    step = await hass.config_entries.flow.async_configure(
+        started["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert step["step_id"] == "location"
+    rejected = await hass.config_entries.flow.async_configure(
+        step["flow_id"], {CONF_LOCATION: {}}
+    )
+    assert rejected["type"] == "form"
+    assert rejected["step_id"] == "location"
+    assert rejected["errors"] == {"base": "location_required"}
 
 
 async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
@@ -3155,20 +3192,22 @@ async def test_image_labels_change_with_the_mode(hass: HomeAssistant) -> None:
     assert german != english  # O vs E for east is the one letter that differs
 
 
-async def test_suggestion_uses_the_home_location_when_the_entry_has_none(
-    hass: HomeAssistant,
-) -> None:
-    """A fresh entry carries no location; the observer falls back, so must we."""
-    data = dict(ENTRY_DATA)
-    data.pop(CONF_LOCATION)
-    entry = await _setup_entry(hass, data)
+async def test_setup_requires_a_stored_location(hass: HomeAssistant) -> None:
+    """A service without stored coordinates is not silently tied to HA's home."""
+    from homeassistant.exceptions import ConfigEntryError
 
-    suggestion = entry.runtime_data.suggestion
-    assert suggestion is not None
-    assert suggestion["kind"] == "unknown"
-    # the harness home is neither at the equator nor inside a polar circle
-    span = (suggestion["azimuth_max"] - suggestion["azimuth_min"]) % 360
-    assert 100 < span < 360
+    from custom_components.spot_of_shade import async_setup_entry
+
+    data = {key: value for key, value in ENTRY_DATA.items() if key != CONF_LOCATION}
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=data, title="Ost", entry_id="no-location"
+    )
+    entry.add_to_hass(hass)
+    with pytest.raises(ConfigEntryError) as caught:
+        await async_setup_entry(hass, entry)
+    assert caught.value.translation_key == "location_missing"
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state == ConfigEntryState.SETUP_ERROR
 
 
 async def test_image_honours_the_crop_window(hass: HomeAssistant) -> None:
@@ -3587,7 +3626,10 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
     # a dict is not enough: with one PV measurement the window has to *crop*
     assert payload["window"]["cropped"] is True
     assert payload["crop"]["mode"] == "auto"
-    assert payload["location"]["source"] == "entry"
+    assert payload["location"] == {
+        "latitude": 52.46,
+        "longitude": 13.32,
+    }
     assert payload["grid"]["samples"] == 1
 
     text = json.dumps(payload)
@@ -3610,32 +3652,28 @@ async def test_diagnostics_carry_the_crop_and_no_pixels(
     assert platform.device_diagnostics is None
 
 
-async def test_diagnostics_say_which_location_was_used(hass: HomeAssistant) -> None:
-    """An entry without its own coordinates still gets a suggestion - from HA's."""
+async def test_diagnostics_report_the_stored_location_without_a_source(
+    hass: HomeAssistant,
+) -> None:
+    """Diagnostics use the service's copy, not whatever HA's home is now."""
     from custom_components.spot_of_shade.diagnostics import (
         async_get_config_entry_diagnostics,
     )
 
     assert await async_setup_component(hass, "diagnostics", {})
-    data = {key: value for key, value in ENTRY_DATA.items() if key != CONF_LOCATION}
-    entry = await _setup_entry(hass, data)
+    entry = await _setup_entry(hass)
+    hass.config.latitude = 10.0
+    hass.config.longitude = 20.0
     payload = await async_get_config_entry_diagnostics(hass, entry)
-
-    import json
-
-    assert payload["location"]["source"] == "home"
-    assert payload["location"]["latitude"] == round(hass.config.latitude, 2)
-    assert payload["location"]["longitude"] == round(hass.config.longitude, 2)
-    text = json.dumps(payload)
-    assert str(hass.config.latitude) not in text
-    assert str(hass.config.longitude) not in text
-    assert payload["suggestion"] is not None  # it still proposes something
-    # the label has to match the maths: with an empty map the proposal is the pure
-    # sun arc of the *effective* latitude, so a suggestion computed from the entry
-    # location would show here
+    assert payload["location"] == {"latitude": 52.46, "longitude": 13.32}
+    assert "source" not in payload["location"]
+    assert entry.runtime_data.sun.observer.latitude == 52.46
+    assert entry.runtime_data.sun.observer.longitude == 13.32
+    assert payload["suggestion"] is not None
+    # the label matches the stored latitude, not the changed home location
     from custom_components.spot_of_shade import bounds
 
-    arc = bounds.sun_arc(hass.config.latitude)
+    arc = bounds.sun_arc(52.46)
     assert arc is not None
     assert payload["suggestion"]["azimuth_min"] == arc.azimuth_min
     assert payload["suggestion"]["azimuth_max"] == arc.azimuth_max
@@ -4450,7 +4488,10 @@ async def test_invalid_stored_config_raises_a_setup_error(
     from custom_components.spot_of_shade import async_setup_entry
 
     entry = MockConfigEntry(
-        domain=DOMAIN, data={CONF_NAME: "Ost"}, title="Ost", entry_id="broken"
+        domain=DOMAIN,
+        data={CONF_NAME: "Ost", CONF_LOCATION: ENTRY_DATA[CONF_LOCATION]},
+        title="Ost",
+        entry_id="broken",
     )
     entry.add_to_hass(hass)
     with pytest.raises(ConfigEntryError) as caught:
@@ -4519,7 +4560,6 @@ async def test_diagnostics_round_the_location(hass: HomeAssistant) -> None:
     assert payload["location"] == {
         "latitude": 52.46,
         "longitude": 13.32,
-        "source": "entry",
     }
     assert payload["config"][CONF_LOCATION] == {
         "latitude": 52.46,
@@ -5498,6 +5538,7 @@ async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> No
         CONF_NAME: "Ost",
         CONF_POWER_SENSOR: "sensor.pv",
         CONF_MAX_POWER: 0,
+        CONF_LOCATION: ENTRY_DATA[CONF_LOCATION],
     }
     flow.context = {"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
 
@@ -5535,6 +5576,7 @@ async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> No
         CONF_MAX_POWER: 0,
         CONF_LABELS: "weird",
         CONF_CROP: "weird",
+        CONF_LOCATION: ENTRY_DATA[CONF_LOCATION],
     }
     form = await flow.async_step_image(None)
     assert form["type"] == "form"
@@ -5547,20 +5589,34 @@ async def test_the_flow_helpers_cover_their_fallbacks(hass: HomeAssistant) -> No
     assert accepted["step_id"] == "image"
 
 
-async def test_a_reconfigure_without_a_location_keeps_following_home(
+async def test_reconfigure_without_a_location_keeps_the_stored_one(
     hass: HomeAssistant,
 ) -> None:
-    data = {key: value for key, value in ENTRY_DATA.items() if key != CONF_LOCATION}
-    entry = await _setup_entry(hass, data)
+    entry = await _setup_entry(hass)
+    hass.config.latitude = 10.0
+    hass.config.longitude = 20.0
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
     )
     assert result["step_id"] == "reconfigure_location"
-    # no location submitted: the entry keeps following Home Assistant's
+    # the field and the description numbers show the stored copy, not HA's home
+    assert _selector_default(result, CONF_LOCATION) == ENTRY_DATA[CONF_LOCATION]
+    assert result["description_placeholders"]["latitude"] == "52.46000"
+    assert result["description_placeholders"]["longitude"] == "13.32000"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "reconfigure_bounds"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data[CONF_LOCATION] == ENTRY_DATA[CONF_LOCATION]
 
 
 async def test_the_option_handlers_abort_on_import_errors(

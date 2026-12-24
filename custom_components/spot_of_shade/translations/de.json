@@ -20,22 +20,22 @@
       },
       "location": {
         "title": "Sonnenstand",
-        "description": "Azimut und Höhenwinkel werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
+        "description": "Azimut und Höhenwinkel werden aus dem beim Dienst gespeicherten Standort ({latitude}, {longitude}) berechnet. Beim Anlegen sind die Koordinaten von Home Assistant vorausgefüllt. Spätere Änderungen des Home-Assistant-Standorts verschieben die Heatmap nicht.",
         "data": {
           "location": "Standort der Anlage"
         },
         "data_description": {
-          "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
+          "location": "Wird beim Dienst gespeichert."
         }
       },
       "reconfigure_location": {
         "title": "{name}: Sonnenstand",
-        "description": "Azimut und Höhenwinkel werden aus den Koordinaten von Home Assistant berechnet ({latitude}, {longitude}). Trage hier nur dann einen Standort ein, wenn die Anlage woanders steht.",
+        "description": "Azimut und Höhenwinkel werden aus dem beim Dienst gespeicherten Standort ({latitude}, {longitude}) berechnet. Beim Anlegen sind die Koordinaten von Home Assistant vorausgefüllt. Spätere Änderungen des Home-Assistant-Standorts verschieben die Heatmap nicht.",
         "data": {
           "location": "Standort der Anlage"
         },
         "data_description": {
-          "location": "Leer lassen, um die Koordinaten von Home Assistant zu verwenden."
+          "location": "Wird beim Dienst gespeichert."
         }
       },
       "bounds": {
@@ -121,7 +121,8 @@
     },
     "error": {
       "invalid_unit": "Der Sensor meldet eine Einheit, die Spot of Shade nicht unterstützt. Nutze W, kW oder einen Sensor ohne Einheit (gilt als W).",
-      "invalid_elevation": "Die untere Höhenwinkelgrenze muss unter 90° liegen."
+      "invalid_elevation": "Die untere Höhenwinkelgrenze muss unter 90° liegen.",
+      "location_required": "Wähle einen Standort für die Anlage."
     },
     "abort": {
       "invalid_config": "Die Konfiguration ist unvollständig oder ungültig.",
@@ -265,6 +266,9 @@
   "exceptions": {
     "invalid_config": {
       "message": "Die gespeicherte Konfiguration ist unvollständig oder ungültig: {error}"
+    },
+    "location_missing": {
+      "message": "Für diesen Dienst ist kein Standort gespeichert. Wähle unter Neu konfigurieren → Sonnenstand einen Standort oder lege den Dienst neu an."
     },
     "unknown_entry": {
       "message": "Es gibt keinen Spot-of-Shade-Dienst mit der ID {entry_id}."

@@ -141,17 +141,19 @@ The card derives one view grid from the two stored grids. It needs:
 - the same cell size in both services;
 - bounds on the same cell lattice: the difference between their azimuth and
   elevation starts must be a multiple of the cell size;
-- the same effective location, within `max(0.01°, cell size / 100)` degrees. A
-  difference of that size moves only about one percent of the samples into a
-  neighbouring cell.
+- the same stored installation location, within `max(0.01°, cell size / 100)`
+  degrees. A difference of that size moves only about one percent of the
+  samples into a neighbouring cell.
 
 The bounds themselves may differ. A charge service limited to −10° elevation
 and a discharge service reaching −90° are combined into a grid covering both;
 cells outside one service's bounds simply have no measurements for that
 channel. A mismatch in cell size, lattice or location is reported in the card
 instead of drawing a shifted picture; the card retries in the background, so a
-corrected service appears without reloading the dashboard. The signed-in user
-needs read permission for the status and image entity of both services.
+corrected service appears without reloading the dashboard. For a location
+mismatch, set the same location on both services under Reconfigure → Sun
+position. The signed-in user needs read permission for the status and image
+entity of both services.
 
 ### Aligning the grids
 

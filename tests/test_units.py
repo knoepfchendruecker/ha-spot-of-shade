@@ -214,7 +214,10 @@ def test_the_observer_is_exposed() -> None:
 def test_the_stale_threshold_takes_only_the_offered_values() -> None:
     from custom_components.spot_of_shade.model import SpotOfShadeConfig
 
-    base = {"power_sensor": "sensor.pv"}
+    base = {
+        "power_sensor": "sensor.pv",
+        "location": {"latitude": 52.46, "longitude": 13.32},
+    }
     assert SpotOfShadeConfig.from_dict(base).stale_after == 72
     assert SpotOfShadeConfig.from_dict({**base, "stale_after": 72}).stale_after == 72
     assert SpotOfShadeConfig.from_dict({**base, "stale_after": 336}).stale_after == 336
@@ -231,7 +234,12 @@ async def test_the_analysis_reads_the_cadence(hass, monkeypatch) -> None:
     from custom_components.spot_of_shade import analysis
     from custom_components.spot_of_shade.model import SpotOfShadeConfig
 
-    config = SpotOfShadeConfig.from_dict({"power_sensor": "sensor.pv"})
+    config = SpotOfShadeConfig.from_dict(
+        {
+            "power_sensor": "sensor.pv",
+            "location": {"latitude": 52.46, "longitude": 13.32},
+        }
+    )
 
     async def stamps(*args, **kwargs):
         return [NOW - timedelta(minutes=1), NOW]

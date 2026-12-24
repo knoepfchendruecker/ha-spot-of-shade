@@ -263,6 +263,18 @@ def _format_finished(value: str | None) -> str:
     return dt_util.as_local(parsed).strftime("%Y-%m-%d, %H:%M")
 
 
+class _LenientLocationSelector(LocationSelector):
+    """Keep the location selector UI but validate emptiness in the flow.
+
+    Home Assistant validates a selected location before the step handler runs
+    and would surface raw schema keys such as ``location.latitude``. The flow
+    reports a localized error instead; valid coordinates are converted there.
+    """
+
+    def __call__(self, data: Any) -> Any:
+        return data
+
+
 class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
     """Ask for one PV system in five steps."""
 
@@ -299,7 +311,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         return self._get_reconfigure_entry().title
 
     def _latitude(self, data: dict[str, Any]) -> float:
-        """The latitude the entry works with: its own, or Home Assistant's."""
+        """The latitude a form default starts from: stored, or HA's until saved."""
         location = data.get(CONF_LOCATION)
         latitude = location.get("latitude") if isinstance(location, dict) else None
         return self.hass.config.latitude if latitude is None else float(latitude)
@@ -486,45 +498,48 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         defaults = self._merged()
+        errors: dict[str, str] = {}
         if user_input is not None:
-            location = user_input.get(CONF_LOCATION) or None
-            if location:
-                self._collected[CONF_LOCATION] = {
-                    "latitude": round(float(location["latitude"]), LOCATION_DECIMALS),
-                    "longitude": round(
-                        float(location["longitude"]), LOCATION_DECIMALS
-                    ),
-                }
+            location = user_input.get(CONF_LOCATION)
+            if not isinstance(location, dict):
+                errors["base"] = "location_required"
             else:
-                self._collected.pop(CONF_LOCATION, None)
-            if self._reconfiguring:
-                # a grid change belongs to reconfigure; a new entry starts with
-                # the full range and crops only the picture
-                return await self.async_step_bounds()
-            return await self.async_step_image()
+                try:
+                    latitude = round(
+                        float(location["latitude"]), LOCATION_DECIMALS
+                    )
+                    longitude = round(
+                        float(location["longitude"]), LOCATION_DECIMALS
+                    )
+                except (KeyError, TypeError, ValueError):
+                    errors["base"] = "location_required"
+                else:
+                    self._collected[CONF_LOCATION] = {
+                        "latitude": latitude,
+                        "longitude": longitude,
+                    }
+                    if self._reconfiguring:
+                        # a grid change belongs to reconfigure; a new entry starts
+                        # with the full range and crops only the picture
+                        return await self.async_step_bounds()
+                    return await self.async_step_image()
 
         existing = defaults.get(CONF_LOCATION)
-        suggested: Any
         if isinstance(existing, dict) and existing.get("latitude") is not None:
             suggested = {
                 "latitude": round(float(existing["latitude"]), LOCATION_DECIMALS),
                 "longitude": round(float(existing["longitude"]), LOCATION_DECIMALS),
             }
-        elif self._reconfiguring:
-            # an old entry that follows the home location must keep doing so:
-            # prefilling would pin coordinates nobody asked for
-            suggested = vol.UNDEFINED
         else:
-            # a new entry gets its own copy: what the form shows is what it
-            # stores, and a later move of the home location cannot drag its sun
-            # positions along
+            # the form is prefilled from Home Assistant, never wired to it:
+            # what is saved here is the service's own copy
             suggested = {
                 "latitude": round(self.hass.config.latitude, LOCATION_DECIMALS),
                 "longitude": round(self.hass.config.longitude, LOCATION_DECIMALS),
             }
         placeholders = {
-            "latitude": f"{self.hass.config.latitude:.5f}",
-            "longitude": f"{self.hass.config.longitude:.5f}",
+            "latitude": f"{suggested['latitude']:.5f}",
+            "longitude": f"{suggested['longitude']:.5f}",
         }
         step_id = STEP_LOCATION
         if self._reconfiguring:
@@ -534,11 +549,14 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id=step_id,
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_LOCATION, default=suggested): LocationSelector(
-                        LocationSelectorConfig(icon="mdi:solar-power")
+                    vol.Required(CONF_LOCATION, default=suggested): (
+                        _LenientLocationSelector(
+                            LocationSelectorConfig(icon="mdi:solar-power")
+                        )
                     )
                 }
             ),
+            errors=errors,
             description_placeholders=placeholders,
         )
 

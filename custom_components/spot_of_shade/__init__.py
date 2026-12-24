@@ -8,6 +8,7 @@ in ``runtime.py``, the import pipeline in ``backfill.py``.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ from .const import (
     CONF_FILL_ONLY,
     CONF_INCLUDE_LTS,
     CONF_INITIAL_IMPORT,
+    CONF_LOCATION,
     CONF_RESET_FIRST,
     CONF_SPREAD_HOURS,
     CONF_START,
@@ -73,6 +75,16 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: SpotOfShadeConfigEntry
 ) -> bool:
     """Set up one PV system."""
+    location = entry.data.get(CONF_LOCATION)
+    if (
+        not isinstance(location, Mapping)
+        or location.get("latitude") is None
+        or location.get("longitude") is None
+    ):
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="location_missing",
+        )
     try:
         config = SpotOfShadeConfig.from_dict(entry.data)
     except (KeyError, TypeError, ValueError, OverflowError) as err:

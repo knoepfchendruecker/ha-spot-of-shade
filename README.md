@@ -188,11 +188,10 @@ that is quiet by nature, and *Never* turns the check off.
 
 ### Sun position
 
-Prefilled with Home Assistant's home coordinates, rounded to five decimals
-(about one metre) so the form does not carry long coordinate fractions.
-Change it only if the panels stand somewhere else; azimuth and elevation are
-then computed for that point, and the service keeps its own copy, so moving the
-home location later does not shift an existing heatmap.
+Required. Prefilled with Home Assistant's home coordinates, rounded to five
+decimals (about one metre) so the form does not carry long coordinate fractions.
+Change it if the panels stand somewhere else. The service stores its own copy,
+so moving the home location later does not shift an existing heatmap.
 
 ### Image
 
