@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-- **Breaking:** each service now stores its installation location. The location
-  field is required, Home Assistant's coordinates are only the setup default,
-  and later changes to Home Assistant's home location no longer move the
-  heatmap. Services without a stored location cannot load and must be
-  reconfigured or added again.
+- **Breaking:** each service now stores its installation location as a required
+  value. A service without a stored location used to fall back to Home
+  Assistant's current home location at runtime. That behavior was undocumented
+  and does not fit a long-term heatmap whose sun positions depend on latitude.
+  Home Assistant's coordinates are still prefilled when a service is created,
+  but the saved copy no longer moves with later home-location changes. Services
+  without a stored location now fail setup with a clear message and must be
+  reconfigured with a location or added again.
 
 ## 0.4.0 (2026-12-23)
 
