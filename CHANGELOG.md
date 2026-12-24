@@ -1,15 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-24)
 
 - **Breaking:** each service now stores its installation location as a required
   value. A service without a stored location used to fall back to Home
-  Assistant's current home location at runtime. That behavior was undocumented
-  and does not fit a long-term heatmap whose sun positions depend on latitude.
+  Assistant's current home location at runtime. That behaviour was undocumented
+  and does not suit a long-term heatmap whose sun positions depend on latitude.
   Home Assistant's coordinates are still prefilled when a service is created,
-  but the saved copy no longer moves with later home-location changes. Services
-  without a stored location now fail setup with a clear message and must be
-  reconfigured with a location or added again.
+  but the service's stored location stays fixed even if the home location
+  changes later. Services without a stored location now fail setup with a
+  clear message and must be reconfigured with a location or added again.
+- the setup and reconfigure step is now called **Location** / **Standort**,
+  describing the stored installation location and Home Assistant's setup
+  prefill; missing-sensor repair text and Duo/Trio location-mismatch messages
+  reference the current steps.
+- CSV import start failures are distinguished from unreadable files, and
+  invalid start dates refer to the current time instead of a nonexistent end
+  date; English card readings use **Maximum here**, German elevation wording
+  uses **Höhenwinkel ab**, and the German CSV import notification has clearer
+  wording.
+- English UI copy uses system and solar-panel terms instead of **array**, and
+  documentation uses the settled **compass letters** wording; explanations of
+  full-grid cropping, 0 W rendering, outlier removal, and measurement range
+  are clearer.
+- the 0.3.0 changelog entry now lists all three automation actions accurately,
+  and the Trio card documentation now includes a screenshot.
 
 ## 0.4.0 (2026-12-23)
 
