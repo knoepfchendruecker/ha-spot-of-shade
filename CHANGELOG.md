@@ -7,9 +7,9 @@
   Assistant's current home location at runtime. That behaviour was undocumented
   and does not suit a long-term heatmap whose sun positions depend on latitude.
   Home Assistant's coordinates are still prefilled when a service is created,
-  but the saved copy no longer shifts if the home location changes later.
-  Services without a stored location now fail setup with a clear message and
-  must be reconfigured with a location or added again.
+  but the service's stored location stays fixed even if the home location
+  changes later. Services without a stored location now fail setup with a
+  clear message and must be reconfigured with a location or added again.
 - the setup and reconfigure step is now called **Location** / **Standort**,
   describing the stored installation location and Home Assistant's setup
   prefill; missing-sensor repair text and Duo/Trio location-mismatch messages
