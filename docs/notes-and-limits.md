@@ -6,7 +6,7 @@
 * A measured 0 W is a real value with a counter, but it does not build the
   measured area behind **Automatic** crop (`crop: auto`): a map containing only
   0 W measurements (or no positive usable cells) has no usable extent and stays
-  fully framed.
+  on the full grid.
 * The maximum per cell is monotone by design — compare `1°` and `3°` images or
   two services rather than expecting a time series. Changing the **Upper limit**
   (`max_power`) only affects new or imported readings; maxima already stored stay

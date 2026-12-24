@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Spot of Shade service",
-        "description": "One service per image, one sensor per service. Pick a summing sensor to show the whole array in one image, or add separate services to show individual sensors, each on its own image (PV strings, battery, inverter, grid import, export, forecast). You can use the same sensor in several services, e.g. for different grids or crops.",
+        "description": "One service per image, one sensor per service. Pick a summing sensor to show the whole system in one image, or add separate services to show individual sensors, each on its own image (PV strings, battery, inverter, grid import, export, forecast). You can use the same sensor in several services, e.g. for different grids or crops.",
         "data": {
           "name": "Service name",
           "power_sensor": "Power sensor",
@@ -14,7 +14,7 @@
         "data_description": {
           "name": "Shown on the device and in the dashboard.",
           "power_sensor": "Power in W, kW or without a unit (treated as W).",
-          "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it a little above what the installation can physically deliver, so a single bad reading cannot darken the whole picture. Changing the limit does not remove stored maxima. Largest stored maximum: {max_stored}.\n\nExample: a 10 kWp bifacial array can briefly reach around 14 kW under ideal conditions; 15–20 kW would be a good limit.",
+          "max_power": "Optional upper limit in W (0 = no limit) to discard unrealistic spikes in new or imported readings. Set it a little above what the installation can physically deliver, so a single bad reading cannot darken the whole picture. Changing the limit does not remove stored maxima. Largest stored maximum: {max_stored}.\n\nExample: a 10 kWp bifacial system can briefly reach around 14 kW under ideal conditions; 15–20 kW would be a good limit.",
           "stale_after": "A warning appears if the sensor stops reporting for this long. An idle battery or dark, rainy days can leave the sensor without new readings for days."
         }
       },
@@ -68,7 +68,7 @@
       },
       "resolution": {
         "title": "Resolution",
-        "description": "Last {days} days: **{values} values**, median gap **{median}**, about **{jump}°** of azimuth travel between values. **Recommendation: {recommendation}** (rough guess below {min_values} values).\n\nThe grid width is the width of one cell in degrees. A cell is the heatmap's logical pixel; rendering may scale it to several screen pixels. Coarser grids bridge slow sensors; finer grids keep more detail. The image scale is chosen automatically to reach about {target_px} px on the longer side (cap {max_scale}×); each option shows its size and memory use.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid always covers the full circle. You can narrow it later under Reconfigure. Sizes are before cropping.",
+        "description": "Last {days} days: **{values} values**, median gap **{median}**, about **{jump}°** of azimuth travel between values. **Recommendation: {recommendation}** (rough guess below {min_values} values).\n\nThe grid width is the width of one cell in degrees. A cell is the heatmap's logical pixel; rendering may scale it to several screen pixels. Coarser grids bridge slow sensors; finer grids keep more detail. The image scale is chosen automatically to reach about {target_px} px on the longer side (cap {max_scale}×); each option shows its size and memory use.\n\nRule of thumb: every minute → 1°, every five minutes → 2–3°, from ten minutes on → 3–5°.\n\nThe grid always covers the full circle. You can narrow the measurement range later under Reconfigure. Sizes are before cropping.",
         "data": {
           "cell_size": "Grid resolution"
         },
@@ -115,7 +115,7 @@
         },
         "data_description": {
           "labels": "Degrees run clockwise: north 0°, east 90°, south 180°, west 270°. The compass letters follow the language selected in Home Assistant (not the profile language): {bearings}.",
-          "crop": "**Automatic** follows usable positive measurements after the import (a map of only 0 W values stays full); **Sun path** shows the astronomical day; **Off** keeps the whole grid."
+          "crop": "**Automatic** follows usable positive measurements after the import (a map of only 0 W values stays on the full grid); **Sun path** shows the astronomical day; **Off** keeps the whole grid."
         }
       }
     },
@@ -186,7 +186,7 @@
         },
         "data_description": {
           "band_share": "Share of a typical strong value at the same elevation that a cell must reach to count as producing, in percent. Higher values require stronger sunlight; lower values also count weak light such as diffuse light. **25 %** usually means direct sunlight.",
-          "peak_floor": "Share of the array's typical best output that a cell must reach. Faint cells below this share do not count. Higher values make the horizon stricter and drop more weak cells, such as diffuse or rear-side light."
+          "peak_floor": "Share of the system's typical best output that a cell must reach. Faint cells below this share do not count. Higher values make the horizon stricter and drop more weak cells, such as diffuse or rear-side light."
         }
       },
       "reset": {
@@ -212,7 +212,7 @@
         },
         "data_description": {
           "labels": "Degrees are language neutral. The compass letters follow the language selected in Home Assistant (not the profile language): this instance shows {bearings}.",
-          "crop": "**Automatic** follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays fully framed. **Sun path** shows only that arc: from the horizon to its highest point. **Manual** uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
+          "crop": "**Automatic** follows the measurements; with too little usable positive data a PV sensor falls back to the sun path and everything else keeps the full azimuth. A map containing only 0 W measurements has no usable measured area and stays on the full grid. **Sun path** shows only that arc: from the horizon to its highest point. **Manual** uses the four fields below.\n\nA frame that crosses the grid's seam (for example north at 0°/360°, or south with a grid that starts at 180°) is not cropped in azimuth; the elevation is still cropped.",
           "crop_azimuth_min": "A minimum of 0 with a maximum of 360 is the whole circle.",
           "crop_azimuth_max": "Where the arc stops, exclusive like the measurement range step; 360 is the full circle.",
           "crop_elevation_min": "Lowest elevation the image shows. The horizon stays visible when it is inside.",
@@ -223,13 +223,13 @@
     "error": {
       "horizon_empty": "No measurements yet, so no horizon can be estimated.",
       "recorder_unavailable": "The recorder is not available.",
-      "invalid_range": "The start date is after the end date.",
+      "invalid_range": "The start date must be before the current time.",
       "already_running": "An import is already running.",
       "file_missing": "The file does not exist.",
       "file_unreadable": "The file could not be read.",
       "crop_range": "The highest elevation must be above the lowest.",
       "threshold_range": "Band share must be 0.5 to 50 % and peak floor 0 to 30 %.",
-      "csv_failed": "The file could not be read.",
+      "csv_failed": "The CSV import could not be started.",
       "unit_unknown": "The unit of the power sensor cannot be determined: the sensor is unavailable or missing and its statistics have no unit of W or kW.",
       "invalid_start": "The start value could not be read as a date."
     },
@@ -280,7 +280,7 @@
       "message": "The recorder is not available."
     },
     "invalid_range": {
-      "message": "The start date is after the end date."
+      "message": "The start date must be before the current time."
     },
     "already_running": {
       "message": "An import is already running."
@@ -304,13 +304,13 @@
       "message": "The file could not be read as text."
     },
     "horizon_empty": {
-      "message": "No measurements yet, so no horizon can be estimated"
+      "message": "No measurements yet, so no horizon can be estimated."
     }
   },
   "issues": {
     "sensor_missing": {
       "title": "Power sensor of {name} is missing",
-      "description": "The sensor {entity} no longer exists. Spot of Shade {name} cannot record measurements until it is available again or a different sensor is selected in the settings."
+      "description": "The sensor {entity} no longer exists. Spot of Shade {name} cannot record measurements until it is available again or a different sensor is selected under Reconfigure."
     },
     "sensor_stale": {
       "title": "No reports for {name}",
@@ -376,7 +376,7 @@
         },
         "peak_floor": {
           "name": "Peak floor",
-          "description": "Share of the array's typical best output that a cell must reach. Faint cells below this share do not count. Higher values make the horizon stricter and drop more weak cells, such as diffuse or rear-side light. Allowed values are 0 to 30 %; the default is 10 %."
+          "description": "Share of the system's typical best output that a cell must reach. Faint cells below this share do not count. Higher values make the horizon stricter and drop more weak cells, such as diffuse or rear-side light. Allowed values are 0 to 30 %; the default is 10 %."
         }
       }
     }

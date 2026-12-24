@@ -92,10 +92,10 @@ const STRINGS = {
     unauthorized: "No read permission for this service.",
     loadFailed: (code) => `The heatmap could not be loaded: ${code}`,
     latest: "Latest",
-    maxHere: "cell max",
+    maxHere: "Maximum here",
     overLimit: (limit) => `(over the limit ${limit} W)`,
     nowTitle: (value, ago) => `Latest ${value} · reported ${ago}`,
-    maxTitle: (value, samples) => `Cell max ${value} · ${samples}`,
+    maxTitle: (value, samples) => `Maximum here ${value} · ${samples}`,
     duoDescription:
       "Two Spot of Shade services overlaid: one colour per service, mixed, " +
       "where both were measured at the same sun position.",
@@ -259,7 +259,7 @@ const STRINGS = {
       `${label}: „Azimut von“ und „Azimut bis“ von ${from}° auf ${to}° ` +
       "setzen (voller Kreis).",
     duoGridAlignElevation: (label, from, to) =>
-      `${label}: „Höhenwinkel bis“ auf ${to}° setzen (statt ${from}°).`,
+      `${label}: „Höhenwinkel ab“ auf ${to}° setzen (statt ${from}°).`,
     duoGridAlignFooter:
       "Ein niedrigerer Beginn erweitert das Raster und schneidet keine " +
       "Messwerte ab.",

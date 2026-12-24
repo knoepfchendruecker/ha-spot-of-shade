@@ -44,7 +44,7 @@
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",
-          "elevation_min": "Höhenwinkel bis"
+          "elevation_min": "Höhenwinkel ab"
         },
         "data_description": {
           "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
@@ -58,7 +58,7 @@
         "data": {
           "azimuth_min": "Azimut von",
           "azimuth_max": "Azimut bis",
-          "elevation_min": "Höhenwinkel bis"
+          "elevation_min": "Höhenwinkel ab"
         },
         "data_description": {
           "azimuth_min": "0° = Norden, 90° = Osten, 180° = Süden, 270° = Westen.",
@@ -223,13 +223,13 @@
     "error": {
       "horizon_empty": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden.",
       "recorder_unavailable": "Der Recorder ist nicht verfügbar.",
-      "invalid_range": "Das Startdatum liegt nach dem Enddatum.",
+      "invalid_range": "Das Startdatum muss vor dem aktuellen Zeitpunkt liegen.",
       "already_running": "Es läuft bereits ein Import.",
       "file_missing": "Die Datei existiert nicht.",
       "file_unreadable": "Die Datei konnte nicht gelesen werden.",
       "crop_range": "Der höchste Höhenwinkel muss über dem niedrigsten liegen.",
       "threshold_range": "Der Bandanteil muss zwischen 0,5 und 50 % liegen und die Spitzengrenze zwischen 0 und 30 %.",
-      "csv_failed": "Die Datei konnte nicht gelesen werden.",
+      "csv_failed": "Der CSV-Import konnte nicht gestartet werden.",
       "unit_unknown": "Die Einheit des Leistungssensors lässt sich nicht ermitteln: Der Sensor ist nicht verfügbar oder fehlt, und seine Statistiken haben keine Einheit W oder kW.",
       "invalid_start": "Der Startwert konnte nicht als Datum gelesen werden."
     },
@@ -280,7 +280,7 @@
       "message": "Der Recorder ist nicht verfügbar."
     },
     "invalid_range": {
-      "message": "Das Startdatum liegt nach dem Enddatum."
+      "message": "Das Startdatum muss vor dem aktuellen Zeitpunkt liegen."
     },
     "already_running": {
       "message": "Es läuft bereits ein Import."
@@ -304,13 +304,13 @@
       "message": "Die Datei konnte nicht als Text gelesen werden."
     },
     "horizon_empty": {
-      "message": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden"
+      "message": "Noch keine Messwerte, daher kann kein Horizont geschätzt werden."
     }
   },
   "issues": {
     "sensor_missing": {
       "title": "Leistungssensor von {name} fehlt",
-      "description": "Der Sensor {entity} existiert nicht mehr. Spot of Shade {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder in den Einstellungen ein anderer Sensor gewählt wird."
+      "description": "Der Sensor {entity} existiert nicht mehr. Spot of Shade {name} kann keine Messwerte aufzeichnen, bis er wieder da ist oder unter Neu konfigurieren ein anderer Sensor gewählt wird."
     },
     "sensor_stale": {
       "title": "Keine Meldungen für {name}",
@@ -388,7 +388,7 @@
     },
     "import_finished_csv": {
       "title": "Spot-of-Shade-CSV-Import für {name} abgeschlossen",
-      "message": "{csv_rows} Zeilen gelesen, {csv_derived} mit abgeleiteter Position, {csv_cells} Zellen geschrieben, {csv_spread} Spread-Zellen, {csv_outside} außerhalb des Rasters, {csv_limit} über dem Limit, {csv_unusable} unbrauchbar. {duration} s."
+      "message": "{csv_rows} Zeilen gelesen, {csv_derived} mit abgeleiteter Position, {csv_cells} Zellen geschrieben, Verteilung: {csv_spread} Zellen, {csv_outside} außerhalb des Rasters, {csv_limit} über dem Limit, {csv_unusable} unbrauchbar. {duration} s."
     },
     "import_failed": {
       "title": "Spot-of-Shade-Import für {name} fehlgeschlagen"
