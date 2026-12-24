@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-24)
 
 - **Breaking:** each service now stores its installation location as a required
   value. A service without a stored location used to fall back to Home
@@ -10,6 +10,20 @@
   but the saved copy no longer moves with later home-location changes. Services
   without a stored location now fail setup with a clear message and must be
   reconfigured with a location or added again.
+- the setup and reconfigure location step is now called Location/Standort and
+  describes only the stored installation location and Home Assistant's prefill;
+  missing-sensor and Duo/Trio location hints point to the current steps
+- user-facing copy and documentation are clearer and more consistent: CSV
+  import start failures are distinguished from unreadable files, an invalid
+  start date refers to the current time instead of a nonexistent end date, card
+  readings use "Maximum here", the German elevation label and elevation
+  alignment hints use "Höhenwinkel ab", crop wording uses the full grid, and
+  0 W rendering, outlier removal and measurement-range documentation are
+  clearer
+- English UI wording uses system/solar-panel terms instead of "array", compass
+  labels use "compass letters", the German CSV import notification reads
+  naturally, and the 0.3.0 changelog entry lists the three automation actions
+  accurately; Trio card screenshots use real Chronograf data
 
 ## 0.4.0 (2026-12-23)
 
