@@ -14,7 +14,7 @@ from .const import (
     DOMAIN,
     SAMPLE_MIN_SPACING,
 )
-from .model import SpotOfShadeConfig, effective_location
+from .model import SpotOfShadeConfig
 from .runtime import SpotOfShadeRuntime
 
 
@@ -47,8 +47,8 @@ async def async_get_config_entry_diagnostics(
     "why does it propose -90" were the first questions this integration ever had
     to answer, and both live in memory anyway. The location is diagnostic for a
     sun-path tool, but it is the owner's home: latitude and longitude are rounded
-    to two decimals (about a kilometre), in both copies - the effective one and
-    the one stored in the config.
+    to two decimals (about a kilometre) in both copies, the config and the
+    top-level location field.
     """
     runtime = entry.runtime_data
     data = runtime.data
@@ -62,19 +62,12 @@ async def async_get_config_entry_diagnostics(
         "elevation_min": config.crop_elevation_min,
         "elevation_max": config.crop_elevation_max,
     }
-    # an entry without its own location still proposes bounds - from Home
-    # Assistant's - so the file has to say which one was used, and it has to be
-    # the same rule the suggestion used
-    latitude, longitude, source = effective_location(hass, config)
     return {
         "integration_version": runtime.version,
         "config": _config_with_rounded_location(config),
         "labels": config.labels,
         "crop": crop,
-        "location": {
-            **_rounded_location(latitude, longitude),
-            "source": source,
-        },
+        "location": _rounded_location(config.latitude, config.longitude),
         "grid": data.heatmap.summary(),
         "stats": data.stats.to_dict(),
         "window": runtime.window_info,

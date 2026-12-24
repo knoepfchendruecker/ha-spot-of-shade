@@ -48,10 +48,10 @@ Implementation details and design rationale moved out of the user guides live in
 `__init__.py` owns the entry lifecycle (setup, unload, remove, reload trigger) and
 registers the services once; `diagnostics.py` returns configuration, crop mode and
 bounds, counters, the last import, the cadence analysis, the measured box (`extent`), the
-bounds suggestion, the resulting window and the **effective location** with its
-source - but **not** the stored cells. The location comes from
-`model.effective_location`, the one rule the observer, the suggestion and the
-horizon export use as well. The crop, the suggestion and the location are there because they were the first
+bounds suggestion, the resulting window and the stored installation location -
+but **not** the stored cells. The observer, the suggestion and the horizon
+export all use `SpotOfShadeConfig.latitude/longitude`; there is no runtime
+Home Assistant fallback. The crop, the suggestion and the location are there because they were the first
 questions this integration had to answer. The test walks the real download path
 (`/api/diagnostics/config_entry/<id>`, which also proves the payload survives HA's
 encoder) and pins the window as *cropped*, not merely present; a size cap guards

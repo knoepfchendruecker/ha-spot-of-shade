@@ -16,9 +16,13 @@ from spot_of_shade.const import (
 )
 from spot_of_shade.model import SpotOfShadeConfig
 
+LOCATION = {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}
+
 
 def test_defaults() -> None:
-    config = SpotOfShadeConfig.from_dict({CONF_POWER_SENSOR: "sensor.pv"})
+    config = SpotOfShadeConfig.from_dict(
+        {CONF_POWER_SENSOR: "sensor.pv", **LOCATION}
+    )
     assert config.name == "Spot of Shade"
     assert config.grid.azimuth_min == 0
     assert config.grid.azimuth_span == 360
@@ -28,7 +32,17 @@ def test_defaults() -> None:
     assert config.grid.size == 65_160  # 360 x (180 + 1) rows
     assert config.max_power == 0
     assert config.image_scale == 1
-    assert config.latitude is None
+    assert config.latitude == 52.46
+    assert config.longitude == 13.32
+
+
+def test_missing_location_raises() -> None:
+    with pytest.raises(ValueError, match="location is required"):
+        SpotOfShadeConfig.from_dict({CONF_POWER_SENSOR: "sensor.pv"})
+    with pytest.raises(ValueError, match="latitude and longitude"):
+        SpotOfShadeConfig.from_dict(
+            {CONF_POWER_SENSOR: "sensor.pv", CONF_LOCATION: {"latitude": 52.46}}
+        )
 
 
 def test_round_trip() -> None:
@@ -85,6 +99,7 @@ def test_wrapping_bounds() -> None:
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_AZIMUTH_MIN: 300,
             CONF_AZIMUTH_MAX: 60,
+            **LOCATION,
         }
     )
     assert config.grid.azimuth_span == 120
@@ -97,6 +112,7 @@ def test_values_are_clamped() -> None:
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_IMAGE_SCALE: 42,
             CONF_MAX_POWER: -10,
+            **LOCATION,
         }
     )
     # the cap is 20, but a 360 column grid cannot be encoded beyond 11x
@@ -109,6 +125,7 @@ def test_values_are_clamped() -> None:
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_IMAGE_SCALE: 42,
             CONF_CELL_SIZE: 5,
+            **LOCATION,
         }
     )
     assert coarse.image_scale == 20
@@ -120,6 +137,7 @@ def test_invalid_bounds_raise() -> None:
             {
                 CONF_POWER_SENSOR: "sensor.pv",
                 CONF_AZIMUTH_MIN: 400,
+                **LOCATION,
             }
         )
     with pytest.raises(ValueError):
@@ -127,6 +145,7 @@ def test_invalid_bounds_raise() -> None:
             {
                 CONF_POWER_SENSOR: "sensor.pv",
                 CONF_CELL_SIZE: 7,
+                **LOCATION,
             }
         )
 
@@ -146,6 +165,7 @@ def test_unknown_crop_and_labels_fall_back() -> None:
             CONF_POWER_SENSOR: "sensor.pv",
             CONF_CROP: "weird",
             CONF_LABELS: "weird",
+            **LOCATION,
         }
     )
     assert config.crop == DEFAULT_CROP

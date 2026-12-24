@@ -57,6 +57,7 @@ ENTRY_DATA = {
     CONF_ELEVATION_MIN: -5,
     CONF_CELL_SIZE: 1,
     CONF_IMAGE_SCALE: 1,
+    CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32},
 }
 BERLIN = {CONF_LOCATION: {"latitude": 52.46, "longitude": 13.32}}
 

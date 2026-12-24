@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from .const import (
     CONF_AZIMUTH_MAX,
@@ -50,23 +50,6 @@ from .const import (
 from .heatmap import MAX_CELL_SIZE, MIN_CELL_SIZE, Grid
 from .png import encodable_scale
 
-if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
-
-
-def effective_location(
-    hass: HomeAssistant, config: SpotOfShadeConfig
-) -> tuple[float, float, str]:
-    """The coordinates the sun path is computed for, and where they came from.
-
-    One rule for the observer, the bounds suggestion, the horizon export and the
-    diagnostics: an entry without its own pair falls back to Home Assistant's, and
-    a file that names the location has to name the same one the maths used.
-    """
-    if config.latitude is not None and config.longitude is not None:
-        return config.latitude, config.longitude, "entry"
-    return hass.config.latitude, hass.config.longitude, "home"
-
 
 def stale_after_hours(value: Any) -> int:
     """The offered thresholds only; anything else falls back to the default.
@@ -90,8 +73,8 @@ class SpotOfShadeConfig:
     power_sensor: str
     max_power: int
     stale_after: int
-    latitude: float | None
-    longitude: float | None
+    latitude: float
+    longitude: float
     grid: Grid
     image_scale: int
     labels: str
@@ -103,14 +86,15 @@ class SpotOfShadeConfig:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> SpotOfShadeConfig:
-        location = data.get(CONF_LOCATION) or {}
-        if location and not isinstance(location, Mapping):
-            raise ValueError("location must be a mapping")
-        latitude = location.get("latitude") if location else None
-        longitude = location.get("longitude") if location else None
-        if latitude is not None and longitude is not None:
-            latitude = round(float(latitude), LOCATION_DECIMALS)
-            longitude = round(float(longitude), LOCATION_DECIMALS)
+        location = data.get(CONF_LOCATION)
+        if not isinstance(location, Mapping):
+            raise ValueError("location is required")
+        latitude = location.get("latitude")
+        longitude = location.get("longitude")
+        if latitude is None or longitude is None:
+            raise ValueError("location must name latitude and longitude")
+        latitude = round(float(latitude), LOCATION_DECIMALS)
+        longitude = round(float(longitude), LOCATION_DECIMALS)
         grid = Grid.from_bounds(
             azimuth_min=int(data.get(CONF_AZIMUTH_MIN, DEFAULT_AZIMUTH_MIN)),
             azimuth_max=int(data.get(CONF_AZIMUTH_MAX, DEFAULT_AZIMUTH_MAX)),
@@ -147,8 +131,8 @@ class SpotOfShadeConfig:
             ),
             power_sensor=str(data[CONF_POWER_SENSOR]),
             max_power=max(0, int(data.get(CONF_MAX_POWER, DEFAULT_MAX_POWER) or 0)),
-            latitude=None if latitude is None else float(latitude),
-            longitude=None if longitude is None else float(longitude),
+            latitude=latitude,
+            longitude=longitude,
             grid=grid,
             image_scale=min(
                 min(
@@ -172,12 +156,11 @@ class SpotOfShadeConfig:
             CONF_ELEVATION_MIN: self.grid.elevation_min,
             CONF_CELL_SIZE: self.grid.cell_size,
             CONF_IMAGE_SCALE: self.image_scale,
-        }
-        if self.latitude is not None and self.longitude is not None:
-            data[CONF_LOCATION] = {
+            CONF_LOCATION: {
                 "latitude": self.latitude,
                 "longitude": self.longitude,
-            }
+            },
+        }
         return data
 
     @staticmethod

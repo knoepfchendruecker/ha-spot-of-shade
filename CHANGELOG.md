@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** each service now stores its installation location as a required
+  value. A service without a stored location used to fall back to Home
+  Assistant's current home location at runtime. That behavior was undocumented
+  and does not fit a long-term heatmap whose sun positions depend on latitude.
+  Home Assistant's coordinates are still prefilled when a service is created,
+  but the saved copy no longer moves with later home-location changes. Services
+  without a stored location now fail setup with a clear message and must be
+  reconfigured with a location or added again.
+
 ## 0.4.0 (2026-12-23)
 
 - the June and December solstice curves stay readable over measured cells in

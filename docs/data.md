@@ -38,14 +38,14 @@ at when the picture is not cut as expected or an import seems to have done
 nothing — and it still works while the status sensor says `sensor_missing`.
 
 The diagnostics file rounds the location to two decimals (about a kilometre)
-in both copies: the effective location and the one stored in the config. The
+in both copies: the stored config and the top-level `location` field. The
 config entry itself keeps five decimals (about one metre), keeping the entry
 accurate on reconfigure without carrying long coordinate fractions from the
 setup form. Two decimals are enough to check the sun path, keep shared
 diagnostics files away from home-address precision, and still show location
-differences relevant to the Duo and Trio location checks. `location.source`
-says whether the value came from the service or from Home Assistant. That is
-still your area, so don't paste the file into a public issue without a look.
+differences relevant to the Duo and Trio location checks. The location always
+comes from the service; there is no Home Assistant fallback. That is still your
+area, so don't paste the file into a public issue without a look.
 
 The on-disk layout, last-import record and status sensor contract fields are
 documented in [internals](development/internals.md#storage-format).

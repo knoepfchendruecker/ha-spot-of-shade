@@ -30,7 +30,6 @@ from homeassistant.util import dt as dt_util
 from . import bounds, codec, duo, overlay, trio
 from .const import CARD_API_VERSION, DOMAIN
 from .heatmap import NO_VALUE, Grid
-from .model import effective_location
 from .runtime import SpotOfShadeRuntime
 from .sunpos import SunPositioner
 
@@ -189,7 +188,8 @@ async def ws_heatmap(
         counts = list(data.heatmap.counts)
         window_info = bounds.window_details(grid, window)
         last_sample = data.last_sample_at
-        latitude, longitude, _source = effective_location(hass, runtime.config)
+        latitude = runtime.config.latitude
+        longitude = runtime.config.longitude
 
         values = await hass.async_add_executor_job(
             _card_values, maxima, counts, grid, columns, rows
@@ -307,8 +307,8 @@ async def ws_duo(
     except duo.DuoError as err:
         connection.send_error(msg["id"], err.code, err.code)
         return
-    first_lat, first_lon, _source = effective_location(hass, first.config)
-    second_lat, second_lon, _source = effective_location(hass, second.config)
+    first_lat, first_lon = first.config.latitude, first.config.longitude
+    second_lat, second_lon = second.config.latitude, second.config.longitude
     if duo.location_mismatch(
         (first_lat, first_lon), (second_lat, second_lon), union.cell_size
     ):
@@ -436,7 +436,7 @@ async def ws_trio(
         connection.send_error(msg["id"], err.code, err.code)
         return
     locations = [
-        effective_location(hass, runtime.config)[:2]
+        (runtime.config.latitude, runtime.config.longitude)
         for runtime, _status, _image in loaded
     ]
     if trio.locations_mismatch(locations, union.cell_size):

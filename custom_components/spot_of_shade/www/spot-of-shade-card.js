@@ -103,7 +103,8 @@ const STRINGS = {
       "The two services do not match: they need the same cell size and a shared " +
       "cell lattice.",
     locationMismatch:
-      "The two services are configured for different locations.",
+      "The two services use different locations. Set the same location on " +
+      "both under Reconfigure → Location.",
     sameEntry: "Choose two different services.",
     chooseSecond: "Choose a second status sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
@@ -132,7 +133,8 @@ const STRINGS = {
       "The three services do not match: they need the same cell size and a " +
       "shared cell lattice.",
     trioLocationMismatch:
-      "The three services are configured for different locations.",
+      "The three services use different locations. Set the same location on " +
+      "all three under Reconfigure → Location.",
     trioSameEntry: "Choose three different services.",
     chooseThird: "Choose a third status sensor.",
     trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>
@@ -240,7 +242,8 @@ const STRINGS = {
       "Die beiden Dienste passen nicht zusammen: nötig sind dieselbe Zellgröße " +
       "und eine gemeinsame Rasterausrichtung.",
     locationMismatch:
-      "Die beiden Dienste sind für unterschiedliche Standorte eingerichtet.",
+      "Die beiden Dienste nutzen unterschiedliche Standorte. Stelle unter " +
+      "Neu konfigurieren → Standort bei beiden denselben Standort ein.",
     sameEntry: "Wähle zwei verschiedene Dienste.",
     chooseSecond: "Wähle einen zweiten Status-Sensor.",
     duoGridSize: (first, firstSize, second, secondSize) =>
@@ -269,7 +272,8 @@ const STRINGS = {
       "Die drei Dienste passen nicht zusammen: nötig sind dieselbe Zellgröße " +
       "und eine gemeinsame Rasterausrichtung.",
     trioLocationMismatch:
-      "Die drei Dienste sind für unterschiedliche Standorte eingerichtet.",
+      "Die drei Dienste nutzen unterschiedliche Standorte. Stelle unter Neu " +
+      "konfigurieren → Standort bei allen drei Diensten denselben Standort ein.",
     trioSameEntry: "Wähle drei verschiedene Dienste.",
     chooseThird: "Wähle einen dritten Status-Sensor.",
     trioGridSize: (first, firstSize, second, secondSize, third, thirdSize) =>

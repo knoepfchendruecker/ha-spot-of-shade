@@ -8,7 +8,7 @@ import logging
 from homeassistant.core import HomeAssistant
 
 from .const import ANALYSIS_DAYS, ANALYSIS_MAX_CHUNK
-from .model import SpotOfShadeConfig, effective_location
+from .model import SpotOfShadeConfig
 from .recorder import async_collect_timestamps
 from .sampling import SamplingAnalysis, analyze
 from .sunpos import SunPositioner
@@ -33,9 +33,10 @@ def analysis_days(hass: HomeAssistant) -> int:
 def build_sun_positioner(
     hass: HomeAssistant, config: SpotOfShadeConfig
 ) -> SunPositioner:
-    """Observer for the configured GPS position, else Home Assistant's."""
-    latitude, longitude, _source = effective_location(hass, config)
-    return SunPositioner(latitude, longitude, hass.config.elevation)
+    """Observer for the installation location stored with the service."""
+    return SunPositioner(
+        config.latitude, config.longitude, hass.config.elevation
+    )
 
 
 async def async_analyze(

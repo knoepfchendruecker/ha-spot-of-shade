@@ -8,8 +8,11 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
 
 - **Sun position only from astral**, never from `sun.sun` attributes: that entity
   recomputes every 2–4 minutes (`_PHASE_UPDATES`), which is too coarse for one
-  degree bins. The observer is `hass.config.latitude/longitude/elevation` (exactly
-  what the sun integration uses) or the location configured in the entry.
+  degree cells. The observer uses the installation location stored in the entry;
+  the setup form is prefilled from `hass.config.latitude/longitude`, and
+  `hass.config.elevation` still supplies the observer height. There is no
+  runtime fallback to Home Assistant's location, and an entry without stored
+  coordinates fails setup.
 - Round to whole degrees before the bounds check; azimuth `360° → 0°`.
 - The azimuth arc starts at `azimuth_min` and runs upward through 360/0 to
   `azimuth_max`; equal bounds mean the full circle.
