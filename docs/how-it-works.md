@@ -16,14 +16,15 @@ sun positions are computed, and why the picture looks the way it does.
   rounded to whole watts, with halves away from zero.
 * Brightness is relative to the largest maximum in the image: the brightest cell
   is white, everything else is scaled linearly. A measured `0 W` cell is drawn
-  with brightness 1 so it stays distinguishable from "never measured" — those
-  cells are pure black.
+  with grey value 1 on a 0–255 scale so it stays distinguishable from "never
+  measured" cells, which are pure black (grey value 0).
 * A **negative** value is stored as a measured `0 W` cell; nothing is inverted or
   taken as an absolute value. A sensor that reports both directions in one signed
   number therefore shows only the positive one.
-* Nothing decays. A single outlier keeps its cell bright until the data is reset
-  (or an import runs with "delete existing data first"), which is why the export
-  exists.
+* Nothing decays. A single outlier keeps its cell bright until you reset the data
+  or re-import with *Delete existing data first*. To remove one outlier, export
+  the CSV, delete or correct its row, and re-import the edited file with
+  *Delete existing data first*.
 
 Each cell is one logical pixel of the heatmap: one patch of sky. Rendering can
 scale a cell to several screen pixels.
@@ -56,10 +57,10 @@ installation.*
 *Measured PV input before the battery: stored maxima over time, not the output
 of one day.*
 
-![The BKW Inverter Output card in the viridis palette with compass bearings](images/card-bkw-inverter-output.png)
+![The BKW Inverter Output card in the viridis palette with compass letters](images/card-bkw-inverter-output.png)
 
 *Inverter output after the battery, in the viridis palette and with compass
-bearings.*
+letters.*
 
 ### Reading the cards together
 

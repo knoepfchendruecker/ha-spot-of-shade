@@ -143,7 +143,7 @@ Shade* opens the setup. Most steps can keep their defaults.
 2. **Sun position, image, resolution.** The location is prefilled from Home
    Assistant; the image and resolution steps start with suitable defaults.
    Continue unchanged. Later, *Configure* changes the image settings and
-   *Reconfigure* the sensor, location, bounds and resolution.
+   *Reconfigure* the sensor, location, measurement range and resolution.
 3. **Import history.** To start with past measurements, keep the default start a
    year back and let the import run. Otherwise skip it; the picture then grows
    from live measurements alone.
@@ -226,23 +226,25 @@ are described in [Importing history](docs/import.md).
 
 ### Changing settings
 
-**Reconfigure** in the service's menu re-runs the sensor, location, bounds, and
-resolution steps; its *Bounds* step is where the grid lives. **Configure** holds
-the actions and the image settings (crop, labels), described under
-[Options](#options).
+**Reconfigure** in the service's menu re-runs the sensor, location, measurement
+range, and resolution steps; its *Measurement range* step is where the grid
+lives. **Configure** holds the actions and the image settings (crop, labels),
+described under [Options](#options).
 
-### Bounds and the grid
+### Measurement range and the grid
 
 A new service starts with the full range (0–360° azimuth, −90–90° elevation),
 because a battery reports at night and a bound that silently drops those
 measurements is a trap. South of the equator the full circle starts at south
 instead of north, so the sun's arc sits in the middle of the picture rather than
 on both edges — the grid keeps the same size, only its column order changes.
-Restrict the bounds only to save memory — the picture is cropped anyway.
+Restrict the measurement range only to save memory — the picture is cropped
+anyway.
 
 Changing the grid remaps the stored data by cell centre: a finer grid leaves
 neighbours empty, a coarser one merges cells and loses detail, and cells outside
-new bounds are dropped. See [Notes and limits](docs/notes-and-limits.md).
+the new measurement range are dropped. See
+[Notes and limits](docs/notes-and-limits.md).
 
 ### Exports
 
