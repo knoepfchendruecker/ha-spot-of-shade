@@ -52,6 +52,13 @@ low values so faint cells stay visible. The editor calls `sqrt`
 apart from the comparison below, so the shading pattern and the true share of
 the maximum stay readable.
 
+The editor screenshot above shows **Crop: As configured** because that service
+uses automatic image settings, so the preview covers the measured range. The
+comparison below uses a service whose [image settings](how-it-works.md#image-settings)
+crop the window manually to 130° to 250° azimuth, roughly the view from the
+balcony. The card follows that window with `crop: auto`; `crop: full` shows the
+whole grid again.
+
 ![The same cropped card twice: linear on the left, boost low values on the right](images/card-bkw-pv-input-crop-brightness.png)
 
 *The same data and crop, `brightness: linear` on the left and `sqrt`
@@ -62,8 +69,8 @@ reduces the contrast between bright and weak periods, so the darker hours do
 not dominate the overall picture as strongly.*
 
 The inverter output card in the [worked example](how-it-works.md#example-forecast-pv-input-and-battery-output)
-uses `palette: viridis` and `labels: bearings`; that section explains the
-battery and shading pattern behind it.
+uses `palette: viridis`; that section explains the battery and shading pattern
+behind it.
 
 In a sections view, leave the card at `rows: auto` or give it enough rows: its
 height follows its width and the window's aspect, so a small fixed row count
