@@ -5,9 +5,9 @@ sun positions are computed, and why the picture looks the way it does.
 
 ## How a value is placed
 
-* Each new value of the sensor is recorded at the sun position of that moment;
-  values that fall on the same sun position within a minute share one cell and
-  raise its counter.
+* Changed values are sampled at most once per minute. Each accepted sample is
+  recorded at the sun position of that moment and raises the counter of its
+  cell.
 * Azimuth and elevation select the cell for that sun position; azimuth `360°` is
   `0°`. Only positions inside the configured bounds are accepted.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
