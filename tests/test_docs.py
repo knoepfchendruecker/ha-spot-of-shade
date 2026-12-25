@@ -8,6 +8,8 @@ that nobody can reach is worse than no split. No Home Assistant needed.
 from __future__ import annotations
 
 import re
+import struct
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -196,3 +198,56 @@ def test_user_docs_avoid_retired_grid_terms() -> None:
             if _has_retired_grid_term(line):
                 problems.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert not problems, "\n".join(problems)
+
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_ALLOWED_CHUNKS = {"IHDR", "sRGB", "IDAT", "IEND"}
+
+
+def _png_chunks(path: Path) -> list[tuple[str, bytes]]:
+    data = path.read_bytes()
+    assert data.startswith(PNG_SIGNATURE), f"{path.name} is not a PNG"
+    chunks: list[tuple[str, bytes]] = []
+    offset = 8
+    while offset < len(data):
+        assert offset + 12 <= len(data), f"{path.name} has a truncated chunk"
+        length = struct.unpack(">I", data[offset : offset + 4])[0]
+        kind = data[offset + 4 : offset + 8]
+        end = offset + 12 + length
+        assert end <= len(data), f"{path.name} chunk exceeds file size"
+        payload = data[offset + 8 : offset + 8 + length]
+        stored_crc = struct.unpack(">I", data[offset + 8 + length : end])[0]
+        assert zlib.crc32(kind + payload) == stored_crc, f"{path.name} has a bad CRC"
+        chunks.append((kind.decode("ascii"), payload))
+        offset = end
+    assert chunks and chunks[-1][0] == "IEND", f"{path.name} has no IEND"
+    return chunks
+
+
+def test_documentation_images_are_srgb_rgb_pngs() -> None:
+    """Docs pictures are plain 8-bit RGB PNGs in sRGB without metadata."""
+    images = sorted((ROOT / "docs" / "images").glob("*.png"))
+    assert images, "no documentation images found"
+    for path in images:
+        name = path.relative_to(ROOT)
+        chunks = _png_chunks(path)
+        kinds = [kind for kind, _ in chunks]
+        assert kinds[0] == "IHDR", f"{name} does not start with IHDR"
+        assert set(kinds) <= PNG_ALLOWED_CHUNKS, f"{name} carries metadata chunks"
+        assert "sRGB" in kinds, f"{name} lacks an sRGB chunk"
+        ihdr = dict(chunks)["IHDR"]
+        assert len(ihdr) == 13, f"{name} has a malformed IHDR"
+        width, height, depth, color, compression, filtering, interlace = struct.unpack(
+            ">IIBBBBB", ihdr
+        )
+        assert width > 0 and height > 0, f"{name} has empty dimensions"
+        assert (depth, color, compression, filtering, interlace) == (
+            8,
+            2,
+            0,
+            0,
+            0,
+        ), f"{name} is not an 8-bit RGB non-interlaced PNG"
+        idat = b"".join(payload for kind, payload in chunks if kind == "IDAT")
+        rows = zlib.decompress(idat)
+        assert len(rows) == height * (1 + width * 3), f"{name} has unexpected pixels"

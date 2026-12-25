@@ -209,9 +209,10 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 
 - keep edits targeted: use an editor, or a script that asserts
   `text.count(old) == 1`; then read `git diff` before committing
-- `scripts/check.sh` runs from the pre-commit hook on every commit; run it
-  manually when no commit follows immediately (before a PR update or merge),
-  and use focused tests while iterating
+- `scripts/check.sh` runs from the pre-commit hook on every commit unless the
+  exact staged tree and tool and package versions already passed its cached
+  run; run it manually when no commit follows immediately (before a PR update
+  or merge), and use focused tests while iterating
 - a behaviour change that does not move the test count is suspicious
 - when a text states a number that also exists as a constant, derive it with a
   placeholder or drop it; do not write it twice
@@ -220,9 +221,10 @@ gh api /repos/home-assistant/core/contents/homeassistant/components/automation/c
 
 - branch from `main`, keep the change scoped, and open a pull request once
   the change is ready for review
-- the pre-commit hook runs `scripts/check.sh` on every commit; run it again
-  before updating the PR and before merge; docs changes need the structural
-  checks (`tests/test_docs.py`), not a live run
+- the pre-commit hook runs `scripts/check.sh` on every commit unless the exact
+  staged tree, scripts and tool and package versions already passed its cached
+  run; run it again before updating the PR and before merge; docs changes need
+  the structural checks (`tests/test_docs.py`), not a live run
 - before opening or substantially updating a PR, fetch the current base and
   merge `origin/main` into the feature branch; resolve conflicts locally, then
   rerun `scripts/check.sh` and every affected live scenario on the merged head.
