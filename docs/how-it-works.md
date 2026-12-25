@@ -5,35 +5,30 @@ sun positions are computed, and why the picture looks the way it does.
 
 ## How a value is placed
 
-* Each new value of the sensor is recorded at the sun position of that moment,
-  at most once per minute — faster values would land in the same cell and only
-  inflate its counter.
-* Azimuth and elevation are rounded to whole degrees and select the cell for
-  that sun position; azimuth `360°` is `0°`. Only positions inside the configured
-  bounds are accepted.
+* Changed values are sampled at most once per minute. Each accepted sample is
+  recorded at the sun position of that moment and raises the counter of its
+  cell.
+* Azimuth and elevation select the cell for that sun position; azimuth `360°` is
+  `0°`. Only positions inside the configured bounds are accepted.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
-  number of measurements (shown on the status sensor). Power in watts is
-  rounded to whole watts, with halves away from zero.
+  number of measurements (shown on the status sensor).
 * In the image entity, brightness is relative to the largest maximum in the
   image: the brightest cell is white, everything else is scaled linearly. A
   measured `0 W` cell is drawn with grey value 1 on a 0–255 scale; a
   never-measured cell is pure black (grey value 0). The difference is kept in
   the stored data and shown in the card tooltip, but at these grey values it is
   practically invisible in the PNG. Cards use their own `brightness` setting
-  and default to linear as well.
-* A **negative** value is stored as a measured `0 W` cell; nothing is inverted or
-  taken as an absolute value. A sensor that reports both directions in one signed
-  number therefore shows only the positive one.
+  and default to linear; see [The card](card.md).
+* A **negative** value is stored as a measured `0 W` cell, so a sensor that
+  reports both directions in one signed number shows only the positive one.
 * Nothing decays. A single outlier keeps its cell bright until you reset the data
-  or re-import with *Delete existing data first*. To remove one outlier, export
-  the CSV, delete or correct its row, and re-import the edited file with
-  *Delete existing data first*.
+  or import a corrected CSV with *Delete existing data first*; see
+  [Notes and limits](notes-and-limits.md).
 
 Each cell is one logical pixel of the heatmap: one patch of sky. Rendering can
 scale a cell to several screen pixels.
 
-Sensors report power in `W` or `kW`; a sensor without a unit is treated as
-watts. Other units and long spellings such as `kilowatt` are not accepted.
+Sensors report power in `W` or `kW`; a sensor without a unit counts as watts.
 Template helpers for PV inputs that report voltage and current, and for a
 battery that reports charge and discharge in one signed value, are described
 under [Sensor helpers](helpers.md).
@@ -106,15 +101,10 @@ and appears as a soft, seasonally changing area in the stored maxima.
 
 ## Sun position
 
-Azimuth and elevation are computed with `astral` at the moment of each
-measurement, for the installation location stored with the service. The setup
-form is prefilled with Home Assistant's coordinates; a later move of the home
-location does not change that stored copy. That is the same calculation the
-`sun` integration uses, but without its
-2–4 minute refresh interval — which would be too coarse for one-degree cells.
-Only latitude and longitude enter the angle. The observer's height above sea level
-would matter for sunrise and sunset times, which Spot of Shade does not compute — the
-service has no elevation field.
+Azimuth and elevation are computed for the installation location stored with the
+service at the moment of each measurement. The setup form is prefilled with
+Home Assistant's coordinates; a later move of the home location does not change
+that stored location. Only latitude and longitude enter the calculation.
 
 ## Image settings
 
@@ -131,19 +121,18 @@ never what is stored.
   fields.
 * *Crop from/to azimuth* and *from/to elevation*: the frame for **Manual**
   (`manual`). The whole circle is a minimum of 0 with a maximum of 360; clearing
-  a field keeps the stored value. A frame that would cross the grid's seam —
-  north on a 0–360 grid, south on one that starts at 180 — is not cropped in
-  azimuth; its elevation is still cropped. Enlarging the frame brings back cells
-  it had trimmed away.
+  a field keeps the stored value. A frame crossing the grid's seam (north on a
+  0–360° grid, south on one starting at 180°) is not cropped in azimuth; the
+  elevation is still cropped. Enlarging the frame brings back cells it had
+  trimmed away.
 
-The crop changes only the picture; the grid, the stored cells and the CSV
-export stay whole. A balcony solar installation, for example, does not have an
+The crop changes only the picture; the grid, the stored cells and the CSV export
+stay whole. A balcony solar installation, for example, does not have an
 unobstructed view of the sun all around: its panels see the sun over only part
 of the sky. In this installation the panels face south-west, a wall on the
 eastern side blocks direct morning sunlight, and a row of trees shades the
-western side. The range between them is roughly what a person sees from the
-balcony. A **Manual** crop from 130° to 250° azimuth and 0° to 68° elevation
-focuses on that range:
+western side. That range is roughly what a person sees from the balcony. A
+**Manual** crop from 130° to 250° azimuth and 0° to 68° elevation focuses on it:
 
 ![The grey-scale image entity of the PV input cropped from 130° to 250° azimuth](images/image-entity-bkw-pv-input-crop.png)
 
