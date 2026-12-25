@@ -60,10 +60,9 @@ installation.*
 *Measured PV input before the battery: stored maxima over time, not the output
 of one day.*
 
-![The BKW Inverter Output card in the viridis palette with compass letters](images/card-bkw-inverter-output.png)
+![The BKW Inverter Output card in the viridis palette](images/card-bkw-inverter-output.png)
 
-*Inverter output after the battery, in the viridis palette and with compass
-letters.*
+*Inverter output after the battery, in the viridis palette.*
 
 ### Reading the cards together
 
@@ -139,13 +138,20 @@ never what is stored.
 
 The crop changes only the picture; the grid, the stored cells and the CSV
 export stay whole. A balcony solar installation, for example, does not have an
-unobstructed view of the sun all around: its panels see the sun over only about
-180°, here from 130° to 310°. The example below uses a **Manual** crop from
-130° to 310° azimuth and 0° to 68° elevation. It trims the range in which no or
-only weak, indirect sunlight is expected; the panels face south-west, and a
-wall on the eastern side blocks direct morning sunlight there. The shaded band
-around 240° to 300° stays fully in the picture:
+unobstructed view of the sun all around: its panels see the sun over only part
+of the sky. In this installation the panels face south-west, a wall on the
+eastern side blocks direct morning sunlight, and a row of trees shades the
+western side. The range between them is roughly what a person sees from the
+balcony. A **Manual** crop from 130° to 250° azimuth and 0° to 68° elevation
+focuses on that range:
 
-![The grey-scale image entity of the PV input cropped from 130° to 310° azimuth](images/image-entity-bkw-pv-input-crop.png)
+![The grey-scale image entity of the PV input cropped from 130° to 250° azimuth](images/image-entity-bkw-pv-input-crop.png)
 
-*The PV input with a manual crop of 130° to 310° azimuth.*
+*The PV input with a manual crop of 130° to 250° azimuth.*
+
+The same crop reaches the card with `crop: auto`, which follows the service's
+window; `crop: full` shows the whole grid again.
+
+![The interactive card of the PV input following the manual crop from 130° to 250° azimuth](images/card-bkw-pv-input-crop.png)
+
+*The card with `crop: auto`, following the service's manual crop.*

@@ -6,10 +6,13 @@ behind a cell, the sun's path and its current position, the range between the
 June and December solstices, and an optional readout of the latest value and
 the stored maximum at the current position.
 
-It does not replace the [heatmap image](../README.md#the-image-entity), which
-stays the picture for surfaces that show the image entity instead of a card,
-such as notifications and widgets. To overlay two services in one card, see
-[The duo card](duo-card.md); for three services, see [The trio card](trio-card.md).
+To overlay two services in one card, see [The duo card](duo-card.md); for
+three services, see [The trio card](trio-card.md).
+
+All three cards are an additional way to view the heatmap. The
+[image entity](../README.md#the-image-entity) remains the picture for
+surfaces that show the image entity instead of a card, such as notifications
+and widgets.
 
 ## Adding the card
 
@@ -52,6 +55,13 @@ low values so faint cells stay visible. The editor calls `sqrt`
 apart from the comparison below, so the shading pattern and the true share of
 the maximum stay readable.
 
+The editor screenshot above shows **Crop: As configured** because that service
+uses automatic image settings, so the preview covers the measured range. The
+comparison below uses a service whose [image settings](how-it-works.md#image-settings)
+crop the window manually to 130° to 250° azimuth, roughly the view from the
+balcony. The card follows that window with `crop: auto`; `crop: full` shows the
+whole grid again.
+
 ![The same cropped card twice: linear on the left, boost low values on the right](images/card-bkw-pv-input-crop-brightness.png)
 
 *The same data and crop, `brightness: linear` on the left and `sqrt`
@@ -62,8 +72,8 @@ reduces the contrast between bright and weak periods, so the darker hours do
 not dominate the overall picture as strongly.*
 
 The inverter output card in the [worked example](how-it-works.md#example-forecast-pv-input-and-battery-output)
-uses `palette: viridis` and `labels: bearings`; that section explains the
-battery and shading pattern behind it.
+uses `palette: viridis`; that section explains the battery and shading pattern
+behind it.
 
 In a sections view, leave the card at `rows: auto` or give it enough rows: its
 height follows its width and the window's aspect, so a small fixed row count
