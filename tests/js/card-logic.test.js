@@ -55,10 +55,10 @@ const GRID = {
   columns: 180,
 };
 
-Deno.test("brightnessOf applies linear, sqrt and the sqrt fallback", () => {
+Deno.test("brightnessOf applies linear, sqrt and the linear fallback", () => {
   equal(brightnessOf(0.25, "linear"), 0.25, "linear");
   equal(brightnessOf(0.25, "sqrt"), 0.5, "sqrt");
-  equal(brightnessOf(0.25, "gamma"), 0.5, "unknown mode falls back to sqrt");
+  equal(brightnessOf(0.25, "gamma"), 0.25, "unknown mode falls back to linear");
 });
 
 Deno.test("cellAt maps azimuth and elevation to a row-major index", () => {
@@ -379,8 +379,8 @@ Deno.test("duoGradient builds a ramp matching the brightness curve", () => {
     throw new Error(`sqrt ramp must start dark: ${sqrt}`);
   }
   const fallback = duoGradient(color, "unknown", 4);
-  if (fallback !== sqrt) {
-    throw new Error("unknown brightness mode must fall back to sqrt");
+  if (fallback !== linear) {
+    throw new Error("unknown brightness mode must fall back to linear");
   }
   const stops = duoGradient(color, "sqrt").split("rgb(").length - 1;
   if (stops !== 13) {
