@@ -48,7 +48,9 @@ policy are in `docs/development/development.md`.
 
 ## Testing and verification
 
-- The pre-commit hook runs `scripts/check.sh` on every commit. Run the full
+- The pre-commit hook runs `scripts/check.sh` on every commit; it skips the
+  rerun only for an unchanged staged tree with the same check scripts, tool
+  versions and installed environment packages that already passed. Run the full
   script manually before opening or updating a pull request and again before
   merge, or when no commit follows a change; during iteration, focused tests
   are enough. "Green" only counts from a fresh run on the current head; a

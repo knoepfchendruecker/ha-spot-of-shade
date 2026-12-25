@@ -32,7 +32,9 @@ if [ "$cacheable" = true ]; then
       git hash-object scripts/check.sh
       git hash-object .githooks/pre-commit
       .venv/bin/python --version 2>&1
+      .venv/bin/python -c 'import importlib.metadata as m; print("\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions())))'
       .venv-ha/bin/python --version 2>&1
+      .venv-ha/bin/python -c 'import importlib.metadata as m; print("\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions())))'
       if command -v deno >/dev/null 2>&1; then
         deno --version
       else
