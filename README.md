@@ -33,9 +33,13 @@ off the morning light.
 
 *The interactive card for a PV input. Bright cells are the highest measured
 power at that sun position; the yellow dot is the sun at capture time, near the
-lower December solstice path. The [worked
+lower December solstice path.*
+
+Over time, the picture forms a silhouette of what shades your solar panels:
+walls, trees, a railing. It is like an ultra-long-exposure photograph taken over
+months or years with a very low-resolution black-and-white camera. The [worked
 example](docs/how-it-works.md#example-forecast-pv-input-and-battery-output)
-explains the shading behind the pattern.*
+shows how to read these patterns.
 
 The heatmap is also available as a standard `image` entity, described under
 [The image entity](#the-image-entity).
@@ -290,10 +294,9 @@ service's entry ID, and how to save a link with Home Assistant's
 
 The integration serves an interactive Lovelace card: the value behind a cell on
 hover, the sun's path and current position, the solstice range, and an optional
-readout of the latest value and the stored maximum at the current position. It
-does not replace the heatmap image, which stays the picture for surfaces that
-show the image entity instead of a Lovelace card, such as notifications and
-widgets.
+readout of the latest value and the stored maximum at the current position. The
+image entity remains available for surfaces that show images rather than
+Lovelace cards, such as notifications and widgets.
 
 Add the card and pick **Spot of Shade**. In the visual editor, choose the
 service's status sensor; **Show code editor** switches to YAML. Or add it
@@ -320,12 +323,12 @@ are off by default. See [The trio card](docs/trio-card.md).
 | --- | --- |
 | How values are placed, an example site, and the sun position | [How the picture works](docs/how-it-works.md) |
 | Template helpers for voltage/current inputs and signed battery sensors | [Sensor helpers](docs/helpers.md) |
-| Actions and YAML examples | [Actions](docs/actions.md) |
 | The card: options, readings, and behaviour | [The card](docs/card.md) |
 | Two services overlaid in one heatmap | [The duo card](docs/duo-card.md) |
 | Three services overlaid, dominant channel only (experimental) | [The trio card](docs/trio-card.md) |
 | Recorder history, long-term statistics, and CSV imports | [Importing history](docs/import.md) |
 | Horizon export | [Horizon export](docs/horizon.md) |
+| Actions (`spot_of_shade.*`) with YAML examples | [Actions](docs/actions.md) |
 | Data, storage, diagnostics, and sharing | [Data](docs/data.md) |
 | Troubleshooting | [Troubleshooting](docs/troubleshooting.md) |
 | Notes and limits | [Notes and limits](docs/notes-and-limits.md) |
