@@ -52,7 +52,7 @@ The 60-second check is also the rate limit. The template runs whenever voltage
 or current changes, but inside a minute it returns the value already held, so
 those evaluations do not become new states. Without the check, a device that
 reports voltage and current every 10 seconds would produce up to twelve new
-states per minute and twelve recorder rows per minute. The helper changes at
+states per minute and twelve recorder rows per minute. Numeric values change at
 most once a minute. Becoming unavailable or available again changes the state
 immediately. The limit applies only to the helper's recorder history; exclude
 the two source sensors separately if their history is not needed elsewhere. Spot
