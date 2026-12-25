@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Runs before every commit. The staged changes must pass the repository checks.
+# A successful check is cached for the exact staged tree plus tool versions;
+# a later commit with the same tree skips the expensive rerun.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,4 +13,43 @@ if git diff --cached --unified=0 --no-color |
   exit 1
 fi
 
+CACHE_VERSION=1
+cache_file="$(git rev-parse --git-dir)/opencode-check-cache"
+
+# The check script reads the working tree. Only cache while it matches the
+# index and no untracked files could influence the check.
+cacheable=true
+if ! git diff --quiet ||
+  [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  cacheable=false
+fi
+
+if [ "$cacheable" = true ]; then
+  tree="$(git write-tree)"
+  fingerprint="$(
+    {
+      printf '%s\n' "$CACHE_VERSION" "$tree"
+      git hash-object scripts/check.sh
+      git hash-object .githooks/pre-commit
+      .venv/bin/python --version 2>&1
+      .venv-ha/bin/python --version 2>&1
+      if command -v deno >/dev/null 2>&1; then
+        deno --version
+      else
+        echo "deno-missing"
+      fi
+      uvx ruff --version 2>/dev/null || echo "ruff-missing"
+      .venv-ha/bin/python -m mypy --version 2>/dev/null || echo "mypy-missing"
+    } | git hash-object --stdin
+  )"
+  if [ -f "$cache_file" ] && [ "$(cat "$cache_file")" = "$fingerprint" ]; then
+    echo "pre-commit: scripts/check.sh already passed for tree ${tree:0:12} (cached)"
+    exit 0
+  fi
+fi
+
 scripts/check.sh
+
+if [ "$cacheable" = true ]; then
+  printf '%s\n' "$fingerprint" > "$cache_file"
+fi
