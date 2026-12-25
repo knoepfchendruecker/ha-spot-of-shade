@@ -184,7 +184,10 @@ the grid and therefore drops no cells.
 
 ## Limits
 
-The card is built for exactly three channels. Surfaces that show an image
-entity instead of a Lovelace card keep showing the single-service images. For
-two services use [the duo card](duo-card.md); for more than three services use
-the single-service cards.
+The card is built for exactly three channels. The [duo card](duo-card.md)
+mixes the colours of its two channels additively; three or more colours mixed
+additively cannot be told apart reliably, and their legend would need more than
+two dimensions. The trio card therefore shows only the dominant channel per
+cell. Surfaces that show an image entity instead of a Lovelace card keep showing
+the single-service images. For two services use the duo card; for more than
+three services use the single-service cards.
