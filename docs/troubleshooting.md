@@ -42,9 +42,10 @@ location the sun path was computed for. See [Data](data.md).
   value larger than the one already in a cell. `stats.samples` on the status
   sensor grows even when the image does not, which is not a failed import. A
   finer grid does not resample old cells, and **Fill empty cells only** protects
-  cells that already held data. Re-import with that switch off, or with **Delete
-  existing data first**, only when you accept that a coarse value may overwrite a
-  finer one; see [Importing history](import.md).
+  cells that already held data. Re-import with that switch off only when you
+  accept that estimates may raise existing cell maxima; **Delete existing data
+  first** clears the whole heatmap before importing, so use it only if the
+  import can rebuild the picture you want; see [Importing history](import.md).
 
 ## Reading the picture
 
@@ -63,7 +64,7 @@ location the sun path was computed for. See [Data](data.md).
   width is only the resolution the map could show. Recorder states cover at most
   `purge_keep_days` (default 10 days), and long-term statistics carry one value
   per hour; a slow sensor such as a solar forecast with one value per hour
-  delivers no more than its update interval. Choose the grid width the
+  provides at most one measurement per update interval. Choose the grid width the
   **Resolution** step shows for that cadence, or import more accurate history;
   see [Importing history](import.md).
 * **The heatmap shows many dark or bright dots.** A grid finer than the sensor's
@@ -77,8 +78,8 @@ location the sun path was computed for. See [Data](data.md).
   estimates, not measurements. Think of it as blurring the picture and then
   laying the real measurements over it as a transparent sheet: visually smoother,
   but not a strict measurement. Make sure **Fill empty cells only** is on;
-  otherwise the import may overwrite existing, more detailed measurements with
-  estimates. See [Import switches](import.md#import-switches).
+  otherwise the import may raise existing cell maxima with estimates and hide
+  finer detail. See [Import switches](import.md#import-switches).
 
   **Use a coarser grid width.** This is the second option, and it suits a sensor
   whose update interval does not match the configured grid. The **Resolution**
@@ -88,18 +89,19 @@ location the sun path was computed for. See [Data](data.md).
   grid, the merged cells leave gaps: there are no finer measurements to fill
   them, so new data has to accumulate again. Keep the finer grid if you want to
   preserve that detail.
-* **There is a large white area between the solstice paths in the card.** White
-  means never measured. If the recorder and long-term statistics do not reach
-  back far enough, import a CSV from another source, such as an InfluxDB export;
-  see [Import a CSV](import.md#import-a-csv).
+* **There is a large blank area between the solstice paths in the card.** The
+  card background shows through where no cell was measured. If the recorder and
+  long-term statistics do not reach back far enough, import a CSV from another
+  source, such as an InfluxDB export; see [Import a CSV](import.md#import-a-csv).
 * **The heatmap has a very different shape than expected.** The sun's path
   follows the stored installation location, not the current home location. Near
   the poles the path is flat or missing for months; near the equator the solstice
   paths look different, and on a south-latitude grid the full azimuth circle
   starts at south. Check the latitude and longitude under *Reconfigure →
   Location* first; see [Location](../README.md#location).
-* **There are dark cells below the horizon.** A measurement arrived at that sun
-  position. A measured `0 W` is a real value and stays in the grid; it does not
+* **There are dark cells below the horizon.** Hover or tap a cell to see whether
+  it holds a measurement; an unmeasured cell shows the card background. Where one
+  exists, a measured `0 W` is a real value and stays in the grid, and it does not
   have to mean the panels produced power. If you do not expect measurements below
   the horizon, lower **Bottom edge of the measurement window** under *Reconfigure*;
   measurements outside the range are discarded. To hide such cells without
