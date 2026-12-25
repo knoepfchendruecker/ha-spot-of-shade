@@ -6,14 +6,24 @@ The action parameters and YAML examples are in [Actions](actions.md).
 
 ## History import
 
-A start date means the whole local day in the instance's time zone; an explicit
-timestamp with a time zone keeps its own time, and a timestamp without a zone is
-read as UTC.
+A start date means the whole local day in the instance's time zone (from 00:00);
+an explicit timestamp with a time zone keeps its own time, and a timestamp
+without a zone is read as UTC. The action and the initial import use the same
+rule as the options form.
 
-Imports run in the background and the status sensor shows `importing` while one
-runs. A notification reports the finished import's summary or an error; the full
-import record is in the diagnostics download. Only one import runs per service
-at a time.
+Imports run in the background. The status sensor switches to `importing` while
+an import runs and keeps its compact state and summary counts; the image
+refreshes as data arrives. A notification reports the finished import's summary
+or an error, while detailed progress and the full import record are in the
+diagnostics download. There is one notification per service, so the next import
+replaces the previous one. Every completed import re-renders the image
+immediately, even when it improves no maximum, because only the per-cell
+counters can grow without a pixel changing. While an import runs, the picture is
+refreshed at most every 30 seconds, so the browser does not refetch it for every
+merged value.
+
+An import is usually quick; the notification reports how long it really took,
+and the diagnostics download keeps the full import record.
 
 ### Sources and what they look like
 
@@ -29,20 +39,24 @@ The three sources produce visibly different pictures, which is expected:
 | --- | --- |
 | CSV (fine series, e.g. five minutes over a year) | detailed, structures and shadows visible |
 | Recorder states (limited by `purge_keep_days`) | smooth, but only along a narrow curve |
-| Long-term statistics (hourly, forever) | one dot per hour, or a band with **Spread hourly values along the sun path**; bands are hour-stepped |
+| Long-term statistics (hourly, forever) | closed surface with *spread hourly values*, otherwise one dot per hour; bands are hour-stepped |
 
 Switching to a finer grid does not add detail: the stored maxima keep their
 coarse placement and stay brighter than their new neighbours. Either import the
-history again with **Delete existing data first**, or accept the dots until new
-measurements fill the gaps. *Reset data* is described in
-[Notes and limits](notes-and-limits.md).
+history again afterwards (there is a "delete existing data first" switch for
+exactly that) or accept the dots until new measurements fill the gaps. Resetting
+drops the counters and the last-import record with the pixels, and it refuses to
+run while an import is in progress.
 
 A grid below the recommendation gives a finer picture where the sensor measured,
 and more black cells where it did not. If those still bother after a year, import
-the history again with **Spread hourly values along the sun path** on: it fills
-the gaps with estimates along the sun's path, reported in the import result.
-A CSV export of this integration does not help there, because it carries
-positions, not timestamps; see [CSV format](#csv-format).
+the history again with **Spread hourly values along the sun path** on: the import
+lays each hour's value over the arc of that hour, and with **Fill empty cells
+only** (the default) no cell that held data before the import is touched; hourly
+estimates within the same import compete by maximum. A CSV export of this
+integration and a re-import does **not** help there - the export carries
+positions, not timestamps, and without timestamps nothing is spread. What that
+leaves is an estimate, reported in the import result.
 
 ### Import switches
 
@@ -73,16 +87,20 @@ off only if you want a coarser value to be able to brighten cells that already
 held data.
 
 The switches are a per-import choice, not a stored setting: they sit in the
-history step of the wizard and in *Configure → Import recorder history*; the
-action parameters are listed in [Actions](actions.md). **Delete existing data
-first** empties the heatmap before merging, so a single file becomes the whole
-picture instead of mixing with old values. Validation runs before the reset, so
-a missing file or a refused start leaves the data alone.
+history step of the wizard, in *Configure → Import recorder history*, and as
+`spread_hours` and `fill_only` on the `spot_of_shade.import_history` action. For
+CSV they sit in *Configure → Import CSV*; the CSV action has `fill_only` too and
+adds `spread_gaps`, while **Delete existing data first** (`reset_first`) exists on
+both actions. It empties the heatmap before merging, so a single file becomes the
+whole picture instead of mixing with old values. Validation runs before the
+reset, so a missing file or a refused start leaves the data alone.
 
-A CSV file is chosen in the service's settings under **Import CSV**. The
-uploaded file is only used for the import and is not stored in the configuration
-directory; the original stays on your computer, and the diagnostics keep the
-counts and error for later diagnosis.
+An uploaded CSV is copied to the process's temporary directory while the import
+runs and removed afterwards, whether the import succeeds, fails or is cancelled.
+Nothing is copied into the config directory. For diagnosis, the original file
+stays with the user and the import record in diagnostics keeps the counts and
+error. There is no path-based CSV import action; local files are chosen through
+the browser upload in the service's settings menu.
 
 ## Import a CSV
 
