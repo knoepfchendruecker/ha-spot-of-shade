@@ -55,10 +55,7 @@ def union_window(
     """The bounding box of all three entries' own windows on the union grid."""
     if len(grids) != CHANNEL_COUNT or len(windows) != CHANNEL_COUNT:
         raise TrioError("grid_mismatch")
-    try:
-        return _union_window(grids, windows, union)
-    except OverlayError as err:
-        raise TrioError(err.code) from err
+    return _union_window(grids, windows, union)
 
 
 __all__ = [

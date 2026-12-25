@@ -6260,6 +6260,23 @@ async def test_trio_requires_read_access_to_all_entries(
     assert message["error"]["code"] == "unauthorized"
 
 
+async def test_trio_refuses_an_unknown_entry(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    charge, direct, _discharge = await _setup_trio_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/trio",
+            "entry_ids": [charge.entry_id, direct.entry_id, "does-not-exist"],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_found"
+
+
 async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -6283,6 +6300,43 @@ async def test_card_sun_position(hass: HomeAssistant, hass_ws_client) -> None:
     azimuth, elevation = runtime.sun.at(dt_util.utcnow())
     assert result["azimuth"] == pytest.approx(azimuth, abs=1.0)
     assert result["elevation"] == pytest.approx(elevation, abs=1.0)
+
+
+async def test_card_sun_refuses_unknown_entries(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    entry = await _setup_entry(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/sun",
+            "entry_ids": [entry.entry_id, "does-not-exist"],
+        }
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_found"
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/sun", "entry_id": "does-not-exist"}
+    )
+    message = await client.receive_json()
+    assert not message["success"]
+    assert message["error"]["code"] == "not_found"
+
+
+async def test_card_sun_omits_a_missing_source_report(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    entry = await _setup_entry(hass)
+    hass.states.async_remove("sensor.pv")
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/sun", "entry_id": entry.entry_id}
+    )
+    message = await client.receive_json()
+    assert message["success"], message
+    assert message["result"]["source_reported"] is None
 
 
 async def test_card_sun_batch_shares_position_and_reports(

@@ -49,12 +49,9 @@ def union_window(
     union: Grid,
 ) -> Window:
     """The bounding box of both entries' own windows on the union grid."""
-    try:
-        return _union_window(
-            (first_grid, second_grid), (first_window, second_window), union
-        )
-    except OverlayError as err:
-        raise DuoError(err.code) from err
+    return _union_window(
+        (first_grid, second_grid), (first_window, second_window), union
+    )
 
 
 __all__ = [
