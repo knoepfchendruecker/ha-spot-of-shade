@@ -6,10 +6,13 @@ behind a cell, the sun's path and its current position, the range between the
 June and December solstices, and an optional readout of the latest value and
 the stored maximum at the current position.
 
-It does not replace the [heatmap image](../README.md#the-image-entity), which
-stays the picture for surfaces that show the image entity instead of a card,
-such as notifications and widgets. To overlay two services in one card, see
-[The duo card](duo-card.md); for three services, see [The trio card](trio-card.md).
+To overlay two services in one card, see [The duo card](duo-card.md); for
+three services, see [The trio card](trio-card.md).
+
+All three cards are an additional way to view the heatmap. The
+[image entity](../README.md#the-image-entity) remains the picture for
+surfaces that show the image entity instead of a card, such as notifications
+and widgets.
 
 ## Adding the card
 
