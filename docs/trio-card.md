@@ -41,7 +41,7 @@ title: Battery
 label: Charge
 label_second: Direct
 label_third: Discharge
-brightness: sqrt
+brightness: linear     # linear (default) | sqrt
 crop: auto
 labels: auto
 show_sun: true
@@ -125,8 +125,10 @@ forms of colour vision deficiency:
 The channel names and tooltip values give a mapping that does not rely on colour
 alone. There is no colour scheme setting.
 
-`brightness: sqrt` (default) boosts low shares; `linear` maps them
-proportionally.
+`brightness: linear` (default) maps shares proportionally and matches the
+image entity; `sqrt` boosts low shares. The example above uses `linear`. See
+the [brightness comparison](card.md#adding-the-card) on the single card for
+what the two curves show.
 
 ## Crop
 

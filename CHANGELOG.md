@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- the default brightness curve of the single, Duo and Trio cards is now
+  `linear`, matching the image entity. Cards without an explicit `brightness`
+  setting show the true share of the reference; `sqrt` (**Boost low values**)
+  remains available.
+
 ## 0.4.1 (2026-12-24)
 
 - **Breaking:** each service now stores its installation location as a required

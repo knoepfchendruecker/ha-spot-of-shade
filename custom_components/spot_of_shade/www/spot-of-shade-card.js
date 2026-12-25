@@ -366,7 +366,7 @@ function strings(hass) {
 // browser instead.
 
 function brightnessOf(share, mode) {
-  return mode === "linear" ? share : Math.sqrt(share);
+  return mode === "sqrt" ? Math.sqrt(share) : share;
 }
 
 /** Round to whole degrees, halves away from zero like the Python grid. */
@@ -892,7 +892,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
     this._config = {
       palette: "solar",
-      brightness: "sqrt",
+      brightness: "linear",
       crop: "auto",
       labels: "auto",
       show_sun: true,
@@ -1449,7 +1449,7 @@ class SpotOfShadeCard extends HTMLElementBase {
   _gradient(name) {
     const stops = PALETTES[name] || PALETTES.solar;
     // the bar has to show the same mapping the cells use: a value at x of the
-    // curve is painted at x (linear) or sqrt(x) (the default)
+    // curve is painted at x (linear, the default) or sqrt(x)
     const steps = 12;
     const parts = [];
     for (let step = 0; step <= steps; step += 1) {
@@ -2109,7 +2109,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     this._config = {
       entity_second: "",
       colors: "teal-amber",
-      brightness: "sqrt",
+      brightness: "linear",
       crop: "auto",
       labels: "auto",
       scale: "channel",
@@ -2131,7 +2131,7 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       this._config.labels = "auto";
     }
     if (!["linear", "sqrt"].includes(this._config.brightness)) {
-      this._config.brightness = "sqrt";
+      this._config.brightness = "linear";
     }
     if (!["auto", "full"].includes(this._config.crop)) {
       this._config.crop = "auto";
@@ -2841,7 +2841,7 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
     this._config = {
       entity_second: "",
       entity_third: "",
-      brightness: "sqrt",
+      brightness: "linear",
       crop: "auto",
       labels: "auto",
       show_sun: true,
@@ -2861,7 +2861,7 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
       this._config.labels = "auto";
     }
     if (!["linear", "sqrt"].includes(this._config.brightness)) {
-      this._config.brightness = "sqrt";
+      this._config.brightness = "linear";
     }
     if (!["auto", "full"].includes(this._config.crop)) {
       this._config.crop = "auto";
@@ -3545,8 +3545,8 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
           <option value="gray">${s.gray}</option>
         </select></div>
       <div class="row"><label>${s.brightness}</label>
-        <select name="brightness"><option value="sqrt">${s.sqrt}</option>
-          <option value="linear">${s.linear}</option></select></div>
+        <select name="brightness"><option value="linear">${s.linear}</option>
+          <option value="sqrt">${s.sqrt}</option></select></div>
       <div class="row"><label>${s.crop}</label>
         <select name="crop"><option value="auto">${s.auto}</option>
           <option value="full">${s.full}</option></select></div>
@@ -3622,7 +3622,7 @@ class SpotOfShadeCardEditor extends HTMLElementBase {
     set("entity", this._config.entity || "");
     set("title", this._config.title || "");
     set("palette", this._config.palette || "solar");
-    set("brightness", this._config.brightness || "sqrt");
+    set("brightness", this._config.brightness || "linear");
     set("crop", this._config.crop || "auto");
     set("labels", LABEL_MODES.includes(this._config.labels) ? this._config.labels : "auto");
     set(
@@ -3720,8 +3720,8 @@ class SpotOfShadeDuoCardEditor extends HTMLElementBase {
           <option value="shared">${p.scaleShared}</option>
         </select></div>
       <div class="row"><label>${e.brightness}</label>
-        <select name="brightness"><option value="sqrt">${e.sqrt}</option>
-          <option value="linear">${e.linear}</option></select></div>
+        <select name="brightness"><option value="linear">${e.linear}</option>
+          <option value="sqrt">${e.sqrt}</option></select></div>
       <div class="row"><label>${e.crop}</label>
         <select name="crop"><option value="auto">${p.cropAuto}</option>
           <option value="full">${e.full}</option></select></div>
@@ -3819,7 +3819,7 @@ class SpotOfShadeDuoCardEditor extends HTMLElementBase {
     );
     set(
       "brightness",
-      this._config.brightness === "linear" ? "linear" : "sqrt"
+      this._config.brightness === "sqrt" ? "sqrt" : "linear"
     );
     set("crop", this._config.crop === "full" ? "full" : "auto");
     set(
@@ -3932,8 +3932,8 @@ class SpotOfShadeTrioCardEditor extends HTMLElementBase {
       <div class="row"><label>${p.labelThird}</label>
         <input type="text" name="label_third"></div>
       <div class="row"><label>${e.brightness}</label>
-        <select name="brightness"><option value="sqrt">${e.sqrt}</option>
-          <option value="linear">${e.linear}</option></select></div>
+        <select name="brightness"><option value="linear">${e.linear}</option>
+          <option value="sqrt">${e.sqrt}</option></select></div>
       <div class="row"><label>${e.crop}</label>
         <select name="crop"><option value="auto">${p.cropAuto}</option>
           <option value="full">${e.full}</option></select></div>
@@ -4027,7 +4027,7 @@ class SpotOfShadeTrioCardEditor extends HTMLElementBase {
     set("label_third", this._config.label_third || "");
     set(
       "brightness",
-      this._config.brightness === "linear" ? "linear" : "sqrt"
+      this._config.brightness === "sqrt" ? "sqrt" : "linear"
     );
     set("crop", this._config.crop === "full" ? "full" : "auto");
     set(
