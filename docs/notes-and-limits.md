@@ -3,8 +3,6 @@
 * *Reset data* empties the heatmap and restarts the counters; without an import a
   complete picture takes a year to grow back, and the recorder and long-term
   statistics can refill it.
-* Only one import runs per service at a time, and *Reset data* is refused while
-  an import is in progress.
 * A measured 0 W is a real value with a counter, but it does not build the
   measured area behind **Automatic** crop (`crop: auto`): a map containing only
   0 W measurements (or no positive usable cells) has no usable extent and stays
@@ -17,11 +15,9 @@
   existing data first*. The import reads `azimuth,elevation,watt` and ignores
   the exported `count` column, so the remaining cells keep their maxima and
   positions but start again with a count of 1.
-* A cell can hold at most 4 294 967 294 W, about 4.29 GW. That is enough for a
-  DeLorean time machine (1.21 GW) or a nuclear reactor, but not quite enough
-  for a utility-scale solar park such as Talatan. Values above the storage
-  limit are discarded on arrival. Power is rounded to whole watts, with halves
-  away from zero.
+* A cell can hold at most 4 294 967 294 W (about 4.29 GW). Values above that
+  storage limit are discarded on arrival, never clamped or counted. Power is
+  rounded to whole watts, with halves away from zero.
 * Cloud integrations report with a delay of minutes. The value is placed where
   the sun stood when the update arrived — a little further along its path, i.e.
   later in the day. In the afternoon that shifts the band westward; in the morning
@@ -29,7 +25,7 @@
   southern). Nothing compensates for it.
 * A sensor that publishes only every five minutes cannot fill one-degree cells
   near the horizon, where the azimuth changes fast. The cadence analysis in the
-  resolution step gives a recommendation to reduce such issues.
+  resolution step measures exactly that.
 * The scaling factor only changes the rendered PNG, never the stored grid. It
   keeps the image sharp when the card is wider than the native pixel count;
   1× is fine for a small tile.

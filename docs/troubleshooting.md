@@ -77,7 +77,7 @@ location the sun path was computed for. See [Data](data.md).
   empty cells with plausible values along the sun's path; the filled cells are
   estimates, not measurements. Think of it as blurring the picture and then
   laying the real measurements over it as a transparent sheet: visually smoother,
-  but not a strict measurement. Make sure **Fill empty cells only** (`fill_only`) is on;
+  but not a strict measurement. Make sure **Fill empty cells only** is on;
   otherwise the import may raise existing cell maxima with estimates and hide
   finer detail. See [Import switches](import.md#import-switches).
 
@@ -103,8 +103,8 @@ location the sun path was computed for. See [Data](data.md).
   it holds a measurement; an unmeasured cell shows the card background. Where one
   exists, a measured `0 W` is a real value and stays in the grid, and it does not
   have to mean the panels produced power. If you do not expect measurements below
-  the horizon, open *Reconfigure → Measurement range* and lower **Elevation down
-  to**; measurements outside the range are discarded. To hide such cells without
+  the horizon, lower **Bottom edge of the measurement window** under *Reconfigure*;
+  measurements outside the range are discarded. To hide such cells without
   changing the grid, crop the displayed window under **Settings → Adjust image**
   instead. The crop is presentation only; already stored cells stay until a reset
   or re-import.
@@ -117,9 +117,9 @@ location the sun path was computed for. See [Data](data.md).
 * **The whole picture is very dark, but one spot is very bright.** This usually
   means the sensor reported an implausibly high value at that sun position.
   Hover or tap the bright cell in the card to read its coordinates and stored
-  maximum. If the value is far above what your installation can deliver, open
-  *Reconfigure → Measurement range* and set a sensible **Upper limit**
-  (`max_power`) so future readings are rejected.
+  maximum. If the value is far above what your installation can deliver, set a
+  sensible **Upper limit** (`max_power`) under *Reconfigure* so future readings
+  are rejected.
 
   To repair the existing cell, export the CSV, remove or correct the row at that
   azimuth and elevation, and import the edited file with **Delete existing data
