@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
-# Runs before every commit. The staged changes must pass the repository checks.
-# A successful check is cached for the exact staged tree plus tool versions;
-# a later commit with the same tree skips the expensive rerun.
+# Runs before every commit. Direct commits on main are refused unless
+# ALLOW_MAIN_COMMIT=1 is set for an intentional exception. The staged changes
+# must pass the repository checks. A successful check is cached for the exact
+# staged tree plus tool versions; a later commit with the same tree skips the
+# expensive rerun.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+if [ "$branch" = "main" ] && [ "${ALLOW_MAIN_COMMIT:-}" != "1" ]; then
+  echo "pre-commit: direct commits on main are not allowed; create a feature branch and open a pull request." >&2
+  echo "pre-commit: set ALLOW_MAIN_COMMIT=1 only for an intentional exception." >&2
+  exit 1
+fi
 
 if git diff --cached --unified=0 --no-color |
   grep -E '^\+(<<<<<<<|>>>>>>>|=======$|\|\|\|\|\|\|\|)' >/dev/null 2>&1; then

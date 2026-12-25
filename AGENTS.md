@@ -34,6 +34,8 @@ policy are in `docs/development/development.md`.
 - `main` is the release branch. Changes land on a feature branch and through a
   pull request. **Open a PR, push, merge, tag or publish only for the exact
   action the user asked for**; a merged PR is not a release.
+- The pre-commit hook refuses commits on `main`. Create a feature branch; use
+  `ALLOW_MAIN_COMMIT=1` only for an intentional exception.
 - Do not rewrite published history — force-pushing `main`, amending merged
   commits or moving tags — without explicit approval. History is part of the
   repository.
