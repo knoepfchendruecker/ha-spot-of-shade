@@ -8,8 +8,8 @@ location the sun path was computed for. See [Data](data.md).
 
 * **The status sensor says `sensor_unavailable`.** The source sensor is
   `unknown` or `unavailable` right now — normal for a battery inverter at night
-  or a cloud integration between polls. Recording resumes with the first usable
-  value; nothing is lost.
+  or a cloud integration between polls. Existing heatmap data is preserved, and
+  recording resumes with the first usable value.
 * **A warning says the power sensor is above its limit.** The source reported a
   live value above the **Upper limit** (`max_power`); values above the limit are
   discarded. Only one persistent warning per service stays until no further
