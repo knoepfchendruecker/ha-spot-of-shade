@@ -168,3 +168,16 @@ def test_locations_mismatch_checks_every_pair() -> None:
     far = (52.445, 13.32)
     assert not locations_mismatch([base, near, near], 2)
     assert locations_mismatch([base, near, far], 2)
+
+
+def test_fewer_than_three_grids_are_refused() -> None:
+    with pytest.raises(TrioError) as err:
+        union_grids([grid(), grid()])
+    assert err.value.code == "grid_mismatch"
+
+
+def test_union_window_requires_three_grids_and_windows() -> None:
+    union = grid()
+    with pytest.raises(TrioError) as err:
+        union_window([grid(), grid(), grid()], [Window(), Window()], union)
+    assert err.value.code == "grid_mismatch"

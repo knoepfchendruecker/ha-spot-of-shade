@@ -107,7 +107,9 @@ def union_grids(grids: Sequence[Grid]) -> Grid:
             raise OverlayError("grid_mismatch")
         # a full circle has no end: every aligned arc fits into it, wrapping
         # around the anchor
-        if azimuth_span < 360 and offset + grid.azimuth_span > azimuth_span:
+        if (  # pragma: no cover - a grid arc cannot exceed its own hull
+            azimuth_span < 360 and offset + grid.azimuth_span > azimuth_span
+        ):
             raise OverlayError("grid_mismatch")
     return Grid(
         azimuth_min=azimuth_min,
