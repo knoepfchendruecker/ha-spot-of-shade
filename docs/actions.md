@@ -3,8 +3,7 @@
 Three actions cover automations and scripts. All of them require an
 administrator; a non-admin call is refused with `Unauthorized`. The service's
 settings menu runs the interactive operations: import history, upload a CSV,
-download the heatmap or horizon, and reset the data. Home Assistant shows
-*Settings* to administrators only, so the UI cannot bypass the gate.
+download the heatmap or horizon, and reset the data.
 
 Every action below takes the service's `entry_id`; see
 [Finding the service entry ID](#finding-the-service-entry-id).
@@ -15,9 +14,8 @@ the caller's job, for example with Home Assistant's
 or any other HTTP client. Downloader is a separate integration and is not
 installed or configured by Spot of Shade: add it under *Settings → Devices &
 services → Add integration → Downloader* and point it at an existing writable
-directory before using the example below. The integration itself reads no local
-files except a CSV uploaded through the UI, which is copied to a temporary file
-for the duration of the import and removed afterwards.
+directory before using the example below. An uploaded CSV is only used for its
+import and is not stored in the configuration directory.
 
 Imports take `reset_first` and validate before they reset: a refused start never
 clears anything. A failure *after* a reset (recorder error mid-import,
@@ -132,15 +130,12 @@ action returns a relative path, which an external client has to resolve itself.
 ## Response values
 
 `export_csv` and `export_horizon` support response values; `import_history`
-does not (Home Assistant rejects a `response_variable` for it). Inside a script
-or automation, `response_variable` stores those values under a name for later
-steps. It has no effect outside that context and can be omitted when the result
-is not needed.
+does not. Inside a script or automation, `response_variable` stores the export
+values under a name for later steps.
 
 Both export actions return `url` and `filename`. `export_horizon` also counts the
-azimuth sections of the estimate. The counts cover the 72 sections from 0° to
-355°; the closing 360° line repeats 0° and is not counted. The UI shows all
-three counts in the result dialog.
+azimuth sections of the estimate; the UI shows all three counts in the result
+dialog.
 
 | Field | Type | Meaning | In the UI |
 | --- | --- | --- | --- |

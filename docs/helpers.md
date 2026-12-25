@@ -50,16 +50,13 @@ or unavailable source does not become `0 W`:
 
 The 60-second check is also the rate limit. The template runs whenever voltage
 or current changes, but inside a minute it returns the value already held, so
-those evaluations do not become new states. Without that check, each change
-would become a new state: when the voltage and current sensors of one device
-each deliver a value every 10 seconds, together they would produce up to twelve
-new states per minute and up to twelve rows in the recorder database. The helper
-does not change from one numeric value to another more than once per minute.
-Becoming unavailable or available again changes the state immediately and is
-not held back. The limit applies to the helper's recorder history, not to that
-of its two source sensors; exclude those separately if their history is not
-needed elsewhere. Spot of Shade samples at most once per minute anyway, so this
-fits its cadence.
+those evaluations do not become new states. Without the check, a device that
+reports voltage and current every 10 seconds would produce up to twelve new
+states per minute and twelve recorder rows per minute. The helper changes at
+most once a minute. Becoming unavailable or available again changes the state
+immediately. The limit applies only to the helper's recorder history; exclude
+the two source sensors separately if their history is not needed elsewhere. Spot
+of Shade samples at most once per minute anyway.
 
 ## Battery charge and discharge from one signed sensor
 

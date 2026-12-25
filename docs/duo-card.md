@@ -2,8 +2,8 @@
 
 The duo card overlays two Spot of Shade services in one heatmap. Each service
 keeps its own colour, and a cell where both have measurements shows the mixed
-colour. It is a card-only view: the two services stay independent, the stored
-data is unchanged, and there is no combined image entity or PNG.
+colour. It is a card-only view with no combined PNG: the two services stay
+independent and the stored data is unchanged.
 
 Typical use is a battery: one service records charging, the other discharging,
 each fed by its own template helper (see

@@ -11,8 +11,8 @@ service keeps its own fixed colour and is scaled to its own reference: the
 largest stored value in the current crop, or in the whole union grid with
 `crop: full`. Every cell shows the dominant channel only, meaning the channel
 whose stored value is the largest share of its reference at that sun position.
-It is a card-only view: the three services stay independent, the stored data is
-unchanged, and there is no combined image entity or PNG.
+It is a card-only view with no combined PNG: the three services stay
+independent and the stored data is unchanged.
 
 ![The Spot of Shade Trio card: battery charge, direct solar power and battery discharge over the sun position, with three colour ramps and readings](images/card-trio-charge-direct-discharge.png)
 

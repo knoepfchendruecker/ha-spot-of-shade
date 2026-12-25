@@ -2,12 +2,8 @@
 
 An export from the UI or an action returns a ten-minute download link. The CSV
 download is named `<service>-heatmap.csv` and the production onset is
-`<service>-horizon.txt`, both from the slug of the service name. There is no
-timestamp, entry id or random suffix in the name; a client that downloads the
-same name again resolves the collision itself, for example with a browser's
-`(1)` suffix or by passing a filename to Downloader. The link serves exactly the
-snapshot it was issued for, not a fresh one. One link per service is valid at a
-time; the next export replaces it.
+`<service>-horizon.txt`, both from the slug of the service name. One link per
+service is valid at a time; the next export replaces it.
 
 Exports are saved by the client that downloads them, for example a forecast that
 reads a fixed horizon path; see [Actions](actions.md). A daily or weekly export
