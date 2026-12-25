@@ -13,10 +13,10 @@ orientations or import and export.
 
 ![The Spot of Shade Duo card: battery charge and discharge over the sun position, with per-channel statistics, reading markers and two legend ramps](images/card-duo-charge-discharge.png)
 
-*The duo card for battery charging and discharging: charge in teal, discharge in
-amber, mixed where both were measured at the same sun position. The two ramps
-show each channel's reference; the markers show the latest value and the cell
-maximum at the current sun position.*
+*The duo card for battery charging and discharging: charge in teal, discharge
+in amber, mixed where both were measured at the same sun position. The two
+ramps show each channel's reference; the markers show the latest value and the
+cell maximum at the current sun position.*
 
 ## Adding the card
 
@@ -32,7 +32,7 @@ label: Charge
 label_second: Discharge
 colors: teal-amber
 scale: channel
-brightness: sqrt
+brightness: linear     # linear (default) | sqrt
 crop: auto
 labels: auto
 show_sun: true
@@ -109,8 +109,10 @@ colour means both channels are near their own maxima, not equal watts.
 brightness is directly comparable between them. The weaker direction then
 stays correspondingly dim, especially with `brightness: linear`.
 
-`brightness: sqrt` (default) boosts low shares within each channel;
-`linear` maps them proportionally.
+`brightness: linear` (default) maps shares proportionally and matches the
+image entity; `sqrt` boosts low shares within each channel. The example above
+uses `linear`. See the [brightness comparison](card.md#adding-the-card) on the
+single card for what the two curves show.
 
 ## Colours
 

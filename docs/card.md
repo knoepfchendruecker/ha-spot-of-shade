@@ -35,7 +35,7 @@ type: custom:spot-of-shade-card
 entity: sensor.east_status
 title: East
 palette: solar          # solar | magma | viridis | gray
-brightness: sqrt        # linear | sqrt
+brightness: linear      # linear (default) | sqrt
 crop: auto              # auto (the service's window) | full
 labels: auto            # auto (the service's setting) | none | degrees | bearings
 show_sun: true
@@ -45,8 +45,21 @@ show_stats: true
 readings: both          # none | latest | max | both
 ```
 
-`brightness` maps a cell's share of the reference to brightness: `sqrt` lifts
-the low values so faint cells stay visible, `linear` maps them proportionally.
+`brightness` maps a cell's share of the reference to brightness: `linear` is
+the default and maps it proportionally, like the image entity; `sqrt` lifts
+low values so faint cells stay visible. The editor calls `sqrt`
+**Boost low values**. The card examples in this documentation use `linear`,
+apart from the comparison below, so the shading pattern and the true share of
+the maximum stay readable.
+
+![The same cropped card twice: linear on the left, boost low values on the right](images/card-bkw-pv-input-crop-brightness.png)
+
+*The same data and crop, `brightness: linear` on the left and `sqrt`
+(**Boost low values**) on the right. Linear shows the shadow pattern and the
+true share of the reference. Boost lifts low cells and makes diffuse light
+visible, even when it reaches only a small share of the reference. It also
+reduces the contrast between bright and weak periods, so the darker hours do
+not dominate the overall picture as strongly.*
 
 The inverter output card in the [worked example](how-it-works.md#example-forecast-pv-input-and-battery-output)
 uses `palette: viridis` and `labels: bearings`; that section explains the

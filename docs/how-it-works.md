@@ -14,10 +14,13 @@ sun positions are computed, and why the picture looks the way it does.
 * A cell stores the **maximum** of all measurements that landed in it, plus the
   number of measurements (shown on the status sensor). Power in watts is
   rounded to whole watts, with halves away from zero.
-* Brightness is relative to the largest maximum in the image: the brightest cell
-  is white, everything else is scaled linearly. A measured `0 W` cell is drawn
-  with grey value 1 on a 0–255 scale so it stays distinguishable from "never
-  measured" cells, which are pure black (grey value 0).
+* In the image entity, brightness is relative to the largest maximum in the
+  image: the brightest cell is white, everything else is scaled linearly. A
+  measured `0 W` cell is drawn with grey value 1 on a 0–255 scale; a
+  never-measured cell is pure black (grey value 0). The difference is kept in
+  the stored data and shown in the card tooltip, but at these grey values it is
+  practically invisible in the PNG. Cards use their own `brightness` setting
+  and default to linear as well.
 * A **negative** value is stored as a measured `0 W` cell; nothing is inverted or
   taken as an absolute value. A sensor that reports both directions in one signed
   number therefore shows only the positive one.
@@ -44,8 +47,8 @@ patterns belong to this site, not to every installation.
 
 On all three cards the dashed line is the horizon, the thin curves are the June
 and December solstice paths, and the yellow dot is the sun at capture
-time. The screenshots were taken at the December solstice, so the dot sits near
-the lower path.
+time. The screenshots were taken near the December solstice, so the dot sits
+near the lower path. They show the share of the reference directly.
 
 ![The Solar Forecast card: expected production by sun position](images/card-solar-forecast.png)
 
@@ -133,3 +136,16 @@ never what is stored.
   north on a 0–360 grid, south on one that starts at 180 — is not cropped in
   azimuth; its elevation is still cropped. Enlarging the frame brings back cells
   it had trimmed away.
+
+The crop changes only the picture; the grid, the stored cells and the CSV
+export stay whole. A balcony solar installation, for example, does not have an
+unobstructed view of the sun all around: its panels see the sun over only about
+180°, here from 130° to 310°. The example below uses a **Manual** crop from
+130° to 310° azimuth and 0° to 68° elevation. It trims the range in which no or
+only weak, indirect sunlight is expected; the panels face south-west, and a
+wall on the eastern side blocks direct morning sunlight there. The shaded band
+around 240° to 300° stays fully in the picture:
+
+![The grey-scale image entity of the PV input cropped from 130° to 310° azimuth](images/image-entity-bkw-pv-input-crop.png)
+
+*The PV input with a manual crop of 130° to 310° azimuth.*
