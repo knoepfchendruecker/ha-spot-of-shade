@@ -2011,6 +2011,15 @@ async function decodeValues(grid, values, s) {
   return { maxima, counts, sentinel };
 }
 
+async function decodeChannels(grid, channels, expected, s) {
+  if (channels.length !== expected) throw new Error(s.unknownFormat);
+  const result = [];
+  for (const channel of channels) {
+    result.push(await decodeValues(grid, channel.values, s));
+  }
+  return result;
+}
+
 
 /* ------------------------------------------------------------- duo card -- */
 
@@ -2288,15 +2297,13 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     }
   }
 
-  async _decode(data) {
-    const s = strings(this._hass);
-    const channels = data.channels || [];
-    if (channels.length !== 2) throw new Error(s.unknownFormat);
-    const result = [];
-    for (const channel of channels) {
-      result.push(await decodeValues(data.grid, channel.values, s));
-    }
-    return result;
+  _decode(data) {
+    return decodeChannels(
+      data.grid,
+      data.channels || [],
+      2,
+      strings(this._hass)
+    );
   }
 
   async _sunTick() {
@@ -3028,15 +3035,13 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
     }
   }
 
-  async _decode(data) {
-    const s = strings(this._hass);
-    const channels = data.channels || [];
-    if (channels.length !== 3) throw new Error(s.unknownFormat);
-    const result = [];
-    for (const channel of channels) {
-      result.push(await decodeValues(data.grid, channel.values, s));
-    }
-    return result;
+  _decode(data) {
+    return decodeChannels(
+      data.grid,
+      data.channels || [],
+      3,
+      strings(this._hass)
+    );
   }
 
   async _sunTick() {
@@ -4145,6 +4150,8 @@ export {
   brightnessOf,
   cellAt,
   cellReading,
+  decodeChannels,
+  decodeValues,
   DUO_COLORS,
   entityOptionLabel,
   entitySignature,
