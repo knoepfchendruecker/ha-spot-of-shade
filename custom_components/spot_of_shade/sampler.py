@@ -88,9 +88,13 @@ class Sampler:
         """Mark the current value as handled, e.g. after a reset.
 
         A reset empties the heatmap; the value standing in the entity now must
-        not become its first measurement for the same reason as at setup.
+        not become its first measurement for the same reason as at setup. The
+        spacing clock starts fresh as well: a reset map must not drop a real
+        change just because it arrives within a minute of a pre-reset sample.
         """
         self.last_stamp = None if state is None else state.last_changed
+        self.last_sample_stamp = None
+        self.last_sample_at = None
 
     def sample(self, state: State | None) -> bool:
         """Record one measurement from the state, True if the heatmap changed."""

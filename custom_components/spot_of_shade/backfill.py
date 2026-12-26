@@ -352,6 +352,9 @@ class Ingest:
     sun: Callable[[datetime], tuple[float, float]]
     add: Callable[..., bool]
     max_power: int = 0
+    #: writer for estimates, when the caller separates them from real
+    #: measurements (defaults to ``add`` for plain callers/tests)
+    estimate_add: Callable[..., bool] | None = None
     #: says whether a cell already holds data.  While set, an estimate only
     #: writes empty cells: an hourly value spread into a band must not raise the
     #: maximum of a finer measurement, which would make the picture look coarser.
@@ -420,7 +423,8 @@ class Ingest:
                     return False
             elif watt <= previous:
                 return False
-        if self.add(azimuth, elevation, watt, at=at):
+        writer = self.estimate_add or self.add
+        if writer(azimuth, elevation, watt, at=at):
             if self.filled is not None:
                 self._owned[cell] = max(
                     self._owned.get(cell, -math.inf), watt
@@ -827,6 +831,7 @@ async def async_import_history(
         grid=runtime.grid,
         sun=runtime.sun.at,
         add=runtime.add_measurement,
+        estimate_add=runtime.add_estimate,
         max_power=runtime.config.max_power,
         filled=_filled(runtime) if fill_only else None,
     )
@@ -993,6 +998,7 @@ async def async_import_csv(
         grid=runtime.grid,
         sun=runtime.sun.at,
         add=runtime.add_measurement,
+        estimate_add=runtime.add_estimate,
         max_power=runtime.config.max_power,
         filled=_filled(runtime) if fill_only else None,
     )
@@ -1012,6 +1018,8 @@ async def async_import_csv(
         changed = runtime.data.reset()
         runtime.async_skip_standing_value()
         if changed:
+            # before the notify, so entities and cards see the empty window
+            runtime.async_refresh_suggestion()
             runtime.async_notify()
 
     tracker = _Progress(progress, 0, "csv")

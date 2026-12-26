@@ -95,6 +95,8 @@ class SpotOfShadeRuntime:
         self._health = SensorHealth.OK
         self._limit_warning_active = False
         self._limit_last_violation: datetime | None = None
+        self._limit_task: asyncio.Task[None] | None = None
+        self._unloaded = False
         self.notify_failure_logged = False
         self.removing = False
         self.sampler = Sampler(
@@ -160,6 +162,7 @@ class SpotOfShadeRuntime:
         )
 
     async def async_unload(self) -> None:
+        self._unloaded = True
         if self._start_unsub is not None:
             self._start_unsub()
             self._start_unsub = None
@@ -174,6 +177,14 @@ class SpotOfShadeRuntime:
             self._analysis_task.cancel()
             await asyncio.gather(self._analysis_task, return_exceptions=True)
             self._analysis_task = None
+        if self._limit_task is not None:
+            # the warning task is not a fire-and-forget coroutine: it must not
+            # create a notification after this runtime is gone
+            task = self._limit_task
+            self._limit_task = None
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._issues.clear()
@@ -228,6 +239,14 @@ class SpotOfShadeRuntime:
     @callback
     def _async_state_changed(self, _event: Any) -> None:
         self._async_sample()
+        # A sensor that disappears or changes unit reports no accepted sample,
+        # but the status sensor and repair issues must not wait for the next
+        # heartbeat (up to 60 s) to reflect that.
+        if (
+            self.sensor_health() != self._health
+            or self.sampler.unsupported_unit != self._unsupported_unit
+        ):
+            self._check_issues()
 
     @callback
     def _async_interval(self, _now: datetime) -> None:
@@ -331,6 +350,26 @@ class SpotOfShadeRuntime:
             azimuth, elevation, watt, at=at, schedule_save=False
         )
 
+    def add_estimate(
+        self,
+        azimuth: float,
+        elevation: float,
+        watt: float,
+        *,
+        at: datetime | None = None,
+    ) -> bool:
+        """Merge an estimate: writes a cell but never becomes last_sample."""
+        if self.config.max_power and watt > self.config.max_power:
+            return False
+        return self.data.add_sample(
+            azimuth,
+            elevation,
+            watt,
+            at=at,
+            schedule_save=False,
+            record_last_sample=False,
+        )
+
     # -- repair issues --------------------------------------------------------
     @callback
     def sensor_health(self) -> SensorHealth:
@@ -371,6 +410,8 @@ class SpotOfShadeRuntime:
     @callback
     def _live_limit_exceeded(self, watt: float) -> None:
         """Start or refresh the one persistent warning for live over-limit values."""
+        if self._unloaded or self.removing:
+            return
         self._limit_last_violation = dt_util.utcnow()
         if self._limit_warning_active:
             return
@@ -382,7 +423,7 @@ class SpotOfShadeRuntime:
             watt,
             self.config.max_power,
         )
-        self.entry.async_create_background_task(
+        self._limit_task = self.entry.async_create_background_task(
             self.hass,
             self._async_show_limit_warning(watt),
             name=f"{DOMAIN} limit warning",
@@ -402,6 +443,8 @@ class SpotOfShadeRuntime:
         try:
             title = await messages.title(self.hass, "value_over_limit", **placeholders)
             body = await messages.message(self.hass, "value_over_limit", **placeholders)
+            if self._unloaded or self.removing:
+                return
             persistent_notification.async_create(
                 self.hass,
                 body,
@@ -428,11 +471,12 @@ class SpotOfShadeRuntime:
 
     @callback
     def _check_issues(self) -> None:
-        """Health and repair issues run on the 60 s heartbeat, not per event.
+        """Health and repair issues run on the heartbeat and on health changes.
 
-        A sensor that disappears mid-interval shows up in the status attribute a
-        moment later; moving this into the state listener would duplicate the
-        evaluation for every measurement.
+        The expensive part (sampling) stays in the sample path; a state event
+        that only changes health (unavailable, missing, new unsupported unit)
+        checks here so the status sensor and repair issues update immediately
+        instead of waiting for the next 60 s heartbeat.
         """
         if self.hass.state is not CoreState.running:
             # bootstrap (and `starting`): other integrations are still loading

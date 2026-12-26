@@ -1231,6 +1231,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._loading = false;
     this._retryTimer = null;
     this._retryAttempt = 0;
+    this._retryPending = false;
     this._tipPoint = null;
     this._mtipPinned = false;
     this._mtipFor = null;
@@ -1379,6 +1380,7 @@ class SpotOfShadeCard extends HTMLElementBase {
         this._draw();
         this._startTimers();
         this._sunTick();
+        if (!this._loading) this._load(true);
       } else if (!this._entryId) {
         this._start();
       } else if (!this._loading) {
@@ -1390,8 +1392,8 @@ class SpotOfShadeCard extends HTMLElementBase {
   disconnectedCallback() {
     this._generation += 1;
     this._stopTimers();
-    if (this._retryTimer) clearTimeout(this._retryTimer);
-    this._retryTimer = null;
+    this._clearRetryTimer();
+    this._retryPending = false;
     if (this._resize) {
       this._resize.disconnect();
       this._resize = null;
@@ -1462,9 +1464,9 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._generation += 1;
     this._fetchSeq += 1;
     this._stopTimers();
-    if (this._retryTimer) clearTimeout(this._retryTimer);
-    this._retryTimer = null;
+    this._clearRetryTimer();
     this._retryAttempt = 0;
+    this._retryPending = false;
     this._loading = false;
     this._entryId = entryId;
     this._data = null;
@@ -1503,7 +1505,9 @@ class SpotOfShadeCard extends HTMLElementBase {
   }
 
   async _load(quiet = false) {
-    if (!this._entryId || !this._hass || this._loading) return;
+    if (!this._entryId || !this._hass || this._loading || !this.isConnected) {
+      return;
+    }
     const generation = this._generation;
     const entryId = this._entryId;
     const seq = ++this._fetchSeq;
@@ -1525,15 +1529,20 @@ class SpotOfShadeCard extends HTMLElementBase {
         this._showMessage(strings(this._hass).apiTooNew, true);
         return;
       }
+      const values = await this._decode(data);
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      // swap data and pixels together: a decode error must not pair a new
+      // grid/window with old arrays or suppress its own error message
       this._data = data;
       this._imageEntity = data.image_entity;
       this._lastToken = this._imageEntity
         ? this._hass.states[this._imageEntity]?.state
         : null;
-      this._values = await this._decode(data);
-      if (generation !== this._generation || seq !== this._fetchSeq) return;
-      if (!this.isConnected) return;
+      this._values = values;
       this._error = null;
+      this._clearRetryTimer();
+      this._retryPending = false;
       this._retryAttempt = 0;
       this._hideMessage();
       this._updateChrome();
@@ -1544,14 +1553,20 @@ class SpotOfShadeCard extends HTMLElementBase {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(null);
+        this._resetForEntry(entryId);
         this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
         return;
       }
       if (!this._data) this._showMessage(this._errorText(err), true);
+      else this._hideMessage();
       this._scheduleRetry();
     } finally {
       this._loading = false;
+      if (this._retryPending && this.isConnected && !this._retryTimer) {
+        this._retryPending = false;
+        this._load(true);
+      }
     }
   }
 
@@ -1563,13 +1578,24 @@ class SpotOfShadeCard extends HTMLElementBase {
     return error?.code || error?.message || String(error);
   }
 
+  _clearRetryTimer() {
+    if (this._retryTimer) clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+  }
+
   _scheduleRetry() {
     if (!this.isConnected || this._retryTimer) return;
+    this._retryPending = false;
     this._retryAttempt += 1;
     const delay = retryDelay(this._retryAttempt);
     this._retryTimer = setTimeout(() => {
       this._retryTimer = null;
-      if (this.isConnected) this._load(true);
+      if (!this.isConnected) return;
+      if (this._loading) {
+        this._retryPending = true;
+        return;
+      }
+      this._load(true);
     }, delay);
   }
 
@@ -1614,7 +1640,8 @@ class SpotOfShadeCard extends HTMLElementBase {
 
   _onHass() {
     if (!this._data) {
-      if (!this._entryId && this._resolveEntry()) this._start();
+      const entryId = this._resolveEntry();
+      if (entryId && entryId !== this._entryId) this._start();
       return;
     }
     this._syncTheme();
@@ -2525,7 +2552,8 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
 
   _onHass() {
     if (!this._data) {
-      if (!this._entryId && this._resolveEntry()) this._start();
+      const entryId = this._resolveEntry();
+      if (entryId && entryId !== this._entryId) this._start();
       return;
     }
     this._syncTheme();
@@ -2544,7 +2572,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
   }
 
   async _load(quiet = false) {
-    if (!this._entryId || !this._hass || this._loading) return;
+    if (!this._entryId || !this._hass || this._loading || !this.isConnected) {
+      return;
+    }
     const generation = this._generation;
     const entryKey = this._entryId;
     const seq = ++this._fetchSeq;
@@ -2577,6 +2607,8 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       this._values = decoded[0];
       this._valuesSecond = decoded[1];
       this._error = null;
+      this._clearRetryTimer();
+      this._retryPending = false;
       this._retryAttempt = 0;
       this._hideMessage();
       this._updateChrome();
@@ -2587,8 +2619,9 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(null);
+        this._resetForEntry(entryKey);
         this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
         return;
       }
       if (
@@ -2596,6 +2629,10 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
         code === "location_mismatch" ||
         code === "same_entry"
       ) {
+        this._stopTimers();
+        this._imageEntities = [];
+        this._lastTokens = [];
+        this._sourceReported = [null, null];
         this._data = null;
         this._values = null;
         this._valuesSecond = null;
@@ -2612,9 +2649,14 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
         return;
       }
       if (!this._data) this._showMessage(this._errorText(err), true);
+      else this._hideMessage();
       this._scheduleRetry();
     } finally {
       this._loading = false;
+      if (this._retryPending && this.isConnected && !this._retryTimer) {
+        this._retryPending = false;
+        this._load(true);
+      }
     }
   }
 
@@ -3112,7 +3154,8 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
 
   _onHass() {
     if (!this._data) {
-      if (!this._entryId && this._resolveEntry()) this._start();
+      const entryId = this._resolveEntry();
+      if (entryId && entryId !== this._entryId) this._start();
       return;
     }
     this._syncTheme();
@@ -3131,7 +3174,9 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
   }
 
   async _load(quiet = false) {
-    if (!this._entryId || !this._hass || this._loading) return;
+    if (!this._entryId || !this._hass || this._loading || !this.isConnected) {
+      return;
+    }
     const generation = this._generation;
     const entryKey = this._entryId;
     const seq = ++this._fetchSeq;
@@ -3165,6 +3210,8 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
       this._valuesSecond = decoded[1];
       this._valuesThird = decoded[2];
       this._error = null;
+      this._clearRetryTimer();
+      this._retryPending = false;
       this._retryAttempt = 0;
       this._hideMessage();
       this._updateChrome();
@@ -3175,8 +3222,9 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(null);
+        this._resetForEntry(entryKey);
         this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
         return;
       }
       if (
@@ -3184,6 +3232,10 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
         code === "location_mismatch" ||
         code === "same_entry"
       ) {
+        this._stopTimers();
+        this._imageEntities = [];
+        this._lastTokens = [];
+        this._sourceReported = [null, null, null];
         this._data = null;
         this._values = null;
         this._valuesSecond = null;
@@ -3201,9 +3253,14 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
         return;
       }
       if (!this._data) this._showMessage(this._errorText(err), true);
+      else this._hideMessage();
       this._scheduleRetry();
     } finally {
       this._loading = false;
+      if (this._retryPending && this.isConnected && !this._retryTimer) {
+        this._retryPending = false;
+        this._load(true);
+      }
     }
   }
 

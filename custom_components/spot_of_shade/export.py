@@ -9,12 +9,14 @@ anything from disk cannot break a download.
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
@@ -127,6 +129,9 @@ class Exporter:
     def __init__(self, runtime: SpotOfShadeRuntime) -> None:
         self._runtime = runtime
         self._ticket: DownloadTicket | None = None
+        # serialize exports so ticket issue order matches request order: a
+        # slower earlier export must not retire the URL of a later one
+        self._lock = asyncio.Lock()
 
     @property
     def ticket(self) -> DownloadTicket | None:
@@ -145,13 +150,28 @@ class Exporter:
         self._ticket = DownloadTicket.issue(payload, filename, content_type)
         return self._ticket
 
+    def _ensure_loaded(self) -> None:
+        runtime = self._runtime
+        if (
+            runtime.removing
+            or runtime.entry.state is not ConfigEntryState.LOADED
+        ):
+            raise BackfillError(
+                "entry_not_loaded", entry_id=runtime.entry.entry_id
+            )
+
     async def async_export_csv(self) -> tuple[str, str]:
         """Render the CSV and return (download filename, short-lived URL)."""
-        snapshot, filename = self.snapshot()
         runtime = self._runtime
-        payload = await runtime.hass.async_add_executor_job(csv_bytes, snapshot)
-        ticket = self.issue_ticket(payload, filename)
-        return filename, ticket.url(runtime.entry.entry_id)
+        async with self._lock:
+            self._ensure_loaded()
+            snapshot, filename = self.snapshot()
+            payload = await runtime.hass.async_add_executor_job(
+                csv_bytes, snapshot
+            )
+            self._ensure_loaded()
+            ticket = self.issue_ticket(payload, filename)
+            return filename, ticket.url(runtime.entry.entry_id)
 
     async def async_export_horizon(
         self,
@@ -161,18 +181,21 @@ class Exporter:
     ) -> tuple[dict[str, object], str, str]:
         """Estimate the horizon and return summary, filename and relative URL."""
         runtime = self._runtime
-        snapshot = copy_heatmap(runtime.data.heatmap)
-        rendered = await runtime.hass.async_add_executor_job(
-            functools.partial(render_horizon, snapshot, share=share, peak=peak)
-        )
-        if rendered is None:
-            raise BackfillError("horizon_empty")
-        summary, payload = rendered
-        filename = horizon_filename(runtime.config.name)
-        url = self.issue_ticket(
-            payload, filename, content_type="text/plain"
-        ).url(runtime.entry.entry_id)
-        return summary, filename, url
+        async with self._lock:
+            self._ensure_loaded()
+            snapshot = copy_heatmap(runtime.data.heatmap)
+            rendered = await runtime.hass.async_add_executor_job(
+                functools.partial(render_horizon, snapshot, share=share, peak=peak)
+            )
+            if rendered is None:
+                raise BackfillError("horizon_empty")
+            self._ensure_loaded()
+            summary, payload = rendered
+            filename = horizon_filename(runtime.config.name)
+            url = self.issue_ticket(
+                payload, filename, content_type="text/plain"
+            ).url(runtime.entry.entry_id)
+            return summary, filename, url
 
     @callback
     def snapshot(self) -> tuple[Heatmap, str]:
