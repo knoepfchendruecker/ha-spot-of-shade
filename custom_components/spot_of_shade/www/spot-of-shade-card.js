@@ -863,6 +863,73 @@ function channelLabels(config, channels, keys) {
   });
 }
 
+function retryDelay(attempt) {
+  return Math.min(60_000, 5_000 * attempt);
+}
+
+async function sunBatchOrFallback(callWS, entryIds) {
+  try {
+    const sun = await callWS({
+      type: "spot_of_shade/sun",
+      entry_ids: entryIds,
+    });
+    if (sun && Array.isArray(sun.source_reported)) {
+      return { sun, reported: sun.source_reported };
+    }
+  } catch {
+    /* an integration before the batch field answers the old way below */
+  }
+  const results = await Promise.allSettled(
+    entryIds.map((entryId) =>
+      callWS({ type: "spot_of_shade/sun", entry_id: entryId })
+    ),
+  );
+  const suns = results.map((result) =>
+    result.status === "fulfilled" ? result.value : null
+  );
+  const sun = suns.find(Boolean) ?? null;
+  if (!sun) return null;
+  return {
+    sun,
+    reported: suns.map((item) => item?.source_reported ?? null),
+  };
+}
+
+function nextImageTokens(entities, states, lastTokens) {
+  let changed = false;
+  const tokens = entities.map((entity, index) => {
+    const token = entity ? states?.[entity]?.state : null;
+    if (token && token !== lastTokens[index]) {
+      changed = true;
+      return token;
+    }
+    return lastTokens[index];
+  });
+  return { changed, tokens };
+}
+
+function imageTokenChanged(token, last) {
+  return Boolean(token && token !== last);
+}
+
+function duoMissingMessage(config, hass, s) {
+  const first = hass?.states?.[config.entity]?.attributes?.entry_id;
+  if (!first) return s.noMarker(config.entity);
+  if (!config.entity_second) return s.chooseSecond;
+  return s.noMarker(config.entity_second);
+}
+
+function trioMissingMessage(config, hass, s) {
+  const id = (entity) => hass?.states?.[entity]?.attributes?.entry_id;
+  const first = id(config.entity);
+  const second = id(config.entity_second);
+  if (!first) return s.noMarker(config.entity);
+  if (!config.entity_second) return s.chooseSecond;
+  if (!second) return s.noMarker(config.entity_second);
+  if (!config.entity_third) return s.chooseThird;
+  return s.noMarker(config.entity_third);
+}
+
 function windowFor(config, data) {
   if (!data) return null;
   if (config?.crop === "full") {
@@ -1499,7 +1566,7 @@ class SpotOfShadeCard extends HTMLElementBase {
   _scheduleRetry() {
     if (!this.isConnected || this._retryTimer) return;
     this._retryAttempt += 1;
-    const delay = Math.min(60_000, 5_000 * this._retryAttempt);
+    const delay = retryDelay(this._retryAttempt);
     this._retryTimer = setTimeout(() => {
       this._retryTimer = null;
       if (this.isConnected) this._load(true);
@@ -1554,7 +1621,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._updateReadings();
     if (!this._imageEntity) return;
     const token = this._hass.states[this._imageEntity]?.state;
-    if (token && token !== this._lastToken) {
+    if (imageTokenChanged(token, this._lastToken)) {
       this._lastToken = token;
       if (document.visibilityState !== "visible") return;
       if (this._debounce) clearTimeout(this._debounce);
@@ -1583,32 +1650,11 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
   }
 
-  async _sunBatchOrFallback(entryIds) {
-    try {
-      const sun = await this._hass.callWS({
-        type: "spot_of_shade/sun",
-        entry_ids: entryIds,
-      });
-      if (sun && Array.isArray(sun.source_reported)) {
-        return { sun, reported: sun.source_reported };
-      }
-    } catch {
-      /* an integration before the batch field answers the old way below */
-    }
-    const results = await Promise.allSettled(
-      entryIds.map((entryId) =>
-        this._hass.callWS({ type: "spot_of_shade/sun", entry_id: entryId })
-      )
+  _sunBatchOrFallback(entryIds) {
+    return sunBatchOrFallback(
+      (message) => this._hass.callWS(message),
+      entryIds,
     );
-    const suns = results.map((result) =>
-      result.status === "fulfilled" ? result.value : null
-    );
-    const sun = suns.find(Boolean) ?? null;
-    if (!sun) return null;
-    return {
-      sun,
-      reported: suns.map((item) => item?.source_reported ?? null),
-    };
   }
 
   async _sunTickMany(entryIds) {
@@ -2450,18 +2496,10 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     const entryId = this._resolveEntry();
     if (!entryId) {
       this._resetForEntry(null);
-      const s = strings(this._hass);
-      const first =
-        this._hass?.states?.[this._config.entity]?.attributes?.entry_id;
-      let message;
-      if (!first) {
-        message = s.noMarker(this._config.entity);
-      } else if (!this._config.entity_second) {
-        message = s.chooseSecond;
-      } else {
-        message = s.noMarker(this._config.entity_second);
-      }
-      this._showMessage(message, true);
+      this._showMessage(
+        duoMissingMessage(this._config, this._hass, strings(this._hass)),
+        true,
+      );
       return;
     }
     if (entryId !== this._entryId) {
@@ -2493,14 +2531,12 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     this._syncTheme();
     this._updateReadings();
     if (!this._imageEntities.length) return;
-    let changed = false;
-    this._imageEntities.forEach((entity, index) => {
-      const token = entity ? this._hass.states[entity]?.state : null;
-      if (token && token !== this._lastTokens[index]) {
-        this._lastTokens[index] = token;
-        changed = true;
-      }
-    });
+    const { changed, tokens } = nextImageTokens(
+      this._imageEntities,
+      this._hass.states,
+      this._lastTokens,
+    );
+    this._lastTokens = tokens;
     if (!changed) return;
     if (document.visibilityState !== "visible") return;
     if (this._debounce) clearTimeout(this._debounce);
@@ -3046,24 +3082,10 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
     const entryId = this._resolveEntry();
     if (!entryId) {
       this._resetForEntry(null);
-      const s = strings(this._hass);
-      const id = (entity) =>
-        this._hass?.states?.[entity]?.attributes?.entry_id;
-      const first = id(this._config.entity);
-      const second = id(this._config.entity_second);
-      let message;
-      if (!first) {
-        message = s.noMarker(this._config.entity);
-      } else if (!this._config.entity_second) {
-        message = s.chooseSecond;
-      } else if (!second) {
-        message = s.noMarker(this._config.entity_second);
-      } else if (!this._config.entity_third) {
-        message = s.chooseThird;
-      } else {
-        message = s.noMarker(this._config.entity_third);
-      }
-      this._showMessage(message, true);
+      this._showMessage(
+        trioMissingMessage(this._config, this._hass, strings(this._hass)),
+        true,
+      );
       return;
     }
     if (entryId !== this._entryId) {
@@ -3096,14 +3118,12 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
     this._syncTheme();
     this._updateReadings();
     if (!this._imageEntities.length) return;
-    let changed = false;
-    this._imageEntities.forEach((entity, index) => {
-      const token = entity ? this._hass.states[entity]?.state : null;
-      if (token && token !== this._lastTokens[index]) {
-        this._lastTokens[index] = token;
-        changed = true;
-      }
-    });
+    const { changed, tokens } = nextImageTokens(
+      this._imageEntities,
+      this._hass.states,
+      this._lastTokens,
+    );
+    this._lastTokens = tokens;
     if (!changed) return;
     if (document.visibilityState !== "visible") return;
     if (this._debounce) clearTimeout(this._debounce);
@@ -4193,37 +4213,46 @@ export {
   DUO_COLORS,
   duoCellRgb,
   duoGridMismatchText,
+  duoMissingMessage,
   elevationY,
   entityOptionLabel,
   entitySignature,
   errorText,
   gridAlignment,
   gridAlignmentMany,
+  imageTokenChanged,
   LABEL_MODES,
   labelsMode,
   latestMarkerTitle,
   latestReadingText,
   maxReadingText,
   DUO_SCALES,
+  nextImageTokens,
   PALETTES,
   paletteGradient,
   paletteStops,
   plotCell,
   READING_MODES,
   readingFromState,
+  retryDelay,
   roundDegrees,
   scaleReference,
   singleTooltipText,
   sourceAge,
+  SpotOfShadeCard,
   SpotOfShadeCardEditor,
+  SpotOfShadeDuoCard,
   SpotOfShadeDuoCardEditor,
+  SpotOfShadeTrioCard,
   SpotOfShadeTrioCardEditor,
   statusEntities,
   STRINGS,
+  sunBatchOrFallback,
   sunTickSeconds,
   TRIO_COLORS,
   trioCellRgb,
   trioGridMismatchText,
+  trioMissingMessage,
   duoColor,
   duoGradient,
   duoReferences,
