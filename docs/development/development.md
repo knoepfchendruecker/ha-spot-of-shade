@@ -75,6 +75,9 @@ scripts/check.sh                # both suites, the card tests, ruff, mypy and wh
 The card's logic tests need [Deno](https://deno.com/):
 `deno test --no-lock tests/js`. `scripts/check.sh` runs them, and `deno lint` on
 the card, when `deno` is on the PATH; without it the step prints the skip.
+`scripts/coverage-js.sh` shows the card module's coverage as a view, not a gate,
+like `scripts/coverage.sh` does for Python; Deno writes the summary,
+`lcov.info` and an HTML report into `${TMPDIR:-/tmp}/spot_of_shade-deno-coverage`.
 
 Tested against the current stable Home Assistant (the reference instance runs
 2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness
@@ -128,14 +131,22 @@ values), `_changed()` (read back), the `STRINGS` and `BEARINGS` tables for `en`
 and `de` (selected by the **user's** language, `uiLanguage()`; editor labels,
 select options, the stats line, the tooltip, the error texts and the compass
 letters - never inline German or English), the card section of `README.md`, and
-the `_paint*` methods when the option changes the picture. The arithmetic is
-tested: `cellAt`, `readingFromState`, `labelsMode`, `sourceAge`,
-`entityOptionLabel` and `entitySignature` are exported and covered by `tests/js`
-(Deno). The same folder
-checks `STRINGS` for matching keys and function arguments in both languages and
-pins the intentionally identical entries in `tests/js/card-strings.test.js`.
-Everything that paints or listens - canvas, tooltip, editor, layout - has no
-test, so look at the card in a browser after touching it.
+the `_paint*` methods when the option changes the picture.
+
+`tests/js` covers the decisions behind that surface without a DOM: payload
+decoding, crop window and plot coordinates, palette gradients and lookups, cell
+colours for the three card kinds, reading and tooltip texts, grid mismatch
+hints, error text mapping, config normalisation, missing-service messages, the
+sun batch fallback and the load guards (stale generation and sequence, API
+version, reset on `not_found`/`unauthorized`, retry on other errors). The same
+folder checks `STRINGS` for matching keys and function arguments in both
+languages, pins the intentionally identical entries in
+`tests/js/card-strings.test.js`, and renders the three editor templates in both
+languages to keep their fields, option values and read-back methods in sync with
+the config constants (`tests/js/card-editor-contract.test.js`). Everything that
+paints or listens - canvas, pointer and keyboard handling, theme and resize
+observers, editor DOM and persistence - has no unit test, so look at the card in
+a browser after touching it.
 
 ## README for the Marketplace
 
