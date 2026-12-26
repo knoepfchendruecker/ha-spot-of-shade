@@ -6850,10 +6850,11 @@ async def test_negative_measurement_is_zero_in_cell_and_last_sample(
 
 
 async def test_sensor_health_changes_update_status_and_issues_immediately(
-    hass: HomeAssistant,
+    hass: HomeAssistant, freezer
 ) -> None:
     from homeassistant.helpers import issue_registry as ir
 
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     status_id = _entity_id(hass, "sensor", "testentry_status")
     assert status_id is not None
@@ -6870,20 +6871,18 @@ async def test_sensor_health_changes_update_status_and_issues_immediately(
     assert status is not None and status.state == "sensor_missing"
     assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}")
 
-    freezer_step = dt_util.utcnow() + timedelta(seconds=1)
-    hass.states.async_set(
-        "sensor.pv", "120", _power(120), timestamp=freezer_step.timestamp()
-    )
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "120", _power(120))
     await hass.async_block_till_done()
     status = hass.states.get(status_id)
     assert status is not None and status.state == "recording"
     assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}") is None
 
+    freezer.tick(timedelta(seconds=120))
     hass.states.async_set(
         "sensor.pv",
         "1.2",
         {"unit_of_measurement": "MW"},
-        timestamp=(freezer_step + timedelta(seconds=120)).timestamp(),
     )
     await hass.async_block_till_done()
     assert registry.async_get_issue(
