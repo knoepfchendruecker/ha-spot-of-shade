@@ -466,9 +466,13 @@ Deno.test("single card load guards stale answers and errors", async () => {
     );
     other._hass.callWS = () => Promise.reject({ code });
     await other._load();
-    equal(otherCalls.resets, [null], `${code} resets the entry`);
+    equal(
+      otherCalls.resets,
+      ["entry"],
+      `${code} keeps the entry bound for a backed-off retry`,
+    );
     equal(otherCalls.messages.at(-1), [`ERR ${code}`, true], `${code} message`);
-    equal(otherCalls.retries, 0, `${code} does not retry`);
+    equal(otherCalls.retries, 1, `${code} schedules a retry`);
     assert(!other._loading, `${code} clears loading`);
   }
 
@@ -505,7 +509,35 @@ Deno.test("single card load guards stale answers and errors", async () => {
   await decodeError.card._load();
   equal(decodeError.calls.retries, 1, "decode failure retries");
   assert(decodeError.card._values === null, "decode failure stores no values");
+  assert(decodeError.card._data === null, "decode failure stores no data");
+  equal(
+    decodeError.calls.messages.at(-1),
+    ["ERR bad_payload", true],
+    "decode failure shows its error instead of leaving loading text",
+  );
   assert(!decodeError.card._loading, "decode failure clears loading");
+
+  const oldData = { old: true };
+  const oldValues = {
+    maxima: new Uint32Array([9]),
+    counts: new Uint16Array([1]),
+  };
+  const decodeWithData = fakeCard(SpotOfShadeCard.prototype, {
+    _data: oldData,
+    _values: oldValues,
+    _decode: () => Promise.reject(new Error("broken stream")),
+  });
+  decodeWithData.card._hass.callWS = () => Promise.resolve(DATA);
+  await decodeWithData.card._load(true);
+  assert(
+    decodeWithData.card._data === oldData,
+    "old data stays on decode failure",
+  );
+  assert(
+    decodeWithData.card._values === oldValues,
+    "old values stay on decode failure",
+  );
+  equal(decodeWithData.calls.retries, 1, "refresh decode failure retries");
 
   const quiet = fakeCard(SpotOfShadeCard.prototype, {
     _decode: () => Promise.resolve(decoded),
@@ -594,9 +626,13 @@ Deno.test("duo card load requests two entries and handles failures", async () =>
   });
   missing.card._hass.callWS = () => Promise.reject({ code: "not_found" });
   await missing.card._load();
-  equal(missing.calls.resets, [null], "duo not_found resets");
+  equal(
+    missing.calls.resets,
+    ["e1|e2"],
+    "duo not_found keeps the entry bound for a backed-off retry",
+  );
   equal(missing.calls.messages.at(-1), ["ERR not_found", true], "duo message");
-  equal(missing.calls.retries, 0, "duo not_found does not retry");
+  equal(missing.calls.retries, 1, "duo not_found schedules a retry");
 
   const generic = fakeCard(SpotOfShadeDuoCard.prototype, {
     _entryId: "e1|e2",
@@ -704,8 +740,13 @@ Deno.test("trio card load requests three entries and handles failures", async ()
   });
   missing.card._hass.callWS = () => Promise.reject({ code: "unauthorized" });
   await missing.card._load();
-  equal(missing.calls.resets, [null], "trio unauthorized resets");
-  equal(missing.calls.retries, 0, "trio unauthorized does not retry");
+  equal(
+    missing.calls.resets,
+    ["e1|e2|e3"],
+    "trio unauthorized keeps the entry bound for a backed-off retry",
+  );
+  equal(missing.calls.messages.at(-1), ["ERR unauthorized", true], "trio message");
+  equal(missing.calls.retries, 1, "trio unauthorized schedules a retry");
 
   const generic = fakeCard(SpotOfShadeTrioCard.prototype, {
     _entryId: "e1|e2|e3",
@@ -937,4 +978,136 @@ Deno.test("resolveEntry and start report missing services", () => {
     "single start reports the missing status sensor",
   );
   equal(noFirst.calls.resets, [null], "single start resets without entry");
+});
+
+Deno.test("single card success clears a pending retry timer", async () => {
+  const cleared = [];
+  const original = globalThis.clearTimeout;
+  try {
+    globalThis.clearTimeout = (handle) => cleared.push(handle);
+    const { card } = fakeCard(SpotOfShadeCard.prototype, {
+      _retryTimer: 77,
+      _retryAttempt: 3,
+      _retryPending: true,
+      _decode: () =>
+        Promise.resolve({
+          maxima: new Uint32Array([1]),
+          counts: new Uint16Array([1]),
+        }),
+    });
+    card._hass.callWS = () => Promise.resolve(DATA);
+    await card._load(true);
+    assert(cleared.includes(77), "old retry timer is cancelled");
+    assert(card._retryTimer === null, "timer slot clears on success");
+    assert(card._retryAttempt === 0, "backoff resets on success");
+    assert(!card._retryPending, "pending retry is cleared on success");
+  } finally {
+    globalThis.clearTimeout = original;
+  }
+});
+
+Deno.test("onHass does not restart the same failed entry on every push", () => {
+  const starts = [];
+  const card = Object.create(SpotOfShadeCard.prototype);
+  Object.assign(card, {
+    _hass: {
+      language: "en",
+      states: { "sensor.a": { attributes: { entry_id: "entry" } } },
+    },
+    _config: { entity: "sensor.a" },
+    _entryId: "entry",
+    _data: null,
+    _start() {
+      starts.push("start");
+    },
+  });
+  card._onHass();
+  equal(starts, [], "same entry id does not restart");
+  card._hass = {
+    language: "en",
+    states: { "sensor.a": { attributes: { entry_id: "other" } } },
+  };
+  card._onHass();
+  equal(starts, ["start"], "a different entry id starts a new load");
+});
+
+Deno.test("duo mismatch clears timers and image tokens", async () => {
+  const timers = [];
+  const intervals = [];
+  const originalTimeout = globalThis.clearTimeout;
+  const originalInterval = globalThis.clearInterval;
+  try {
+    globalThis.clearTimeout = (handle) => timers.push(handle);
+    globalThis.clearInterval = (handle) => intervals.push(handle);
+    const { card, calls } = fakeCard(SpotOfShadeDuoCard.prototype, {
+      _entryId: "e1|e2",
+      _data: { old: true },
+      _values: { maxima: new Uint32Array([1]), counts: new Uint16Array([1]) },
+      _valuesSecond: {
+        maxima: new Uint32Array([1]),
+        counts: new Uint16Array([1]),
+      },
+      _imageEntities: ["image.a", "image.b"],
+      _lastTokens: ["t1", "t2"],
+      _sourceReported: ["r1", "r2"],
+      _sunTimer: 11,
+      _refreshTimer: 22,
+      _sunActive: true,
+      _debounce: null,
+    });
+    card._hass.callWS = () => Promise.reject({ code: "grid_mismatch" });
+    await card._load();
+    assert(timers.includes(11), "sun timer cancelled");
+    assert(intervals.includes(22), "refresh timer cancelled");
+    assert(!card._sunActive, "sun ticks stopped");
+    equal(card._imageEntities, [], "image entities cleared");
+    equal(card._lastTokens, [], "image tokens cleared");
+    equal(card._sourceReported, [null, null], "reported list cleared");
+    assert(card._data === null && card._values === null, "data cleared");
+    equal(calls.retries, 1, "retry remains scheduled");
+  } finally {
+    globalThis.clearTimeout = originalTimeout;
+    globalThis.clearInterval = originalInterval;
+  }
+});
+
+Deno.test("reconnecting with data requests a fresh load", () => {
+  const listeners = [];
+  const originalDocument = globalThis.document;
+  try {
+    globalThis.document = {
+      visibilityState: "visible",
+      addEventListener: (name) => listeners.push(name),
+      removeEventListener: () => {},
+      documentElement: null,
+      body: null,
+    };
+    const loads = [];
+    const { card } = fakeCard(SpotOfShadeCard.prototype, {
+      _resize: {},
+      _themeObserver: null,
+      _data: { loaded: true },
+      _load: (quiet) => {
+        loads.push(quiet);
+      },
+    });
+    card.connectedCallback();
+    equal(loads, [true], "reconnect with data loads quietly");
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});
+
+Deno.test("detached cards do not start a load", async () => {
+  const { card } = fakeCard(SpotOfShadeCard.prototype, {
+    isConnected: false,
+  });
+  let called = false;
+  card._hass.callWS = () => {
+    called = true;
+    return Promise.resolve(DATA);
+  };
+  await card._load();
+  assert(!called, "detached card makes no request");
 });

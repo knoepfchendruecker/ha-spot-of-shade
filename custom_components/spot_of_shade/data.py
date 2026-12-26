@@ -164,6 +164,7 @@ class SpotOfShadeData:
         *,
         at: datetime | None = None,
         schedule_save: bool = True,
+        record_last_sample: bool = True,
     ) -> bool:
         """Merge one measurement into the heatmap.
 
@@ -180,14 +181,14 @@ class SpotOfShadeData:
         if index is not None and self.heatmap.maxima[index] != previous:
             self.pixel_version += 1
         self.stats.samples += 1
-        if at is not None:
+        if at is not None and record_last_sample:
             last_at = self.last_sample_at
             if last_at is None or at >= last_at:
                 self.stats.last_sample = SampleRecord(
                     at=at,
                     azimuth=round(azimuth, 1),
                     elevation=round(elevation, 1),
-                    watt=round_watt(watt),
+                    watt=max(0, round_watt(watt)),
                 )
         self.version += 1
         if schedule_save:

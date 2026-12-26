@@ -579,6 +579,16 @@ async def ws_sun(
                 )
                 return
             loaded.append(runtime)
+        locations = [
+            (runtime.config.latitude, runtime.config.longitude)
+            for runtime in loaded
+        ]
+        cell_size = max(runtime.config.grid.cell_size for runtime in loaded)
+        if overlay.locations_mismatch(locations, cell_size):
+            connection.send_error(
+                msg["id"], "location_mismatch", "location_mismatch"
+            )
+            return
         now = dt_util.utcnow()
         azimuth, elevation = loaded[0].sun.at(now)
         reported = [_source_reported(hass, connection, runtime) for runtime in loaded]
