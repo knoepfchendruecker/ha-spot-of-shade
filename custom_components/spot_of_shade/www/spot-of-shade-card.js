@@ -608,6 +608,211 @@ function entitySignature(current, entities, hass) {
   return [current || "", ...entities, ...names].join("\u0000");
 }
 
+function windowFor(config, data) {
+  if (!data) return null;
+  if (config?.crop === "full") {
+    const grid = data.grid;
+    return {
+      azimuth_min: grid.azimuth_min,
+      azimuth_max: (grid.azimuth_min + grid.azimuth_span) % 360 || 360,
+      elevation_min: grid.elevation_min,
+      elevation_max: grid.elevation_max,
+      column0: 0,
+      row0: 0,
+      columns: grid.columns,
+      rows: grid.rows,
+      cropped: false,
+    };
+  }
+  return data.window;
+}
+
+function viewSpan(view) {
+  return ((view.azimuth_max - view.azimuth_min + 360) % 360) || 360;
+}
+
+function scaleReference(config, data) {
+  if (!data) return -1;
+  if (config?.crop === "full" || data.window_reference < 0) {
+    return data.reference;
+  }
+  return data.window_reference;
+}
+
+function elevationY(elevation, y0, height, view) {
+  const span = view.elevation_max - view.elevation_min || 1;
+  return y0 + ((view.elevation_max - elevation) / span) * height;
+}
+
+function azimuthX(azimuth, x0, width, view) {
+  const span = viewSpan(view);
+  const delta = (azimuth - view.azimuth_min + 360) % 360;
+  if (span < 360 && delta > span) return null;
+  return x0 + (delta / span) * width;
+}
+
+function plotCell(plot, grid, px, py) {
+  if (!plot) return null;
+  if (
+    px < plot.x ||
+    py < plot.y ||
+    px >= plot.x + plot.w ||
+    py >= plot.y + plot.h
+  ) {
+    return null;
+  }
+  const col = Math.min(
+    plot.window.columns - 1,
+    Math.floor((px - plot.x) / plot.cell),
+  );
+  const displayRow = Math.min(
+    plot.window.rows - 1,
+    Math.floor((py - plot.y) / plot.cell),
+  );
+  const storageRow = plot.window.row0 + (plot.window.rows - 1 - displayRow);
+  const index = storageRow * grid.columns + plot.window.column0 + col;
+  const offset = (grid.cell_size - 1) / 2;
+  const azimuth =
+    (grid.azimuth_min +
+      (plot.window.column0 + col) * grid.cell_size +
+      offset) %
+    360;
+  const elevation = grid.elevation_min + storageRow * grid.cell_size + offset;
+  return {
+    col,
+    storageRow,
+    index,
+    azimuth: ((roundDegrees(azimuth) % 360) + 360) % 360,
+    elevation: roundDegrees(elevation),
+  };
+}
+
+function singleTooltipText(reading, cell, formatter, s) {
+  if (reading === null) return s.noMeasurement;
+  return `${formatter.format(reading.watt)} W · ` +
+    `${s.samples(formatter.format(reading.count))} · ` +
+    `${cell.azimuth}° / ${cell.elevation}°`;
+}
+
+function channelTooltipText(readings, labels, cell, formatter, s) {
+  const lines = readings.map((reading, index) =>
+    reading === null
+      ? `${labels[index]}: ${s.noMeasurement}`
+      : `${labels[index]}: ${formatter.format(reading.watt)} W · ` +
+        s.samples(formatter.format(reading.count))
+  );
+  lines.push(`${cell.azimuth}° / ${cell.elevation}°`);
+  return lines.join("\n");
+}
+
+function paletteStops(name) {
+  return PALETTES[name] || PALETTES.solar;
+}
+
+function paletteGradient(stops, brightnessMode, steps = 12) {
+  // the bar has to show the same mapping the cells use: a value at x of the
+  // curve is painted at x (linear, the default) or sqrt(x)
+  const parts = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const share = step / steps;
+    const scaled = brightnessOf(share, brightnessMode) * (stops.length - 1);
+    const index = Math.min(stops.length - 2, Math.floor(scaled));
+    const fraction = scaled - index;
+    const rgb = [0, 1, 2].map((channel) =>
+      Math.round(
+        stops[index][channel] * (1 - fraction) +
+          stops[index + 1][channel] * fraction,
+      )
+    );
+    parts.push(`rgb(${rgb.join(",")}) ${Math.round(share * 100)}%`);
+  }
+  return `linear-gradient(to right, ${parts.join(",")})`;
+}
+
+function buildLut(stops) {
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let value = 0; value < 256; value += 1) {
+    const t = value / 255;
+    const scaled = t * (stops.length - 1);
+    const index = Math.min(stops.length - 2, Math.floor(scaled));
+    const fraction = scaled - index;
+    for (let channel = 0; channel < 3; channel += 1) {
+      lut[value * 3 + channel] = Math.round(
+        stops[index][channel] * (1 - fraction) +
+          stops[index + 1][channel] * fraction,
+      );
+    }
+  }
+  return lut;
+}
+
+function cellRgb(lut, values, index, reference, brightnessMode) {
+  const maximum = values.maxima[index];
+  const count = values.counts[index];
+  if (maximum === values.sentinel || count === 0) return null;
+  // A measured 0 W cell is a real value: it gets the palette's lowest
+  // shade, opaque, while "never measured" stays transparent.
+  const share = reference > 0 ? Math.min(1, maximum / reference) : 0;
+  const t = brightnessOf(share, brightnessMode);
+  const slot = Math.min(255, Math.round(t * 255));
+  return [lut[slot * 3], lut[slot * 3 + 1], lut[slot * 3 + 2]];
+}
+
+function duoCellRgb(colors, first, second, references, index, brightnessMode) {
+  const contribution = (values, reference) => {
+    const maximum = values.maxima[index];
+    const count = values.counts[index];
+    if (
+      maximum === values.sentinel ||
+      !count ||
+      maximum <= 0 ||
+      reference <= 0
+    ) {
+      return 0;
+    }
+    return brightnessOf(Math.min(1, maximum / reference), brightnessMode);
+  };
+  const firstShare = contribution(first, references[0]);
+  const secondShare = contribution(second, references[1]);
+  if (firstShare === 0 && secondShare === 0) return null;
+  return [0, 1, 2].map((channel) =>
+    Math.min(
+      255,
+      Math.round(
+        colors[0][channel] * firstShare +
+          colors[1][channel] * secondShare,
+      ),
+    )
+  );
+}
+
+function trioCellRgb(
+  channels,
+  references,
+  index,
+  brightnessMode,
+  colors = TRIO_COLORS,
+) {
+  const shareOf = (values, reference) => {
+    const maximum = values.maxima[index];
+    const count = values.counts[index];
+    if (
+      maximum === values.sentinel ||
+      !count ||
+      maximum <= 0 ||
+      reference <= 0
+    ) {
+      return 0;
+    }
+    return Math.min(1, maximum / reference);
+  };
+  const shares = channels.map((values, channel) =>
+    shareOf(values, references[channel])
+  );
+  if (!(shares[0] > 0 || shares[1] > 0 || shares[2] > 0)) return null;
+  return trioColor(shares, brightnessMode, colors);
+}
+
 const HELPERS = `
   :host { display: block; }
   .card { display: flex; flex-direction: column; gap: 6px; }
@@ -1219,12 +1424,7 @@ class SpotOfShadeCard extends HTMLElementBase {
   }
 
   _scaleReference() {
-    const data = this._data;
-    if (!data) return -1;
-    if (this._config.crop === "full" || data.window_reference < 0) {
-      return data.reference;
-    }
-    return data.window_reference;
+    return scaleReference(this._config, this._data);
   }
 
   _labelsMode() {
@@ -1447,69 +1647,22 @@ class SpotOfShadeCard extends HTMLElementBase {
   }
 
   _gradient(name) {
-    const stops = PALETTES[name] || PALETTES.solar;
-    // the bar has to show the same mapping the cells use: a value at x of the
-    // curve is painted at x (linear, the default) or sqrt(x)
-    const steps = 12;
-    const parts = [];
-    for (let step = 0; step <= steps; step += 1) {
-      const share = step / steps;
-      const scaled = brightnessOf(share, this._config.brightness) * (stops.length - 1);
-      const index = Math.min(stops.length - 2, Math.floor(scaled));
-      const fraction = scaled - index;
-      const rgb = [0, 1, 2].map((channel) =>
-        Math.round(
-          stops[index][channel] * (1 - fraction) +
-            stops[index + 1][channel] * fraction
-        )
-      );
-      parts.push(`rgb(${rgb.join(",")}) ${Math.round(share * 100)}%`);
-    }
-    return `linear-gradient(to right, ${parts.join(",")})`;
+    return paletteGradient(paletteStops(name), this._config.brightness);
   }
 
   _lut(name) {
     if (this._luts[name]) return this._luts[name];
-    const stops = PALETTES[name] || PALETTES.solar;
-    const lut = new Uint8ClampedArray(256 * 3);
-    for (let value = 0; value < 256; value += 1) {
-      const t = value / 255;
-      const scaled = t * (stops.length - 1);
-      const index = Math.min(stops.length - 2, Math.floor(scaled));
-      const fraction = scaled - index;
-      for (let channel = 0; channel < 3; channel += 1) {
-        lut[value * 3 + channel] = Math.round(
-          stops[index][channel] * (1 - fraction) +
-            stops[index + 1][channel] * fraction
-        );
-      }
-    }
+    const lut = buildLut(paletteStops(name));
     this._luts[name] = lut;
     return lut;
   }
 
   _window() {
-    const data = this._data;
-    if (!data) return null;
-    if (this._config.crop === "full") {
-      const grid = data.grid;
-      return {
-        azimuth_min: grid.azimuth_min,
-        azimuth_max: (grid.azimuth_min + grid.azimuth_span) % 360 || 360,
-        elevation_min: grid.elevation_min,
-        elevation_max: grid.elevation_max,
-        column0: 0,
-        row0: 0,
-        columns: grid.columns,
-        rows: grid.rows,
-        cropped: false,
-      };
-    }
-    return data.window;
+    return windowFor(this._config, this._data);
   }
 
   _span(view) {
-    return ((view.azimuth_max - view.azimuth_min + 360) % 360) || 360;
+    return viewSpan(view);
   }
 
   _themeBackground() {
@@ -1615,18 +1768,18 @@ class SpotOfShadeCard extends HTMLElementBase {
       for (let col = 0; col < view.columns; col += 1) {
         const storageCol = view.column0 + col;
         const index = storageRow * grid.columns + storageCol;
-        const maximum = values.maxima[index];
-        const count = values.counts[index];
-        if (maximum === values.sentinel || count === 0) continue;
-        // A measured 0 W cell is a real value: it gets the palette's lowest
-        // shade, opaque, while "never measured" stays transparent.
-        const share = reference > 0 ? Math.min(1, maximum / reference) : 0;
-        const t = brightnessOf(share, this._config.brightness);
-        const slot = Math.min(255, Math.round(t * 255));
+        const rgb = cellRgb(
+          lut,
+          values,
+          index,
+          reference,
+          this._config.brightness,
+        );
+        if (rgb === null) continue;
         const at = (row * view.columns + col) * 4;
-        pixels[at] = lut[slot * 3];
-        pixels[at + 1] = lut[slot * 3 + 1];
-        pixels[at + 2] = lut[slot * 3 + 2];
+        pixels[at] = rgb[0];
+        pixels[at + 1] = rgb[1];
+        pixels[at + 2] = rgb[2];
         pixels[at + 3] = 255;
       }
     }
@@ -1660,15 +1813,11 @@ class SpotOfShadeCard extends HTMLElementBase {
   }
 
   _elevationY(elevation, y0, height, view) {
-    const span = view.elevation_max - view.elevation_min || 1;
-    return y0 + ((view.elevation_max - elevation) / span) * height;
+    return elevationY(elevation, y0, height, view);
   }
 
   _azimuthX(azimuth, x0, width, view) {
-    const span = this._span(view);
-    const delta = (azimuth - view.azimuth_min + 360) % 360;
-    if (span < 360 && delta > span) return null;
-    return x0 + (delta / span) * width;
+    return azimuthX(azimuth, x0, width, view);
   }
 
   _paintHorizon(ctx, x0, y0, cell, view, values, muted) {
@@ -1886,51 +2035,19 @@ class SpotOfShadeCard extends HTMLElementBase {
 
   _showTipAt(px, py) {
     if (!this._plot || !this._data || !this._values) return;
-    const plot = this._plot;
-    if (
-      px < plot.x ||
-      py < plot.y ||
-      px >= plot.x + plot.w ||
-      py >= plot.y + plot.h
-    ) {
+    const cell = plotCell(this._plot, this._data.grid, px, py);
+    if (cell === null) {
       this._tip.hidden = true;
       return;
     }
-    const col = Math.min(
-      plot.window.columns - 1,
-      Math.floor((px - plot.x) / plot.cell)
-    );
-    const displayRow = Math.min(
-      plot.window.rows - 1,
-      Math.floor((py - plot.y) / plot.cell)
-    );
-    const storageRow =
-      plot.window.row0 + (plot.window.rows - 1 - displayRow);
-    const grid = this._data.grid;
-    const index =
-      storageRow * grid.columns + plot.window.column0 + col;
-    const reading = cellReading(this._values, index);
+    const reading = cellReading(this._values, cell.index);
     const s = strings(this._hass);
-    const formatter = this._numberFormatter();
-    let body;
-    if (reading === null) {
-      body = s.noMeasurement;
-    } else {
-      const offset = (grid.cell_size - 1) / 2;
-      const azimuth =
-        (grid.azimuth_min +
-          (plot.window.column0 + col) * grid.cell_size +
-          offset) %
-        360;
-      const elevation =
-        grid.elevation_min + storageRow * grid.cell_size + offset;
-      const shownAzimuth = ((roundDegrees(azimuth) % 360) + 360) % 360;
-      body =
-        `${formatter.format(reading.watt)} W · ` +
-        `${s.samples(formatter.format(reading.count))} · ` +
-        `${shownAzimuth}° / ${roundDegrees(elevation)}°`;
-    }
-    this._tip.textContent = body;
+    this._tip.textContent = singleTooltipText(
+      reading,
+      cell,
+      this._numberFormatter(),
+      s,
+    );
     this._tip.hidden = false;
     const rect = this._canvas.getBoundingClientRect();
     const width = this._tip.offsetWidth;
@@ -2607,37 +2724,24 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     const offCtx = offscreen.getContext("2d");
     const image = offCtx.createImageData(view.columns, view.rows);
     const pixels = image.data;
-    const contribution = (values, reference, index) => {
-      const maximum = values.maxima[index];
-      const count = values.counts[index];
-      if (
-        maximum === values.sentinel ||
-        !count ||
-        maximum <= 0 ||
-        reference <= 0
-      ) {
-        return 0;
-      }
-      return brightnessOf(Math.min(1, maximum / reference), curve);
-    };
     for (let row = 0; row < view.rows; row += 1) {
       const storageRow = view.row0 + (view.rows - 1 - row);
       for (let col = 0; col < view.columns; col += 1) {
         const storageCol = view.column0 + col;
         const index = storageRow * grid.columns + storageCol;
-        const firstShare = contribution(first, references[0], index);
-        const secondShare = contribution(second, references[1], index);
-        if (firstShare === 0 && secondShare === 0) continue;
+        const rgb = duoCellRgb(
+          colors,
+          first,
+          second,
+          references,
+          index,
+          curve,
+        );
+        if (rgb === null) continue;
         const at = (row * view.columns + col) * 4;
-        for (let channel = 0; channel < 3; channel += 1) {
-          pixels[at + channel] = Math.min(
-            255,
-            Math.round(
-              colors[0][channel] * firstShare +
-                colors[1][channel] * secondShare
-            )
-          );
-        }
+        pixels[at] = rgb[0];
+        pixels[at + 1] = rgb[1];
+        pixels[at + 2] = rgb[2];
         pixels[at + 3] = 255;
       }
     }
@@ -2692,51 +2796,25 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
     if (!this._plot || !this._data || !this._values || !this._valuesSecond) {
       return;
     }
-    const plot = this._plot;
-    if (
-      px < plot.x ||
-      py < plot.y ||
-      px >= plot.x + plot.w ||
-      py >= plot.y + plot.h
-    ) {
+    const cell = plotCell(this._plot, this._data.grid, px, py);
+    if (cell === null) {
       this._tip.hidden = true;
       return;
     }
-    const col = Math.min(
-      plot.window.columns - 1,
-      Math.floor((px - plot.x) / plot.cell)
-    );
-    const displayRow = Math.min(
-      plot.window.rows - 1,
-      Math.floor((py - plot.y) / plot.cell)
-    );
-    const storageRow = plot.window.row0 + (plot.window.rows - 1 - displayRow);
-    const grid = this._data.grid;
-    const index = storageRow * grid.columns + plot.window.column0 + col;
     const s = strings(this._hass);
     const formatter = this._numberFormatter();
     const labels = this._channelLabels();
-    const lines = [];
-    for (const [reading, label] of [
-      [cellReading(this._values, index), labels[0]],
-      [cellReading(this._valuesSecond, index), labels[1]],
-    ]) {
-      lines.push(
-        reading === null
-          ? `${label}: ${s.noMeasurement}`
-          : `${label}: ${formatter.format(reading.watt)} W · ` +
-              s.samples(formatter.format(reading.count))
-      );
-    }
-    const offset = (grid.cell_size - 1) / 2;
-    const azimuth =
-      (grid.azimuth_min + (plot.window.column0 + col) * grid.cell_size + offset) %
-      360;
-    const elevation =
-      grid.elevation_min + storageRow * grid.cell_size + offset;
-    const shownAzimuth = ((roundDegrees(azimuth) % 360) + 360) % 360;
-    lines.push(`${shownAzimuth}° / ${roundDegrees(elevation)}°`);
-    this._tip.textContent = lines.join("\n");
+    const readings = [
+      cellReading(this._values, cell.index),
+      cellReading(this._valuesSecond, cell.index),
+    ];
+    this._tip.textContent = channelTooltipText(
+      readings,
+      labels,
+      cell,
+      formatter,
+      s,
+    );
     this._tip.hidden = false;
     const rect = this._canvas.getBoundingClientRect();
     const width = this._tip.offsetWidth;
@@ -3363,29 +3441,13 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
     const offCtx = offscreen.getContext("2d");
     const image = offCtx.createImageData(view.columns, view.rows);
     const pixels = image.data;
-    const shareOf = (values, reference, index) => {
-      const maximum = values.maxima[index];
-      const count = values.counts[index];
-      if (
-        maximum === values.sentinel ||
-        !count ||
-        maximum <= 0 ||
-        reference <= 0
-      ) {
-        return 0;
-      }
-      return Math.min(1, maximum / reference);
-    };
     for (let row = 0; row < view.rows; row += 1) {
       const storageRow = view.row0 + (view.rows - 1 - row);
       for (let col = 0; col < view.columns; col += 1) {
         const storageCol = view.column0 + col;
         const index = storageRow * grid.columns + storageCol;
-        const shares = channels.map((values, channel) =>
-          shareOf(values, references[channel], index)
-        );
-        if (!(shares[0] > 0 || shares[1] > 0 || shares[2] > 0)) continue;
-        const rgb = trioColor(shares, curve);
+        const rgb = trioCellRgb(channels, references, index, curve);
+        if (rgb === null) continue;
         const at = (row * view.columns + col) * 4;
         pixels[at] = rgb[0];
         pixels[at + 1] = rgb[1];
@@ -3452,51 +3514,26 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
     ) {
       return;
     }
-    const plot = this._plot;
-    if (
-      px < plot.x ||
-      py < plot.y ||
-      px >= plot.x + plot.w ||
-      py >= plot.y + plot.h
-    ) {
+    const cell = plotCell(this._plot, this._data.grid, px, py);
+    if (cell === null) {
       this._tip.hidden = true;
       return;
     }
-    const col = Math.min(
-      plot.window.columns - 1,
-      Math.floor((px - plot.x) / plot.cell)
-    );
-    const displayRow = Math.min(
-      plot.window.rows - 1,
-      Math.floor((py - plot.y) / plot.cell)
-    );
-    const storageRow = plot.window.row0 + (plot.window.rows - 1 - displayRow);
-    const grid = this._data.grid;
-    const index = storageRow * grid.columns + plot.window.column0 + col;
     const s = strings(this._hass);
     const formatter = this._numberFormatter();
     const labels = this._channelLabels();
-    const readings = [this._values, this._valuesSecond, this._valuesThird];
-    const lines = [];
-    for (let channel = 0; channel < 3; channel += 1) {
-      const reading = cellReading(readings[channel], index);
-      const label = labels[channel];
-      lines.push(
-        reading === null
-          ? `${label}: ${s.noMeasurement}`
-          : `${label}: ${formatter.format(reading.watt)} W · ` +
-              s.samples(formatter.format(reading.count))
-      );
-    }
-    const offset = (grid.cell_size - 1) / 2;
-    const azimuth =
-      (grid.azimuth_min + (plot.window.column0 + col) * grid.cell_size + offset) %
-      360;
-    const elevation =
-      grid.elevation_min + storageRow * grid.cell_size + offset;
-    const shownAzimuth = ((roundDegrees(azimuth) % 360) + 360) % 360;
-    lines.push(`${shownAzimuth}° / ${roundDegrees(elevation)}°`);
-    this._tip.textContent = lines.join("\n");
+    const readings = [
+      cellReading(this._values, cell.index),
+      cellReading(this._valuesSecond, cell.index),
+      cellReading(this._valuesThird, cell.index),
+    ];
+    this._tip.textContent = channelTooltipText(
+      readings,
+      labels,
+      cell,
+      formatter,
+      s,
+    );
     this._tip.hidden = false;
     const rect = this._canvas.getBoundingClientRect();
     const width = this._tip.offsetWidth;
@@ -4146,20 +4183,33 @@ export {
   apiVersionState,
   azimuthLabel,
   azimuthLabels,
+  azimuthX,
   BEARINGS,
   brightnessOf,
+  buildLut,
   cellAt,
   cellReading,
+  cellRgb,
+  channelTooltipText,
   decodeChannels,
   decodeValues,
   DUO_COLORS,
+  duoCellRgb,
+  elevationY,
   entityOptionLabel,
   entitySignature,
   gridAlignment,
   gridAlignmentMany,
   labelsMode,
   DUO_SCALES,
+  PALETTES,
+  paletteGradient,
+  paletteStops,
+  plotCell,
+  scaleReference,
+  singleTooltipText,
   TRIO_COLORS,
+  trioCellRgb,
   duoColor,
   duoGradient,
   duoReferences,
@@ -4171,4 +4221,6 @@ export {
   trioColor,
   trioReferences,
   uiLanguage,
+  viewSpan,
+  windowFor,
 };
