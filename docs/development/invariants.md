@@ -150,6 +150,9 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
 - `runtime.sensor_health()` returns a `SensorHealth` enum and is the single source
   for the status sensor and the missing-sensor issue; a health change notifies the entities, otherwise the
   status would keep saying `recording` while the sensor is `unavailable`.
+  Health and repair issues are also checked from the state listener when health
+  or the supported unit changes, so status and issues update immediately; the
+  heartbeat keeps the periodic stale check.
 - An import bumps `pixel_version` once in `record_import`, so the image is
   re-rendered even when no maximum improved (a silent tile reads as a failure);
   during the import the per-sample rule below keeps it quiet. A *failed* or
