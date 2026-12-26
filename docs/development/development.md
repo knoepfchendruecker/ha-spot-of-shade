@@ -124,8 +124,8 @@ written down in two files - and neither was visible to a behavioural test, becau
 the code ran and quietly read `None`. A scan catches the whole class; a test per case
 catches one instance.
 
-**The card is outside the Python scans.** Its options live in these places, and a
-missing one shows up only in a browser: the defaults in the card's `setConfig()`,
+**The card is outside the Python scans.** Its options live in these places:
+the defaults in the card's `setConfig()`,
 the editor markup in `SpotOfShadeCardEditor._template()`, `_render()` (current
 values), `_changed()` (read back), the `STRINGS` and `BEARINGS` tables for `en`
 and `de` (selected by the **user's** language, `uiLanguage()`; editor labels,
@@ -140,13 +140,13 @@ hints, error text mapping, config normalisation, missing-service messages, the
 sun batch fallback and the load guards (stale generation and sequence, API
 version, reset on `not_found`/`unauthorized`, retry on other errors). The same
 folder checks `STRINGS` for matching keys and function arguments in both
-languages, pins the intentionally identical entries in
-`tests/js/card-strings.test.js`, and renders the three editor templates in both
-languages to keep their fields, option values and read-back methods in sync with
-the config constants (`tests/js/card-editor-contract.test.js`). Everything that
-paints or listens - canvas, pointer and keyboard handling, theme and resize
-observers, editor DOM and persistence - has no unit test, so look at the card in
-a browser after touching it.
+languages and pins the intentionally identical entries in
+`tests/js/card-strings.test.js`. It also renders the three editor templates in
+both languages and keeps their fields, option values and read-back methods in
+sync with the config constants (`tests/js/card-editor-contract.test.js`).
+Everything that paints or listens - canvas, pointer and keyboard handling,
+theme and resize observers, editor DOM and persistence - has no unit test, so
+look at the card in a browser after touching it.
 
 ## README for the Marketplace
 
