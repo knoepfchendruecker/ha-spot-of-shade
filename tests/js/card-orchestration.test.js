@@ -126,6 +126,67 @@ Deno.test("retryDelay backs off up to one minute", () => {
   equal(retryDelay(20), 60000, "never above one minute");
 });
 
+Deno.test("scheduleRetry backs off and only reloads while connected", () => {
+  const original = globalThis.setTimeout;
+  const timers = [];
+  try {
+    globalThis.setTimeout = (fn, ms) => {
+      timers.push({ fn, ms });
+      return timers.length;
+    };
+    const { card } = fakeCard(SpotOfShadeCard.prototype);
+    const loads = [];
+    card._load = (quiet) => {
+      loads.push(quiet);
+    };
+    delete card._scheduleRetry;
+    card._retryTimer = null;
+    card.isConnected = false;
+    card._scheduleRetry();
+    equal(
+      [timers.length, card._retryAttempt, card._retryTimer],
+      [0, 0, null],
+      "a detached card does not schedule",
+    );
+    card.isConnected = true;
+    card._scheduleRetry();
+    equal(
+      [timers.length, card._retryAttempt, timers[0].ms, card._retryTimer],
+      [1, 1, 5000, 1],
+      "first retry",
+    );
+    card._scheduleRetry();
+    equal(
+      [timers.length, card._retryAttempt],
+      [1, 1],
+      "an existing timer blocks a second schedule",
+    );
+    timers[0].fn();
+    assert(card._retryTimer === null, "the timer slot clears when it fires");
+    equal(loads, [true], "a connected retry loads quietly");
+    card._scheduleRetry();
+    equal(
+      [timers.length, card._retryAttempt, timers[1].ms],
+      [2, 2, 10000],
+      "the next retry backs off",
+    );
+    timers[1].fn();
+    card._retryAttempt = 11;
+    card._scheduleRetry();
+    equal(
+      [timers.length, card._retryAttempt, timers[2].ms],
+      [3, 12, 60000],
+      "the retry delay is capped at one minute",
+    );
+    card.isConnected = false;
+    timers[2].fn();
+    assert(card._retryTimer === null, "the timer slot clears on disconnect");
+    equal(loads, [true, true], "a disconnected retry does not reload");
+  } finally {
+    globalThis.setTimeout = original;
+  }
+});
+
 Deno.test("image token helpers watch real changes only", () => {
   assert(imageTokenChanged("t1", null), "new token");
   assert(imageTokenChanged("t2", "t1"), "changed token");
@@ -698,6 +759,109 @@ Deno.test("duo and trio show API version messages", async () => {
       assert(!card._loading, `API version ${version} clears loading`);
     }
   }
+});
+
+Deno.test("card error text methods resolve grid hints for duo and trio", () => {
+  const s = STRINGS.en;
+  const charge = {
+    cell_size: 3,
+    azimuth_min: 40,
+    azimuth_span: 280,
+    elevation_min: -12,
+  };
+  const discharge = {
+    cell_size: 3,
+    azimuth_min: 0,
+    azimuth_span: 360,
+    elevation_min: -90,
+  };
+  const aligned = { ...discharge, elevation_min: -90 };
+  const duo = fakeCard(SpotOfShadeDuoCard.prototype, {
+    _config: {
+      entity: "sensor.a",
+      entity_second: "sensor.b",
+      label: "Charge",
+    },
+  });
+  delete duo.card._errorText;
+  duo.card._hass.states = {
+    "sensor.a": { attributes: { grid: charge } },
+    "sensor.b": { attributes: { grid: discharge } },
+  };
+  equal(
+    duo.card._errorText({ code: "grid_mismatch" }),
+    [
+      s.duoGridAlignIntro(3),
+      s.duoGridAlignAzimuth("Charge", 39, 320),
+      s.duoGridAlignFooter,
+    ].join(" "),
+    "duo grid mismatch uses the live config and states",
+  );
+  equal(
+    duo.card._errorText({ code: "location_mismatch" }),
+    s.locationMismatch,
+    "duo location mismatch",
+  );
+  equal(
+    duo.card._errorText({ code: "same_entry" }),
+    s.sameEntry,
+    "duo same entry",
+  );
+  equal(duo.card._errorText({ code: "not_found" }), s.notFound, "duo base");
+  duo.card._hass.states = {
+    "sensor.a": { attributes: { grid: aligned } },
+    "sensor.b": { attributes: { grid: aligned } },
+  };
+  equal(
+    duo.card._errorText({ code: "grid_mismatch" }),
+    s.gridMismatch,
+    "duo aligned grids fall back to the general mismatch",
+  );
+
+  const trio = fakeCard(SpotOfShadeTrioCard.prototype, {
+    _config: {
+      entity: "sensor.a",
+      entity_second: "sensor.b",
+      entity_third: "sensor.c",
+      label: "Charge",
+    },
+  });
+  delete trio.card._errorText;
+  trio.card._hass.states = {
+    "sensor.a": { attributes: { grid: charge } },
+    "sensor.b": { attributes: { grid: discharge } },
+    "sensor.c": { attributes: { grid: aligned } },
+  };
+  equal(
+    trio.card._errorText({ code: "grid_mismatch" }),
+    [
+      s.trioGridAlignIntro(3),
+      s.duoGridAlignAzimuth("Charge", 39, 320),
+      s.duoGridAlignFooter,
+    ].join(" "),
+    "trio grid mismatch uses the live config and states",
+  );
+  equal(
+    trio.card._errorText({ code: "location_mismatch" }),
+    s.trioLocationMismatch,
+    "trio location mismatch",
+  );
+  equal(
+    trio.card._errorText({ code: "same_entry" }),
+    s.trioSameEntry,
+    "trio same entry",
+  );
+  equal(trio.card._errorText({ code: "not_found" }), s.notFound, "trio base");
+  trio.card._hass.states = {
+    "sensor.a": { attributes: { grid: aligned } },
+    "sensor.b": { attributes: { grid: aligned } },
+    "sensor.c": { attributes: { grid: aligned } },
+  };
+  equal(
+    trio.card._errorText({ code: "grid_mismatch" }),
+    s.trioGridMismatch,
+    "trio aligned grids fall back to the general mismatch",
+  );
 });
 
 Deno.test("resolveEntry and start report missing services", () => {
