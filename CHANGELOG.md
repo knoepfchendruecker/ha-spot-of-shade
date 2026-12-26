@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- card reloads keep their current picture when a payload cannot be decoded,
+  retry permanent entry errors with capped backoff instead of restarting on
+  every state update, clear stale timers on grid or location mismatches, and
+  refresh after a reconnect; detached cards do not start requests.
+- a reset no longer lets the measurement spacing rule drop the next live
+  change, CSV spread estimates no longer replace the last sample, and negative
+  readings are consistently stored as a measured 0 W in the status summary.
+- status and repair issues react immediately when the sensor becomes
+  unavailable or missing, concurrent exports keep their link order and refuse
+  to issue links after unload, limit warnings are cancelled on unload, and sun
+  batch requests reject mismatched locations.
 - the default brightness curve of the single, Duo and Trio cards is now
   `linear`, matching the image entity. Cards without an explicit `brightness`
   setting show the true share of the reference; `sqrt` (**Boost low values**)

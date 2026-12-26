@@ -831,7 +831,7 @@ async def async_import_history(
         grid=runtime.grid,
         sun=runtime.sun.at,
         add=runtime.add_measurement,
-        estimate_add=getattr(runtime, "add_estimate", runtime.add_measurement),
+        estimate_add=runtime.add_estimate,
         max_power=runtime.config.max_power,
         filled=_filled(runtime) if fill_only else None,
     )
@@ -998,7 +998,7 @@ async def async_import_csv(
         grid=runtime.grid,
         sun=runtime.sun.at,
         add=runtime.add_measurement,
-        estimate_add=getattr(runtime, "add_estimate", runtime.add_measurement),
+        estimate_add=runtime.add_estimate,
         max_power=runtime.config.max_power,
         filled=_filled(runtime) if fill_only else None,
     )
