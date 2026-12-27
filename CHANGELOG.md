@@ -17,6 +17,10 @@
   `linear`, matching the image entity. Cards without an explicit `brightness`
   setting show the true share of the reference; `sqrt` (**Boost low values**)
   remains available.
+- the sun marker is now an open ring that leaves the measured cell visible,
+  larger above the horizon and smaller below it, and picks gold, amber or deep
+  brown from the measured cells under the ring band; on empty background it
+  follows the light or dark theme.
 
 ## 0.4.1 (2026-12-24)
 

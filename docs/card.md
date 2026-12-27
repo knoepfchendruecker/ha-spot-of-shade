@@ -83,12 +83,17 @@ lets it overflow into the section below.
 
 Hover or tap a cell for its power, number of measurements and sun position.
 The dashed line marks the horizon, the thin curves the June and December
-solstice paths (their daylight arc above the horizon), and the yellow dot the
-sun's current position. Azimuth labels thin out in narrow cards; compass
-letters then fall back to the four cardinal directions. The static PNG keeps
-its fixed labels. The day's path runs through the whole day, also below the
-horizon. Both it and the slightly fainter solstice curves stay readable over
-bright and dark cells.
+solstice paths (their daylight arc above the horizon), and an open ring the
+sun's current position: a larger, heavier ring above the horizon and a smaller
+one below it. The ring leaves the measured cell visible beneath it and picks
+gold, amber or deep brown from the measured cells under the ring band, so it
+stays readable on every palette. Where no measured cell lies under the ring,
+it follows the page background instead: deep brown on light themes and gold
+on dark ones. Azimuth labels thin out in narrow cards; compass letters then
+fall back to the four cardinal directions. The static PNG keeps its fixed
+labels. The day's path runs through the whole day, also below the horizon.
+Both it and the slightly fainter solstice curves stay readable over bright and
+dark cells.
 
 The optional `readings` annotates the current sun position: `latest` the
 latest value of the service's source sensor, `max` the stored maximum of the

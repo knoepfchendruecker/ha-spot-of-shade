@@ -64,6 +64,24 @@ const DUO_COLORS = {
 const DUO_SCALES = ["channel", "shared"];
 const TRIO_COLORS = [[0, 158, 115], [0, 114, 178], [213, 94, 0]];
 
+// The sun marker is an open ring so the measured cell stays visible beneath
+// it. Above the horizon it is larger and heavier than below the horizon; both
+// pick a warm tone that contrasts with the weakest part of the ring's own
+// background band.
+const SUN_MARKER = {
+  tones: {
+    gold: [255, 211, 90],
+    amber: [199, 128, 0],
+    brown: [58, 28, 10],
+  },
+  rings: {
+    up: { radius: 5.2, width: 2.4 },
+    down: { radius: 4, width: 2 },
+  },
+  switchRatio: 1.25,
+  contrastPercentile: 0.2,
+};
+
 const BEARINGS = {
   de: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
   en: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
@@ -369,6 +387,88 @@ function strings(hass) {
 
 function brightnessOf(share, mode) {
   return mode === "sqrt" ? Math.sqrt(share) : share;
+}
+
+function linearChannel(value) {
+  const channel = value / 255;
+  return channel <= 0.04045
+    ? channel / 12.92
+    : Math.pow((channel + 0.055) / 1.055, 2.4);
+}
+
+/** WCAG relative luminance of an sRGB triple with channels in 0..255. */
+function relativeLuminance(rgb) {
+  return (
+    0.2126 * linearChannel(rgb[0]) +
+    0.7152 * linearChannel(rgb[1]) +
+    0.0722 * linearChannel(rgb[2])
+  );
+}
+
+function contrastRatio(first, second) {
+  const brighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+  return (brighter + 0.05) / (darker + 0.05);
+}
+
+const SUN_MARKER_LUMINANCE = {
+  gold: relativeLuminance(SUN_MARKER.tones.gold),
+  amber: relativeLuminance(SUN_MARKER.tones.amber),
+  brown: relativeLuminance(SUN_MARKER.tones.brown),
+};
+
+/**
+ * Lower-tail contrast of a tone against the ring band: the tone must contrast
+ * with the weakest part of the band, not just with its average. A low
+ * percentile ignores a thin path line or anti-aliased cell edge crossing the
+ * ring while still seeing a half of the marker on a different surface.
+ */
+function sunMarkerScore(
+  luminances,
+  toneLuminance,
+  percentile = SUN_MARKER.contrastPercentile
+) {
+  if (!luminances || !luminances.length) return null;
+  const contrasts = luminances
+    .map((luminance) => contrastRatio(toneLuminance, luminance))
+    .sort((first, second) => first - second);
+  const index = Math.min(
+    contrasts.length - 1,
+    Math.floor((contrasts.length - 1) * percentile)
+  );
+  return contrasts[index];
+}
+
+/**
+ * Pick the sun marker tone for the ring band. A previous tone stays until
+ * another candidate is clearly better at the band's weak spot, so cell edges
+ * do not make the ring flicker between the warm tones.
+ */
+function sunMarkerTone(
+  luminances,
+  previous = null,
+  switchRatio = SUN_MARKER.switchRatio
+) {
+  const valid = (luminances || []).filter(Number.isFinite);
+  if (!valid.length) return previous || "gold";
+  let preferred = null;
+  let best = -Infinity;
+  for (const tone of Object.keys(SUN_MARKER_LUMINANCE)) {
+    const score = sunMarkerScore(valid, SUN_MARKER_LUMINANCE[tone]);
+    if (score > best) {
+      best = score;
+      preferred = tone;
+    }
+  }
+  if (
+    !previous ||
+    previous === preferred ||
+    SUN_MARKER_LUMINANCE[previous] === undefined
+  ) {
+    return preferred || "gold";
+  }
+  const current = sunMarkerScore(valid, SUN_MARKER_LUMINANCE[previous]);
+  return best >= current * switchRatio ? preferred : previous;
 }
 
 /** Round to whole degrees, halves away from zero like the Python grid. */
@@ -1346,9 +1446,11 @@ class SpotOfShadeCard extends HTMLElementBase {
       this._sunTick();
     };
     this._onColorScheme = () => {
+      this._markerTone = null;
       if (this._data) this._draw();
     };
     this._background = null;
+    this._markerTone = null;
     this._themeObserver = null;
   }
 
@@ -1472,6 +1574,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     this._data = null;
     this._values = null;
     this._sun = null;
+    this._markerTone = null;
     this._sourceReported = null;
     this._error = null;
     this._imageEntity = null;
@@ -1959,6 +2062,7 @@ class SpotOfShadeCard extends HTMLElementBase {
 
   _syncTheme() {
     if (this._data && this._themeBackground() !== this._background) {
+      this._markerTone = null;
       this._draw();
     }
   }
@@ -2225,6 +2329,67 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
+  _cellHasData(index) {
+    const maximum = this._values.maxima[index];
+    return (
+      this._values.counts[index] > 0 &&
+      maximum !== this._values.sentinel
+    );
+  }
+
+  _ringLuminances(ctx, x, y, ring) {
+    const transform = ctx.getTransform?.();
+    const scale =
+      Math.abs(transform?.a) || globalThis.devicePixelRatio || 1;
+    const canvas = this._canvas;
+    const inner = Math.max(0, (ring.radius - ring.width / 2) * scale);
+    const outer = (ring.radius + ring.width / 2) * scale;
+    const cx = x * scale;
+    const cy = y * scale;
+    const left = Math.max(0, Math.floor(cx - outer));
+    const top = Math.max(0, Math.floor(cy - outer));
+    const right = Math.min(canvas.width, Math.ceil(cx + outer));
+    const bottom = Math.min(canvas.height, Math.ceil(cy + outer));
+    if (right <= left || bottom <= top) return [];
+    let pixels;
+    try {
+      pixels = ctx.getImageData(left, top, right - left, bottom - top).data;
+    } catch {
+      return [];
+    }
+    const width = right - left;
+    const samples = [];
+    const fallback = [];
+    const plot = this._plot;
+    const grid = this._data?.grid;
+    for (let py = top; py < bottom; py += 1) {
+      for (let px = left; px < right; px += 1) {
+        const dx = px + 0.5 - cx;
+        const dy = py + 0.5 - cy;
+        const distance = Math.hypot(dx, dy);
+        if (distance < inner || distance > outer) continue;
+        const at = ((py - top) * width + (px - left)) * 4;
+        const luminance = relativeLuminance([
+          pixels[at],
+          pixels[at + 1],
+          pixels[at + 2],
+        ]);
+        fallback.push(luminance);
+        const cell =
+          plot && grid
+            ? plotCell(
+                plot,
+                grid,
+                (px + 0.5) / scale,
+                (py + 0.5) / scale
+              )
+            : null;
+        if (cell && this._cellHasData(cell.index)) samples.push(luminance);
+      }
+    }
+    return samples.length ? samples : fallback;
+  }
+
   _paintNow(ctx, x0, y0, plotW, plotH, view) {
     if (!this._config.show_sun || !this._sun) return;
     const x = this._azimuthX(this._sun.azimuth, x0, plotW, view);
@@ -2234,15 +2399,15 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
     const y = this._elevationY(this._sun.elevation, y0, plotH, view);
     if (y < y0 || y > y0 + plotH) return;
+    const ring = this._sun.is_up ? SUN_MARKER.rings.up : SUN_MARKER.rings.down;
+    const background = this._ringLuminances(ctx, x, y, ring);
+    const tone = sunMarkerTone(background, this._markerTone);
+    this._markerTone = tone;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, this._sun.is_up ? 5 : 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = this._sun.is_up
-      ? "#ffd35a"
-      : this._background || "transparent";
-    ctx.fill();
-    ctx.strokeStyle = "#ffd35a";
-    ctx.lineWidth = this._sun.is_up ? 1.6 : 2;
+    ctx.arc(x, y, ring.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgb(${SUN_MARKER.tones[tone].join(", ")})`;
+    ctx.lineWidth = ring.width;
     ctx.stroke();
     ctx.restore();
   }
@@ -2702,6 +2867,19 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
 
   _scaleReferences() {
     return duoReferences(this._data, this._config.crop, this._config.scale);
+  }
+
+  _cellHasData(index) {
+    const references = this._scaleReferences();
+    return [this._values, this._valuesSecond].some((values, channel) => {
+      if (!values || references[channel] <= 0) return false;
+      const maximum = values.maxima[index];
+      return (
+        values.counts[index] > 0 &&
+        maximum !== values.sentinel &&
+        maximum > 0
+      );
+    });
   }
 
   _updateChrome() {
@@ -3306,6 +3484,23 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
 
   _scaleReferences() {
     return trioReferences(this._data, this._config.crop);
+  }
+
+  _cellHasData(index) {
+    const references = this._scaleReferences();
+    return [
+      this._values,
+      this._valuesSecond,
+      this._valuesThird,
+    ].some((values, channel) => {
+      if (!values || references[channel] <= 0) return false;
+      const maximum = values.maxima[index];
+      return (
+        values.counts[index] > 0 &&
+        maximum !== values.sentinel &&
+        maximum > 0
+      );
+    });
   }
 
   _updateChrome() {
@@ -4291,8 +4486,10 @@ export {
   plotCell,
   READING_MODES,
   readingFromState,
+  relativeLuminance,
   retryDelay,
   roundDegrees,
+  contrastRatio,
   scaleReference,
   singleTooltipText,
   sourceAge,
@@ -4304,7 +4501,9 @@ export {
   SpotOfShadeTrioCardEditor,
   statusEntities,
   STRINGS,
+  SUN_MARKER,
   sunBatchOrFallback,
+  sunMarkerTone,
   sunTickSeconds,
   TRIO_COLORS,
   trioCellRgb,

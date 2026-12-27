@@ -7,12 +7,16 @@ import {
   buildLut,
   cellRgb,
   channelTooltipText,
+  contrastRatio,
   duoCellRgb,
   elevationY,
   PALETTES,
   paletteGradient,
   paletteStops,
   plotCell,
+  relativeLuminance,
+  SUN_MARKER,
+  sunMarkerTone,
   scaleReference,
   singleTooltipText,
   STRINGS,
@@ -342,6 +346,91 @@ Deno.test("trioCellRgb paints the dominant channel only", () => {
     null,
     "zero references contribute nothing",
   );
+});
+
+Deno.test("sun marker tone picks a readable warm ring with hysteresis", () => {
+  const close = (actual, expected, message) => {
+    if (Math.abs(actual - expected) > 1e-9) {
+      throw new Error(`${message}: expected ${expected}, got ${actual}`);
+    }
+  };
+  const lum = (rgb) => relativeLuminance(rgb);
+  close(relativeLuminance([0, 0, 0]), 0, "black luminance");
+  close(relativeLuminance([255, 255, 255]), 1, "white luminance");
+  close(contrastRatio(1, 0), 21, "black against white");
+  close(contrastRatio(0, 1), 21, "contrast is symmetric");
+
+  // Uniform backgrounds: brown on white, yellow and orange; gold on red,
+  // violet and dark discharge; amber is only needed for mixed backgrounds.
+  for (const rgb of [[250, 250, 250], [255, 231, 166], [245, 156, 60]]) {
+    if (sunMarkerTone([lum(rgb)]) !== "brown") {
+      throw new Error(`expected brown ring on ${rgb}`);
+    }
+  }
+  for (const rgb of [[190, 54, 62], [118, 34, 94], [86, 41, 9]]) {
+    if (sunMarkerTone([lum(rgb)]) !== "gold") {
+      throw new Error(`expected gold ring on ${rgb}`);
+    }
+  }
+
+  // A half-dark, half-white boundary has no single extreme tone readable on
+  // both sides; amber wins at its weakest part, while orange and white still
+  // prefer brown and a small light sliver is ignored by the percentile.
+  const halfMixed = [
+    ...Array(5).fill(lum([149, 42, 80])),
+    ...Array(5).fill(lum([250, 250, 250])),
+  ];
+  if (sunMarkerTone(halfMixed) !== "amber") {
+    throw new Error("expected amber ring on a dark/white boundary");
+  }
+  if (sunMarkerTone(halfMixed, "gold") !== "amber") {
+    throw new Error("a clear amber preference must switch from gold");
+  }
+  const orangeWhite = [
+    ...Array(5).fill(lum([240, 130, 38])),
+    ...Array(5).fill(lum([250, 250, 250])),
+  ];
+  if (sunMarkerTone(orangeWhite) !== "brown") {
+    throw new Error("expected brown ring on an orange/white boundary");
+  }
+  const sliver = [
+    ...Array(9).fill(lum([149, 42, 80])),
+    lum([250, 250, 250]),
+  ];
+  if (sunMarkerTone(sliver) !== "gold") {
+    throw new Error("a small light sliver must not change the gold ring");
+  }
+
+  // Near a crossover the previous tone wins unless the alternative is a
+  // quarter better, so a cell border does not flip the ring back and forth.
+  if (sunMarkerTone([0.18]) !== "brown") {
+    throw new Error("no previous tone picks the best score");
+  }
+  if (sunMarkerTone([0.18], "gold") !== "gold") {
+    throw new Error("gold ring must hold through a small preference");
+  }
+  if (sunMarkerTone([0.15], "brown") !== "brown") {
+    throw new Error("brown ring must hold through a small preference");
+  }
+  if (sunMarkerTone([0.4], "gold") !== "brown") {
+    throw new Error("a clear brown preference must switch");
+  }
+  if (sunMarkerTone([0.05], "brown") !== "gold") {
+    throw new Error("a clear gold preference must switch");
+  }
+  if (sunMarkerTone([], "amber") !== "amber") {
+    throw new Error("unknown background keeps the previous tone");
+  }
+  if (sunMarkerTone([Number.NaN], null) !== "gold") {
+    throw new Error("unknown background without history falls back to gold");
+  }
+
+  equal(SUN_MARKER.rings.up, { radius: 5.2, width: 2.4 }, "day ring");
+  equal(SUN_MARKER.rings.down, { radius: 4, width: 2 }, "night ring");
+  equal(SUN_MARKER.tones.gold, [255, 211, 90], "gold marker tone");
+  equal(SUN_MARKER.tones.amber, [199, 128, 0], "amber marker tone");
+  equal(SUN_MARKER.tones.brown, [58, 28, 10], "brown marker tone");
+  equal(SUN_MARKER.contrastPercentile, 0.2, "weak-spot percentile");
 });
 
 Deno.test("tooltip texts show readings, samples and coordinates", () => {
