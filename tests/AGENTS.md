@@ -43,12 +43,13 @@ tests run without Home Assistant.
   paired Marketplace exclusion markers, and a self-contained Marketplace README.
 - `tests/js/` holds the Lovelace card's logic tests (`deno test --no-lock
   tests/js`; `scripts/coverage-js.sh` shows module coverage as a view, not a
-  gate). They import the card module, which defines its elements only when
-  `customElements` exists, so the pure helpers, payload decoding, config and
-  text functions, the editor contract and the load/start guards run without a
-  DOM. The load tests use prototype objects with stubbed rendering methods;
-  do not add a DOM shim there. Painting, pointer and keyboard handling, theme
-  and resize observers and editor persistence stay a browser check.
+  gate). They import the source modules under `www/src/`, whose element
+  registration lives only in `index.js` and runs when `customElements` exists,
+  so the pure helpers, payload decoding, config and text functions, the editor
+  contract and the load/start guards run without a DOM. The load tests use
+  prototype objects with stubbed rendering methods; do not add a DOM shim
+  there. Painting, pointer and keyboard handling, theme and resize observers
+  and editor persistence stay a browser check.
   `tests/js/card-editor-contract.test.js` renders the editor templates in both
   languages and reads `_render`/`_changed` via `Function.prototype.toString`,
   so the Deno test command needs no read permission.
