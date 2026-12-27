@@ -15,12 +15,11 @@ import binascii
 import struct
 import zlib
 
-from .heatmap import MAX_VALUE
+from .heatmap import MAX_COUNT, MAX_VALUE
 
 CODEC_NAME = "u32u16-zlib-b64"
 NO_VALUE_U32 = 0xFFFFFFFF
 MAX_CATALOGUED_VALUE = MAX_VALUE
-MAX_COUNT = 65535
 _MAX_CELLS = 2_000_000
 
 

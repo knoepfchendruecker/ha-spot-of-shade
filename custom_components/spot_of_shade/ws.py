@@ -29,7 +29,7 @@ from homeassistant.util import dt as dt_util
 
 from . import bounds, codec, duo, overlay, trio
 from .const import CARD_API_VERSION, DOMAIN
-from .heatmap import NO_VALUE, Grid
+from .heatmap import MAX_COUNT, NO_VALUE, Grid, window_reference
 from .runtime import SpotOfShadeRuntime
 from .sunpos import SunPositioner
 
@@ -84,20 +84,6 @@ def _may_read(
     return len(allowed) == len(required)
 
 
-def _window_reference(
-    maxima: list[int], grid: Grid, columns: tuple[int, int], rows: tuple[int, int]
-) -> int:
-    """Largest maximum inside the window, the image's own white point."""
-    best = NO_VALUE
-    for row in range(rows[0], rows[1] + 1):
-        base = row * grid.columns
-        row_best = max(
-            maxima[base + columns[0] : base + columns[1] + 1], default=NO_VALUE
-        )
-        best = max(best, row_best)
-    return best
-
-
 def _card_values(
     maxima: list[int],
     counts: list[int],
@@ -109,7 +95,7 @@ def _card_values(
     return {
         "payload": codec.encode(maxima, counts),
         "reference": max(maxima, default=NO_VALUE),
-        "window_reference": _window_reference(maxima, grid, columns, rows),
+        "window_reference": window_reference(maxima, grid, columns, rows),
         "filled_cells": sum(1 for count in counts if count),
         "samples": sum(counts),
     }
@@ -220,7 +206,7 @@ async def ws_heatmap(
                 "cells": grid.size,
                 "row_zero": "elevation_min",
                 "sentinel": codec.NO_VALUE_U32,
-                "max_count": codec.MAX_COUNT,
+                "max_count": MAX_COUNT,
             },
             "reference": values["reference"],
             "window_reference": values["window_reference"],
@@ -258,7 +244,7 @@ def _channel_values(
             {
                 "payload": codec.encode(mapped_maxima, mapped_counts),
                 "reference": max(mapped_maxima, default=NO_VALUE),
-                "window_reference": overlay.window_reference(
+                "window_reference": window_reference(
                     mapped_maxima, union, columns, rows
                 ),
                 "filled_cells": sum(1 for count in mapped_counts if count),
@@ -358,7 +344,7 @@ async def ws_duo(
                     "cells": union.size,
                     "row_zero": "elevation_min",
                     "sentinel": codec.NO_VALUE_U32,
-                    "max_count": codec.MAX_COUNT,
+                    "max_count": MAX_COUNT,
                 },
                 "reference": item["reference"],
                 "window_reference": item["window_reference"],
@@ -482,7 +468,7 @@ async def ws_trio(
                     "cells": union.size,
                     "row_zero": "elevation_min",
                     "sentinel": codec.NO_VALUE_U32,
-                    "max_count": codec.MAX_COUNT,
+                    "max_count": MAX_COUNT,
                 },
                 "reference": item["reference"],
                 "window_reference": item["window_reference"],

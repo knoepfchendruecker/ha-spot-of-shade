@@ -23,7 +23,7 @@ from .const import (
     LABELS_NONE,
 )
 from .entity import device_info, unique_id
-from .heatmap import NO_VALUE, Grid, Heatmap
+from .heatmap import Grid, Heatmap, window_reference
 from .png import MAX_DIMENSION, MAX_PIXELS, encode_gray, image_size
 from .runtime import SpotOfShadeRuntime
 
@@ -246,7 +246,11 @@ def _render(
     top = grid.rows - 1 - (view.row0 + view.rows - 1)
     # the white point of a cropped picture is its own brightest cell: with the
     # global maximum cropped out, the visible data would wash out to grey
-    cells = heatmap.brightness(reference=_window_reference(heatmap, view))
+    columns = (view.column0, view.column0 + view.columns - 1)
+    rows = (view.row0, view.row0 + view.rows - 1)
+    cells = heatmap.brightness(
+        reference=window_reference(heatmap.maxima, grid, columns, rows)
+    )
     buffer = bytearray([FRAME_GREY] * (width * height))
     band = bytes([FRAME_GREY]) * IMAGE_MARGIN
     for offset in range(view.rows):
@@ -268,17 +272,6 @@ def _render(
     _draw_horizon(buffer, view, scale, width)
     _draw_azimuth_ticks(buffer, view, scale, width, labels, language)
     return encode_gray(width, height, bytes(buffer), 1)
-
-
-def _window_reference(heatmap: Heatmap, view: View) -> int:
-    """Largest maximum the window shows, NO_VALUE when it shows nothing."""
-    grid = heatmap.grid
-    best = NO_VALUE
-    for offset in range(view.rows):
-        base = (view.row0 + offset) * grid.columns + view.column0
-        row_max = max(heatmap.maxima[base : base + view.columns], default=NO_VALUE)
-        best = max(best, row_max)
-    return best
 
 
 def _draw_horizon(buffer: bytearray, view: View, scale: int, width: int) -> None:

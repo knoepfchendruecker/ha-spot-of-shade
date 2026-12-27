@@ -10,14 +10,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .bounds import Window
-from .heatmap import Grid
+from .heatmap import Grid, window_reference
 from .overlay import (
     OverlayError,
     location_mismatch,
     location_tolerance,
     locations_mismatch,
     remap_into,
-    window_reference,
 )
 from .overlay import union_grids as _union_grids
 from .overlay import union_window as _union_window

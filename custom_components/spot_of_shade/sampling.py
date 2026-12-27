@@ -22,7 +22,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from .heatmap import Grid, round_degrees
+from .heatmap import Grid
 
 CANDIDATE_CELL_SIZES: tuple[int, ...] = (1, 2, 3, 4, 5)
 MIN_SAMPLES = 20
@@ -267,11 +267,3 @@ def static_recommendation(seconds: float | None) -> int:
     if not seconds:
         return 3
     return recommend_cell_size(azimuth_gap_for(seconds))
-
-
-def describe_grid(grid: Grid) -> str:
-    """Human readable extent, e.g. '0°-360°, -5°-90°'."""
-    return (
-        f"{round_degrees(grid.azimuth_min)}°-{round_degrees(grid.azimuth_max)}°, "
-        f"{grid.elevation_min}°-{grid.elevation_max}°"
-    )
