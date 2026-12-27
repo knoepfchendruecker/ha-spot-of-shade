@@ -11,9 +11,12 @@ echo "== logic tests (no Home Assistant)"
 echo "== integration tests (Home Assistant harness)"
 .venv-ha/bin/python -m pytest tests
 
+echo "== card bundle"
+scripts/build-card.sh --check
+
 echo "== card logic tests (deno)"
 if command -v deno >/dev/null 2>&1; then
-  deno lint tests/js custom_components/spot_of_shade/www/spot-of-shade-card.js
+  deno lint tests/js custom_components/spot_of_shade/www/src custom_components/spot_of_shade/www/spot-of-shade-card.js
   deno test --no-lock tests/js
 else
   echo "deno not on PATH - skipped (see docs/development/development.md)"

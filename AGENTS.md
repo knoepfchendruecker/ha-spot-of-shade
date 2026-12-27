@@ -21,7 +21,8 @@ uv venv --python 3.14 .venv-ha
 uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
-scripts/check.sh                # both suites, the card tests, ruff, mypy, whitespace
+scripts/check.sh                # both suites, esbuild bundle freshness, card tests, ruff, mypy, whitespace
+scripts/build-card.sh --write   # rebuild www/spot-of-shade-card.js (esbuild 0.28.2)
 ```
 
 The automated suite runs against the harness pinned in `requirements_test.txt`;

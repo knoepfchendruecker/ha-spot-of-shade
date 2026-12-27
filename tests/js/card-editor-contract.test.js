@@ -10,11 +10,13 @@ import {
   DUO_SCALES,
   LABEL_MODES,
   PALETTES,
-  READING_MODES,
+  READING_MODES
+} from "../../custom_components/spot_of_shade/www/src/constants.js";
+import {
   SpotOfShadeCardEditor,
   SpotOfShadeDuoCardEditor,
-  SpotOfShadeTrioCardEditor,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  SpotOfShadeTrioCardEditor
+} from "../../custom_components/spot_of_shade/www/src/editors.js";
 
 function methodBody(slice, name) {
   const start = slice.indexOf(`  ${name}() {`);

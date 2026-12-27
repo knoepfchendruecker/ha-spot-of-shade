@@ -3,9 +3,11 @@
 // keys, function arguments and the intentionally identical strings.
 
 import {
-  BEARINGS,
-  STRINGS,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  BEARINGS
+} from "../../custom_components/spot_of_shade/www/src/constants.js";
+import {
+  STRINGS
+} from "../../custom_components/spot_of_shade/www/src/strings.js";
 import strings from "../../custom_components/spot_of_shade/strings.json" with {
   type: "json",
 };
