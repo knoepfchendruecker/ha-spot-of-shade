@@ -60,7 +60,7 @@ looks the way it does.
   builder; both saves share it.
 - **No prose inside placeholders.** Flow texts and notifications belong in the
   translations; placeholders carry data only (entity id, number, date, `120×32`,
-  `-`, download link). `tests/test_features.py` enforces that with patterns.
+  `-`, download link). `tests/test_flow_texts.py` enforces that with patterns.
 - **Dates in flow descriptions stay neutral ISO** (`YYYY-MM-DD` and
   `YYYY-MM-DD, HH:MM` in the instance time zone). The frontend inserts
   description placeholders verbatim: it localizes labels and date pickers per
@@ -95,5 +95,6 @@ looks the way it does.
   with the voluptuous schemas), otherwise the UI form cannot set it.
 - Tests: `tests/conftest.py` registers the integration directory as the package
   `spot_of_shade` so the Home Assistant free modules stay importable without
-  `homeassistant`. `tests/test_integration.py` and `tests/test_features.py` need
+  `homeassistant`. Tests that use the harness (modules importing `HomeAssistant`
+  or `hass` fixtures, with shared helpers in `tests/support.py`) need
   `pytest-homeassistant-custom-component`.
