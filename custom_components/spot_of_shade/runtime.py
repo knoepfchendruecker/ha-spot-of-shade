@@ -29,9 +29,9 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import bounds, export, horizon
+from . import export, horizon
+from .bounds import Window
 from .const import (
-    CROP_AUTO,
     DOMAIN,
     ISSUE_SENSOR_MISSING,
     ISSUE_SENSOR_STALE,
@@ -47,6 +47,7 @@ from .importer import Importer
 from .model import SpotOfShadeConfig
 from .sampler import Sampler
 from .sunpos import SunPositioner
+from .window import WindowState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -107,18 +108,7 @@ class SpotOfShadeRuntime:
             on_over_limit=self._live_limit_exceeded,
         )
         self.exporter = Exporter(self)
-        #: what the bounds step and the status sensor propose; refreshed at
-        #: setup, after an import/reset, and for a live sample that must move
-        #: a full or too-small auto window
-        self.suggestion: dict[str, object] | None = None
-        #: the part of the grid the image shows, refreshed with the suggestion
-        self.window: bounds.Window = bounds.Window()
-        #: the same window in degrees and cells, for the status sensor
-        self.window_info: dict[str, int | bool] | None = None
-        #: the measured box the suggestion and the crop were derived from
-        self.extent_info: dict[str, object] | None = None
-        #: the same box as cells, for the live crop check
-        self._extent: bounds.Extent | None = None
+        self.window_state = WindowState(config)
 
     # -- lifecycle ------------------------------------------------------------
     async def async_setup(self) -> None:
@@ -263,72 +253,32 @@ class SpotOfShadeRuntime:
         # Only here, not in the imports: those refresh at their end, and a check
         # per imported row would re-measure the grid thousands of times.
         position = self.sampler.last_position
-        if position is not None and self._window_should_follow(*position):
+        if position is not None and self.window_state.should_follow(
+            self.data.heatmap, *position
+        ):
             # before the notify: the status sensor reads the window on notify
             self.async_refresh_suggestion()
         self.async_notify()
 
-    @callback
-    def _window_should_follow(self, azimuth: float, elevation: float) -> bool:
-        """Whether a live measurement should move the auto window."""
-        if self.config.crop != CROP_AUTO:
-            return False
-        grid = self.data.grid
-        index = grid.cell(azimuth, elevation)
-        if index is None:
-            return False
-        if not self._window_misses(index) and (
-            not self._window_is_full() or self._inside_extent(index)
-        ):
-            # A full window is the one case where "outside the window" cannot
-            # happen: a fresh entry and a reset start there, and the crop could
-            # never follow live measurements. Then the stored extent is the
-            # reference - a sample inside it cannot change the crop either.
-            return False
-        # measure() looks at the stored (rounded) maximum and ignores cells below
-        # its used_threshold(): a dim sample outside the window cannot move the
-        # extent and would only repeat the same full-grid measurement
-        heatmap = self.data.heatmap
-        reference = heatmap.reference
-        if reference <= 0:
-            # an all-zero map has no measured extent (measure() returns None), so
-            # refreshing cannot change the crop - and 0 W is still a measurement
-            return False
-        return heatmap.maxima[index] >= bounds.used_threshold(reference)
+    @property
+    def window(self) -> Window:
+        """The crop window the image and cards show."""
+        return self.window_state.window
 
-    @callback
-    def _window_is_full(self) -> bool:
-        """Whether the image shows the whole grid."""
-        return self.window.columns is None and self.window.rows is None
+    @property
+    def window_info(self) -> dict[str, int | bool] | None:
+        """The crop window in degrees and cells."""
+        return self.window_state.window_info
 
-    @callback
-    def _inside_extent(self, index: int) -> bool:
-        """Whether a cell lies inside the measured box of the last refresh."""
-        extent = self._extent
-        if extent is None:
-            return False
-        grid = self.data.grid
-        row, column = divmod(index, grid.columns)
-        first, last = extent.columns
-        if not first <= column <= last:
-            return False
-        first, last = extent.rows
-        return first <= row <= last
+    @property
+    def extent_info(self) -> dict[str, object] | None:
+        """The measured box the suggestion and crop were derived from."""
+        return self.window_state.extent_info
 
-    @callback
-    def _window_misses(self, index: int) -> bool:
-        """Whether a cell falls outside the window the image shows."""
-        grid = self.data.grid
-        row, column = divmod(index, grid.columns)
-        if self.window.columns is not None:
-            first, last = self.window.columns
-            if not first <= column <= last:
-                return True
-        if self.window.rows is not None:
-            first, last = self.window.rows
-            if not first <= row <= last:
-                return True
-        return False
+    @property
+    def suggestion(self) -> dict[str, object] | None:
+        """The bounds suggestion for the flow and status sensor."""
+        return self.window_state.suggestion
 
     @property
     def grid(self) -> Grid:
@@ -560,9 +510,7 @@ class SpotOfShadeRuntime:
         if analysis is None:
             return
         self.data.record_analysis(analysis.summary())
-        before = self.window
-        self.async_refresh_suggestion()
-        if self.window != before:
+        if self.window_state.refresh(self.data.heatmap):
             # the analysis can crop the picture without changing a stored cell;
             # the image listener only rotates its token on a version bump
             self.data.pixel_version += 1
@@ -570,34 +518,8 @@ class SpotOfShadeRuntime:
 
     @callback
     def async_refresh_suggestion(self) -> None:
-        """Recompute the bounds suggestion from the stored measurements.
-
-        Coarse on purpose: it runs at setup, after an import/reset, and for a
-        live sample that must move the auto window (a full window only follows a
-        sample outside the stored extent).  Measuring walks the maxima twice with
-        plain arithmetic and no await - 65 160 cells at bin 1, a few milliseconds
-        - so it stays on the event loop; the expensive part (rendering the PNG)
-        snapshots into an executor already.
-        """
-        extent = bounds.measure(self.data.heatmap)
-        self._extent = extent
-        self.extent_info = None if extent is None else extent.as_dict()
-        self.suggestion = bounds.suggest(
-            latitude=self.config.latitude, extent=extent, grid=self.data.grid
-        ).as_dict()
-        self.window = bounds.window_for(
-            self.config.crop,
-            extent=extent,
-            latitude=self.config.latitude,
-            grid=self.data.grid,
-            manual={
-                "azimuth_min": self.config.crop_azimuth_min,
-                "azimuth_max": self.config.crop_azimuth_max,
-                "elevation_min": self.config.crop_elevation_min,
-                "elevation_max": self.config.crop_elevation_max,
-            },
-        )
-        self.window_info = bounds.window_details(self.data.grid, self.window)
+        """Recompute the extent, bounds suggestion and crop window on the loop."""
+        self.window_state.refresh(self.data.heatmap)
 
     # -- imports --------------------------------------------------------------
     @property

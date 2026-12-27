@@ -25,6 +25,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `duo.py` | the two-service wrapper around `overlay.py` used by the duo card |
 | `trio.py` | the three-service wrapper around `overlay.py` used by the trio card |
 | `bounds.py` | `sun_arc()`/`sun_top()` (annual sun path from the latitude; rotated 180° south of the equator, where the sun runs over north; `None` from 62° latitude on, where the grazing moments decide the extremes), `measure()` (box of the used cells with its cell indices, night share, sunlit cells, clipped sides), `suggest()` (union of both), `window_for()` (the crop the picture shows) |
+| `window.py` | `WindowState`: derived extent, bounds suggestion, crop window and the live auto-follow check of one entry |
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the timestamps for dedupe, spacing, liveness and measurement time, and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
