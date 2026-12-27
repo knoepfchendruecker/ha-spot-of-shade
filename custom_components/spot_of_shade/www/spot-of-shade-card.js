@@ -66,15 +66,20 @@ const TRIO_COLORS = [[0, 158, 115], [0, 114, 178], [213, 94, 0]];
 
 // The sun marker is an open ring so the measured cell stays visible beneath
 // it. Above the horizon it is larger and heavier than below the horizon; both
-// pick a warm tone that contrasts with the ring's own background band.
+// pick a warm tone that contrasts with the weakest part of the ring's own
+// background band.
 const SUN_MARKER = {
-  light: [255, 211, 90],
-  dark: [58, 28, 10],
+  tones: {
+    gold: [255, 211, 90],
+    amber: [201, 106, 0],
+    brown: [58, 28, 10],
+  },
   rings: {
     up: { radius: 5.2, width: 2.4 },
     down: { radius: 4, width: 2 },
   },
   switchRatio: 1.25,
+  contrastPercentile: 0.2,
 };
 
 const BEARINGS = {
@@ -406,39 +411,64 @@ function contrastRatio(first, second) {
   return (brighter + 0.05) / (darker + 0.05);
 }
 
-function meanLuminance(samples) {
-  if (!samples || !samples.length) return null;
-  let sum = 0;
-  for (const sample of samples) sum += relativeLuminance(sample);
-  return sum / samples.length;
-}
-
 const SUN_MARKER_LUMINANCE = {
-  light: relativeLuminance(SUN_MARKER.light),
-  dark: relativeLuminance(SUN_MARKER.dark),
+  gold: relativeLuminance(SUN_MARKER.tones.gold),
+  amber: relativeLuminance(SUN_MARKER.tones.amber),
+  brown: relativeLuminance(SUN_MARKER.tones.brown),
 };
 
 /**
- * Pick the sun marker tone for a background luminance. A previous tone stays
- * until the other candidate is clearly better, so cell edges do not make the
- * ring flicker between gold and brown.
+ * Lower-tail contrast of a tone against the ring band: the tone must contrast
+ * with the weakest part of the band, not just with its average. A low
+ * percentile ignores a thin path line or anti-aliased cell edge crossing the
+ * ring while still seeing a half of the marker on a different surface.
+ */
+function sunMarkerScore(
+  luminances,
+  toneLuminance,
+  percentile = SUN_MARKER.contrastPercentile
+) {
+  if (!luminances || !luminances.length) return null;
+  const contrasts = luminances
+    .map((luminance) => contrastRatio(toneLuminance, luminance))
+    .sort((first, second) => first - second);
+  const index = Math.min(
+    contrasts.length - 1,
+    Math.floor((contrasts.length - 1) * percentile)
+  );
+  return contrasts[index];
+}
+
+/**
+ * Pick the sun marker tone for the ring band. A previous tone stays until
+ * another candidate is clearly better at the band's weak spot, so cell edges
+ * do not make the ring flicker between the warm tones.
  */
 function sunMarkerTone(
-  backgroundLuminance,
+  luminances,
   previous = null,
   switchRatio = SUN_MARKER.switchRatio
 ) {
-  if (!Number.isFinite(backgroundLuminance)) return previous || "light";
-  const light = contrastRatio(
-    SUN_MARKER_LUMINANCE.light,
-    backgroundLuminance
-  );
-  const dark = contrastRatio(SUN_MARKER_LUMINANCE.dark, backgroundLuminance);
-  const preferred = dark > light ? "dark" : "light";
-  if (!previous || previous === preferred) return preferred;
-  const current = previous === "dark" ? dark : light;
-  const challenger = preferred === "dark" ? dark : light;
-  return challenger >= current * switchRatio ? preferred : previous;
+  const valid = (luminances || []).filter(Number.isFinite);
+  if (!valid.length) return previous || "gold";
+  let preferred = null;
+  let best = -Infinity;
+  for (const tone of Object.keys(SUN_MARKER_LUMINANCE)) {
+    const score = sunMarkerScore(valid, SUN_MARKER_LUMINANCE[tone]);
+    if (score > best) {
+      best = score;
+      preferred = tone;
+    }
+  }
+  if (
+    !previous ||
+    previous === preferred ||
+    SUN_MARKER_LUMINANCE[previous] === undefined
+  ) {
+    return preferred || "gold";
+  }
+  const current = sunMarkerScore(valid, SUN_MARKER_LUMINANCE[previous]);
+  return best >= current * switchRatio ? preferred : previous;
 }
 
 /** Round to whole degrees, halves away from zero like the Python grid. */
@@ -2299,7 +2329,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
-  _ringLuminance(ctx, x, y, ring) {
+  _ringLuminances(ctx, x, y, ring) {
     const transform = ctx.getTransform?.();
     const scale =
       Math.abs(transform?.a) || globalThis.devicePixelRatio || 1;
@@ -2312,12 +2342,12 @@ class SpotOfShadeCard extends HTMLElementBase {
     const top = Math.max(0, Math.floor(cy - outer));
     const right = Math.min(canvas.width, Math.ceil(cx + outer));
     const bottom = Math.min(canvas.height, Math.ceil(cy + outer));
-    if (right <= left || bottom <= top) return null;
+    if (right <= left || bottom <= top) return [];
     let pixels;
     try {
       pixels = ctx.getImageData(left, top, right - left, bottom - top).data;
     } catch {
-      return null;
+      return [];
     }
     const width = right - left;
     const samples = [];
@@ -2328,10 +2358,12 @@ class SpotOfShadeCard extends HTMLElementBase {
         const distance = Math.hypot(dx, dy);
         if (distance < inner || distance > outer) continue;
         const at = ((py - top) * width + (px - left)) * 4;
-        samples.push([pixels[at], pixels[at + 1], pixels[at + 2]]);
+        samples.push(
+          relativeLuminance([pixels[at], pixels[at + 1], pixels[at + 2]])
+        );
       }
     }
-    return meanLuminance(samples);
+    return samples;
   }
 
   _paintNow(ctx, x0, y0, plotW, plotH, view) {
@@ -2344,13 +2376,13 @@ class SpotOfShadeCard extends HTMLElementBase {
     const y = this._elevationY(this._sun.elevation, y0, plotH, view);
     if (y < y0 || y > y0 + plotH) return;
     const ring = this._sun.is_up ? SUN_MARKER.rings.up : SUN_MARKER.rings.down;
-    const background = this._ringLuminance(ctx, x, y, ring);
+    const background = this._ringLuminances(ctx, x, y, ring);
     const tone = sunMarkerTone(background, this._markerTone);
     this._markerTone = tone;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, ring.radius, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgb(${SUN_MARKER[tone].join(", ")})`;
+    ctx.strokeStyle = `rgb(${SUN_MARKER.tones[tone].join(", ")})`;
     ctx.lineWidth = ring.width;
     ctx.stroke();
     ctx.restore();
@@ -4404,7 +4436,6 @@ export {
   retryDelay,
   roundDegrees,
   contrastRatio,
-  meanLuminance,
   scaleReference,
   singleTooltipText,
   sourceAge,
@@ -4417,7 +4448,6 @@ export {
   statusEntities,
   STRINGS,
   SUN_MARKER,
-  SUN_MARKER_LUMINANCE,
   sunBatchOrFallback,
   sunMarkerTone,
   sunTickSeconds,
