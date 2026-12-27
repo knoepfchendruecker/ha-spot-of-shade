@@ -1986,7 +1986,7 @@ def test_every_options_dialog_and_outcome_uses_the_service_name() -> None:
         assert fields(reset["description"]) == {"filled", "name"}, name
 
 
-async def test_store_payload_shape_is_frozen(hass: HomeAssistant) -> None:
+async def test_store_payload_shape_is_frozen() -> None:
     """Stored files keep the codec name, grid dict and codec string shape."""
     from custom_components.spot_of_shade.data import SpotOfShadeData
     from custom_components.spot_of_shade.heatmap import NO_VALUE, Grid

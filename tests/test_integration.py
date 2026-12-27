@@ -7135,7 +7135,6 @@ async def test_card_payload_keys_are_frozen(
     }
 
 
-
 OVERLAY_CHANNEL_KEYS = {
     "entry_id",
     "title",
@@ -7164,6 +7163,7 @@ OVERLAY_TOP_KEYS = {
 async def test_duo_payload_keys_are_frozen(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
+    """The two-service card reads a fixed top-level and channel shape."""
     await _setup_duo_entries(hass)
     client = await hass_ws_client(hass)
     await client.send_json(
@@ -7185,6 +7185,7 @@ async def test_duo_payload_keys_are_frozen(
 async def test_trio_payload_keys_are_frozen(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
+    """The three-service card reads the same frozen shape as duo."""
     await _setup_trio_entries(hass)
     client = await hass_ws_client(hass)
     await client.send_json(
