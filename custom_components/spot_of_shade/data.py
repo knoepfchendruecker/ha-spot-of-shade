@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from array import array
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
@@ -109,7 +110,9 @@ class SpotOfShadeData:
         self.stats = Stats.from_dict(stored.get("stats"))
         self.version += 1
 
-    def _snapshot(self) -> tuple[dict[str, int], list[int], list[int], dict[str, Any]]:
+    def _snapshot(
+        self,
+    ) -> tuple[dict[str, int], array[int], array[int], dict[str, Any]]:
         """Copy what a save needs, on the event loop.
 
         The payload is encoded in a worker thread (``serialize_in_event_loop`` is
@@ -118,14 +121,14 @@ class SpotOfShadeData:
         heatmap = self.heatmap
         return (
             heatmap.grid.as_dict(),
-            list(heatmap.maxima),
-            list(heatmap.counts),
+            heatmap.maxima[:],
+            heatmap.counts[:],
             self.stats.to_dict(),
         )
 
     @staticmethod
     def _encode(
-        snapshot: tuple[dict[str, int], list[int], list[int], dict[str, Any]],
+        snapshot: tuple[dict[str, int], array[int], array[int], dict[str, Any]],
     ) -> dict[str, Any]:
         grid, maxima, counts, stats = snapshot
         return {

@@ -411,3 +411,16 @@ def test_export_round_trip_across_bin_widths() -> None:
                 restored.add(azimuth, elevation, watt)
 
             assert restored.maxima == heatmap.maxima, (cell_size, bounds)
+
+
+def test_cells_are_typed_arrays() -> None:
+    from array import array
+
+    heatmap = Heatmap.empty(Grid())
+    assert isinstance(heatmap.maxima, array)
+    assert isinstance(heatmap.counts, array)
+    assert heatmap.maxima.typecode == "q"
+    assert heatmap.counts.typecode == "H"
+    assert heatmap.maxima.itemsize == 8
+    assert heatmap.counts.itemsize == 2
+    assert heatmap.maxima[0] == NO_VALUE

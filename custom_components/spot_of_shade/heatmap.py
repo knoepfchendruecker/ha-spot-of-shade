@@ -15,6 +15,7 @@ was observed for it and how many samples landed in it.  Cell ``-1`` (i.e.
 from __future__ import annotations
 
 import math
+from array import array
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -217,15 +218,29 @@ def window_reference(
     return best
 
 
+def empty_maxima(size: int) -> array[int]:
+    """Signed 64-bit maxima with the existing ``-1`` sentinel preserved."""
+    return array("q", [NO_VALUE]) * size
+
+
+def empty_counts(size: int) -> array[int]:
+    """Unsigned 16-bit sample counters, matching the storage limit."""
+    return array("H", [0]) * size
+
+
 @dataclass
 class Heatmap:
     """Maximum power and sample count per grid cell."""
 
     grid: Grid
-    maxima: list[int]
-    counts: list[int]
+    maxima: array[int]
+    counts: array[int]
 
     def __post_init__(self) -> None:
+        if not isinstance(self.maxima, array) or self.maxima.typecode != "q":
+            self.maxima = array("q", self.maxima)
+        if not isinstance(self.counts, array) or self.counts.typecode != "H":
+            self.counts = array("H", self.counts)
         if len(self.maxima) != self.grid.size or len(self.counts) != self.grid.size:
             raise ValueError(
                 f"expected {self.grid.size} cells, got {len(self.maxima)}/"
@@ -237,15 +252,19 @@ class Heatmap:
     def empty(cls, grid: Grid) -> Heatmap:
         return cls(
             grid=grid,
-            maxima=[NO_VALUE] * grid.size,
-            counts=[0] * grid.size,
+            maxima=empty_maxima(grid.size),
+            counts=empty_counts(grid.size),
         )
 
     @classmethod
     def from_arrays(
-        cls, grid: Grid, maxima: list[int], counts: list[int]
+        cls, grid: Grid, maxima: Sequence[int], counts: Sequence[int]
     ) -> Heatmap:
-        heatmap = cls(grid=grid, maxima=maxima, counts=counts)
+        heatmap = cls(
+            grid=grid,
+            maxima=array("q", maxima),
+            counts=array("H", counts),
+        )
         heatmap.validate_consistency()
         return heatmap
 
@@ -289,8 +308,8 @@ class Heatmap:
     def reset(self) -> bool:
         """Forget every measurement.  Returns True if there was data."""
         had_data = any(count for count in self.counts)
-        self.maxima = [NO_VALUE] * self.grid.size
-        self.counts = [0] * self.grid.size
+        self.maxima = empty_maxima(self.grid.size)
+        self.counts = empty_counts(self.grid.size)
         return had_data
 
     # -- inspection -----------------------------------------------------------

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .bounds import Window
-from .heatmap import NO_VALUE, Grid
+from .heatmap import Grid, empty_counts, empty_maxima
 
 #: smallest accepted distance between the stored locations of two entries
 MIN_LOCATION_TOLERANCE: float = 0.01
@@ -129,13 +129,13 @@ def _offsets(grid: Grid, union: Grid) -> tuple[int, int]:
 
 def remap_into(
     grid: Grid,
-    maxima: list[int],
-    counts: list[int],
+    maxima: Sequence[int],
+    counts: Sequence[int],
     union: Grid,
-) -> tuple[list[int], list[int]]:
+) -> tuple[Sequence[int], Sequence[int]]:
     """Copy one entry's cells onto the union grid; the rest stays unseen."""
-    out_maxima = [NO_VALUE] * union.size
-    out_counts = [0] * union.size
+    out_maxima = empty_maxima(union.size)
+    out_counts = empty_counts(union.size)
     column_offset, row_offset = _offsets(grid, union)
     for row in range(grid.rows):
         target_row = row_offset + row

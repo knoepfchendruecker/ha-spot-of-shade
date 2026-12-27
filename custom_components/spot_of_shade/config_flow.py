@@ -200,8 +200,8 @@ def _image_size(columns: int, rows: int, factor: int, labels: str) -> tuple[int,
     return image_size(columns, rows, factor, labels)
 
 
-#: bytes one cell costs in memory: two Python lists of int objects
-BYTES_PER_CELL = 72
+#: bytes one cell costs in memory: array('q') maxima plus array('H') counts
+BYTES_PER_CELL = 10
 
 
 def _format_memory(megabytes: float) -> str:

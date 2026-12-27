@@ -14,6 +14,7 @@ import base64
 import binascii
 import struct
 import zlib
+from collections.abc import Sequence
 
 from .heatmap import MAX_COUNT, MAX_VALUE
 
@@ -23,7 +24,7 @@ MAX_CATALOGUED_VALUE = MAX_VALUE
 _MAX_CELLS = 2_000_000
 
 
-def encode(maxima: list[int], counts: list[int]) -> str:
+def encode(maxima: Sequence[int], counts: Sequence[int]) -> str:
     """Pack maxima and counts into a base64 string."""
     if len(maxima) != len(counts):
         raise ValueError("maxima and counts must have the same length")

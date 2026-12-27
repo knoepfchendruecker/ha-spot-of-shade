@@ -121,14 +121,14 @@ def test_selector_labels_carry_size_and_memory() -> None:
     )
     bins = {option["value"]: option["label"] for option in _cell_options(grid)}
     # 360 columns need a factor of 2 to reach the target side
-    assert bins["1"] == "1° – 726×380 px · 5 MB"
+    assert bins["1"] == "1° – 726×380 px · 652 KB"
     # 120 columns need 6 - the factor is not the user's choice any more
-    assert bins["3"] == "3° – 726×398 px · 527 KB"
+    assert bins["3"] == "3° – 726×398 px · 73 KB"
     # labels change the line below the picture, and the label says so
     none = {option["value"]: option["label"] for option in _cell_options(grid, "none")}
-    assert none["1"] == "1° – 726×368 px · 5 MB"
+    assert none["1"] == "1° – 726×368 px · 652 KB"
     # the label no longer depends on a decimal separator
-    assert bins["5"] == "5° – 726×416 px · 192 KB"
+    assert bins["5"] == "5° – 726×416 px · 27 KB"
     assert _format_memory(0.9996) == "1 MB"
     assert _format_memory(0.527) == "527 KB"
 

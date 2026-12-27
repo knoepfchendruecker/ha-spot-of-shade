@@ -204,7 +204,8 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   the longer side closest to 720 px, clamped 1–20), never chosen: the old form
   printed pixel sizes for the preselected bin while the user could pick another
   in the same submit, so the numbers could lie. The bin labels show the final
-  size and the memory (`BYTES_PER_CELL`, two Python int lists).
+  size and the memory (`BYTES_PER_CELL`, one signed 64-bit maxima array plus
+  one unsigned 16-bit count array).
 - Azimuth labels follow the entry option `labels` (`none`/`degrees`/`bearings`,
   default `degrees`), set in the options flow step "image". A server-rendered
   PNG cannot know the language of the user opening it - `image_proxy`
