@@ -264,23 +264,26 @@ async def test_wrongly_typed_storage_is_ignored(hass: HomeAssistant) -> None:
 
     store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
     store_file.parent.mkdir(parents=True, exist_ok=True)
-    store_file.write_text(
-        json.dumps(
-            {
-                "version": 1,
-                "minor_version": 1,
-                "key": "spot_of_shade.testentry",
-                "data": {
-                    "data": {"codec": "u32u16-zlib-b64", "grid": [], "payload": 5}
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
+    try:
+        store_file.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "minor_version": 1,
+                    "key": "spot_of_shade.testentry",
+                    "data": {
+                        "data": {"codec": "u32u16-zlib-b64", "grid": [], "payload": 5}
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
 
-    entry = await _setup_entry(hass)
-    assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.data.heatmap.filled_cells == 0
+        entry = await _setup_entry(hass)
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.runtime_data.data.heatmap.filled_cells == 0
+    finally:
+        store_file.unlink(missing_ok=True)
 
 
 async def test_failed_start_discards_the_upload_copy(

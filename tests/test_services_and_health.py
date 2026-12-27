@@ -507,16 +507,81 @@ async def test_an_invalid_initial_import_is_dropped(
     assert entry.runtime_data.import_running is False
 
 
-async def test_removing_an_entry_removes_its_store(hass: HomeAssistant) -> None:
+async def test_removing_an_entry_removes_its_store(
+    hass: HomeAssistant, freezer, hass_storage
+) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
     from custom_components.spot_of_shade import async_remove_entry
 
+    freezer.move_to(NOON)
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
+    key = f"spot_of_shade.{entry.entry_id}"
+    await runtime.data.async_save()
+    assert key in hass_storage
+    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
+    store_file.parent.mkdir(parents=True, exist_ok=True)
+    store_file.write_text("{}", encoding="utf-8")
+    assert store_file.exists()
     await async_remove_entry(hass, entry)
     assert runtime.removing is True
-    from pathlib import Path as P
+    assert not store_file.exists()
+    assert key not in hass_storage
 
-    assert not P(hass.config.path(".storage", "spot_of_shade.testentry")).exists()
+    # the direct remove path also stopped the state listener and its save
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 0
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert key not in hass_storage
+
+
+async def test_removing_a_failed_setup_entry_through_ha_stops_listeners(
+    hass: HomeAssistant, freezer, hass_storage, monkeypatch
+) -> None:
+    freezer.move_to(NOON)
+
+    async def fail_forward(*args, **kwargs):
+        raise RuntimeError("platform setup failed")
+
+    monkeypatch.setattr(hass.config_entries, "async_forward_entry_setups", fail_forward)
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="bootfail"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    runtime = entry.runtime_data
+    assert runtime is not None
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 0
+    assert f"spot_of_shade.{entry.entry_id}" not in hass_storage
+
+
+async def test_a_second_unload_is_a_no_op(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    saves: list[int] = []
+
+    async def save() -> None:
+        saves.append(1)
+
+    monkeypatch.setattr(runtime.data, "async_save", save)
+    await runtime.async_unload()
+    await runtime.async_unload()
+    assert saves == [1]
 
 
 async def test_direct_remove_closes_the_limit_warning(hass: HomeAssistant) -> None:

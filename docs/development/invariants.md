@@ -165,6 +165,10 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   immediate paths (unload, import flush). Either way `_snapshot()` copies the
   arrays on the event loop first; the lambda a delayed save keeps must never
   reach live state.
+- Removing an entry stops the runtime lifecycle (`async_unload`, one-way
+  `_stopped` guard) before the store is deleted. A failed-setup entry reaches the
+  same remove path with a live runtime, so no listener, heartbeat or delayed save
+  may recreate the store afterwards.
 - The crop (`crop`: `auto`/`sun`/`off`/`manual`, default `auto`) is **presentation
   only**: the renderer slices the brightness buffer, the grid, the store and the
   CSV export stay whole, so enlarging the window brings trimmed data back.
