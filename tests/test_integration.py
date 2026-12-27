@@ -7324,3 +7324,152 @@ async def test_card_payload_keeps_its_snapshot(
     assert counts[index] == 1
     assert result["reference"] == 111
     assert result["window_reference"] == 111
+
+
+async def test_version_and_pixel_version_transitions(hass: HomeAssistant) -> None:
+    """Pin the two independent counters and what each of them reacts to."""
+    from dataclasses import replace
+
+    from custom_components.spot_of_shade.heatmap import MAX_COUNT
+    from custom_components.spot_of_shade.stats import CsvCounts, ImportRecord
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    assert (data.version, data.pixel_version) == (0, 0)
+
+    # rejected measurements change nothing
+    before = (data.version, data.pixel_version)
+    assert runtime.add_measurement(180, 95, 500) is False
+    assert (data.version, data.pixel_version) == before
+
+    # first value in a cell raises the maximum: both counters move
+    before = (data.version, data.pixel_version)
+    assert runtime.add_measurement(180, 30, 500) is True
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
+
+    # same or lower value: the count changes, the picture does not
+    for watt in (500, 300):
+        before = (data.version, data.pixel_version)
+        assert runtime.add_measurement(180, 30, watt) is True
+        assert data.version == before[0] + 1
+        assert data.pixel_version == before[1]
+
+    # a higher maximum changes the picture again
+    before = (data.version, data.pixel_version)
+    assert runtime.add_measurement(180, 30, 700) is True
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
+
+    # a saturated count still accepts and counts the sample logically
+    index = data.grid.cell(180, 30)
+    assert index is not None
+    data.heatmap.counts[index] = MAX_COUNT
+    before = (data.version, data.pixel_version)
+    assert runtime.add_measurement(180, 30, 700) is True
+    assert data.heatmap.counts[index] == MAX_COUNT
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1]
+
+    # regridding once moves both counters; the same grid is a no-op
+    coarser = replace(data.grid, cell_size=2)
+    before = (data.version, data.pixel_version)
+    assert data.regrid(coarser) is True
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
+    before = (data.version, data.pixel_version)
+    assert data.regrid(coarser) is False
+    assert (data.version, data.pixel_version) == before
+
+    # one finished import forces one pixel refresh even without a new maximum
+    before = (data.version, data.pixel_version)
+    data.record_import(
+        ImportRecord(
+            kind="csv", duration=1.0, finished="", csv=CsvCounts(rows_parsed=1)
+        )
+    )
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
+
+    # an analysis record alone does not rotate the image
+    before = (data.version, data.pixel_version)
+    data.record_analysis({"sample_count": 1})
+    assert (data.version, data.pixel_version) == before
+
+    # reset moves both once; an already empty reset is a no-op
+    before = (data.version, data.pixel_version)
+    assert runtime.reset() is True
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
+    before = (data.version, data.pixel_version)
+    assert runtime.reset() is False
+    assert (data.version, data.pixel_version) == before
+
+
+async def test_import_version_transitions(hass: HomeAssistant) -> None:
+    """A successful import bumps the picture once; failed and cancelled do not."""
+    import asyncio
+    import threading
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    runtime.add_measurement(180, 30, 800, at=dt_util.utcnow())
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+
+    lower = directory / "lower-values.csv"
+    lower.write_text("180,30,100\n180,30,50\n", encoding="utf-8")
+    before = (data.version, data.pixel_version)
+    await runtime.start_import_csv(lower)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    assert data.heatmap.reference == 800
+    assert data.stats.last_import is not None
+    assert data.pixel_version == before[1] + 1
+    assert data.version == before[0] + 3
+
+    broken = directory / "header-only.csv"
+    broken.write_text("azimuth,elevation,watt\n", encoding="utf-8")
+    before = (data.version, data.pixel_version)
+    await runtime.start_import_csv(broken, reset_first=True)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert (data.version, data.pixel_version) == before
+
+    started = threading.Event()
+    release = threading.Event()
+    original = runtime.sun.at
+
+    def gated(when):
+        started.set()
+        release.wait(5)
+        return original(when)
+
+    runtime.sun.at = gated  # type: ignore[method-assign]
+    timed = directory / "cancelled.csv"
+    timed.write_text(
+        f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
+        encoding="utf-8",
+    )
+    before = (data.version, data.pixel_version)
+    await runtime.start_import_csv(timed)
+    for _ in range(500):
+        if started.is_set():
+            break
+        await asyncio.sleep(0.005)
+    assert started.is_set()
+    try:
+        await asyncio.wait_for(runtime.imports.async_cancel(), timeout=2)
+    finally:
+        release.set()
+        await asyncio.sleep(0.05)
+    assert runtime.progress == {"phase": "cancelled"}
+    assert (data.version, data.pixel_version) == before
