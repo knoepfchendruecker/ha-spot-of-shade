@@ -74,7 +74,7 @@ uv venv --python 3.14 .venv-ha
 uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
-scripts/check.sh                # both suites, the card tests, ruff, mypy and whitespace
+scripts/check.sh                # both suites, bundle freshness, card tests, ruff, mypy and whitespace
 ```
 
 The card's logic tests need [Deno](https://deno.com/):
