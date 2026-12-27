@@ -37,7 +37,7 @@ tests run without Home Assistant.
   the frontend sends through `hass.config_entries.flow.async_configure`, not
   only `async_step_*`: direct calls bypass schema handling and raw schema
   errors (see `test_location_step_rejects_an_empty_selection` in
-  `tests/test_integration.py`).
+  `tests/test_config_flow.py`).
 - `tests/test_docs.py` keeps the agent and user documentation honest: size
   budgets, resolvable relative links, balanced code fences, no stale local paths,
   paired Marketplace exclusion markers, and a self-contained Marketplace README.
