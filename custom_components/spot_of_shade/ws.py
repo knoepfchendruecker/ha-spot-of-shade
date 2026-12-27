@@ -200,14 +200,7 @@ async def ws_heatmap(
                 "columns": columns[1] - columns[0] + 1,
                 "rows": rows[1] - rows[0] + 1,
             },
-            "values": {
-                "codec": codec.CODEC_NAME,
-                "payload": values["payload"],
-                "cells": grid.size,
-                "row_zero": "elevation_min",
-                "sentinel": codec.NO_VALUE_U32,
-                "max_count": MAX_COUNT,
-            },
+            "values": _values_payload(values["payload"], grid.size),
             "reference": values["reference"],
             "window_reference": values["window_reference"],
             "labels": runtime.config.labels,
@@ -254,107 +247,89 @@ def _channel_values(
     return result
 
 
-@websocket_command(
-    {
-        vol.Required("type"): "spot_of_shade/duo",
-        vol.Required("entry_ids"): vol.All(
-            [cv.string], vol.Length(min=2, max=2)
-        ),
+type LoadedEntry = tuple[
+    SpotOfShadeRuntime, str | None, str | None
+]
+
+
+def _values_payload(payload: str, cells: int) -> dict[str, Any]:
+    """The values block shared by the single and overlay card payloads."""
+    return {
+        "codec": codec.CODEC_NAME,
+        "payload": payload,
+        "cells": cells,
+        "row_zero": "elevation_min",
+        "sentinel": codec.NO_VALUE_U32,
+        "max_count": MAX_COUNT,
     }
-)
-@async_response
-async def ws_duo(
+
+
+def _load_entries(
     hass: HomeAssistant,
     connection: ws_connection.ActiveConnection,
     msg: dict[str, Any],
-) -> None:
-    """Return everything a card needs to draw two entries overlaid."""
-    first_id, second_id = msg["entry_ids"]
-    if first_id == second_id:
-        connection.send_error(msg["id"], "same_entry", "same_entry")
-        return
-    loaded = []
-    for entry_id in (first_id, second_id):
+    entry_ids: list[str],
+) -> list[LoadedEntry] | None:
+    """Resolve, authorize and look up the entries for an overlay payload."""
+    loaded: list[LoadedEntry] = []
+    for entry_id in entry_ids:
         runtime, error = _runtime(hass, entry_id)
         if runtime is None:
             code = error or "not_found"
             connection.send_error(msg["id"], code, f"{code}: {entry_id}")
-            return
+            return None
         status_entity, image_entity = _entities(hass, entry_id)
         if not _may_read(connection, (status_entity, image_entity)):
             connection.send_error(msg["id"], "unauthorized", "No read access")
-            return
+            return None
         loaded.append((runtime, status_entity, image_entity))
-    (first, first_status, first_image), (second, second_status, second_image) = loaded
-    first_grid = first.data.grid
-    second_grid = second.data.grid
-    try:
-        union = duo.union_grid(first_grid, second_grid)
-    except duo.DuoError as err:
-        connection.send_error(msg["id"], err.code, err.code)
-        return
-    first_lat, first_lon = first.config.latitude, first.config.longitude
-    second_lat, second_lon = second.config.latitude, second.config.longitude
-    if duo.location_mismatch(
-        (first_lat, first_lon), (second_lat, second_lon), union.cell_size
-    ):
-        connection.send_error(
-            msg["id"], "location_mismatch", "location_mismatch"
-        )
-        return
+    return loaded
 
-    window = duo.union_window(
-        first_grid, first.window, second_grid, second.window, union
-    )
+
+async def _overlay_payload(
+    hass: HomeAssistant,
+    loaded: list[LoadedEntry],
+    union: Grid,
+    window: bounds.Window,
+) -> dict[str, Any]:
+    """Build the shared two/three-channel card payload on the union grid."""
     columns = window.columns or (0, union.columns - 1)
     rows = window.rows or (0, union.rows - 1)
     snapshots = [
         (
-            grid,
+            runtime.data.grid,
             list(runtime.data.heatmap.maxima),
             list(runtime.data.heatmap.counts),
         )
-        for runtime, grid in ((first, first_grid), (second, second_grid))
+        for runtime, _status, _image in loaded
     ]
     values = await hass.async_add_executor_job(
         _channel_values, union, columns, rows, snapshots
     )
     today = dt_util.now().date()
-    paths = await _sun_paths(hass, first, today)
+    paths = await _sun_paths(hass, loaded[0][0], today)
     window_info = bounds.window_details(union, window)
-    channels = []
-    for item, (runtime, status_entity, image_entity) in zip(
-        values,
-        (
-            (first, first_status, first_image),
-            (second, second_status, second_image),
-        ),
-        strict=True,
-    ):
-        channels.append(
-            {
-                "entry_id": runtime.entry.entry_id,
-                "title": runtime.entry.title,
-                "status_entity": status_entity,
-                "image_entity": image_entity,
-                "labels": runtime.config.labels,
-                "values": {
-                    "codec": codec.CODEC_NAME,
-                    "payload": item["payload"],
-                    "cells": union.size,
-                    "row_zero": "elevation_min",
-                    "sentinel": codec.NO_VALUE_U32,
-                    "max_count": MAX_COUNT,
-                },
-                "reference": item["reference"],
-                "window_reference": item["window_reference"],
-                "stats": {
-                    "filled_cells": item["filled_cells"],
-                    "samples": item["samples"],
-                },
-            }
+    channels = [
+        {
+            "entry_id": runtime.entry.entry_id,
+            "title": runtime.entry.title,
+            "status_entity": status_entity,
+            "image_entity": image_entity,
+            "labels": runtime.config.labels,
+            "values": _values_payload(item["payload"], union.size),
+            "reference": item["reference"],
+            "window_reference": item["window_reference"],
+            "stats": {
+                "filled_cells": item["filled_cells"],
+                "samples": item["samples"],
+            },
+        }
+        for item, (runtime, status_entity, image_entity) in zip(
+            values, loaded, strict=True
         )
-    payload: dict[str, Any] = {
+    ]
+    first = loaded[0][0]
+    return {
         "api_version": CARD_API_VERSION,
         "grid": {
             **union.as_dict(),
@@ -375,12 +350,54 @@ async def ws_duo(
         ),
         "labels": first.config.labels,
         "location": {
-            "latitude": round(first_lat, 2),
-            "longitude": round(first_lon, 2),
+            "latitude": round(first.config.latitude, 2),
+            "longitude": round(first.config.longitude, 2),
         },
         "timezone": hass.config.time_zone,
         "sun_paths": paths,
     }
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "spot_of_shade/duo",
+        vol.Required("entry_ids"): vol.All(
+            [cv.string], vol.Length(min=2, max=2)
+        ),
+    }
+)
+@async_response
+async def ws_duo(
+    hass: HomeAssistant,
+    connection: ws_connection.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return everything a card needs to draw two entries overlaid."""
+    entry_ids = msg["entry_ids"]
+    if len(set(entry_ids)) != 2:
+        connection.send_error(msg["id"], "same_entry", "same_entry")
+        return
+    loaded = _load_entries(hass, connection, msg, entry_ids)
+    if loaded is None:
+        return
+    first, second = loaded[0][0], loaded[1][0]
+    first_grid, second_grid = first.data.grid, second.data.grid
+    try:
+        union = duo.union_grid(first_grid, second_grid)
+    except duo.DuoError as err:
+        connection.send_error(msg["id"], err.code, err.code)
+        return
+    first_location = (first.config.latitude, first.config.longitude)
+    second_location = (second.config.latitude, second.config.longitude)
+    if duo.location_mismatch(first_location, second_location, union.cell_size):
+        connection.send_error(
+            msg["id"], "location_mismatch", "location_mismatch"
+        )
+        return
+    window = duo.union_window(
+        first_grid, first.window, second_grid, second.window, union
+    )
+    payload = await _overlay_payload(hass, loaded, union, window)
     connection.send_result(msg["id"], payload)
 
 
@@ -403,18 +420,9 @@ async def ws_trio(
     if len(set(entry_ids)) != 3:
         connection.send_error(msg["id"], "same_entry", "same_entry")
         return
-    loaded = []
-    for entry_id in entry_ids:
-        runtime, error = _runtime(hass, entry_id)
-        if runtime is None:
-            code = error or "not_found"
-            connection.send_error(msg["id"], code, f"{code}: {entry_id}")
-            return
-        status_entity, image_entity = _entities(hass, entry_id)
-        if not _may_read(connection, (status_entity, image_entity)):
-            connection.send_error(msg["id"], "unauthorized", "No read access")
-            return
-        loaded.append((runtime, status_entity, image_entity))
+    loaded = _load_entries(hass, connection, msg, entry_ids)
+    if loaded is None:
+        return
     grids = [runtime.data.grid for runtime, _status, _image in loaded]
     try:
         union = trio.union_grids(grids)
@@ -435,77 +443,7 @@ async def ws_trio(
         [runtime.window for runtime, _status, _image in loaded],
         union,
     )
-    columns = window.columns or (0, union.columns - 1)
-    rows = window.rows or (0, union.rows - 1)
-    snapshots = [
-        (
-            grid,
-            list(runtime.data.heatmap.maxima),
-            list(runtime.data.heatmap.counts),
-        )
-        for (runtime, _status, _image), grid in zip(loaded, grids, strict=True)
-    ]
-    values = await hass.async_add_executor_job(
-        _channel_values, union, columns, rows, snapshots
-    )
-    today = dt_util.now().date()
-    paths = await _sun_paths(hass, loaded[0][0], today)
-    window_info = bounds.window_details(union, window)
-    channels = []
-    for item, (runtime, status_entity, image_entity) in zip(
-        values, loaded, strict=True
-    ):
-        channels.append(
-            {
-                "entry_id": runtime.entry.entry_id,
-                "title": runtime.entry.title,
-                "status_entity": status_entity,
-                "image_entity": image_entity,
-                "labels": runtime.config.labels,
-                "values": {
-                    "codec": codec.CODEC_NAME,
-                    "payload": item["payload"],
-                    "cells": union.size,
-                    "row_zero": "elevation_min",
-                    "sentinel": codec.NO_VALUE_U32,
-                    "max_count": MAX_COUNT,
-                },
-                "reference": item["reference"],
-                "window_reference": item["window_reference"],
-                "stats": {
-                    "filled_cells": item["filled_cells"],
-                    "samples": item["samples"],
-                },
-            }
-        )
-    first_lat, first_lon = locations[0]
-    payload: dict[str, Any] = {
-        "api_version": CARD_API_VERSION,
-        "grid": {
-            **union.as_dict(),
-            "columns": union.columns,
-            "rows": union.rows,
-        },
-        "window": {
-            **window_info,
-            "column0": columns[0],
-            "row0": rows[0],
-            "columns": columns[1] - columns[0] + 1,
-            "rows": rows[1] - rows[0] + 1,
-        },
-        "channels": channels,
-        "reference": max(item["reference"] for item in values),
-        "window_reference": max(
-            item["window_reference"] for item in values
-        ),
-        "labels": loaded[0][0].config.labels,
-        "location": {
-            "latitude": round(first_lat, 2),
-            "longitude": round(first_lon, 2),
-        },
-        "timezone": hass.config.time_zone,
-        "sun_paths": paths,
-    }
+    payload = await _overlay_payload(hass, loaded, union, window)
     connection.send_result(msg["id"], payload)
 
 
