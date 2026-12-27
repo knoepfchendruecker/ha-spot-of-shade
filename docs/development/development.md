@@ -179,7 +179,7 @@ device header; wide transparent margins make the wordmark unreadable there.
 
 ## Dependencies
 
-Dependabot (`.github/dependabot.yml`) checks on Saturdays against
+Dependabot (`.github/dependabot.yml`) checks monthly against
 `requirements_test.txt` (the repository's only pip manifest) and opens a pull
 request only when an update exists. The Home Assistant harness stays outside the
 `dev-tools` group: its version pins Home Assistant itself, so a bump is a
