@@ -379,7 +379,7 @@ def test_every_message_renders_with_its_placeholders() -> None:
 
     This catches malformed fields (``{a b}``, an unclosed brace) and a field
     that was escaped by accident. Whether the *code* fills every field is the
-    other direction: the placeholder lock in ``test_features.py`` pins the step
+    other direction: the placeholder lock in ``test_flow_texts.py`` pins the step
     texts, and ``test_every_language_names_the_same_placeholders`` catches a
     field that exists in one language only.
     """

@@ -95,6 +95,7 @@ looks the way it does.
   with the voluptuous schemas), otherwise the UI form cannot set it.
 - Tests: `tests/conftest.py` registers the integration directory as the package
   `spot_of_shade` so the Home Assistant free modules stay importable without
-  `homeassistant`. Tests that use the harness (modules importing `HomeAssistant`
-  or `hass` fixtures, with shared helpers in `tests/support.py`) need
+  `homeassistant`. Tests that need Home Assistant (modules importing `HomeAssistant` or `hass`
+  fixtures, plus the merge-policy tests whose inline fallback imports
+  `backfill.py`, with shared helpers in `tests/support.py`) need
   `pytest-homeassistant-custom-component`.
