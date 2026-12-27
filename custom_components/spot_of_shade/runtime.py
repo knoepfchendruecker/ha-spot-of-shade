@@ -92,7 +92,6 @@ class SpotOfShadeRuntime:
         #: the issue instead of leaving the first unit on display
         self._unsupported_unit: str | None = None
         self._health = SensorHealth.OK
-        self._unloaded = False
         self.limit_warning = LimitWarning(
             hass,
             entry,
@@ -154,7 +153,6 @@ class SpotOfShadeRuntime:
         )
 
     async def async_unload(self) -> None:
-        self._unloaded = True
         self.limit_warning.close()
         if self._start_unsub is not None:
             self._start_unsub()
