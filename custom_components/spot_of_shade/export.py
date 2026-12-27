@@ -40,9 +40,7 @@ def csv_bytes(heatmap: Any) -> bytes:
 
 def copy_heatmap(heatmap: Heatmap) -> Heatmap:
     """A snapshot the worker thread may read while the loop keeps writing."""
-    return Heatmap.from_arrays(
-        heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
-    )
+    return Heatmap.from_arrays(heatmap.grid, heatmap.maxima, heatmap.counts)
 
 
 def csv_filename(name: str) -> str:

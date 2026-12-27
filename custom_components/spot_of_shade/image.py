@@ -215,9 +215,7 @@ class SpotOfShadeHeatmapImage(ImageEntity):
     def _snapshot(self) -> Heatmap:
         """Copy the arrays so the render can run in the executor."""
         heatmap = self._runtime.data.heatmap
-        return Heatmap.from_arrays(
-            heatmap.grid, list(heatmap.maxima), list(heatmap.counts)
-        )
+        return Heatmap.from_arrays(heatmap.grid, heatmap.maxima, heatmap.counts)
 
 
 def _render(

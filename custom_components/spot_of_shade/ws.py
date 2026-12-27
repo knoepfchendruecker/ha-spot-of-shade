@@ -9,6 +9,8 @@ status and image entity.
 
 from __future__ import annotations
 
+from array import array
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -85,8 +87,8 @@ def _may_read(
 
 
 def _card_values(
-    maxima: list[int],
-    counts: list[int],
+    maxima: Sequence[int],
+    counts: Sequence[int],
     grid: Grid,
     columns: tuple[int, int],
     rows: tuple[int, int],
@@ -170,8 +172,8 @@ async def ws_heatmap(
 
         columns = window.columns or (0, grid.columns - 1)
         rows = window.rows or (0, grid.rows - 1)
-        maxima = list(data.heatmap.maxima)
-        counts = list(data.heatmap.counts)
+        maxima = data.heatmap.maxima[:]
+        counts = data.heatmap.counts[:]
         window_info = bounds.window_details(grid, window)
         last_sample = data.last_sample_at
         latitude = runtime.config.latitude
@@ -225,7 +227,7 @@ def _channel_values(
     union: Grid,
     columns: tuple[int, int],
     rows: tuple[int, int],
-    snapshots: list[tuple[Grid, list[int], list[int]]],
+    snapshots: list[tuple[Grid, array[int], array[int]]],
 ) -> list[dict[str, Any]]:
     """Map and encode each entry onto the union grid off the event loop."""
     result: list[dict[str, Any]] = []
@@ -298,8 +300,8 @@ async def _overlay_payload(
     snapshots = [
         (
             runtime.data.grid,
-            list(runtime.data.heatmap.maxima),
-            list(runtime.data.heatmap.counts),
+            runtime.data.heatmap.maxima[:],
+            runtime.data.heatmap.counts[:],
         )
         for runtime, _status, _image in loaded
     ]
