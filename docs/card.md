@@ -86,8 +86,9 @@ The dashed line marks the horizon, the thin curves the June and December
 solstice paths (their daylight arc above the horizon), and an open ring the
 sun's current position: a larger, heavier ring above the horizon and a smaller
 one below it. The ring leaves the measured cell visible beneath it and takes
-its colour from the ring's surface, gold on dark cells and deep brown on bright
-ones, so it stays readable on every palette without an added halo. Azimuth
+its colour from the cells beneath the ring band, gold on dark cells and deep
+brown on bright ones, so it stays readable on every palette without an added
+halo. Azimuth
 labels thin out in narrow cards; compass
 letters then fall back to the four cardinal directions. The static PNG keeps
 its fixed labels. The day's path runs through the whole day, also below the

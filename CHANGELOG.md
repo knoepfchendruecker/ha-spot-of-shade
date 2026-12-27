@@ -19,7 +19,7 @@
   remains available.
 - the sun marker is now an open ring that leaves the measured cell visible,
   larger above the horizon and smaller below it, and picks gold or deep brown
-  from the contrast of the ring's surface.
+  from the brightness beneath the ring band.
 
 ## 0.4.1 (2026-12-24)
 
