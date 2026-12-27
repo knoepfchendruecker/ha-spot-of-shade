@@ -7581,3 +7581,92 @@ async def test_reset_first_lets_spread_fill_cells_filled_before(
         await asyncio.sleep(0.005)
     await hass.async_block_till_done()
     assert runtime.data.heatmap.maxima[old_cell] == 420
+
+
+async def test_partially_merged_failed_import_keeps_sample_bumps_only(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    path = Path(hass.config.path("spot_of_shade", "imports", "partial-failed.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("180,30,100\n190,20,200\n200,10,300\n", encoding="utf-8")
+
+    original = runtime.add_measurement
+    seen = {"count": 0}
+
+    def flaky(*args, **kwargs):
+        seen["count"] += 1
+        if seen["count"] > 1:
+            raise RuntimeError("sensor exploded")
+        return original(*args, **kwargs)
+
+    runtime.add_measurement = flaky  # type: ignore[method-assign]
+    before = (data.version, data.pixel_version)
+    await runtime.start_import_csv(path)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert data.heatmap.filled_cells == 1
+    assert data.heatmap.reference == 100
+    assert data.stats.last_import is None
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
+
+
+async def test_partially_merged_cancelled_import_keeps_sample_bumps_only(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    import asyncio
+    import threading
+
+    from custom_components.spot_of_shade import backfill
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    started = threading.Event()
+    release = threading.Event()
+    real_planner = backfill.CsvPlanner
+
+    class GatedPlanner(real_planner):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, max_rows=1, **kwargs)
+            self.calls = 0
+
+        def next_batch(self):
+            self.calls += 1
+            if self.calls == 2:
+                started.set()
+                assert release.wait(5)
+            return super().next_batch()
+
+    monkeypatch.setattr(backfill, "CsvPlanner", GatedPlanner)
+    path = Path(hass.config.path("spot_of_shade", "imports", "partial-cancelled.csv"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("180,30,100\n190,20,200\n200,10,300\n", encoding="utf-8")
+
+    before = (data.version, data.pixel_version)
+    await runtime.start_import_csv(path)
+    for _ in range(500):
+        if started.is_set():
+            break
+        await asyncio.sleep(0.005)
+    assert started.is_set()
+    try:
+        await asyncio.wait_for(runtime.imports.async_cancel(), timeout=2)
+    finally:
+        release.set()
+        await asyncio.sleep(0.05)
+
+    assert runtime.progress == {"phase": "cancelled"}
+    assert data.heatmap.filled_cells == 1
+    assert data.heatmap.reference == 100
+    assert data.stats.last_import is None
+    assert data.version == before[0] + 1
+    assert data.pixel_version == before[1] + 1
