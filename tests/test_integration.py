@@ -7202,3 +7202,125 @@ async def test_trio_payload_keys_are_frozen(
         set(channel["stats"]) == {"filled_cells", "samples"}
         for channel in trio["channels"]
     )
+
+
+async def test_card_payload_values_pin_no_value_zero_and_counts(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """Values, not only keys: no data stays -1; a measured 0 W stays a value."""
+    from custom_components.spot_of_shade.codec import decode
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    client = await hass_ws_client(hass)
+
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    empty = (await client.receive_json())["result"]
+    assert empty["reference"] == -1
+    assert empty["window_reference"] == -1
+    assert empty["stats"] == {
+        "filled_cells": 0,
+        "samples": 0,
+        "last_sample": None,
+    }
+    maxima, counts = decode(empty["values"]["payload"], grid.size)
+    assert set(maxima) == {-1}
+    assert set(counts) == {0}
+
+    zero_index = grid.cell(180, 30)
+    positive_index = grid.cell(120, 20)
+    assert zero_index is not None and positive_index is not None
+    at = dt_util.utcnow()
+    assert runtime.data.add_sample(180, 30, 0, at=at, schedule_save=False)
+    assert runtime.data.add_sample(120, 20, 500, at=at, schedule_save=False)
+
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    filled = (await client.receive_json())["result"]
+    assert filled["reference"] == 500
+    assert filled["window_reference"] == 500
+    maxima, counts = decode(filled["values"]["payload"], grid.size)
+    assert maxima[zero_index] == 0
+    assert counts[zero_index] == 1
+    assert maxima[positive_index] == 500
+    assert counts[positive_index] == 1
+    untouched = grid.cell(0, 30)
+    assert untouched is not None
+    assert maxima[untouched] == -1
+    assert counts[untouched] == 0
+    assert filled["stats"]["filled_cells"] == 2
+    assert filled["stats"]["samples"] == 2
+    assert isinstance(filled["stats"]["last_sample"], str)
+
+
+async def test_empty_overlay_channels_keep_no_value_references(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """Duo channels carry their own -1 references when neither entry has data."""
+    from custom_components.spot_of_shade.codec import decode
+
+    first, second = await _setup_duo_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": [first.entry_id, second.entry_id],
+        }
+    )
+    result = (await client.receive_json())["result"]
+    assert result["reference"] == -1
+    assert result["window_reference"] == -1
+    cells = result["grid"]["columns"] * result["grid"]["rows"]
+    for channel in result["channels"]:
+        assert channel["reference"] == -1
+        assert channel["window_reference"] == -1
+        maxima, counts = decode(channel["values"]["payload"], cells)
+        assert set(maxima) == {-1}
+        assert set(counts) == {0}
+        assert channel["stats"] == {"filled_cells": 0, "samples": 0}
+
+
+async def test_card_payload_keeps_its_snapshot(
+    hass: HomeAssistant, hass_ws_client, monkeypatch
+) -> None:
+    """A live sample during the worker encoding stays out of the response."""
+    import threading
+
+    from custom_components.spot_of_shade import ws
+    from custom_components.spot_of_shade.codec import decode
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 111, at=dt_util.utcnow())
+    started = threading.Event()
+    release = threading.Event()
+    real_values = ws._card_values
+
+    def blocking_values(*args):
+        started.set()
+        assert release.wait(5)
+        return real_values(*args)
+
+    monkeypatch.setattr(ws, "_card_values", blocking_values)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    try:
+        assert await hass.async_add_executor_job(started.wait, 2)
+        runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
+    finally:
+        release.set()
+    result = (await client.receive_json())["result"]
+    maxima, counts = decode(result["values"]["payload"], runtime.data.grid.size)
+    index = runtime.data.grid.cell(180, 30)
+    assert index is not None
+    assert maxima[index] == 111
+    assert counts[index] == 1
+    assert result["reference"] == 111
+    assert result["window_reference"] == 111
