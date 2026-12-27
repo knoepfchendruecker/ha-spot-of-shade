@@ -2350,8 +2350,7 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, ring.radius, 0, Math.PI * 2);
-    ctx.strokeStyle =
-      tone === "dark" ? "rgb(58, 28, 10)" : "rgb(255, 211, 90)";
+    ctx.strokeStyle = `rgb(${SUN_MARKER[tone].join(", ")})`;
     ctx.lineWidth = ring.width;
     ctx.stroke();
     ctx.restore();
