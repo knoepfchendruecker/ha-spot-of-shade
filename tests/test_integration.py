@@ -4514,7 +4514,7 @@ async def test_log_says_when_the_sensor_is_lost_and_comes_back(
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
     entry = await _setup_entry(hass)
-    logger = "custom_components.spot_of_shade.runtime"
+    logger = "custom_components.spot_of_shade.health"
 
     def lines() -> list[str]:
         return [r.getMessage() for r in caplog.records if r.name == logger]
@@ -4860,7 +4860,7 @@ async def test_a_missing_sensor_is_only_reported_after_home_assistant_started(
     )
     entry.add_to_hass(hass)
 
-    logger = "custom_components.spot_of_shade.runtime"
+    logger = "custom_components.spot_of_shade.health"
     with caplog.at_level(logging.INFO, logger=logger):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

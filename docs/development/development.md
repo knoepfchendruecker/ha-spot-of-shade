@@ -29,7 +29,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `recorder.py` | everything that reads from the recorder: raw states, hourly statistics, statistic unit, retention window, timestamp sampling |
 | `sampler.py` | `Sampler`: decides which state updates become measurements; owns the timestamps for dedupe, spacing, liveness and measurement time, and takes an injectable clock |
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
-| `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
+| `runtime.py` | `SpotOfShadeRuntime`: lifecycle, listeners and the sampler; delegates health and repair issues to `health.py`, the window state to `window.py`, the limit warning to `limit.py`, imports to `importer.py` and the export to `export.py` |
+| `health.py` | `HealthMonitor`: power-sensor health, missing/unsupported-unit/stale repair issues and the bootstrap start listener |
 | `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
 | `limit.py` | `LimitWarning`: the one persistent over-limit episode notification (warning log, task lifecycle, daily quiet dismissal) |
 | `export.py` | in-memory CSV and horizon rendering, `DownloadTicket` (ten minutes, one export, one token) and the download lookup |
