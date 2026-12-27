@@ -306,13 +306,6 @@ class Window:
         }
 
 
-def _column_of(grid: Grid, azimuth: float) -> int:
-    return min(
-        grid.columns - 1,
-        max(0, int(((azimuth - grid.azimuth_min) % 360) // grid.cell_size)),
-    )
-
-
 def _row_of(grid: Grid, elevation: float) -> int:
     return min(
         grid.rows - 1,

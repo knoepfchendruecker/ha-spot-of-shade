@@ -15,12 +15,13 @@ was observed for it and how many samples landed in it.  Cell ``-1`` (i.e.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from .const import ELEVATION_TOP
+
 NO_VALUE: Final = -1
-ELEVATION_TOP: Final = 90
 ELEVATION_BOTTOM_ALLOWED: Final = -90
 MIN_CELL_SIZE: Final = 1
 MAX_CELL_SIZE: Final = 5
@@ -197,6 +198,23 @@ class Grid:
 
     def iter_cells(self) -> Iterator[int]:
         yield from range(self.size)
+
+
+def window_reference(
+    maxima: Sequence[int],
+    grid: Grid,
+    columns: tuple[int, int],
+    rows: tuple[int, int],
+) -> int:
+    """Largest maximum inside the inclusive cell window, or NO_VALUE."""
+    best = NO_VALUE
+    for row in range(rows[0], rows[1] + 1):
+        base = row * grid.columns
+        row_best = max(
+            maxima[base + columns[0] : base + columns[1] + 1], default=NO_VALUE
+        )
+        best = max(best, row_best)
+    return best
 
 
 @dataclass

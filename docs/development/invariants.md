@@ -187,7 +187,7 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   works on the window's origin via `image.view_for()`, which treats an inverted
   or empty range as "no crop": a bad window must never reach the encoder as a
   negative width. The white point of a cropped picture is the window's own
-  brightest cell (`_window_reference`), otherwise cropping the noon away washes
+  brightest cell (`heatmap.window_reference`), otherwise cropping the noon away washes
   the evening out to grey.
 - A **new entry** starts with the full grid (0–360°, −90…90°): the bounds are
   storage, not display, and a default that silently drops everything below −5°

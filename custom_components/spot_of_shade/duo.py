@@ -8,7 +8,7 @@ request and never saved.
 from __future__ import annotations
 
 from .bounds import Window
-from .heatmap import Grid
+from .heatmap import Grid, window_reference
 from .overlay import (
     MIN_LOCATION_TOLERANCE,
     OverlayError,
@@ -17,7 +17,6 @@ from .overlay import (
     locations_mismatch,
     remap_into,
     union_grids,
-    window_reference,
 )
 from .overlay import union_window as _union_window
 

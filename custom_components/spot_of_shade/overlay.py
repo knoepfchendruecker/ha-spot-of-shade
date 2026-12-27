@@ -200,20 +200,3 @@ def union_window(
     )
     rows = None if (row0, row1) == (0, union.rows - 1) else (row0, row1)
     return Window(columns=columns, rows=rows)
-
-
-def window_reference(
-    maxima: list[int],
-    grid: Grid,
-    columns: tuple[int, int],
-    rows: tuple[int, int],
-) -> int:
-    """Largest maximum inside a window, or NO_VALUE when it holds none."""
-    best = NO_VALUE
-    for row in range(rows[0], rows[1] + 1):
-        base = row * grid.columns
-        row_best = max(
-            maxima[base + columns[0] : base + columns[1] + 1], default=NO_VALUE
-        )
-        best = max(best, row_best)
-    return best
