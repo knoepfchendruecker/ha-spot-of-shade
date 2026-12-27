@@ -131,6 +131,8 @@ class SpotOfShadeRuntime:
     async def async_unload(self) -> None:
         if self._stopped:
             return
+        # One-way stop: a reload builds a new runtime, so a repeated unload
+        # must not repeat the final save or teardown.
         self._stopped = True
         self.limit_warning.close()
         self.health.cancel_start_listener()

@@ -9,6 +9,9 @@
 - a reset no longer lets the measurement spacing rule drop the next live
   change, CSV spread estimates no longer replace the last sample, and negative
   readings are consistently stored as a measured 0 W in the status summary.
+- removing a failed-setup service stops its listeners and pending work before
+  the stored heatmap is deleted, so a late sensor update cannot recreate the
+  store.
 - status and repair issues react immediately when the sensor becomes
   unavailable or missing, concurrent exports keep their link order and refuse
   to issue links after unload, limit warnings are cancelled on unload, and sun
