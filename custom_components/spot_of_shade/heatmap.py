@@ -230,7 +230,11 @@ def empty_counts(size: int) -> array[int]:
 
 @dataclass
 class Heatmap:
-    """Maximum power and sample count per grid cell."""
+    """Maximum power and sample count per grid cell.
+
+    Direct construction reuses an array whose typecode already matches; use
+    ``from_arrays`` (or ``empty``) when an independent snapshot copy is needed.
+    """
 
     grid: Grid
     maxima: array[int]

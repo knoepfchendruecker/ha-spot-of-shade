@@ -7,6 +7,7 @@ saved.
 
 from __future__ import annotations
 
+from array import array
 from collections.abc import Sequence
 
 from .bounds import Window
@@ -132,7 +133,7 @@ def remap_into(
     maxima: Sequence[int],
     counts: Sequence[int],
     union: Grid,
-) -> tuple[Sequence[int], Sequence[int]]:
+) -> tuple[array[int], array[int]]:
     """Copy one entry's cells onto the union grid; the rest stays unseen."""
     out_maxima = empty_maxima(union.size)
     out_counts = empty_counts(union.size)

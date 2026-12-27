@@ -424,3 +424,8 @@ def test_cells_are_typed_arrays() -> None:
     assert heatmap.maxima.itemsize == 8
     assert heatmap.counts.itemsize == 2
     assert heatmap.maxima[0] == NO_VALUE
+    copied = Heatmap.from_arrays(Grid(), heatmap.maxima, heatmap.counts)
+    assert copied.maxima is not heatmap.maxima
+    assert copied.counts is not heatmap.counts
+    assert copied.maxima.typecode == "q"
+    assert copied.counts.typecode == "H"
