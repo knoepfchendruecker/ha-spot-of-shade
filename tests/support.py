@@ -125,3 +125,49 @@ async def _setup_trio_entries(
         entries.append(entry)
     await hass.async_block_till_done()
     return entries[0], entries[1], entries[2]
+
+
+def _preselected_cell_size(result: dict) -> str:
+    """The value the grid selector starts with."""
+    for marker in result["data_schema"].schema:
+        if getattr(marker, "schema", None) == CONF_CELL_SIZE:
+            default = getattr(marker, "default", None)
+            return default() if callable(default) else default
+    raise AssertionError("the form has no grid selector")
+
+
+def _selector_default(result: dict, key: str) -> str:
+    """The value a selector of this form starts with."""
+    for marker in result["data_schema"].schema:
+        if getattr(marker, "schema", None) == key:
+            default = getattr(marker, "default", None)
+            return default() if callable(default) else default
+    raise AssertionError(f"the form has no {key} selector")
+
+
+async def _fake_unit(hass, entity_id) -> float:
+    return 1.0
+
+
+def _decode_gray(payload: bytes) -> tuple[int, int, bytes]:
+    """Width, height and raw pixels of one of our 8-bit grey PNGs."""
+    import struct
+    import zlib
+
+    width = height = 0
+    idat = b""
+    offset = 8
+    while offset < len(payload):
+        (length,) = struct.unpack(">I", payload[offset : offset + 4])
+        tag = payload[offset + 4 : offset + 8]
+        chunk = payload[offset + 8 : offset + 8 + length]
+        if tag == b"IHDR":
+            width, height = struct.unpack(">II", chunk[:8])
+        elif tag == b"IDAT":
+            idat += chunk
+        offset += 12 + length
+    raw = zlib.decompress(idat)
+    stride = width + 1
+    return width, height, b"".join(
+        raw[row * stride + 1 : (row + 1) * stride] for row in range(height)
+    )
