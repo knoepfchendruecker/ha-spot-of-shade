@@ -18,8 +18,8 @@
   setting show the true share of the reference; `sqrt` (**Boost low values**)
   remains available.
 - the sun marker is now an open ring that leaves the measured cell visible,
-  larger above the horizon and smaller below it, and picks gold or deep brown
-  for contrast with the cells it crosses.
+  larger above the horizon and smaller below it, and picks gold, amber or deep
+  brown for contrast with the cells it crosses.
 
 ## 0.4.1 (2026-12-24)
 
