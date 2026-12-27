@@ -1,4 +1,4 @@
-# Weekly updates for the development tools.
+# Monthly updates for the development tools.
 #
 # The integration has no runtime requirements (manifest "requirements": []), so
 # this only watches requirements_test.txt, the repository's only pip manifest. The Home Assistant harness is kept out
@@ -13,9 +13,8 @@ updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "saturday"
-    open-pull-requests-limit: 3
+      interval: "monthly"
+    open-pull-requests-limit: 2
     commit-message:
       prefix: "deps"
     # The frontend pin mirrors the pinned Home Assistant test harness, so it
