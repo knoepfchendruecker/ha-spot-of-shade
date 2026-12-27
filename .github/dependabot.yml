@@ -18,6 +18,11 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: "deps"
+    # The frontend pin mirrors the pinned Home Assistant test harness, so it
+    # moves with a deliberate harness upgrade rather than as a standalone
+    # update. Dependabot alerts and security updates are unaffected by this.
+    ignore:
+      - dependency-name: "home-assistant-frontend"
     groups:
       dev-tools:
         patterns:
