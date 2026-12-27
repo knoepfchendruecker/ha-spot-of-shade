@@ -42,17 +42,15 @@ from .const import (
 from .data import SpotOfShadeData
 from .errors import BackfillError
 from .export import Exporter
-from .heatmap import Grid, round_watt
+from .heatmap import Grid
 from .importer import Importer
+from .limit import LimitWarning
 from .model import SpotOfShadeConfig
 from .sampler import Sampler
 from .sunpos import SunPositioner
 from .window import WindowState
 
 _LOGGER = logging.getLogger(__name__)
-
-#: how long a live over-limit value keeps its persistent warning alive
-LIMIT_WARNING_QUIET = timedelta(hours=24)
 
 
 type CardKey = tuple[
@@ -94,10 +92,14 @@ class SpotOfShadeRuntime:
         #: the issue instead of leaving the first unit on display
         self._unsupported_unit: str | None = None
         self._health = SensorHealth.OK
-        self._limit_warning_active = False
-        self._limit_last_violation: datetime | None = None
-        self._limit_task: asyncio.Task[None] | None = None
         self._unloaded = False
+        self.limit_warning = LimitWarning(
+            hass,
+            entry,
+            name=config.name,
+            power_sensor=config.power_sensor,
+            max_power=config.max_power,
+        )
         self.notify_failure_logged = False
         self.removing = False
         self.sampler = Sampler(
@@ -105,7 +107,7 @@ class SpotOfShadeRuntime:
             max_power=config.max_power,
             sun=self.sun.at,
             add=self.data.add_sample,
-            on_over_limit=self._live_limit_exceeded,
+            on_over_limit=self.limit_warning.exceeded,
         )
         self.exporter = Exporter(self)
         self.window_state = WindowState(config)
@@ -153,6 +155,7 @@ class SpotOfShadeRuntime:
 
     async def async_unload(self) -> None:
         self._unloaded = True
+        self.limit_warning.close()
         if self._start_unsub is not None:
             self._start_unsub()
             self._start_unsub = None
@@ -167,24 +170,10 @@ class SpotOfShadeRuntime:
             self._analysis_task.cancel()
             await asyncio.gather(self._analysis_task, return_exceptions=True)
             self._analysis_task = None
-        if self._limit_task is not None:
-            # the warning task is not a fire-and-forget coroutine: it must not
-            # create a notification after this runtime is gone
-            task = self._limit_task
-            self._limit_task = None
-            if not task.done():
-                task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+        await self.limit_warning.async_close()
         for issue_id in list(self._issues):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._issues.clear()
-        if self._limit_warning_active:
-            from homeassistant.components import persistent_notification
-
-            persistent_notification.async_dismiss(
-                self.hass, self._limit_notification_id()
-            )
-            self._limit_warning_active = False
         if not self.removing:
             # a removed entry must not write its file back after the delete
             await self.data.async_save()
@@ -242,7 +231,7 @@ class SpotOfShadeRuntime:
     def _async_interval(self, _now: datetime) -> None:
         self._async_sample()
         self._check_issues()
-        self._check_limit_warning()
+        self.limit_warning.check()
 
     @callback
     def _async_sample(self) -> None:
@@ -353,71 +342,6 @@ class SpotOfShadeRuntime:
             _LOGGER.info("Power sensor %s is missing", self.config.power_sensor)
         else:
             _LOGGER.info("Power sensor %s is unavailable", self.config.power_sensor)
-
-    def _limit_notification_id(self) -> str:
-        return f"{DOMAIN}_{self.entry.entry_id}_limit"
-
-    @callback
-    def _live_limit_exceeded(self, watt: float) -> None:
-        """Start or refresh the one persistent warning for live over-limit values."""
-        if self._unloaded or self.removing:
-            return
-        self._limit_last_violation = dt_util.utcnow()
-        if self._limit_warning_active:
-            return
-        self._limit_warning_active = True
-        _LOGGER.warning(
-            "Power sensor %s reported %.1f W above max_power %d W; values above "
-            "the limit are discarded",
-            self.config.power_sensor,
-            watt,
-            self.config.max_power,
-        )
-        self._limit_task = self.entry.async_create_background_task(
-            self.hass,
-            self._async_show_limit_warning(watt),
-            name=f"{DOMAIN} limit warning",
-        )
-
-    async def _async_show_limit_warning(self, watt: float) -> None:
-        from homeassistant.components import persistent_notification
-
-        from . import messages
-
-        placeholders = {
-            "name": self.config.name,
-            "entity": self.config.power_sensor,
-            "limit": str(self.config.max_power),
-            "value": str(round_watt(watt)),
-        }
-        try:
-            title = await messages.title(self.hass, "value_over_limit", **placeholders)
-            body = await messages.message(self.hass, "value_over_limit", **placeholders)
-            if self._unloaded or self.removing:
-                return
-            persistent_notification.async_create(
-                self.hass,
-                body,
-                title=title,
-                notification_id=self._limit_notification_id(),
-            )
-        except Exception:
-            _LOGGER.warning(
-                "Could not create the Spot of Shade limit notification", exc_info=True
-            )
-
-    @callback
-    def _check_limit_warning(self) -> None:
-        if not self._limit_warning_active or self._limit_last_violation is None:
-            return
-        if dt_util.utcnow() - self._limit_last_violation < LIMIT_WARNING_QUIET:
-            return
-        from homeassistant.components import persistent_notification
-
-        self._limit_warning_active = False
-        persistent_notification.async_dismiss(
-            self.hass, self._limit_notification_id()
-        )
 
     @callback
     def _check_issues(self) -> None:
