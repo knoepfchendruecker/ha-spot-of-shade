@@ -6,4 +6,4 @@ home-assistant-frontend==20260930.5
 # coverage is a view, not a gate: look at the branches a change left unrun
 pytest-cov==7.1.0
 # type checking uses this environment: the integration is typed against Home Assistant
-mypy==2.4.1
+mypy==2.5.0
