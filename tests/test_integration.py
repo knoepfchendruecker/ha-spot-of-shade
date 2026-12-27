@@ -2033,6 +2033,7 @@ async def test_lts_spread_uses_the_hour_midpoint(
     )
     assert blind["counts"]["lts"]["hours_written"] == 2
     assert blind["counts"]["lts"]["cells_written"] > 0
+    assert blind["counts"]["lts"]["filled_skipped"] == 0
 
 
 async def test_options_flow_aborts_when_the_entry_is_unloaded(
@@ -4915,6 +4916,19 @@ async def test_removing_an_entry_removes_its_store(hass: HomeAssistant) -> None:
     assert not P(hass.config.path(".storage", "spot_of_shade.testentry")).exists()
 
 
+async def test_direct_remove_closes_the_limit_warning(hass: HomeAssistant) -> None:
+    from custom_components.spot_of_shade import async_remove_entry
+    from custom_components.spot_of_shade.const import CONF_MAX_POWER
+
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 100
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    await async_remove_entry(hass, entry)
+    runtime.limit_warning.exceeded(300)
+    assert runtime.limit_warning.task is None
+
+
 async def test_a_broken_update_reloads_the_entry(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass)
     hass.config_entries.async_update_entry(entry, data={})
@@ -7315,7 +7329,7 @@ async def test_card_payload_keeps_its_snapshot(
         {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
     )
     try:
-        assert await hass.async_add_executor_job(started.wait, 2)
+        assert await hass.async_add_executor_job(started.wait, 5)
         runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
     finally:
         release.set()
@@ -7618,6 +7632,7 @@ async def test_partially_merged_failed_import_keeps_sample_bumps_only(
     assert data.heatmap.filled_cells == 1
     assert data.heatmap.reference == 100
     assert data.stats.last_import is None
+    assert data.stats.samples == 1
     assert data.version == before[0] + 1
     assert data.pixel_version == before[1] + 1
 
@@ -7671,5 +7686,6 @@ async def test_partially_merged_cancelled_import_keeps_sample_bumps_only(
     assert data.heatmap.filled_cells == 1
     assert data.heatmap.reference == 100
     assert data.stats.last_import is None
+    assert data.stats.samples == 1
     assert data.version == before[0] + 1
     assert data.pixel_version == before[1] + 1

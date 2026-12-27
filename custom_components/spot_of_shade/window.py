@@ -31,7 +31,13 @@ class WindowState:
         self._extent: bounds.Extent | None = None
 
     def refresh(self, heatmap: Heatmap) -> bool:
-        """Recompute the derived values; True when the crop window changed."""
+        """Recompute the derived values; True when the crop window changed.
+
+        This stays on the event loop on purpose: measuring walks the maxima
+        twice with plain arithmetic and no await (65 160 cells at bin 1, a few
+        milliseconds), while the expensive PNG rendering snapshots into the
+        executor already.
+        """
         before = self.window
         extent = bounds.measure(heatmap)
         self._extent = extent

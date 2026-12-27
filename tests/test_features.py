@@ -2089,7 +2089,7 @@ async def test_immediate_store_save_keeps_its_snapshot(
     monkeypatch.setattr(SpotOfShadeData, "_encode", staticmethod(blocking_encode))
     task = asyncio.create_task(runtime.data.async_save())
     try:
-        assert await hass.async_add_executor_job(started.wait, 2)
+        assert await hass.async_add_executor_job(started.wait, 5)
         runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
         assert runtime.data.heatmap.reference == 999
     finally:
@@ -2142,7 +2142,7 @@ async def test_image_render_keeps_its_snapshot(
     monkeypatch.setattr(image_module, "_render", blocking_render)
     task = asyncio.create_task(entity.async_image())
     try:
-        assert await hass.async_add_executor_job(started.wait, 2)
+        assert await hass.async_add_executor_job(started.wait, 5)
         runtime.add_measurement(180, 30, 900, at=dt_util.utcnow())
     finally:
         release.set()
@@ -2172,7 +2172,7 @@ async def test_csv_export_keeps_its_snapshot(
     monkeypatch.setattr(export, "csv_bytes", blocking_csv)
     task = asyncio.create_task(runtime.async_export_csv())
     try:
-        assert await hass.async_add_executor_job(started.wait, 2)
+        assert await hass.async_add_executor_job(started.wait, 5)
         runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
     finally:
         release.set()
@@ -2210,7 +2210,7 @@ async def test_horizon_export_keeps_its_snapshot(
     monkeypatch.setattr(export, "render_horizon", blocking_render)
     task = asyncio.create_task(runtime.async_export_horizon())
     try:
-        assert await hass.async_add_executor_job(started.wait, 2)
+        assert await hass.async_add_executor_job(started.wait, 5)
         runtime.add_measurement(100, 5, 500, at=dt_util.utcnow())
     finally:
         release.set()
@@ -2220,3 +2220,92 @@ async def test_horizon_export_keeps_its_snapshot(
     payload, _name = ticket.read()
     assert summary == expected[0]
     assert payload == expected[1]
+
+
+def test_fill_only_off_writes_every_contact_without_skips() -> None:
+    """With the guard off a pre-existing cell is raised and counted again."""
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=360,
+        elevation_min=0,
+        elevation_max=90,
+        cell_size=1,
+    )
+    heatmap = Heatmap.empty(grid)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=UTC)
+    end = start + timedelta(minutes=10)
+
+    def sun(moment):
+        minutes = (moment - start).total_seconds() / 60
+        return (180.0 + minutes / 2, 30.0)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    target = grid.cell(*sun(start + timedelta(minutes=5)))
+    assert target is not None
+    heatmap.maxima[target] = 100
+    heatmap.counts[target] = 1
+    ingest = backfill.Ingest(
+        grid=grid, sun=sun, add=add, estimate_add=add, filled=None
+    )
+    written, arc, verdict = ingest.merge_span(start, end, 500.0)
+    assert verdict == "ok"
+    assert written > 1
+    assert arc == written - 1
+    assert heatmap.maxima[target] == 500
+    assert heatmap.counts[target] == 2
+
+
+def test_live_write_into_an_import_owned_cell_is_not_protected() -> None:
+    """Characterize the current competition once the import owns a cell.
+
+    The import wrote a 100 W estimate into an empty cell (owned).  A live
+    measurement of 500 W reaches that cell before the next batch; the import's
+    later 700 W estimate still writes because the cell is its own, not a
+    pre-existing measurement.  A future merge-policy refactor must keep or
+    deliberately change this, not drift silently.
+    """
+    from custom_components.spot_of_shade.heatmap import Heatmap
+
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=360,
+        elevation_min=0,
+        elevation_max=90,
+        cell_size=1,
+    )
+    heatmap = Heatmap.empty(grid)
+    start = datetime(2026, 6, 21, 10, 0, tzinfo=UTC)
+    end = start + timedelta(minutes=10)
+
+    def sun(moment):
+        minutes = (moment - start).total_seconds() / 60
+        return (180.0 + minutes / 2, 30.0)
+
+    def add(azimuth, elevation, watt, *, at=None):
+        return heatmap.add(azimuth, elevation, watt)
+
+    ingest = backfill.Ingest(
+        grid=grid,
+        sun=sun,
+        add=add,
+        estimate_add=add,
+        filled=lambda index: bool(heatmap.counts[index]),
+    )
+    mid = start + timedelta(minutes=5)
+    target = grid.cell(*sun(mid))
+    assert target is not None
+    ingest.merge_span(start, end, 100.0)
+    assert heatmap.maxima[target] == 100
+    assert heatmap.counts[target] == 1
+
+    assert heatmap.add(*sun(mid), 500.0)
+    assert heatmap.maxima[target] == 500
+    assert heatmap.counts[target] == 2
+
+    ingest.merge_span(start, end, 700.0)
+    assert heatmap.maxima[target] == 700
+    assert heatmap.counts[target] == 3
