@@ -41,9 +41,8 @@ panels actually deliver, and what the inverter supplies after the battery. The
 patterns belong to this site, not to every installation.
 
 On all three cards the dashed line is the horizon, the thin curves are the June
-and December solstice paths, and the yellow dot is the sun at capture
-time. The screenshots were taken near the December solstice, so the dot sits
-near the lower path. They show the share of the reference directly.
+and December solstice paths, and the open ring is the sun at capture time. They
+show the share of the reference directly.
 
 ![The Solar Forecast card: expected production by sun position](images/card-solar-forecast.png)
 

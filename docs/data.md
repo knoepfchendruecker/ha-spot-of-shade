@@ -57,8 +57,8 @@ cell hints at the solar panels' orientation and tilt, and the lower edge of the
 data traces the production onset, a fingerprint of the trees, buildings and
 terrain around the site.
 
-Longitude is not part of the sun geometry. A screenshot of the live card that
-shows the yellow sun marker together with a known capture time does allow a
+Longitude is not part of the sun geometry. A real-time screenshot of the live
+card that shows the sun marker together with a known capture time does allow a
 rough estimate, because the marker encodes local solar time. Screenshot
 metadata, a visible clock, the time zone, the title or the language of the
 compass labels can narrow the region further. The static image entity carries

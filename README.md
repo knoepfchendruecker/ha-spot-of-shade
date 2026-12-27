@@ -29,11 +29,10 @@ off the morning light.
 
 ## What it looks like
 
-![The interactive card for BKW PV Input: measured power by sun position, with a colour legend and the sun near the lower solstice path](docs/images/card-bkw-pv-input.png)
+![The interactive card for BKW PV Input: measured power by sun position, with a colour legend and the sun marked by an open ring](docs/images/card-bkw-pv-input.png)
 
 *The interactive card for a PV input. Bright cells are the highest measured
-power at that sun position; the yellow dot is the sun at capture time, near the
-lower December solstice path.*
+power at that sun position; the open ring is the sun at capture time.*
 
 Over time, the picture forms a silhouette of what shades your solar panels:
 walls, trees, a railing. It is like an ultra-long-exposure photograph taken over
@@ -97,8 +96,8 @@ You can also plot other data against the sun's position instead of a calendar:
 ![The Solar Forecast card: expected production by sun position](docs/images/card-solar-forecast.png)
 
 *A solar forecast service for the same installation: the pattern the forecast
-expects, not measured production. The yellow dot again marks the sun at capture
-time near the December solstice.*
+expects, not measured production. The open ring again marks the sun at capture
+time.*
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation and removal
