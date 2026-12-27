@@ -76,6 +76,7 @@ class SpotOfShadeRuntime:
         )
         self.notify_failure_logged = False
         self.removing = False
+        self._stopped = False
         self.sampler = Sampler(
             sensor=config.power_sensor,
             max_power=config.max_power,
@@ -128,6 +129,9 @@ class SpotOfShadeRuntime:
         )
 
     async def async_unload(self) -> None:
+        if self._stopped:
+            return
+        self._stopped = True
         self.limit_warning.close()
         self.health.cancel_start_listener()
         for unsubscriber in self._unsubscribers:

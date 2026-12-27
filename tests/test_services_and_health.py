@@ -512,11 +512,34 @@ async def test_removing_an_entry_removes_its_store(hass: HomeAssistant) -> None:
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
+    store_file = Path(hass.config.path(".storage", "spot_of_shade.testentry"))
+    store_file.parent.mkdir(parents=True, exist_ok=True)
+    store_file.write_text("{}", encoding="utf-8")
+    assert store_file.exists()
     await async_remove_entry(hass, entry)
     assert runtime.removing is True
-    from pathlib import Path as P
+    assert not store_file.exists()
 
-    assert not P(hass.config.path(".storage", "spot_of_shade.testentry")).exists()
+    # the direct remove path also stopped the state listener
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.filled_cells == 0
+
+
+async def test_a_second_unload_is_a_no_op(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    saves: list[int] = []
+
+    async def save() -> None:
+        saves.append(1)
+
+    monkeypatch.setattr(runtime.data, "async_save", save)
+    await runtime.async_unload()
+    await runtime.async_unload()
+    assert saves == [1]
 
 
 async def test_direct_remove_closes_the_limit_warning(hass: HomeAssistant) -> None:

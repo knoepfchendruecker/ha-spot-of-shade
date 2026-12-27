@@ -136,7 +136,7 @@ async def async_remove_entry(
 
     if runtime is not None:
         runtime.removing = True
-        runtime.limit_warning.close()
+        await runtime.async_unload()
         await runtime.data.async_remove_store()
     await hass.async_add_executor_job(_remove)
 
