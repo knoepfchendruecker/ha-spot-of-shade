@@ -27,5 +27,9 @@ updates:
     groups:
       dev-tools:
         patterns:
-          - "mypy"
-          - "pytest-cov"
+          - "*"
+        exclude-patterns:
+          - "pytest-homeassistant-custom-component"
+        update-types:
+          - "minor"
+          - "patch"
