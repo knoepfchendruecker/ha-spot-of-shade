@@ -179,3 +179,25 @@ def test_validate_cell_size_checks_the_range() -> None:
     assert SpotOfShadeConfig.validate_cell_size(MAX_CELL_SIZE) == MAX_CELL_SIZE
     with pytest.raises(ValueError):
         SpotOfShadeConfig.validate_cell_size(MIN_CELL_SIZE - 1)
+
+
+def test_round_trip_keeps_presentation_and_crop_options() -> None:
+    data = {
+        CONF_POWER_SENSOR: "sensor.pv",
+        **LOCATION,
+        "labels": "bearings",
+        "crop": "manual",
+        "crop_azimuth_min": 100,
+        "crop_azimuth_max": 250,
+        "crop_elevation_min": -12,
+        "crop_elevation_max": 60,
+    }
+    config = SpotOfShadeConfig.from_dict(data)
+    again = SpotOfShadeConfig.from_dict(config.as_dict())
+    assert again == config
+    assert config.as_dict()["labels"] == "bearings"
+    assert config.as_dict()["crop"] == "manual"
+    assert config.as_dict()["crop_azimuth_min"] == 100
+    assert config.as_dict()["crop_azimuth_max"] == 250
+    assert config.as_dict()["crop_elevation_min"] == -12
+    assert config.as_dict()["crop_elevation_max"] == 60

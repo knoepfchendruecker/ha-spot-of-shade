@@ -156,6 +156,12 @@ class SpotOfShadeConfig:
             CONF_ELEVATION_MIN: self.grid.elevation_min,
             CONF_CELL_SIZE: self.grid.cell_size,
             CONF_IMAGE_SCALE: self.image_scale,
+            CONF_LABELS: self.labels,
+            CONF_CROP: self.crop,
+            CONF_CROP_AZIMUTH_MIN: self.crop_azimuth_min,
+            CONF_CROP_AZIMUTH_MAX: self.crop_azimuth_max,
+            CONF_CROP_ELEVATION_MIN: self.crop_elevation_min,
+            CONF_CROP_ELEVATION_MAX: self.crop_elevation_max,
             CONF_LOCATION: {
                 "latitude": self.latitude,
                 "longitude": self.longitude,

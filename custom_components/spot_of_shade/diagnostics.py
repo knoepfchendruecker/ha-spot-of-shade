@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import (
+    CONF_AZIMUTH_MAX,
+    CONF_AZIMUTH_MIN,
+    CONF_CELL_SIZE,
+    CONF_ELEVATION_MIN,
+    CONF_IMAGE_SCALE,
     CONF_LOCATION,
+    CONF_MAX_POWER,
+    CONF_NAME,
+    CONF_POWER_SENSOR,
+    CONF_STALE_AFTER,
     DIAGNOSTIC_LOCATION_DECIMALS,
     DOMAIN,
     SAMPLE_MIN_SPACING,
@@ -27,15 +35,25 @@ def _rounded_location(latitude: float, longitude: float) -> dict[str, float]:
 
 
 def _config_with_rounded_location(config: SpotOfShadeConfig) -> dict[str, Any]:
-    """The stored config, with its own copy of the location rounded as well."""
-    data = config.as_dict()
-    location = data.get(CONF_LOCATION)
-    if isinstance(location, Mapping):
-        latitude = location.get("latitude")
-        longitude = location.get("longitude")
-        if latitude is not None and longitude is not None:
-            data[CONF_LOCATION] = _rounded_location(latitude, longitude)
-    return data
+    """The historical diagnostics config shape, with location rounded.
+
+    The presentation and crop settings are published as their own top-level
+    fields below, so this projection deliberately stays the pre-existing
+    ten-key config object even though the model's full ``as_dict()`` also
+    carries them.
+    """
+    return {
+        CONF_NAME: config.name,
+        CONF_POWER_SENSOR: config.power_sensor,
+        CONF_MAX_POWER: config.max_power,
+        CONF_STALE_AFTER: config.stale_after,
+        CONF_AZIMUTH_MIN: config.grid.azimuth_min,
+        CONF_AZIMUTH_MAX: config.grid.azimuth_max,
+        CONF_ELEVATION_MIN: config.grid.elevation_min,
+        CONF_CELL_SIZE: config.grid.cell_size,
+        CONF_IMAGE_SCALE: config.image_scale,
+        CONF_LOCATION: _rounded_location(config.latitude, config.longitude),
+    }
 
 
 async def async_get_config_entry_diagnostics(
