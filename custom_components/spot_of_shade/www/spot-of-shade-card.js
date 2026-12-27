@@ -2329,6 +2329,14 @@ class SpotOfShadeCard extends HTMLElementBase {
     ctx.restore();
   }
 
+  _cellHasData(index) {
+    const maximum = this._values.maxima[index];
+    return (
+      this._values.counts[index] > 0 &&
+      maximum !== this._values.sentinel
+    );
+  }
+
   _ringLuminances(ctx, x, y, ring) {
     const transform = ctx.getTransform?.();
     const scale =
@@ -2351,6 +2359,9 @@ class SpotOfShadeCard extends HTMLElementBase {
     }
     const width = right - left;
     const samples = [];
+    const fallback = [];
+    const plot = this._plot;
+    const grid = this._data?.grid;
     for (let py = top; py < bottom; py += 1) {
       for (let px = left; px < right; px += 1) {
         const dx = px + 0.5 - cx;
@@ -2358,12 +2369,25 @@ class SpotOfShadeCard extends HTMLElementBase {
         const distance = Math.hypot(dx, dy);
         if (distance < inner || distance > outer) continue;
         const at = ((py - top) * width + (px - left)) * 4;
-        samples.push(
-          relativeLuminance([pixels[at], pixels[at + 1], pixels[at + 2]])
-        );
+        const luminance = relativeLuminance([
+          pixels[at],
+          pixels[at + 1],
+          pixels[at + 2],
+        ]);
+        fallback.push(luminance);
+        const cell =
+          plot && grid
+            ? plotCell(
+                plot,
+                grid,
+                (px + 0.5) / scale,
+                (py + 0.5) / scale
+              )
+            : null;
+        if (cell && this._cellHasData(cell.index)) samples.push(luminance);
       }
     }
-    return samples;
+    return samples.length ? samples : fallback;
   }
 
   _paintNow(ctx, x0, y0, plotW, plotH, view) {
@@ -2843,6 +2867,19 @@ class SpotOfShadeDuoCard extends SpotOfShadeCard {
 
   _scaleReferences() {
     return duoReferences(this._data, this._config.crop, this._config.scale);
+  }
+
+  _cellHasData(index) {
+    const references = this._scaleReferences();
+    return [this._values, this._valuesSecond].some((values, channel) => {
+      if (!values || references[channel] <= 0) return false;
+      const maximum = values.maxima[index];
+      return (
+        values.counts[index] > 0 &&
+        maximum !== values.sentinel &&
+        maximum > 0
+      );
+    });
   }
 
   _updateChrome() {
@@ -3447,6 +3484,23 @@ class SpotOfShadeTrioCard extends SpotOfShadeCard {
 
   _scaleReferences() {
     return trioReferences(this._data, this._config.crop);
+  }
+
+  _cellHasData(index) {
+    const references = this._scaleReferences();
+    return [
+      this._values,
+      this._valuesSecond,
+      this._valuesThird,
+    ].some((values, channel) => {
+      if (!values || references[channel] <= 0) return false;
+      const maximum = values.maxima[index];
+      return (
+        values.counts[index] > 0 &&
+        maximum !== values.sentinel &&
+        maximum > 0
+      );
+    });
   }
 
   _updateChrome() {
