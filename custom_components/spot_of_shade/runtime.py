@@ -9,20 +9,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import (
-    EVENT_HOMEASSISTANT_STARTED,
-    STATE_UNAVAILABLE,
-    STATE_UNKNOWN,
-)
-from homeassistant.core import (
-    CALLBACK_TYPE,
-    CoreState,
-    Event,
-    HomeAssistant,
-    callback,
-)
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_interval,
@@ -31,17 +19,11 @@ from homeassistant.util import dt as dt_util
 
 from . import export, horizon
 from .bounds import Window
-from .const import (
-    DOMAIN,
-    ISSUE_SENSOR_MISSING,
-    ISSUE_SENSOR_STALE,
-    ISSUE_UNSUPPORTED_UNIT,
-    SAMPLE_MIN_SPACING,
-    SensorHealth,
-)
+from .const import DOMAIN, SAMPLE_MIN_SPACING, SensorHealth
 from .data import SpotOfShadeData
 from .errors import BackfillError
 from .export import Exporter
+from .health import HealthMonitor
 from .heatmap import Grid
 from .importer import Importer
 from .limit import LimitWarning
@@ -85,13 +67,6 @@ class SpotOfShadeRuntime:
         self.card_payload: tuple[CardKey, dict[str, Any]] | None = None
         #: the sun paths for one local day, shared by all card payloads of the day
         self.sun_paths: tuple[date, dict[str, Any]] | None = None
-        #: the one-shot listener that waits for the end of the bootstrap
-        self._start_unsub: CALLBACK_TYPE | None = None
-        self._issues: set[str] = set()
-        #: the unit the unsupported_unit issue was raised for, so a change updates
-        #: the issue instead of leaving the first unit on display
-        self._unsupported_unit: str | None = None
-        self._health = SensorHealth.OK
         self.limit_warning = LimitWarning(
             hass,
             entry,
@@ -107,6 +82,14 @@ class SpotOfShadeRuntime:
             sun=self.sun.at,
             add=self.data.add_sample,
             on_over_limit=self.limit_warning.exceeded,
+        )
+        self.health = HealthMonitor(
+            hass,
+            entry,
+            config,
+            sampler=self.sampler,
+            data=self.data,
+            notify=self.async_notify,
         )
         self.exporter = Exporter(self)
         self.window_state = WindowState(config)
@@ -139,24 +122,14 @@ class SpotOfShadeRuntime:
                 state, min(dt_util.as_utc(seen), dt_util.utcnow())
             )
         self.async_refresh_suggestion()
-        if self.hass.state is CoreState.running:
-            self._check_issues()
-        else:
-            # The rest of the bootstrap is still loading integrations (MQTT
-            # discovery among them). A source that only appears later would raise
-            # a repair the next heartbeat deletes again, so wait for the start.
-            self._start_unsub = self.hass.bus.async_listen_once(
-                EVENT_HOMEASSISTANT_STARTED, self._handle_started
-            )
+        self.health.start()
         self._analysis_task = self.entry.async_create_background_task(
             self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
         )
 
     async def async_unload(self) -> None:
         self.limit_warning.close()
-        if self._start_unsub is not None:
-            self._start_unsub()
-            self._start_unsub = None
+        self.health.cancel_start_listener()
         for unsubscriber in self._unsubscribers:
             unsubscriber()
         self._unsubscribers.clear()
@@ -169,9 +142,7 @@ class SpotOfShadeRuntime:
             await asyncio.gather(self._analysis_task, return_exceptions=True)
             self._analysis_task = None
         await self.limit_warning.async_close()
-        for issue_id in list(self._issues):
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-        self._issues.clear()
+        self.health.clear()
         if not self.removing:
             # a removed entry must not write its file back after the delete
             await self.data.async_save()
@@ -219,16 +190,13 @@ class SpotOfShadeRuntime:
         # A sensor that disappears or changes unit reports no accepted sample,
         # but the status sensor and repair issues must not wait for the next
         # heartbeat (up to 60 s) to reflect that.
-        if (
-            self.sensor_health() != self._health
-            or self.sampler.unsupported_unit != self._unsupported_unit
-        ):
-            self._check_issues()
+        if self.health.needs_check():
+            self.health.check()
 
     @callback
     def _async_interval(self, _now: datetime) -> None:
         self._async_sample()
-        self._check_issues()
+        self.health.check()
         self.limit_warning.check()
 
     @callback
@@ -311,114 +279,7 @@ class SpotOfShadeRuntime:
     @callback
     def sensor_health(self) -> SensorHealth:
         """What the configured power sensor currently is."""
-        state = self.hass.states.get(self.config.power_sensor)
-        if state is None:
-            return SensorHealth.MISSING
-        if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return SensorHealth.UNAVAILABLE
-        return SensorHealth.OK
-
-    @callback
-    def _handle_started(self, _event: Event) -> None:
-        """The bootstrap is done; now a missing source is really missing."""
-        self._start_unsub = None
-        if self.entry.state is not ConfigEntryState.LOADED:
-            # the entry failed or was unloaded while starting; issues raised here
-            # would belong to a runtime nobody unloads any more
-            return
-        self._check_issues()
-
-    def _log_health(self, health: SensorHealth) -> None:
-        """One line when the sensor is lost, one when it is back.
-
-        Only on the transition: the heartbeat runs every minute, and the status
-        sensor already carries the state between the two lines.
-        """
-        if health is SensorHealth.OK:
-            _LOGGER.info("Power sensor %s is available again", self.config.power_sensor)
-        elif health is SensorHealth.MISSING:
-            _LOGGER.info("Power sensor %s is missing", self.config.power_sensor)
-        else:
-            _LOGGER.info("Power sensor %s is unavailable", self.config.power_sensor)
-
-    @callback
-    def _check_issues(self) -> None:
-        """Health and repair issues run on the heartbeat and on health changes.
-
-        The expensive part (sampling) stays in the sample path; a state event
-        that only changes health (unavailable, missing, new unsupported unit)
-        checks here so the status sensor and repair issues update immediately
-        instead of waiting for the next 60 s heartbeat.
-        """
-        if self.hass.state is not CoreState.running:
-            # bootstrap (and `starting`): other integrations are still loading
-            # their entities; `is_running` would already be true there
-            return
-        health = self.sensor_health()
-        if health != self._health:
-            # the status sensor derives its state from this, so tell the entities
-            # even when no measurement arrives
-            self._log_health(health)
-            self._health = health
-            self.async_notify()
-        self._async_set_issue(
-            ISSUE_SENSOR_MISSING, health is SensorHealth.MISSING
-        )
-        unit = self.sampler.unsupported_unit
-        if unit != self._unsupported_unit:
-            # the issue id stays, the placeholder changes: delete and re-raise
-            self._async_set_issue(ISSUE_UNSUPPORTED_UNIT, False)
-            self._unsupported_unit = unit
-        self._async_set_issue(
-            ISSUE_UNSUPPORTED_UNIT, unit is not None, unit=unit or "-"
-        )
-        # Health of the *sensor*, not of the heatmap: a reset must not hide a
-        # sensor that has been silent for days, and a sensor that never produced
-        # an accepted sample must still be reported.
-        seen = self.sampler.last_seen or self.data.last_sample_at
-        hours = self.config.stale_after
-        stale = (
-            hours > 0
-            and seen is not None
-            and dt_util.utcnow() - seen > timedelta(hours=hours)
-        )
-        # A quiet source is often normal - an idle battery, a dark spell - so this
-        # is a warning, and how long is acceptable is the entry's own choice.
-        self._async_set_issue(
-            ISSUE_SENSOR_STALE,
-            stale,
-            severity=ir.IssueSeverity.WARNING,
-            hours=str(hours),
-        )
-
-    @callback
-    def _async_set_issue(
-        self,
-        key: str,
-        active: bool,
-        *,
-        severity: ir.IssueSeverity = ir.IssueSeverity.ERROR,
-        **extra: str,
-    ) -> None:
-        issue_id = f"{key}_{self.entry.entry_id}"
-        if active and issue_id not in self._issues:
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                issue_id,
-                is_fixable=False,
-                severity=severity,
-                translation_key=key,
-                translation_placeholders={
-                    "name": self.config.name,
-                    "entity": self.config.power_sensor,
-                    **extra,
-                },
-            )
-            self._issues.add(issue_id)
-        elif not active and issue_id in self._issues:
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-            self._issues.discard(issue_id)
+        return self.health.sensor_health()
 
     # -- analysis -------------------------------------------------------------
     async def async_refresh_analysis(self) -> None:
