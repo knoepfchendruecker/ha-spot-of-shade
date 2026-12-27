@@ -7,8 +7,14 @@ from spot_of_shade.const import (
     CONF_AZIMUTH_MAX,
     CONF_AZIMUTH_MIN,
     CONF_CELL_SIZE,
+    CONF_CROP,
+    CONF_CROP_AZIMUTH_MAX,
+    CONF_CROP_AZIMUTH_MIN,
+    CONF_CROP_ELEVATION_MAX,
+    CONF_CROP_ELEVATION_MIN,
     CONF_ELEVATION_MIN,
     CONF_IMAGE_SCALE,
+    CONF_LABELS,
     CONF_LOCATION,
     CONF_MAX_POWER,
     CONF_NAME,
@@ -185,19 +191,19 @@ def test_round_trip_keeps_presentation_and_crop_options() -> None:
     data = {
         CONF_POWER_SENSOR: "sensor.pv",
         **LOCATION,
-        "labels": "bearings",
-        "crop": "manual",
-        "crop_azimuth_min": 100,
-        "crop_azimuth_max": 250,
-        "crop_elevation_min": -12,
-        "crop_elevation_max": 60,
+        CONF_LABELS: "bearings",
+        CONF_CROP: "manual",
+        CONF_CROP_AZIMUTH_MIN: 100,
+        CONF_CROP_AZIMUTH_MAX: 250,
+        CONF_CROP_ELEVATION_MIN: -12,
+        CONF_CROP_ELEVATION_MAX: 60,
     }
     config = SpotOfShadeConfig.from_dict(data)
     again = SpotOfShadeConfig.from_dict(config.as_dict())
     assert again == config
-    assert config.as_dict()["labels"] == "bearings"
-    assert config.as_dict()["crop"] == "manual"
-    assert config.as_dict()["crop_azimuth_min"] == 100
-    assert config.as_dict()["crop_azimuth_max"] == 250
-    assert config.as_dict()["crop_elevation_min"] == -12
-    assert config.as_dict()["crop_elevation_max"] == 60
+    assert config.as_dict()[CONF_LABELS] == "bearings"
+    assert config.as_dict()[CONF_CROP] == "manual"
+    assert config.as_dict()[CONF_CROP_AZIMUTH_MIN] == 100
+    assert config.as_dict()[CONF_CROP_AZIMUTH_MAX] == 250
+    assert config.as_dict()[CONF_CROP_ELEVATION_MIN] == -12
+    assert config.as_dict()[CONF_CROP_ELEVATION_MAX] == 60
