@@ -6996,10 +6996,10 @@ async def test_unload_cancels_the_limit_warning_task_before_it_notifies(
     freezer.tick(timedelta(seconds=1))
     hass.states.async_set("sensor.pv", "200", _power(200))
     await asyncio.wait_for(started.wait(), 2)
-    assert runtime._limit_task is not None
+    assert runtime.limit_warning.task is not None
 
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert runtime._limit_task is None
+    assert runtime.limit_warning.task is None
     release.set()
     await hass.async_block_till_done(wait_background_tasks=True)
     notes = hass.data.get("persistent_notification", {})

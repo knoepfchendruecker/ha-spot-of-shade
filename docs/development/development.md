@@ -31,6 +31,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `entity.py` | `unique_id()` and `device_info()` shared by both platforms |
 | `runtime.py` | `SpotOfShadeRuntime`: listeners, the sampler, health, repair issues; delegates imports to `importer.py` and the export to `export.py` |
 | `importer.py` | `Importer`: the one import slot per entry - start, progress, cancel, file cleanup, result notification |
+| `limit.py` | `LimitWarning`: the one persistent over-limit episode notification (warning log, task lifecycle, daily quiet dismissal) |
 | `export.py` | in-memory CSV and horizon rendering, `DownloadTicket` (ten minutes, one export, one token) and the download lookup |
 | `services.py` | the three actions (`import_history`, `export_csv`, `export_horizon`), their schemas, the entry lookup and the error translation |
 | `errors.py` | `BackfillError`: a translation key plus placeholders, raised as a value |
