@@ -19,7 +19,8 @@
   remains available.
 - the sun marker is now an open ring that leaves the measured cell visible,
   larger above the horizon and smaller below it, and picks gold, amber or deep
-  brown for contrast with the cells it crosses.
+  brown from the measured cells under the ring band; on empty background it
+  follows the light or dark theme.
 
 ## 0.4.1 (2026-12-24)
 
