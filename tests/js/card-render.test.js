@@ -428,7 +428,7 @@ Deno.test("sun marker tone picks a readable warm ring with hysteresis", () => {
   equal(SUN_MARKER.rings.up, { radius: 5.2, width: 2.4 }, "day ring");
   equal(SUN_MARKER.rings.down, { radius: 4, width: 2 }, "night ring");
   equal(SUN_MARKER.tones.gold, [255, 211, 90], "gold marker tone");
-  equal(SUN_MARKER.tones.amber, [201, 106, 0], "amber marker tone");
+  equal(SUN_MARKER.tones.amber, [199, 128, 0], "amber marker tone");
   equal(SUN_MARKER.tones.brown, [58, 28, 10], "brown marker tone");
   equal(SUN_MARKER.contrastPercentile, 0.2, "weak-spot percentile");
 });

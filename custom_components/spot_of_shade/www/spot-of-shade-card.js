@@ -71,7 +71,7 @@ const TRIO_COLORS = [[0, 158, 115], [0, 114, 178], [213, 94, 0]];
 const SUN_MARKER = {
   tones: {
     gold: [255, 211, 90],
-    amber: [201, 106, 0],
+    amber: [199, 128, 0],
     brown: [58, 28, 10],
   },
   rings: {
