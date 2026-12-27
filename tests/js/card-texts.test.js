@@ -11,9 +11,11 @@ import {
   latestReadingText,
   maxReadingText,
   statusEntities,
-  STRINGS,
-  trioGridMismatchText,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  trioGridMismatchText
+} from "../../custom_components/spot_of_shade/www/src/logic.js";
+import {
+  STRINGS
+} from "../../custom_components/spot_of_shade/www/src/strings.js";
 
 function equal(actual, expected, message) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {

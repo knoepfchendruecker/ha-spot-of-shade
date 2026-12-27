@@ -41,7 +41,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | card module served with cache revalidation, and signed export download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes); the module URL is registered with the frontend as an extra module during setup |
 | `ws.py` | read-only WebSocket API for the Lovelace cards: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `spot_of_shade/duo` and `spot_of_shade/trio` return the combined union of two or three entries; `spot_of_shade/sun` returns one position or a small batch for a shared marker tick; `CARD_API_VERSION` gates the contract |
-| `www/spot-of-shade-card.js` | the Lovelace cards: the single-service, duo and trio cards, each with its own editor, vanilla Web Components, canvas, palettes or colour pairs, hover, sun path, solstice band; served by the integration with `Cache-Control: no-cache` revalidation; `CARD_VERSION` is its own version, independent of `manifest.json` and shown in the console greeting |
+| `www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
+| `www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write`; `CARD_VERSION` is its own version, independent of `manifest.json`, shown in the console greeting |
 | `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
@@ -78,10 +79,22 @@ scripts/check.sh                # both suites, the card tests, ruff, mypy and wh
 
 The card's logic tests need [Deno](https://deno.com/):
 `deno test --no-lock tests/js`. `scripts/check.sh` runs them, and `deno lint` on
-the card, when `deno` is on the PATH; without it the step prints the skip.
-`scripts/coverage-js.sh` shows the card module's coverage as a view, not a gate,
-like `scripts/coverage.sh` does for Python; Deno writes the summary,
-`lcov.info` and an HTML report into `${TMPDIR:-/tmp}/spot_of_shade-deno-coverage`.
+the source modules, tests and generated bundle, when `deno` is on the PATH;
+without it the step prints the skip. `scripts/coverage-js.sh` shows the card
+source modules' coverage as a view, not a gate, like `scripts/coverage.sh` does
+for Python; Deno writes the summary, `lcov.info` and an HTML report into
+`${TMPDIR:-/tmp}/spot_of_shade-deno-coverage`.
+
+The card bundle is built from `www/src/index.js` with **esbuild 0.28.2**:
+`scripts/build-card.sh --write` rebuilds `www/spot-of-shade-card.js`, and
+`scripts/build-card.sh --check` (part of `scripts/check.sh`) verifies the exact
+esbuild version and fails when the checked-in bundle differs from a fresh
+build. esbuild is a development tool only, not a runtime dependency. Install
+the official binary for your platform from the esbuild 0.28.2 release (or use
+Homebrew while its formula matches that version) and keep it on `PATH` or point
+`ESBUILD` at it. `scripts/check.sh` fails when esbuild is missing or its version
+differs. The bundle is unminified ESM, carries no source map and must never be
+edited by hand; `CARD_VERSION` stays in `www/src/constants.js`.
 
 Tested against the current stable Home Assistant (the reference instance runs
 2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness

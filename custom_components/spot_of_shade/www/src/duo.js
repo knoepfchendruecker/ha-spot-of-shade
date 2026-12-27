@@ -1,0 +1,648 @@
+// The two-service overlay card.
+
+import {
+  DUO_COLORS,
+} from "./constants.js";
+import {
+  strings,
+} from "./strings.js";
+import {
+  cellReading,
+  duoReferences,
+  duoGradient,
+  readingFromState,
+  apiVersionState,
+  sourceAge,
+  cardConfig,
+  statusEntities,
+  latestReadingText,
+  maxReadingText,
+  latestMarkerTitle,
+  duoGridMismatchText,
+  errorText,
+  channelLabels,
+  nextImageTokens,
+  duoMissingMessage,
+  plotCell,
+  channelTooltipText,
+  duoCellRgb,
+} from "./logic.js";
+import {
+  decodeChannels,
+} from "./decode.js";
+import {
+  SpotOfShadeCard,
+} from "./card.js";
+
+/* ------------------------------------------------------------- duo card -- */
+
+export class SpotOfShadeDuoCard extends SpotOfShadeCard {
+  static getConfigElement() {
+    return document.createElement("spot-of-shade-duo-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const entities = statusEntities(hass);
+    return {
+      entity: entities[0] || "",
+      entity_second: entities[1] || "",
+    };
+  }
+
+  constructor() {
+    super();
+    this._valuesSecond = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._duoCap = document.createElement("div");
+    this._duoCap.className = "duo-cap";
+    this._duoCap.hidden = true;
+    this._duoLegend = document.createElement("div");
+    this._duoLegend.className = "duo-legend";
+    this._duoLegend.hidden = true;
+    const marker =
+      '<svg class="mk max" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="0,0 10,0 5,8"/></svg>' +
+      '<svg class="mk now" viewBox="0 0 10 8" aria-hidden="true">' +
+      '<title></title><polygon points="5,0 10,8 0,8"/></svg>';
+    this._duoLegend.innerHTML =
+      '<div class="duo-scale"><div class="duo-head">' +
+      '<span class="duo-name"></span><span class="duo-value"></span></div>' +
+      '<div class="duo-bar" role="img">' + marker + '</div></div>' +
+      '<div class="duo-scale"><div class="duo-head">' +
+      '<span class="duo-name"></span><span class="duo-value"></span></div>' +
+      '<div class="duo-bar" role="img">' + marker + '</div></div>';
+    this._legendBlock.append(this._duoCap);
+    this._legendBlock.append(this._duoLegend);
+    this._duoScales = [...this._duoLegend.querySelectorAll(".duo-scale")];
+    this._duoNames = [...this._duoLegend.querySelectorAll(".duo-name")];
+    this._duoValues = [...this._duoLegend.querySelectorAll(".duo-value")];
+    this._duoBars = [...this._duoLegend.querySelectorAll(".duo-bar")];
+    this._duoMaxMarks = [...this._duoLegend.querySelectorAll(".mk.max")];
+    this._duoNowMarks = [...this._duoLegend.querySelectorAll(".mk.now")];
+    this._duoMaxTitles = this._duoMaxMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._duoNowTitles = this._duoNowMarks.map((mark) =>
+      mark.querySelector("title")
+    );
+    this._duoMarkers = [...this._duoMaxMarks, ...this._duoNowMarks];
+    this._sourceReported = [null, null];
+    for (const [mark, title] of [
+      ...this._duoMaxMarks.map((mark, index) => [mark, this._duoMaxTitles[index]]),
+      ...this._duoNowMarks.map((mark, index) => [mark, this._duoNowTitles[index]]),
+    ]) {
+      mark.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch" && !this._mtipPinned) {
+          this._showMarkerTip(mark, title);
+        }
+      });
+      mark.addEventListener("pointerleave", () => {
+        if (this._mtipPinned) return;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+      mark.addEventListener("pointerdown", () => {
+        this._mtipPinned = !this._mtipPinned;
+        if (!this._mtipPinned) {
+          this._mtip.hidden = true;
+          this._mtipFor = null;
+          return;
+        }
+        this._showMarkerTip(mark, title);
+      });
+      mark.addEventListener("pointercancel", () => {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      });
+    }
+    this._tip.style.whiteSpace = "pre-line";
+    this._tip.style.textAlign = "left";
+    this._stats.style.whiteSpace = "pre-line";
+  }
+
+  setConfig(config) {
+    this._config = cardConfig(config, "duo");
+    this._start();
+  }
+
+  _resolveEntry() {
+    const first =
+      this._hass?.states?.[this._config?.entity]?.attributes?.entry_id;
+    const second =
+      this._hass?.states?.[this._config?.entity_second]?.attributes?.entry_id;
+    if (first && second) return `${first}|${second}`;
+    return null;
+  }
+
+  _start() {
+    if (!this._hass || !this._config) return;
+    const entryId = this._resolveEntry();
+    if (!entryId) {
+      this._resetForEntry(null);
+      this._showMessage(
+        duoMissingMessage(this._config, this._hass, strings(this._hass)),
+        true,
+      );
+      return;
+    }
+    if (entryId !== this._entryId) {
+      this._resetForEntry(entryId);
+    } else if (this._data) {
+      this._updateChrome();
+      this._draw();
+      return;
+    }
+    if (!this._loading) this._load();
+  }
+
+  _resetForEntry(entryId) {
+    super._resetForEntry(entryId);
+    this._valuesSecond = null;
+    this._imageEntities = [];
+    this._lastTokens = [];
+    this._sourceReported = [null, null];
+    if (this._duoLegend) this._duoLegend.hidden = true;
+    this._clearDuoReadings();
+    this._syncLegendBlock();
+  }
+
+  _onHass() {
+    if (!this._data) {
+      const entryId = this._resolveEntry();
+      if (entryId && entryId !== this._entryId) this._start();
+      return;
+    }
+    this._syncTheme();
+    this._updateReadings();
+    if (!this._imageEntities.length) return;
+    const { changed, tokens } = nextImageTokens(
+      this._imageEntities,
+      this._hass.states,
+      this._lastTokens,
+    );
+    this._lastTokens = tokens;
+    if (!changed) return;
+    if (document.visibilityState !== "visible") return;
+    if (this._debounce) clearTimeout(this._debounce);
+    this._debounce = setTimeout(() => this._load(true), 2000);
+  }
+
+  async _load(quiet = false) {
+    if (!this._entryId || !this._hass || this._loading || !this.isConnected) {
+      return;
+    }
+    const generation = this._generation;
+    const entryKey = this._entryId;
+    const seq = ++this._fetchSeq;
+    this._loading = true;
+    if (!quiet) this._showMessage(strings(this._hass).loading);
+    try {
+      const data = await this._hass.callWS({
+        type: "spot_of_shade/duo",
+        entry_ids: entryKey.split("|"),
+      });
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      const apiState = apiVersionState(data?.api_version);
+      if (apiState === "old") {
+        this._showMessage(strings(this._hass).apiTooOld, true);
+        return;
+      }
+      if (apiState === "new") {
+        this._showMessage(strings(this._hass).apiTooNew, true);
+        return;
+      }
+      const decoded = await this._decode(data);
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      if (!this.isConnected) return;
+      this._data = data;
+      this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
+      this._lastTokens = this._imageEntities.map((entity) =>
+        entity ? this._hass.states[entity]?.state : null
+      );
+      this._values = decoded[0];
+      this._valuesSecond = decoded[1];
+      this._error = null;
+      this._clearRetryTimer();
+      this._retryPending = false;
+      this._retryAttempt = 0;
+      this._hideMessage();
+      this._updateChrome();
+      this._draw();
+      this._startTimers();
+      this._sunTick();
+    } catch (err) {
+      if (generation !== this._generation || seq !== this._fetchSeq) return;
+      const code = this._errorCode(err);
+      if (code === "not_found" || code === "unauthorized") {
+        this._resetForEntry(entryKey);
+        this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
+        return;
+      }
+      if (
+        code === "grid_mismatch" ||
+        code === "location_mismatch" ||
+        code === "same_entry"
+      ) {
+        this._stopTimers();
+        this._imageEntities = [];
+        this._lastTokens = [];
+        this._sourceReported = [null, null];
+        this._data = null;
+        this._values = null;
+        this._valuesSecond = null;
+        this._pinned = false;
+        this._tip.hidden = true;
+        this._duoLegend.hidden = true;
+        this._syncLegendBlock();
+        const context = this._canvas.getContext("2d");
+        if (context) {
+          context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        }
+        this._showMessage(this._errorText(err), true);
+        this._scheduleRetry();
+        return;
+      }
+      if (!this._data) this._showMessage(this._errorText(err), true);
+      else this._hideMessage();
+      this._scheduleRetry();
+    } finally {
+      this._loading = false;
+      if (this._retryPending && this.isConnected && !this._retryTimer) {
+        this._retryPending = false;
+        this._load(true);
+      }
+    }
+  }
+
+  _decode(data) {
+    return decodeChannels(
+      data.grid,
+      data.channels || [],
+      2,
+      strings(this._hass)
+    );
+  }
+
+  async _sunTick() {
+    if (this._entryId) {
+      await this._sunTickMany(this._entryId.split("|"));
+    }
+  }
+
+  _gridMismatchText() {
+    return duoGridMismatchText(
+      this._config,
+      this._hass,
+      strings(this._hass),
+    );
+  }
+
+  _errorText(error) {
+    return errorText(
+      error,
+      strings(this._hass),
+      "duo",
+      () => this._gridMismatchText(),
+    );
+  }
+
+  _channelLabels() {
+    return channelLabels(
+      this._config,
+      this._data?.channels,
+      ["label", "label_second"],
+    );
+  }
+
+  _scaleReferences() {
+    return duoReferences(this._data, this._config.crop, this._config.scale);
+  }
+
+  _cellHasData(index) {
+    const references = this._scaleReferences();
+    return [this._values, this._valuesSecond].some((values, channel) => {
+      if (!values || references[channel] <= 0) return false;
+      const maximum = values.maxima[index];
+      return (
+        values.counts[index] > 0 &&
+        maximum !== values.sentinel &&
+        maximum > 0
+      );
+    });
+  }
+
+  _updateChrome() {
+    const data = this._data;
+    if (!data) return;
+    const s = strings(this._hass);
+    const labels = this._channelLabels();
+    const title = this._config.title || labels.join(" · ");
+    this._title.textContent = title;
+    if (!this._config.show_stats) {
+      this._stats.textContent = "";
+    } else {
+      const formatter = this._numberFormatter();
+      this._stats.textContent = (data.channels || [])
+        .map((channel, index) => {
+          const cells = formatter.format(channel.stats?.filled_cells ?? 0);
+          const samples = formatter.format(channel.stats?.samples ?? 0);
+          return `${labels[index]}: ${s.stats(cells, samples)}`;
+        })
+        .join("\n");
+    }
+    this._canvas.setAttribute(
+      "aria-label",
+      s.duoAria(title || "Spot of Shade", labels[0], labels[1])
+    );
+    const references = this._scaleReferences();
+    const show =
+      this._config.show_legend && references.some((value) => value >= 0);
+    this._duoLegend.hidden = !show;
+    if (show) this._renderDuoLegend(references, labels);
+    this._updateReadings();
+    this._syncLegendBlock();
+  }
+
+  _duoGradient(color) {
+    return duoGradient(color, this._config.brightness);
+  }
+
+  _renderDuoLegend(references, labels) {
+    const colors =
+      DUO_COLORS[this._config.colors] || DUO_COLORS["teal-amber"];
+    const formatter = this._numberFormatter();
+    const value = (reference) =>
+      reference >= 0 ? `${formatter.format(reference)} W` : null;
+    for (let index = 0; index < 2; index += 1) {
+      const text = value(references[index]);
+      this._duoNames[index].textContent = labels[index];
+      this._duoValues[index].textContent = text ?? "–";
+      this._duoBars[index].style.background = this._duoGradient(
+        colors[index]
+      );
+      this._duoBars[index].setAttribute(
+        "aria-label",
+        text ? `${labels[index]}: 0–${text}` : labels[index]
+      );
+    }
+  }
+
+  _syncLegendBlock() {
+    this._legendBlock.hidden =
+      (!this._duoCap || this._duoCap.hidden) &&
+      (!this._duoLegend || this._duoLegend.hidden);
+  }
+
+  _markersHidden() {
+    return !this._duoLegend || this._duoLegend.hidden;
+  }
+
+  _clearDuoReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (this._duoCap) this._duoCap.hidden = true;
+    for (const mark of this._duoMarkers || []) mark.style.display = "none";
+    for (const scale of this._duoScales || []) {
+      scale.classList.remove("has-max", "has-latest");
+    }
+    this._mtip.hidden = true;
+    this._mtipPinned = false;
+    this._mtipFor = null;
+  }
+
+  _updateReadings() {
+    this._cap.hidden = true;
+    this._mkMax.style.display = "none";
+    this._mkNow.style.display = "none";
+    if (!this._data || !this._values || !this._valuesSecond) {
+      this._clearDuoReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const mode = this._readingsMode();
+    if (mode === "none") {
+      this._clearDuoReadings();
+      this._syncLegendBlock();
+      return;
+    }
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const references = this._scaleReferences();
+    const labels = this._channelLabels();
+    const showMax = mode === "max" || mode === "both";
+    const showLatest = mode === "latest" || mode === "both";
+    const lines = [];
+    for (let index = 0; index < 2; index += 1) {
+      const values = index === 0 ? this._values : this._valuesSecond;
+      const entity =
+        index === 0 ? this._config.entity : this._config.entity_second;
+      const status = this._hass?.states?.[entity];
+      const source = status?.attributes?.power_sensor;
+      const limitValue = Number(status?.attributes?.max_power);
+      const limit =
+        Number.isFinite(limitValue) && limitValue > 0 ? limitValue : 0;
+      const scale = this._duoScales[index];
+      scale.classList.toggle("has-max", showMax);
+      scale.classList.toggle("has-latest", showLatest);
+      const parts = [];
+      if (showLatest) {
+        const sourceState = source ? this._hass?.states?.[source] : null;
+        const reading = sourceState
+          ? readingFromState(
+              sourceState,
+              sourceAge(this._sourceReported?.[index] ?? null)
+            )
+          : { watt: null, age: null, stale: false };
+        const latest = latestReadingText(
+          reading,
+          limit,
+          formatter,
+          s,
+          (age) => this._ago(age),
+        );
+        parts.push(latest.text);
+        const mark = this._duoNowMarks[index];
+        if (latest.value !== null && references[index] > 0) {
+          this._place(mark, reading.watt / references[index]);
+          mark.classList.toggle("over", latest.over);
+          mark.style.display = "block";
+          const ago = reading.age === null ? null : this._ago(reading.age);
+          this._duoNowTitles[index].textContent = latestMarkerTitle(
+            latest.value,
+            ago,
+            s,
+          );
+        } else {
+          mark.style.display = "none";
+        }
+      } else {
+        this._duoNowMarks[index].style.display = "none";
+      }
+      if (showMax) {
+        let cell = null;
+        if (this._sun) {
+          const cellIndex = this._cellAt(
+            this._sun.azimuth,
+            this._sun.elevation,
+          );
+          if (cellIndex !== null) cell = cellReading(values, cellIndex);
+        }
+        const max = maxReadingText(cell, formatter, s);
+        const mark = this._duoMaxMarks[index];
+        parts.push(max.text);
+        if (cell !== null && references[index] > 0) {
+          this._place(mark, cell.watt / references[index]);
+          mark.style.display = "block";
+          this._duoMaxTitles[index].textContent = max.title;
+        } else {
+          mark.style.display = "none";
+        }
+      } else {
+        this._duoMaxMarks[index].style.display = "none";
+      }
+      lines.push(`${labels[index]}: ${parts.join(" · ")}`);
+    }
+    this._duoCap.textContent = lines.join("\n");
+    this._duoCap.hidden = false;
+    this._syncLegendBlock();
+    if (this._mtipFor) {
+      const { marker, title } = this._mtipFor;
+      const visible =
+        marker.style.display !== "none" &&
+        title.textContent &&
+        !this._duoLegend.hidden;
+      if (visible) {
+        this._showMarkerTip(marker, title);
+      } else {
+        this._mtipPinned = false;
+        this._mtip.hidden = true;
+        this._mtipFor = null;
+      }
+    }
+  }
+
+  _paintCells(ctx, x0, y0, cell, view) {
+    const data = this._data;
+    const grid = data.grid;
+    const first = this._values;
+    const second = this._valuesSecond;
+    if (!first || !second) return;
+    const references = this._scaleReferences();
+    const colors =
+      DUO_COLORS[this._config.colors] || DUO_COLORS["teal-amber"];
+    const curve = this._config.brightness;
+    const offscreen = document.createElement("canvas");
+    offscreen.width = view.columns;
+    offscreen.height = view.rows;
+    const offCtx = offscreen.getContext("2d");
+    const image = offCtx.createImageData(view.columns, view.rows);
+    const pixels = image.data;
+    for (let row = 0; row < view.rows; row += 1) {
+      const storageRow = view.row0 + (view.rows - 1 - row);
+      for (let col = 0; col < view.columns; col += 1) {
+        const storageCol = view.column0 + col;
+        const index = storageRow * grid.columns + storageCol;
+        const rgb = duoCellRgb(
+          colors,
+          first,
+          second,
+          references,
+          index,
+          curve,
+        );
+        if (rgb === null) continue;
+        const at = (row * view.columns + col) * 4;
+        pixels[at] = rgb[0];
+        pixels[at + 1] = rgb[1];
+        pixels[at + 2] = rgb[2];
+        pixels[at + 3] = 255;
+      }
+    }
+    offCtx.putImageData(image, 0, 0);
+    const previous = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(offscreen, x0, y0, cell * view.columns, cell * view.rows);
+    ctx.imageSmoothingEnabled = previous;
+  }
+
+  _paintHorizon(ctx, x0, y0, cell, view, values, muted) {
+    const grid = this._data.grid;
+    if (view.elevation_min > 0 || view.elevation_max < 0) return;
+    const row = Math.floor((0 - view.elevation_min) / grid.cell_size);
+    if (row < 0 || row >= view.rows) return;
+    const y = Math.round(y0 + (view.rows - 1 - row + 0.5) * cell) + 0.5;
+    const plotW = cell * view.columns;
+    const period = 9;
+    const dash = 4;
+    const other = this._valuesSecond || values;
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    let start = -1;
+    for (let px = 0; px <= plotW; px += 1) {
+      const column =
+        px < plotW ? Math.min(view.columns - 1, Math.floor(px / cell)) : -1;
+      let free = false;
+      if (column >= 0) {
+        const index =
+          (view.row0 + row) * grid.columns + view.column0 + column;
+        const unseen = (reading) =>
+          reading.maxima[index] === reading.sentinel ||
+          reading.counts[index] === 0;
+        free = unseen(values) && unseen(other);
+      }
+      const on = free && px % period < dash;
+      if (on && start < 0) start = px;
+      if (!on && start >= 0) {
+        ctx.moveTo(x0 + start, y);
+        ctx.lineTo(x0 + px - 1, y);
+        start = -1;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _showTipAt(px, py) {
+    if (!this._plot || !this._data || !this._values || !this._valuesSecond) {
+      return;
+    }
+    const cell = plotCell(this._plot, this._data.grid, px, py);
+    if (cell === null) {
+      this._tip.hidden = true;
+      return;
+    }
+    const s = strings(this._hass);
+    const formatter = this._numberFormatter();
+    const labels = this._channelLabels();
+    const readings = [
+      cellReading(this._values, cell.index),
+      cellReading(this._valuesSecond, cell.index),
+    ];
+    this._tip.textContent = channelTooltipText(
+      readings,
+      labels,
+      cell,
+      formatter,
+      s,
+    );
+    this._tip.hidden = false;
+    const rect = this._canvas.getBoundingClientRect();
+    const width = this._tip.offsetWidth;
+    const height = this._tip.offsetHeight;
+    const left = Math.min(
+      rect.width - width / 2 - 4,
+      Math.max(width / 2 + 4, px)
+    );
+    const top = Math.min(rect.height - 4, Math.max(height * 1.2 + 4, py));
+    this._tip.style.left = `${left}px`;
+    this._tip.style.top = `${top}px`;
+  }
+}

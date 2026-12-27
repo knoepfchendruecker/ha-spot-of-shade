@@ -3,20 +3,22 @@
 // that decides what the card reads and where.
 
 import {
+  DUO_COLORS,
+  DUO_SCALES,
+  TRIO_COLORS
+} from "../../custom_components/spot_of_shade/www/src/constants.js";
+import {
   apiVersionState,
   azimuthLabel,
   azimuthLabels,
   brightnessOf,
   cellAt,
   cellReading,
-  DUO_COLORS,
   entityOptionLabel,
   entitySignature,
   gridAlignment,
   gridAlignmentMany,
   labelsMode,
-  DUO_SCALES,
-  TRIO_COLORS,
   duoColor,
   duoGradient,
   duoReferences,
@@ -25,9 +27,11 @@ import {
   sourceAge,
   sunTickSeconds,
   trioColor,
-  trioReferences,
-  uiLanguage,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  trioReferences
+} from "../../custom_components/spot_of_shade/www/src/logic.js";
+import {
+  uiLanguage
+} from "../../custom_components/spot_of_shade/www/src/strings.js";
 
 function deepEqual(a, b) {
   if (a === b) return true;

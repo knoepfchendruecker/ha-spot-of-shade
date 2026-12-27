@@ -4,9 +4,11 @@
 
 import {
   decodeChannels,
-  decodeValues,
-  STRINGS,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  decodeValues
+} from "../../custom_components/spot_of_shade/www/src/decode.js";
+import {
+  STRINGS
+} from "../../custom_components/spot_of_shade/www/src/strings.js";
 
 const s = STRINGS.en;
 const GRID = { columns: 2, rows: 2 };

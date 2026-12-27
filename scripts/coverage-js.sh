@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 COVERAGE_DIR="${TMPDIR:-/tmp}/spot_of_shade-deno-coverage"
-INCLUDE="custom_components/spot_of_shade/www/spot-of-shade-card.js"
+INCLUDE="custom_components/spot_of_shade/www/src/"
 rm -rf "$COVERAGE_DIR"
 
 deno test --no-lock --coverage="$COVERAGE_DIR" tests/js

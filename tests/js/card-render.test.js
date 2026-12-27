@@ -3,6 +3,11 @@
 // plot coordinates, palettes, cell colours and tooltip text.
 
 import {
+  PALETTES,
+  SUN_MARKER,
+  TRIO_COLORS
+} from "../../custom_components/spot_of_shade/www/src/constants.js";
+import {
   azimuthX,
   buildLut,
   cellRgb,
@@ -10,21 +15,20 @@ import {
   contrastRatio,
   duoCellRgb,
   elevationY,
-  PALETTES,
   paletteGradient,
   paletteStops,
   plotCell,
   relativeLuminance,
-  SUN_MARKER,
   sunMarkerTone,
   scaleReference,
   singleTooltipText,
-  STRINGS,
-  TRIO_COLORS,
   trioCellRgb,
   viewSpan,
-  windowFor,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  windowFor
+} from "../../custom_components/spot_of_shade/www/src/logic.js";
+import {
+  STRINGS
+} from "../../custom_components/spot_of_shade/www/src/strings.js";
 
 function equal(actual, expected, message) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {

@@ -3,17 +3,25 @@
 // paths run on objects with the real prototype and stubbed DOM-free methods.
 
 import {
+  SpotOfShadeCard
+} from "../../custom_components/spot_of_shade/www/src/card.js";
+import {
+  SpotOfShadeDuoCard
+} from "../../custom_components/spot_of_shade/www/src/duo.js";
+import {
   duoMissingMessage,
   imageTokenChanged,
   nextImageTokens,
   retryDelay,
-  SpotOfShadeCard,
-  SpotOfShadeDuoCard,
-  SpotOfShadeTrioCard,
   sunBatchOrFallback,
-  trioMissingMessage,
-  STRINGS,
-} from "../../custom_components/spot_of_shade/www/spot-of-shade-card.js";
+  trioMissingMessage
+} from "../../custom_components/spot_of_shade/www/src/logic.js";
+import {
+  STRINGS
+} from "../../custom_components/spot_of_shade/www/src/strings.js";
+import {
+  SpotOfShadeTrioCard
+} from "../../custom_components/spot_of_shade/www/src/trio.js";
 
 function equal(actual, expected, message) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
