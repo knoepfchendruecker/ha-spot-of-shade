@@ -7473,3 +7473,111 @@ async def test_import_version_transitions(hass: HomeAssistant) -> None:
         await asyncio.sleep(0.05)
     assert runtime.progress == {"phase": "cancelled"}
     assert (data.version, data.pixel_version) == before
+
+
+async def test_live_sample_during_blocked_import_is_not_raised_by_estimate(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A live measurement in an initially empty cell stays protected."""
+    import asyncio
+    import threading
+
+    from custom_components.spot_of_shade import backfill
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    started = threading.Event()
+    release = threading.Event()
+    real_planner = backfill.CsvPlanner
+
+    class GatedPlanner(real_planner):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, max_rows=1, **kwargs)
+            self.calls = 0
+
+        def next_batch(self):
+            self.calls += 1
+            if self.calls == 2:
+                started.set()
+                assert release.wait(5)
+            return super().next_batch()
+
+    monkeypatch.setattr(backfill, "CsvPlanner", GatedPlanner)
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "spread-live.csv"
+    first = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    second = datetime(2026, 6, 21, 11, 0, tzinfo=dt_util.UTC)
+    third = datetime(2026, 6, 21, 12, 0, tzinfo=dt_util.UTC)
+    source.write_text(
+        "\n".join(
+            f"{moment.isoformat()},500"
+            for moment in (first, second, third)
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    await runtime.start_import_csv(source, spread_gaps=True)
+    try:
+        for _ in range(500):
+            if started.is_set():
+                break
+            await asyncio.sleep(0.005)
+        assert started.is_set()
+        mid = second + (third - second) / 2
+        azimuth, elevation = runtime.sun.at(mid)
+        live_cell = grid.cell(azimuth, elevation)
+        assert live_cell is not None
+        assert runtime.add_measurement(azimuth, elevation, 300, at=mid)
+    finally:
+        release.set()
+    for _ in range(500):
+        if not runtime.import_running:
+            break
+        await asyncio.sleep(0.005)
+    await hass.async_block_till_done()
+    assert runtime.imports.progress is None
+    assert runtime.data.heatmap.maxima[live_cell] == 300
+    assert runtime.data.heatmap.counts[live_cell] == 1
+
+    # the rest of the blocked batch's arc was still merged
+    arc_moment = second + (third - second) / 4
+    arc_azimuth, arc_elevation = runtime.sun.at(arc_moment)
+    arc_cell = grid.cell(arc_azimuth, arc_elevation)
+    assert arc_cell is not None and arc_cell != live_cell
+    assert runtime.data.heatmap.maxima[arc_cell] == 500
+
+
+async def test_reset_first_lets_spread_fill_cells_filled_before(
+    hass: HomeAssistant,
+) -> None:
+    """Old filled cells must not block estimates after reset_first cleared them."""
+    import asyncio
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    grid = runtime.data.grid
+    first = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
+    second = datetime(2026, 6, 21, 11, 0, tzinfo=dt_util.UTC)
+    mid = first + (second - first) / 2
+    mid_azimuth, mid_elevation = runtime.sun.at(mid)
+    old_cell = grid.cell(mid_azimuth, mid_elevation)
+    assert old_cell is not None
+    runtime.add_measurement(mid_azimuth, mid_elevation, 900, at=mid)
+    assert runtime.data.heatmap.maxima[old_cell] == 900
+
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / "reset-spread.csv"
+    source.write_text(
+        f"{first.isoformat()},420\n{second.isoformat()},420\n",
+        encoding="utf-8",
+    )
+    await runtime.start_import_csv(source, reset_first=True, spread_gaps=True)
+    for _ in range(500):
+        if not runtime.import_running:
+            break
+        await asyncio.sleep(0.005)
+    await hass.async_block_till_done()
+    assert runtime.data.heatmap.maxima[old_cell] == 420
