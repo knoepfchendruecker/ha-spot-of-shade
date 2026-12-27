@@ -18,7 +18,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `data.py` | `SpotOfShadeData`: store, load/regrid at startup |
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
-| `backfill.py` | the import pipeline: merge raw history, hourly statistics and CSV into the heatmap (maximum wins), upload storage |
+| `backfill.py` | the import pipeline: planning and batch orchestration for raw history, hourly statistics and CSV, upload storage |
+| `merge.py` | `Ingest` and `classify_measurement`: the merge policy for measured and estimated values (protected cells, import-owned competition, CSV spans and hourly arcs) |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
 | `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered) |
 | `overlay.py` | presentation-only shared helpers for multi-service cards: cell-size, lattice and pairwise location checks, grid and window unions, remapping onto the union grid, window reference |
