@@ -4097,7 +4097,7 @@ async def test_a_measurement_outside_the_window_widens_the_crop(
     runtime = entry.runtime_data
 
     # a picture cropped to the cells around north, where no sun ever stands
-    runtime.window = bounds.Window(columns=(0, 5), rows=None)
+    runtime.window_state.window = bounds.Window(columns=(0, 5), rows=None)
     assert runtime.window.columns == (0, 5)
 
     freezer.tick(timedelta(seconds=1))
@@ -4134,7 +4134,7 @@ async def test_a_dim_sample_outside_the_window_is_not_refreshed(
     data[CONF_CROP] = CROP_AUTO
     entry = await _setup_entry(hass, data)
     runtime = entry.runtime_data
-    runtime.window = bounds.Window(columns=(0, 5), rows=None)
+    runtime.window_state.window = bounds.Window(columns=(0, 5), rows=None)
     runtime.add_measurement(180, 60, 5000, at=dt_util.utcnow())  # the reference
 
     calls: list[int] = []
@@ -4185,13 +4185,15 @@ async def test_a_sample_inside_the_extent_does_not_refresh_a_full_window(
 
     assert runtime.add_measurement(90, 10, 800, at=dt_util.utcnow())
     runtime.async_refresh_suggestion()
-    runtime.window = bounds.Window()  # a full circle keeps the full window
+    runtime.window_state.window = bounds.Window()  # a full circle keeps the full window
 
-    assert runtime._window_should_follow(90, 10) is False  # inside the extent
+    assert (
+        runtime.window_state.should_follow(runtime.data.heatmap, 90, 10) is False
+    )  # inside the extent
 
     # the sample is already in the map, as in the live path, but outside the extent
     assert runtime.add_measurement(200, 30, 700, at=dt_util.utcnow())
-    assert runtime._window_should_follow(200, 30) is True
+    assert runtime.window_state.should_follow(runtime.data.heatmap, 200, 30) is True
 
 
 async def test_zero_watt_samples_do_not_refresh_the_crop(
@@ -4374,7 +4376,7 @@ async def test_a_rounded_sample_at_the_threshold_is_shown(
     data[CONF_CROP] = CROP_AUTO
     entry = await _setup_entry(hass, data)
     runtime = entry.runtime_data
-    runtime.window = bounds.Window(columns=(0, 5), rows=None)
+    runtime.window_state.window = bounds.Window(columns=(0, 5), rows=None)
     runtime.add_measurement(180, 60, 5000, at=dt_util.utcnow())  # threshold 100
 
     calls: list[int] = []
@@ -4998,7 +5000,8 @@ async def test_the_auto_window_does_not_follow_when_cropping_is_off(
     data = dict(ENTRY_DATA)
     data[CONF_CROP] = "off"
     entry = await _setup_entry(hass, data)
-    assert entry.runtime_data._window_should_follow(180, 30) is False
+    runtime = entry.runtime_data
+    assert runtime.window_state.should_follow(runtime.data.heatmap, 180, 30) is False
 
 
 async def test_the_analysis_republishes_a_changed_window(
