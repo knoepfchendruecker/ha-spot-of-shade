@@ -7022,3 +7022,183 @@ async def test_card_sun_batch_refuses_mismatched_locations(
     message = await client.receive_json()
     assert not message["success"]
     assert message["error"]["code"] == "location_mismatch"
+
+
+async def test_rendered_png_picture_is_frozen(hass: HomeAssistant) -> None:
+    """A complete picture (frame, horizon, ticks, labels) as golden PNG bytes."""
+    import base64
+
+    from custom_components.spot_of_shade.const import LABELS_DEGREES
+    from custom_components.spot_of_shade.heatmap import NO_VALUE, Grid, Heatmap
+    from custom_components.spot_of_shade.image import _render
+
+    grid = Grid(
+        azimuth_min=350,
+        azimuth_span=20,
+        elevation_min=-5,
+        elevation_max=10,
+        cell_size=1,
+    )
+    heatmap = Heatmap(grid, [NO_VALUE] * grid.size, [0] * grid.size)
+    for azimuth, elevation, watt, count in (
+        (350, -5, 0, 1),
+        (359, 0, 123, 2),
+        (0, 0, 456, 7),
+        (9, 3, 45, 1),
+        (5, 10, 1000, 3),
+    ):
+        index = grid.cell(azimuth, elevation)
+        assert index is not None
+        heatmap.maxima[index] = watt
+        heatmap.counts[index] = count
+
+    payload = await hass.async_add_executor_job(
+        _render, heatmap, 1, LABELS_DEGREES, "en", None
+    )
+    assert base64.b64encode(payload) == (
+        b"iVBORw0KGgoAAAANSUhEUgAAABoAAAAiCAAAAABkCJbSAAAAVUlEQVR4nGOIwgkYyJZiQAX/"
+        b"QQR2KYYhIcVNvoE9YADkAEn5EgY4G0jT2V+MuKUQ4ATuWMYjRUraICh14sQJEIFF6gQY45HC"
+        b"aiDVpSAuxC6FAciTAgAoFdiL5+6dogAAAABJRU5ErkJggg=="
+    )
+
+
+async def test_card_payload_keys_are_frozen(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """Top-level and nested WS payload keys of heatmap and sun are fixed."""
+    entry = await _setup_entry(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
+    )
+    result = (await client.receive_json())["result"]
+    assert set(result) == {
+        "api_version",
+        "entry_id",
+        "title",
+        "status_entity",
+        "image_entity",
+        "grid",
+        "window",
+        "values",
+        "reference",
+        "window_reference",
+        "labels",
+        "crop",
+        "location",
+        "timezone",
+        "stats",
+        "sun_paths",
+    }
+    assert set(result["grid"]) == {
+        "azimuth_min",
+        "azimuth_span",
+        "elevation_min",
+        "elevation_max",
+        "cell_size",
+        "columns",
+        "rows",
+    }
+    assert set(result["window"]) == {
+        "azimuth_min",
+        "azimuth_max",
+        "elevation_min",
+        "elevation_max",
+        "columns",
+        "rows",
+        "cropped",
+        "column0",
+        "row0",
+    }
+    assert set(result["values"]) == {
+        "codec",
+        "payload",
+        "cells",
+        "row_zero",
+        "sentinel",
+        "max_count",
+    }
+    assert set(result["stats"]) == {"filled_cells", "samples", "last_sample"}
+    assert set(result["location"]) == {"latitude", "longitude"}
+    assert set(result["sun_paths"]) == {"today", "june", "december"}
+
+    await client.send_json(
+        {"id": 2, "type": "spot_of_shade/sun", "entry_id": entry.entry_id}
+    )
+    sun = (await client.receive_json())["result"]
+    assert set(sun) == {
+        "azimuth",
+        "elevation",
+        "is_up",
+        "at",
+        "source_reported",
+    }
+
+
+OVERLAY_CHANNEL_KEYS = {
+    "entry_id",
+    "title",
+    "status_entity",
+    "image_entity",
+    "labels",
+    "values",
+    "reference",
+    "window_reference",
+    "stats",
+}
+OVERLAY_TOP_KEYS = {
+    "api_version",
+    "grid",
+    "window",
+    "channels",
+    "reference",
+    "window_reference",
+    "labels",
+    "location",
+    "timezone",
+    "sun_paths",
+}
+
+
+async def test_duo_payload_keys_are_frozen(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """The two-service card reads a fixed top-level and channel shape."""
+    await _setup_duo_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/duo",
+            "entry_ids": ["chargeentry", "dischargeentry"],
+        }
+    )
+    duo = (await client.receive_json())["result"]
+    assert set(duo) == OVERLAY_TOP_KEYS
+    assert all(set(channel) == OVERLAY_CHANNEL_KEYS for channel in duo["channels"])
+    assert all(
+        set(channel["stats"]) == {"filled_cells", "samples"}
+        for channel in duo["channels"]
+    )
+
+
+async def test_trio_payload_keys_are_frozen(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """The three-service card reads the same frozen shape as duo."""
+    await _setup_trio_entries(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "spot_of_shade/trio",
+            "entry_ids": ["chargeentry", "directentry", "dischargeentry"],
+        }
+    )
+    trio = (await client.receive_json())["result"]
+    assert set(trio) == OVERLAY_TOP_KEYS
+    assert all(set(channel) == OVERLAY_CHANNEL_KEYS for channel in trio["channels"])
+    assert all(
+        set(channel["stats"]) == {"filled_cells", "samples"}
+        for channel in trio["channels"]
+    )

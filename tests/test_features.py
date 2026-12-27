@@ -1984,3 +1984,81 @@ def test_every_options_dialog_and_outcome_uses_the_service_name() -> None:
         assert "{name}" in reset["description"], name
         assert "{name}" in reset["data_description"]["confirm"], name
         assert fields(reset["description"]) == {"filled", "name"}, name
+
+
+async def test_store_payload_shape_is_frozen() -> None:
+    """Stored files keep the codec name, grid dict and codec string shape."""
+    from custom_components.spot_of_shade.data import SpotOfShadeData
+    from custom_components.spot_of_shade.heatmap import NO_VALUE, Grid
+
+    grid = Grid(
+        azimuth_min=0,
+        azimuth_span=2,
+        elevation_min=0,
+        elevation_max=1,
+        cell_size=1,
+    )
+    payload = SpotOfShadeData._encode(
+        (grid.as_dict(), [NO_VALUE, 500, 0, 7], [0, 2, 1, 4], {})
+    )
+    assert payload == {
+        "data": {
+            "codec": "u32u16-zlib-b64",
+            "grid": {
+                "azimuth_min": 0,
+                "azimuth_span": 2,
+                "elevation_min": 0,
+                "elevation_max": 1,
+                "cell_size": 1,
+            },
+            "payload": "eNr7/////y+MDGDADiaZGBgZWBgAbU0FAA==",
+        },
+        "stats": {},
+    }
+
+
+async def test_diagnostics_payload_keys_are_frozen(hass: HomeAssistant) -> None:
+    """The diagnostics download keeps its keys when the config model changes."""
+    from custom_components.spot_of_shade.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    entry = await _setup_entry(hass)
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    assert set(payload) == {
+        "integration_version",
+        "config",
+        "labels",
+        "crop",
+        "location",
+        "grid",
+        "stats",
+        "window",
+        "extent",
+        "suggestion",
+        "progress",
+        "import_running",
+        "unsupported_unit",
+        "data_version",
+        "heartbeat",
+        "domain",
+    }
+    assert set(payload["config"]) == {
+        "name",
+        "power_sensor",
+        "max_power",
+        "stale_after",
+        "azimuth_min",
+        "azimuth_max",
+        "elevation_min",
+        "cell_size",
+        "image_scale",
+        "location",
+    }
+    assert set(payload["crop"]) == {
+        "mode",
+        "azimuth_min",
+        "azimuth_max",
+        "elevation_min",
+        "elevation_max",
+    }
