@@ -188,10 +188,10 @@ illustration came out of Google Gemini, the artwork was cut out and prepared in 
 transparency; they replaced the PNG-writer motifs (`scripts/make_brand.py`, gone) -
 do not "regenerate" them, and keep the sizes: Home Assistant serves the brand folder
 for the integration since 2026.3 and the Marketplace reads it from the repository
-before an install. Home Assistant falls back to `icon.png` for logo requests, so the
-brand folder ships no wide logo; the README shows the same icon as a small image
-beside its title. Wide and wordmark logo variants are kept as candidate material
-outside the integration.
+before an install. Home Assistant falls back to `icon.png` for logo requests, so the brand folder
+ships no wide logo; the README shows the same icon as a small image beside the
+title. Earlier wide logo variants, with and without the wordmark, are kept as
+candidate material outside the integration.
 
 ## Dependencies
 

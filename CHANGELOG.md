@@ -27,9 +27,10 @@
   larger above the horizon and smaller below it, and picks gold, amber or deep
   brown from the measured cells under the ring band; on empty background it
   follows the light or dark theme.
-- the brand folder now ships only the square icon; Home Assistant uses it
-  wherever it asks for a logo, and the README shows the small icon beside its
-  title.
+- the brand folder now ships only the square icon; Home Assistant falls back
+  to it for logo requests, and the README shows the small icon beside the
+  title. Browsers may keep the old brand image cached for a week, so a hard
+  reload may be needed.
 
 ## 0.4.1 (2026-12-24)
 
