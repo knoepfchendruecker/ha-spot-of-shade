@@ -102,11 +102,14 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
 - `crop: auto` follows the data: a live measurement outside the current window
   refreshes it. While the window is still the full grid (a fresh entry, a reset)
   a measurement outside the stored extent does - nothing can be outside a full
-  window, so the first samples would otherwise never crop the picture. Setup,
-  import and reset still refresh; once the window is cropped, measurements inside
-  it do not, so the image is not re-rendered for nothing. Rows are latitude-based,
-  so this is mostly the azimuth side. `window_details` reports the grid's own range when
-  nothing is cropped - a restricted arc is not 0..360.
+  window, so the first samples would otherwise never crop the picture. A sample
+  inside a cropped window also refreshes when its value raises the global
+  reference enough to change the used-cell threshold, because formerly used
+  cells can then fall out of the extent and the crop can shrink. Setup, import
+  and reset still refresh; otherwise a sample inside the cropped window and
+  extent does not, so the image is not re-rendered for nothing. Rows are
+  latitude-based, so this is mostly the azimuth side. `window_details` reports
+  the grid's own range when nothing is cropped - a restricted arc is not 0..360.
 - Imports stay friendly to the event loop: parsing, sun positions and arc walks
   (CSV, raw history and hourly statistics) are pure planning functions that run
   in bounded executor batches (`PLAN_BUDGET`, `PLAN_BATCH_ROWS`); only the cheap
@@ -288,9 +291,10 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   keeps its dusk band.
   `measure()` runs on the event loop at setup, after an import and after a
   reset, and for a live sample only when the auto window must follow it: a
-  sample outside the window, or outside the stored extent while the window is
-  still full. It walks the maxima once and costs a few milliseconds at bin 1;
-  measurements inside the window do not trigger it.
+  sample outside the window, outside the stored extent while the window is
+  still full, or a sample that raises the reference enough to change the
+  used-cell threshold. It walks the maxima once and costs a few milliseconds at
+  bin 1; other measurements inside the window and extent do not trigger it.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` writes the
   nested import record (`counts.raw`/`counts.lts`/`counts.csv`, `window` or
   `file`/`row_times`), `at` as an ISO string and `watt` as `int`, and

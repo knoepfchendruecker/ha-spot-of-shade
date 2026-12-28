@@ -659,6 +659,37 @@ async def test_live_max_power_warning_is_one_episode_notification(
     assert note_id in notes()
 
 
+async def test_limit_warning_retries_after_a_notification_error(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """A failed notification must not leave the episode active without one."""
+    from custom_components.spot_of_shade import messages
+
+    data = dict(ENTRY_DATA)
+    data[CONF_MAX_POWER] = 100
+    entry = await _setup_entry(hass, data)
+    runtime = entry.runtime_data
+    note_id = f"spot_of_shade_{entry.entry_id}_limit"
+    real_title = messages.title
+    calls = {"count": 0}
+
+    async def flaky_title(hass_, key, **placeholders):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("notification backend unavailable")
+        return await real_title(hass_, key, **placeholders)
+
+    monkeypatch.setattr(messages, "title", flaky_title)
+    runtime.limit_warning.exceeded(300)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert note_id not in hass.data.get("persistent_notification", {})
+
+    runtime.limit_warning.exceeded(300)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert note_id in hass.data.get("persistent_notification", {})
+    assert calls["count"] == 2
+
+
 async def test_a_value_above_the_storage_limit_is_discarded(
     hass: HomeAssistant,
 ) -> None:

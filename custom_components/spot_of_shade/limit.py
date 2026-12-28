@@ -108,6 +108,10 @@ class LimitWarning:
                 notification_id=self._notification_id(),
             )
         except Exception:
+            if not self._closed:
+                # The episode must not look active without a notification: a
+                # later over-limit value starts a new attempt.
+                self._active = False
             _LOGGER.warning(
                 "Could not create the Spot of Shade limit notification",
                 exc_info=True,

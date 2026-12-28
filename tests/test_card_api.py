@@ -921,3 +921,41 @@ async def test_the_card_resource_is_served_by_the_integration(
         headers={"If-None-Match": etag},
     )
     assert legacy.status == 304
+
+
+async def test_card_payload_cache_follows_title_and_time_zone(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """Metadata that is in the payload must also invalidate the cache."""
+    entry = await _setup_entry(hass)
+    client = await hass_ws_client(hass)
+
+    async def call(message_id: int) -> dict:
+        await client.send_json(
+            {
+                "id": message_id,
+                "type": "spot_of_shade/heatmap",
+                "entry_id": entry.entry_id,
+            }
+        )
+        message = await client.receive_json()
+        assert message["success"], message
+        return message["result"]
+
+    first = await call(1)
+    assert first["title"] == "Ost"
+    old_zone = hass.config.time_zone
+    new_zone = "Pacific/Auckland" if old_zone != "Pacific/Auckland" else "UTC"
+    try:
+        hass.config_entries.async_update_entry(entry, title="Neu")
+        hass.config.time_zone = new_zone
+        await hass.async_block_till_done()
+        second = await call(2)
+        assert second["title"] == "Neu"
+        assert second["timezone"] == new_zone
+        cached = await call(3)
+        assert cached["title"] == "Neu"
+        assert cached["timezone"] == new_zone
+    finally:
+        hass.config.time_zone = old_zone
+        await hass.async_block_till_done()
