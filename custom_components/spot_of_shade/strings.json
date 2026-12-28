@@ -179,7 +179,7 @@
       },
       "export_horizon": {
         "title": "{name}: Export horizon",
-        "description": "Estimates the production onset for {name} from the current heatmap and offers the result as a download. The integration does not save the file, and the link is valid for ten minutes, or until the service is reloaded or Home Assistant restarts.\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
+        "description": "Estimates the production onset for {name} from the current heatmap and offers the result as a download. The integration does not save the file. The link is valid for ten minutes (or until the service is reloaded or Home Assistant restarts).\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
         "data": {
           "band_share": "Band share",
           "peak_floor": "Peak floor"

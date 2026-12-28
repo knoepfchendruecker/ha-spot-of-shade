@@ -179,7 +179,7 @@
       },
       "export_horizon": {
         "title": "{name}: Horizont exportieren",
-        "description": "Schätzt den Produktionsbeginn für {name} aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht, und der Link gilt zehn Minuten oder bis der Dienst neu geladen oder Home Assistant neu gestartet wird.\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
+        "description": "Schätzt den Produktionsbeginn für {name} aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht. Der Link gilt zehn Minuten (oder bis der Dienst neu geladen oder Home Assistant neu gestartet wird).\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
         "data": {
           "band_share": "Bandanteil",
           "peak_floor": "Spitzengrenze"
