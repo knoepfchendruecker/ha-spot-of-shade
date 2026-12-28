@@ -89,8 +89,8 @@ class WindowState:
             # were part of the extent can fall below it and the crop can shrink,
             # even when the sample itself is inside the window.
             return True
-        if not self._window_misses(grid, index) and self._inside_extent(
-            grid, index
+        if not self._window_misses(grid, index) and (
+            not self._window_is_full() or self._inside_extent(grid, index)
         ):
             # A full window is the one case where "outside the window" cannot
             # happen: a fresh entry and a reset start there, and the crop could

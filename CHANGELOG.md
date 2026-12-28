@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- failed setups stop their started runtime and remove their listeners, a
+  repaired entry reloads after reconfigure, and diagnostics still work for
+  entries that failed before the runtime existed.
+- store saves keep a newer scheduled snapshot when an immediate save races it,
+  and removing an entry waits for a running write before deleting its file.
+- the status sensor reports `importing` from the start of an import until its
+  final notification, and import progress stays consistent through
+  postprocessing.
+- cards keep retry backoff across permanent entry errors, reload after a
+  reconnect even with an older request open, preserve image-token reloads after
+  a stale response, skip hidden-tab debounce requests, clear duo/trio readings
+  on mismatch errors, and keep sun ticks to one generation-safe chain.
+- exports from replaced runtimes are refused, export errors in dialogs and
+  actions are localized, parallel options changes survive reconfigure, and
+  cancelled upload copies are removed; export links end on a reload or restart.
+- automatic crops refresh when a rising reference changes the used-cell
+  threshold, a failed limit notification is retried on the next over-limit
+  value, and card payloads refresh on title, entity id, time zone or
+  presentation changes.
+
 ## 0.5.0 (2026-12-28)
 
 - heatmaps now store their cells in typed arrays, cutting in-memory use per
