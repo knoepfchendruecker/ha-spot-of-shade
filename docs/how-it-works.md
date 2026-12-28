@@ -33,6 +33,42 @@ Template helpers for PV inputs that report voltage and current, and for a
 battery that reports charge and discharge in one signed value, are described
 under [Sensor helpers](helpers.md).
 
+## Sun position
+
+Azimuth and elevation are computed for the installation location stored with the
+service at the moment of each measurement. The setup form is prefilled with
+Home Assistant's coordinates; a later move of the home location does not change
+that stored location. Only latitude and longitude enter the calculation.
+
+## How latitude shapes the picture
+
+The sun's path follows the stored installation location. Latitude sets how high
+the sun climbs and which part of the azimuth circle it crosses over the year, so
+the same sensor produces differently shaped heatmaps. The three pictures below
+are synthetic: every cell the sun reaches above the horizon between the June and
+December solstices is filled with a value proportional to the sine of its
+elevation, on the same full-azimuth 3° grid, shown from −9° to 90° elevation.
+Brightness follows the same linear scale as the image entity, with each
+picture's brightest cell as white. They show the geometry, not measurements from
+a real installation.
+
+![Synthetic yearly sun band for Iceland at 64 degrees north: a wide arch over the south](images/sun-band-iceland.png)
+
+*Iceland (64° N): the sun climbs less high than at the other latitudes; the band
+is a single wide arch over the south, from near the horizon in winter to about
+49° in summer.*
+
+![Synthetic yearly sun band for Central Europe at 49 degrees north: a single arch over the south](images/sun-band-central-europe.png)
+
+*Central Europe (49° N): a single arch over the south; summer reaches about 64°,
+while the winter noon sun stays low.*
+
+![Synthetic yearly sun band at the equator: a broad bright cap near the top with dark north and south wedges](images/sun-band-equator.png)
+
+*Equator (0°): the sun crosses overhead during the year; the paths lie on both
+sides of the zenith, so the band fills a broad cap at the top with dark wedges
+to the north and south.*
+
 ## Example: forecast, PV input and battery output
 
 The three cards below come from one installation: a two-panel balcony solar
@@ -97,42 +133,6 @@ The broadleaf trees lose their leaves in autumn. More sunlight can then
 theoretically reach the panels, but the sun is lower at the same time. The
 crowns therefore do not form a fixed edge: their shadow differs through the year
 and appears as a soft, seasonally changing area in the stored maxima.
-
-## Sun position
-
-Azimuth and elevation are computed for the installation location stored with the
-service at the moment of each measurement. The setup form is prefilled with
-Home Assistant's coordinates; a later move of the home location does not change
-that stored location. Only latitude and longitude enter the calculation.
-
-## How latitude shapes the picture
-
-The sun's path follows the stored installation location. Latitude sets how high
-the sun climbs and which part of the azimuth circle it crosses over the year, so
-the same sensor produces differently shaped heatmaps. The three pictures below
-are synthetic: every cell the sun reaches above the horizon between the June and
-December solstices is filled with a value proportional to the sine of its
-elevation, on the same full-azimuth 3° grid, shown from −9° to 90° elevation.
-Brightness follows the same linear scale as the image entity, with each
-picture's brightest cell as white. They show the geometry, not measurements from
-a real installation.
-
-![Synthetic yearly sun band for Iceland at 64 degrees north: a wide arch over the south](images/sun-band-iceland.png)
-
-*Iceland (64° N): the sun climbs less high than at the other latitudes; the band
-is a single wide arch over the south, from near the horizon in winter to about
-49° in summer.*
-
-![Synthetic yearly sun band for Central Europe at 49 degrees north: a single arch over the south](images/sun-band-central-europe.png)
-
-*Central Europe (49° N): a single arch over the south; summer reaches about 64°,
-while the winter noon sun stays low.*
-
-![Synthetic yearly sun band at the equator: a broad bright cap near the top with dark north and south wedges](images/sun-band-equator.png)
-
-*Equator (0°): the sun crosses overhead during the year; the paths lie on both
-sides of the zenith, so the band fills a broad cap at the top with dark wedges
-to the north and south.*
 
 ## Image settings
 
