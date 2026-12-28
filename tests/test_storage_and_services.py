@@ -279,9 +279,9 @@ async def test_translation_cache_lives_on_the_instance(hass: HomeAssistant) -> N
     assert messages._DATA_KEY not in hass.data
     text = await messages.title(hass, "import_failed", name="X")
 
-    cache, _missing = messages._cache(hass)
-    assert hass.data[messages._DATA_KEY]["cache"] is cache
-    assert cache  # the language file was parsed exactly once, into hass.data
+    state = messages._state(hass)
+    assert hass.data[messages._DATA_KEY] is state
+    assert state["notifications"]  # the language file was parsed once into hass.data
     assert text  # and the text came out of that cache
     assert not [name for name in dir(messages) if name.startswith("_CACHE")]
 

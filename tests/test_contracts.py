@@ -19,6 +19,7 @@ PACKAGE = Path(__file__).resolve().parent.parent / "custom_components" / "spot_o
 CONFIG_FLOW = PACKAGE / "config_flow.py"
 SERVICES = PACKAGE / "services.py"
 TRANSLATIONS = ("strings.json", "translations/en.json", "translations/de.json")
+NOTIFICATIONS = ("notifications/en.json", "notifications/de.json")
 
 
 def _name(node: ast.AST | None) -> str | None:
@@ -268,6 +269,13 @@ def _languages() -> dict[str, dict]:
     }
 
 
+def _notifications() -> dict[str, dict]:
+    return {
+        name: json.loads((PACKAGE / name).read_text(encoding="utf-8"))
+        for name in NOTIFICATIONS
+    }
+
+
 def _step_id(step: ast.AST) -> str:
     """The step id an ``async_show_form`` call names, else the function's."""
     for node in ast.walk(step):
@@ -434,6 +442,28 @@ def test_the_english_translation_matches_strings_json() -> None:
         (PACKAGE / "translations" / "en.json").read_text(encoding="utf-8")
     )
     assert english == source
+
+
+def test_every_notification_renders_with_its_placeholders() -> None:
+    """Notification texts follow the same placeholder rules as UI strings."""
+    for name, data in _notifications().items():
+        for path, text in _leaves(data).items():
+            try:
+                rendered = text.format(**dict.fromkeys(_placeholders(text), "1"))
+            except (KeyError, IndexError, ValueError) as err:
+                raise AssertionError(f"{name}: {'/'.join(path)}: {err}") from err
+            assert "{" not in rendered, f"{name}: {'/'.join(path)}"
+            assert "}" not in rendered, f"{name}: {'/'.join(path)}"
+
+
+def test_the_german_notifications_are_translated() -> None:
+    """Every notification has a German text that is not the English wording."""
+    notifications = _notifications()
+    english = _leaves(notifications[NOTIFICATIONS[0]])
+    german = _leaves(notifications[NOTIFICATIONS[1]])
+    assert set(german) == set(english)
+    identical = {path for path in english if english[path] == german[path]}
+    assert not identical
 
 
 def test_icon_translations_cover_the_status_icon() -> None:

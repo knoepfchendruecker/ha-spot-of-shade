@@ -7,8 +7,9 @@
 # comment in requirements_test.txt names the pinned Home Assistant version, which
 # has to move with it.
 #
-# The GitHub Actions workflows validate the Marketplace and hassfest rules, not
-# the tests: a pull request from here is a reminder, not a verified update.
+# The GitHub Actions workflows run only the Marketplace validation and hassfest
+# checks, not the tests: a pull request from here is a reminder, not a verified
+# update.
 version: 2
 updates:
   - package-ecosystem: "pip"

@@ -381,23 +381,6 @@
       }
     }
   },
-  "notifications": {
-    "import_finished_history": {
-      "title": "Spot-of-Shade-Import für {name} abgeschlossen",
-      "message": "Roh: {raw_usable} brauchbare Werte, {raw_merged} übernommen, {raw_outside} außerhalb des Rasters, {raw_limit} über dem Limit, {raw_unusable} unbrauchbar. Statistik: {lts_values} Stundenwerte, {lts_hours} Stunden mit {lts_cells} geschriebenen Zellen, {lts_filled} belegte Zellen übersprungen, {lts_outside} außerhalb, {lts_limit} über dem Limit, {lts_unusable} unbrauchbar. {duration} s."
-    },
-    "import_finished_csv": {
-      "title": "Spot-of-Shade-CSV-Import für {name} abgeschlossen",
-      "message": "{csv_rows} Zeilen gelesen, {csv_derived} mit abgeleiteter Position, {csv_cells} Zellen geschrieben, Verteilung: {csv_spread} Zellen, {csv_outside} außerhalb des Rasters, {csv_limit} über dem Limit, {csv_unusable} unbrauchbar. {duration} s."
-    },
-    "import_failed": {
-      "title": "Spot-of-Shade-Import für {name} fehlgeschlagen"
-    },
-    "value_over_limit": {
-      "title": "Leistungssensor von {name} über dem Limit",
-      "message": "Der Sensor {entity} hat {value} W gemeldet, über dem Limit von {limit} W für {name}. Werte über dem Limit werden verworfen. Diese Warnung verschwindet nach 24 Stunden ohne weiteren Wert über dem Limit."
-    }
-  },
   "selector": {
     "labels_mode": {
       "options": {

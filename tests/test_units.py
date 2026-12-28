@@ -31,8 +31,7 @@ async def test_messages_fall_back_to_english(hass) -> None:
     title = await messages.title(hass, "import_finished_history", name="Ost")
     assert title == "Spot of Shade import finished for Ost"
     # the missing language is remembered instead of probing the file again
-    _, missing = messages._cache(hass)
-    assert "zz" in missing
+    assert ("notifications", "zz") in messages._state(hass)["missing"]
 
 
 async def test_messages_try_the_base_language(hass) -> None:
@@ -43,6 +42,7 @@ async def test_messages_try_the_base_language(hass) -> None:
 
 async def test_messages_without_any_translation(hass, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(messages, "TRANSLATION_DIR", tmp_path)
+    monkeypatch.setattr(messages, "NOTIFICATION_DIR", tmp_path)
     hass.config.language = "zz"
     assert await messages.message(hass, "import_finished_history") == ""
     assert await messages.title(hass, "import_finished_history") == "Spot of Shade"
@@ -51,6 +51,7 @@ async def test_messages_without_any_translation(hass, tmp_path, monkeypatch) -> 
 
 async def test_messages_ignore_a_damaged_file(hass, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(messages, "TRANSLATION_DIR", tmp_path)
+    monkeypatch.setattr(messages, "NOTIFICATION_DIR", tmp_path)
     (tmp_path / "xx.json").write_text("not json", encoding="utf-8")
     (tmp_path / "yy.json").write_text("[]", encoding="utf-8")
     hass.config.language = "xx"

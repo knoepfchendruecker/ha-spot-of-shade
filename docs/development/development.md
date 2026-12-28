@@ -44,7 +44,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `ws.py` | read-only WebSocket API for the Lovelace cards: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `spot_of_shade/duo` and `spot_of_shade/trio` return the combined union of two or three entries; `spot_of_shade/sun` returns one position or a small batch for a shared marker tick; `CARD_API_VERSION` gates the contract |
 | `www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
 | `www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write`; `CARD_VERSION` is its own version, independent of `manifest.json`, shown in the console greeting |
-| `messages.py` | reads the integration's own `translations/<language>.json` for texts Home Assistant does not translate itself (notifications) |
+| `messages.py` | reads the integration's own `notifications/<language>.json` for texts Home Assistant does not translate itself (notifications) and `translations/<language>.json` for exception messages |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
 
@@ -127,7 +127,10 @@ requires `translations/en.json` to equal `strings.json`, so the file Home Assist
 loads cannot drift from the source. Every message is rendered with sample
 placeholders (a malformed or escaped field fails), all three files must name the
 same placeholders per key, and a German string that is still the English one fails
-unless it is listed in the test's `SAME_IN_BOTH`.
+unless it is listed in the test's `SAME_IN_BOTH`. Notifications live outside
+Home Assistant's translation schema in `notifications/en.json` and
+`notifications/de.json`; the same tests cover their placeholders and German
+translations, and both files must carry the same keys and parts.
 
 Why it is worth a test: a field without text renders as its raw key (`spread_gaps`),
 and no behavioural test can see that. Two things produce the same screen, and only one
@@ -195,8 +198,8 @@ Two GitHub Actions run on pushes, pull requests, nightly and on demand:
 
 Neither workflow runs the tests; `scripts/check.sh` remains the test gate. The
 catalog requires both checks to pass without `ignore` and a full GitHub release
-after they pass. With releases published, the Marketplace validation checks the
-latest release, so start a run after publishing one.
+after they pass. Because the Marketplace validation also checks the latest
+release once releases are published, start a run after publishing one.
 
 ## Brand assets
 
@@ -219,8 +222,8 @@ request only when an update exists. The Home Assistant harness stays outside the
 `dev-tools` group: its version pins Home Assistant itself, so a bump is a
 deliberate upgrade - move the version named in the comment in
 `requirements_test.txt`, run `scripts/check.sh`, and review it like any other
-change. The GitHub Actions workflows only validate the Marketplace and
-hassfest rules, not the tests, so a Dependabot pull request is a reminder, not a
+change. The GitHub Actions workflows run only the Marketplace validation and
+hassfest checks, not the tests, so a Dependabot pull request is a reminder, not a
 verified update; run `scripts/check.sh` on it.
 
 `requirements: []` in the manifest is deliberate: `astral` is a Core

@@ -296,6 +296,11 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
     loaded = {
         name: json.loads((base / name).read_text(encoding="utf-8")) for name in files
     }
+    notification_files = ["notifications/en.json", "notifications/de.json"]
+    notifications = {
+        name: json.loads((base / name).read_text(encoding="utf-8"))
+        for name in notification_files
+    }
 
     def fields(text: str) -> set[str]:
         return {
@@ -304,24 +309,36 @@ def test_notification_and_exception_placeholders_match_across_languages() -> Non
             if name is not None
         }
 
-    for section in ("notifications", "exceptions"):
+    notification_keys = set(notifications[notification_files[0]])
+    for name in notification_files:
+        assert set(notifications[name]) == notification_keys, name
+    for key in notification_keys:
+        parts = set(notifications[notification_files[0]][key])
+        for name in notification_files:
+            assert set(notifications[name][key]) == parts, (key, name)
+        for part in parts:
+            texts = {
+                name: data[key][part] for name, data in notifications.items()
+            }
+            reference = fields(next(iter(texts.values())))
+            for name, text in texts.items():
+                assert fields(text) == reference, f"{key}.{part} in {name}"
+
+    for section in ("exceptions",):
         keys = set(loaded["strings.json"][section])
         for name in files:
             assert set(loaded[name][section]) == keys, (section, name)
         for key in keys:
-            for part in ("message", "title"):
-                texts = {
-                    name: data[section][key].get(part)
-                    for name, data in loaded.items()
-                    if data[section][key].get(part) is not None
-                }
-                if len(texts) < 2:
-                    continue
-                reference = fields(next(iter(texts.values())))
-                for name, text in texts.items():
-                    assert fields(text) == reference, (
-                        f"{section}.{key}.{part} in {name}"
-                    )
+            texts = {
+                name: data[section][key].get("message")
+                for name, data in loaded.items()
+                if data[section][key].get("message") is not None
+            }
+            if len(texts) < 2:
+                continue
+            reference = fields(next(iter(texts.values())))
+            for name, text in texts.items():
+                assert fields(text) == reference, (f"{section}.{key}", name)
 
     # the abort texts of the config flow are not part of either section above
     abort_keys = set(loaded["strings.json"]["config"]["abort"])

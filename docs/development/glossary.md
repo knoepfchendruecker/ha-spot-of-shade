@@ -1,7 +1,8 @@
 # User-facing terminology and public names
 
 Settled terms for user-visible copy in `translations/de.json`, `strings.json`,
-`translations/en.json` and the card's `STRINGS` tables, and for every public
+`translations/en.json`, `notifications/de.json`, `notifications/en.json` and the
+card's `STRINGS` tables, and for every public
 name: action names, fields and responses, config/options keys, WebSocket and
 card API fields, entity attributes, and user-facing documentation. Internal
 code identifiers, comments and docstrings may keep their legacy words until

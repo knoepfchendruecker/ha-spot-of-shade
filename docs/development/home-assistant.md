@@ -83,13 +83,15 @@ looks the way it does.
 - `frontend.add_extra_js_url` loads the card module directly into the frontend;
   it does not create a Lovelace resource entry, so Settings → Dashboards →
   Resources stays unchanged while the card works.
-- Notifications: `messages.message/title/exception` read the integration's own
-  `translations/` file because `persistent_notification` has no `translation_key`.
-  They are coroutines and load the file through the executor: reading it on the
-  event loop trips Home Assistant's blocking-call detector (seen on the live
-  instance). The parsed document is cached per language, missing languages and
-  files that are not a translation object are remembered so the fallback probes
-  only once.
+- Notifications: `messages.message/title` read the integration's own
+  `notifications/<language>.json`, and `messages.exception` reads
+  `translations/<language>.json`, because `persistent_notification` has no
+  `translation_key` and hassfest rejects a custom category inside the HA
+  translation files. They are coroutines and load the files through the executor:
+  reading them on the event loop trips Home Assistant's blocking-call detector
+  (seen on the live instance). Parsed documents are cached per language on the
+  instance; missing languages and files that are not an object are remembered so
+  the fallback probes only once.
 - The update listener reloads only when `SpotOfShadeConfig` really changed —
   bookkeeping writes (clearing the initial-import marker) must not trigger a
   reload, otherwise it kills the running import.
