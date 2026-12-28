@@ -249,8 +249,8 @@ the new measurement range are dropped. See
 
 ### Exports
 
-Exports return a ten-minute download link; the browser or a client saves the
-file.
+Exports return a ten-minute download link, or until the service reloads or Home
+Assistant restarts; the browser or a client saves the file.
 
 ### Options
 
@@ -267,7 +267,8 @@ in the dialog itself.
 ## Actions
 
 Three admin-only actions cover automations: `import_history`, `export_csv`, and
-`export_horizon`. The export actions return ten-minute download links. See
+`export_horizon`. The export actions return ten-minute download links, or until
+the service reloads or Home Assistant restarts. See
 [Actions](docs/actions.md) for their parameters, YAML examples, how to find the
 service's entry ID, and how to save a link with Home Assistant's
 [Downloader](https://www.home-assistant.io/integrations/downloader/) integration.

@@ -266,8 +266,8 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   cell. A cell's representative azimuth decides its 5 degree bucket, so on a grid
   not aligned to 5 degrees an edge can move by one bucket.
 - Exports are **in-memory downloads**: `export_csv` and `export_horizon` render
-  bytes on a worker thread and issue a `DownloadTicket` valid for ten minutes
-  or until the config entry reloads/Home Assistant restarts.
+  bytes on a worker thread and issue a `DownloadTicket` valid for ten minutes,
+  or until the config entry reloads or Home Assistant restarts.
   No export writes a file, and no export action or UI step accepts a path. The
   bytes travel with the ticket, so a newer export retires the old link while a
   ticket already taken keeps its bytes. The export actions are **admin-only**

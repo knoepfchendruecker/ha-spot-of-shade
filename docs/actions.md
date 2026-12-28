@@ -9,8 +9,8 @@ Every action below takes the service's `entry_id`; see
 [Finding the service entry ID](#finding-the-service-entry-id).
 
 Exports return a download link valid for ten minutes, or until the service is
-reloaded or Home Assistant restarts. Saving the download is
-the caller's job, for example with Home Assistant's
+reloaded or Home Assistant restarts. Saving the download is the caller's job,
+for example with Home Assistant's
 [Downloader](https://www.home-assistant.io/integrations/downloader/) integration
 or any other HTTP client. Downloader is a separate integration and is not
 installed or configured by Spot of Shade: add it under *Settings → Devices &
@@ -66,7 +66,7 @@ delete-first behaviour.
 | `entry_id` | yes | – | ID of a loaded Spot of Shade service |
 
 ```yaml
-# get a ten-minute download link for the current heatmap as CSV
+# get a ten-minute download link (ends on reload/restart) for the current heatmap as CSV
 action: spot_of_shade.export_csv
 data:
   entry_id: 01JABCDEF...
@@ -87,7 +87,7 @@ direct sunlight. The result is a tab-separated file with one
 `azimuth<TAB>elevation` line per 5 degrees.
 
 ```yaml
-# get a ten-minute download link for the production-onset curve
+# get a ten-minute download link (ends on reload/restart) for the production-onset curve
 action: spot_of_shade.export_horizon
 data:
   entry_id: 01JABCDEF...
@@ -140,7 +140,7 @@ dialog.
 
 | Field | Type | Meaning | In the UI |
 | --- | --- | --- | --- |
-| `url` | string | Download link, valid for ten minutes or until the service reloads/restarts | Download link |
+| `url` | string | Download link, valid for ten minutes, or until the service is reloaded or Home Assistant restarts | Download link |
 | `filename` | string | Suggested name: `<service>-heatmap.csv` or `<service>-horizon.txt` | Link text |
 | `measured_sections` | integer | Azimuth sections with usable measurements (horizon only) | Summary |
 | `empty_sections` | integer | Azimuth sections without usable measurements (horizon only) | Summary |
