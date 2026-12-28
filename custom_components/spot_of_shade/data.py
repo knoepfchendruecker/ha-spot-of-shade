@@ -217,10 +217,13 @@ class SpotOfShadeData:
             store = self._store
             write_lock = getattr(store, "_write_lock", None)
             if write_lock is not None:
+                # Wait for a running write without holding the lock while
+                # calling async_remove: Home Assistant 2026.11+ acquires this
+                # same non-reentrant lock inside Store.async_remove itself.
+                # The explicit wait still covers older Store versions.
                 async with write_lock:
-                    await store.async_remove()
-            else:  # pragma: no cover - HA Store always provides the lock
-                await store.async_remove()
+                    pass
+            await store.async_remove()
 
     # -- content --------------------------------------------------------------
     def add_sample(

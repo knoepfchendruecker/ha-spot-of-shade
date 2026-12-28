@@ -1016,6 +1016,14 @@ async def test_remove_waits_for_a_running_delayed_store_write(
         await real_write(payload)
 
     monkeypatch.setattr(data._store, "_async_write_data", gated_write)
+    real_remove = data._store.async_remove
+
+    async def locked_remove():
+        # Home Assistant 2026.11+ acquires the write lock inside async_remove.
+        async with data._store._write_lock:
+            await real_remove()
+
+    monkeypatch.setattr(data._store, "async_remove", locked_remove)
     data.async_schedule_save()
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass, dt_util.utcnow())
@@ -1026,6 +1034,6 @@ async def test_remove_waits_for_a_running_delayed_store_write(
         assert not remove.done()
     finally:
         release.set()
-    await remove
+    await asyncio.wait_for(remove, timeout=2)
     await hass.async_block_till_done()
     assert "spot_of_shade.testentry" not in hass_storage
