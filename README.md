@@ -1,4 +1,8 @@
+<img src="custom_components/spot_of_shade/brand/icon.png" width="64" height="64" alt="" align="left">
+
 # Spot of Shade
+
+<br clear="left">
 
 A heatmap of solar production by sun position, for Home Assistant.
 
@@ -9,10 +13,6 @@ is elevation, and brightness is power — a fingerprint of what the solar
 installation really delivers for each patch of sky, including the shadow of
 that tree to the south-west, the low winter sun, and the roof ridge that cuts
 off the morning light.
-
-<p align="center">
-  <img src="custom_components/spot_of_shade/brand/logo.png" alt="Spot of Shade logo" width="360">
-</p>
 
 * one service per image: a sensor per panel or PV input gives the sharpest
   picture; a summing sensor shows the whole system at once, at the cost of some
