@@ -377,3 +377,33 @@ async def test_export_racing_a_reload_is_refused(
 
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_diagnostics_work_for_an_entry_without_a_runtime(
+    hass: HomeAssistant,
+) -> None:
+    """A setup error before runtime creation must not turn into a 500."""
+    import json
+
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.spot_of_shade.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"name": "Broken"},
+        title="Broken",
+        entry_id="broken",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+
+    payload = await async_get_config_entry_diagnostics(hass, entry)
+    assert payload["error"] == "runtime_unavailable"
+    assert payload["domain"] == DOMAIN
+    assert json.loads(json.dumps(payload)) == payload
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()

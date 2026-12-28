@@ -1019,3 +1019,144 @@ async def test_reconfigure_survives_an_out_of_range_stored_cell_size(
     assert result["type"] == "form"
     assert result["step_id"] == "reconfigure_resolution"
     assert _preselected_cell_size(result) == "5"
+
+
+async def test_failed_setup_stops_the_runtime_and_leaves_no_timer(
+    hass: HomeAssistant, freezer, hass_storage, monkeypatch
+) -> None:
+    """A platform setup error must not leave the started runtime alive."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to(NOON)
+
+    async def fail_forward(*args, **kwargs):
+        raise RuntimeError("platform setup failed")
+
+    monkeypatch.setattr(hass.config_entries, "async_forward_entry_setups", fail_forward)
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="bootfail"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    runtime = entry.runtime_data
+    assert runtime is not None
+
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+    assert runtime.data.heatmap.filled_cells == 0
+    assert f"spot_of_shade.{entry.entry_id}" not in hass_storage
+
+
+async def test_reload_after_failed_setup_stops_the_old_runtime(
+    hass: HomeAssistant, freezer, monkeypatch
+) -> None:
+    """A repaired reload must not run the previous failed runtime next to it."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.spot_of_shade.const import DOMAIN
+
+    freezer.move_to(NOON)
+    original = hass.config_entries.async_forward_entry_setups
+    calls = {"count": 0}
+
+    async def fail_once(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("platform setup failed")
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(
+        hass.config_entries, "async_forward_entry_setups", fail_once
+    )
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="bootreload"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    old = entry.runtime_data
+    assert old is not None
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    new = entry.runtime_data
+    assert entry.state is ConfigEntryState.LOADED
+    assert new is not old
+    assert old._stopped is True
+
+    freezer.tick(timedelta(seconds=61))
+    hass.states.async_set("sensor.pv", "500", _power(500))
+    await hass.async_block_till_done()
+    assert old.data.heatmap.filled_cells == 0
+    assert new.data.heatmap.filled_cells == 1
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_reconfigure_after_failed_setup_reloads_the_repaired_entry(
+    hass: HomeAssistant, freezer, monkeypatch
+) -> None:
+    """A repaired entry has no update listener yet, so its flow reloads it."""
+    from custom_components.spot_of_shade.const import (
+        CONF_AZIMUTH_MAX,
+        CONF_AZIMUTH_MIN,
+        CONF_ELEVATION_MIN,
+    )
+
+    freezer.move_to(NOON)
+    original = hass.config_entries.async_forward_entry_setups
+    calls = {"count": 0}
+
+    async def fail_once(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("platform setup failed")
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(
+        hass.config_entries, "async_forward_entry_setups", fail_once
+    )
+    hass.states.async_set("sensor.pv", "0", _power(0))
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="repair"
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id) is False
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Neu", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "reconfigure_location"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "reconfigure_bounds"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_AZIMUTH_MIN: 0,
+            CONF_AZIMUTH_MAX: 360,
+            CONF_ELEVATION_MIN: -5,
+        },
+    )
+    assert result["step_id"] == "reconfigure_resolution"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.title == "Neu"
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()

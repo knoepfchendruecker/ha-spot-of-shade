@@ -406,12 +406,16 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="invalid_config")
         if self._reconfiguring:
             entry = self._get_reconfigure_entry()
+            was_loaded = entry.state is ConfigEntryState.LOADED
             # Write the data and let the update listener schedule the reload:
             # Home Assistant 2026.12 drops reloads scheduled by the flow itself
-            # when an update listener is registered.
+            # when an update listener is registered. A failed setup has no
+            # listener, so its repaired configuration reloads explicitly.
             self.hass.config_entries.async_update_entry(
                 entry, data=data, title=config.name
             )
+            if not was_loaded:
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
             return self.async_abort(
                 reason="reconfigure_successful",
                 description_placeholders=_with_name(config.name),

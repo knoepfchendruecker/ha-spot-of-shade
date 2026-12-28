@@ -68,7 +68,16 @@ async def async_get_config_entry_diagnostics(
     to two decimals (about a kilometre) in both copies, the config and the
     top-level location field.
     """
-    runtime = entry.runtime_data
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime is None:
+        # A setup error before the runtime exists (missing location, invalid
+        # config) must still yield a downloadable diagnostics file.
+        return {
+            "integration_version": "unknown",
+            "entry_state": str(entry.state),
+            "error": "runtime_unavailable",
+            "domain": DOMAIN,
+        }
     data = runtime.data
     # "the picture is cut to 100-250" needs the lever as well as the result, and
     # the crop mode lives in the options - nowhere else in this file reveals it
