@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from pathlib import Path
 
 import pytest
@@ -330,6 +332,141 @@ async def test_reconfigure_without_a_location_keeps_the_stored_one(
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     assert entry.data[CONF_LOCATION] == ENTRY_DATA[CONF_LOCATION]
+
+
+async def test_options_export_aborts_and_service_translates_on_unload(
+    hass: HomeAssistant, monkeypatch
+) -> None:
+    """The export paths must not crash or show a missing translation key."""
+    from types import SimpleNamespace
+
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.spot_of_shade.config_flow import SpotOfShadeOptionsFlow
+    from custom_components.spot_of_shade.const import SERVICE_EXPORT_CSV
+    from custom_components.spot_of_shade.errors import BackfillError
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    fake = SimpleNamespace(
+        hass=hass,
+        config_entry=entry,
+        _loaded_runtime=runtime,
+        _runtime=runtime,
+    )
+    fake.async_abort = lambda **kwargs: {"type": "abort", **kwargs}
+    fake.async_show_form = lambda **kwargs: {"type": "form", **kwargs}
+
+    async def gone(*args, **kwargs):
+        raise BackfillError("entry_not_loaded", entry_id=entry.entry_id)
+
+    monkeypatch.setattr(runtime, "async_export_csv", gone)
+    csv_result = await SpotOfShadeOptionsFlow.async_step_export_csv(fake)
+    assert csv_result["type"] == "abort"
+    assert csv_result["reason"] == "entry_not_loaded"
+
+    monkeypatch.setattr(runtime, "async_export_horizon", gone)
+    horizon_result = await SpotOfShadeOptionsFlow.async_step_export_horizon(
+        fake, {"band_share": 25, "peak_floor": 10}
+    )
+    assert horizon_result["type"] == "abort"
+    assert horizon_result["reason"] == "entry_not_loaded"
+
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            "spot_of_shade",
+            SERVICE_EXPORT_CSV,
+            {"entry_id": entry.entry_id},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "entry_not_loaded"
+
+
+async def test_reconfigure_does_not_overwrite_a_parallel_options_change(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup_entry(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Ost", CONF_POWER_SENSOR: "sensor.pv", CONF_MAX_POWER: 0},
+    )
+    assert result["step_id"] == "reconfigure_location"
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "image"}
+    )
+    changed = await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {CONF_LABELS: "bearings", CONF_CROP: "auto"},
+    )
+    assert changed["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert entry.data[CONF_LABELS] == "bearings"
+
+    reconfigure = next(iter(hass.config_entries.flow.async_progress()))
+    assert reconfigure["step_id"] == "reconfigure_location"
+    result = await hass.config_entries.flow.async_configure(
+        reconfigure["flow_id"], {}
+    )
+    assert result["step_id"] == "reconfigure_bounds"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_AZIMUTH_MIN: 0, CONF_AZIMUTH_MAX: 360, CONF_ELEVATION_MIN: -5},
+    )
+    assert result["step_id"] == "reconfigure_resolution"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CELL_SIZE: "1"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data[CONF_LABELS] == "bearings"
+
+
+async def test_cancelled_csv_copy_removes_the_file_after_the_worker_returns(
+    hass: HomeAssistant, tmp_path, monkeypatch
+) -> None:
+    """Cancelling while the executor copies must not leak the temp file."""
+    from custom_components.spot_of_shade import config_flow
+
+    entry = await _setup_entry(hass)
+    leaf = tmp_path / "copy-finished.csv"
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_copy(hass_, upload_id):
+        started.set()
+        assert release.wait(5)
+        leaf.write_text("180,30,100\n", encoding="utf-8")
+        return leaf
+
+    monkeypatch.setattr(config_flow, "store_uploaded_file", slow_copy)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "import_csv"}
+    )
+    task = asyncio.create_task(
+        hass.config_entries.options.async_configure(
+            form["flow_id"],
+            {"file": "00000000-0000-0000-0000-000000000009"},
+        )
+    )
+    try:
+        assert await hass.async_add_executor_job(started.wait, 5)
+        task.cancel()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        for _ in range(50):
+            await hass.async_block_till_done()
+            if not leaf.exists():
+                break
+        assert not leaf.exists()
+    finally:
+        release.set()
+        if not task.done():
+            task.cancel()
 
 
 async def test_the_option_handlers_abort_on_import_errors(

@@ -90,6 +90,7 @@ class SpotOfShadeRuntime:
         self.notify_failure_logged = False
         self.removing = False
         self._stopped = False
+        self._started = False
         self.sampler = Sampler(
             sensor=config.power_sensor,
             max_power=config.max_power,
@@ -140,13 +141,20 @@ class SpotOfShadeRuntime:
         self._analysis_task = self.entry.async_create_background_task(
             self.hass, self.async_refresh_analysis(), name=f"{DOMAIN} analysis"
         )
+        self._started = True
 
-    async def async_unload(self) -> None:
+    async def async_unload(self, *, save: bool | None = None) -> None:
         if self._stopped:
             return
         # One-way stop: a reload builds a new runtime, so a repeated unload
         # must not repeat the final save or teardown.
         self._stopped = True
+        if save is None:
+            save = not self.removing and self._started
+        if not save:
+            # a removed or never fully started runtime must not write its file
+            # back; aborting a failed setup leaves the stored data untouched
+            self.removing = self.removing or not self._started
         self.limit_warning.close()
         self.health.cancel_start_listener()
         for unsubscriber in self._unsubscribers:
@@ -162,9 +170,10 @@ class SpotOfShadeRuntime:
             self._analysis_task = None
         await self.limit_warning.async_close()
         self.health.clear()
-        if not self.removing:
-            # a removed entry must not write its file back after the delete
+        if save:
             await self.data.async_save()
+        else:
+            await self.data.async_cancel_pending_save()
 
     # -- listeners ------------------------------------------------------------
     def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -233,6 +242,15 @@ class SpotOfShadeRuntime:
             # before the notify: the status sensor reads the window on notify
             self.async_refresh_suggestion()
         self.async_notify()
+
+    @property
+    def active(self) -> bool:
+        """Whether this runtime is the entry's current, running instance."""
+        return (
+            not self._stopped
+            and not self.removing
+            and getattr(self.entry, "runtime_data", None) is self
+        )
 
     @property
     def window(self) -> Window:
@@ -418,8 +436,8 @@ class SpotOfShadeRuntime:
         """
         self.sampler.skip(self.hass.states.get(self.config.power_sensor))
 
-    def reset(self) -> bool:
-        if self.import_running:
+    def reset(self, *, from_import: bool = False) -> bool:
+        if self.import_running and not from_import:
             # clearing the grid under a running import would silently refill it
             raise BackfillError("already_running")
         changed = self.data.reset()

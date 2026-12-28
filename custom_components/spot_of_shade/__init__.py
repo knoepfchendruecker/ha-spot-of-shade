@@ -94,6 +94,12 @@ async def async_setup_entry(
             translation_placeholders={"error": str(err)},
         ) from err
 
+    previous = getattr(entry, "runtime_data", None)
+    if previous is not None:
+        # A failed earlier setup may have left a runtime behind; stop it before
+        # building the replacement so only one runtime ever runs per entry.
+        await previous.async_unload()
+
     runtime = SpotOfShadeRuntime(
         hass, entry, config, build_sun_positioner(hass, config)
     )
@@ -103,15 +109,42 @@ async def async_setup_entry(
     except Exception:
         _LOGGER.debug("Could not read the Spot of Shade version", exc_info=True)
     entry.runtime_data = runtime
-    await runtime.async_setup()
+    platforms_forwarded = False
+    try:
+        await runtime.async_setup()
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        platforms_forwarded = True
+        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-
-    pending = entry.data.get(CONF_INITIAL_IMPORT)
-    if isinstance(pending, dict):
-        await _async_start_pending_import(hass, entry, pending)
+        pending = entry.data.get(CONF_INITIAL_IMPORT)
+        if isinstance(pending, dict):
+            await _async_start_pending_import(hass, entry, pending)
+    except BaseException:
+        await _async_abort_setup(hass, entry, runtime, platforms_forwarded)
+        raise
     return True
+
+
+async def _async_abort_setup(
+    hass: HomeAssistant,
+    entry: SpotOfShadeConfigEntry,
+    runtime: SpotOfShadeRuntime,
+    platforms_forwarded: bool,
+) -> None:
+    """Undo a partial setup so no runtime, listener or save survives it."""
+    if platforms_forwarded:
+        try:
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        except Exception:
+            _LOGGER.debug(
+                "Could not unload platforms after a failed setup", exc_info=True
+            )
+    try:
+        # An aborted setup must not write the store: it was not a loaded
+        # integration yet and may leave the existing data untouched.
+        await runtime.async_unload(save=False)
+    except Exception:
+        _LOGGER.exception("Could not stop the runtime after a failed setup")
 
 
 async def async_unload_entry(

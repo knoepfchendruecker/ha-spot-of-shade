@@ -85,12 +85,15 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   template and still leaves the other direction as 0 W cells instead of dropping
   it.
 - Only one import runs at a time, and the slot is taken **before** the first
-  `await` (`Importer._starting`). Both paths await before the task exists - the
-  history path the recorder unit, the CSV path the file stat - so without the
-  flag two callers both find no task and start next to each other, and an unload
-  during the await could still create one. `running` covers the starting phase,
-  the closed flag is re-checked after the await, and `reset()` inside the start
-  runs after the flag is down.
+  `await` (`Importer._active`), staying set until the final status notification.
+  Both paths await before the task exists - the history path the recorder unit,
+  the CSV path the file stat - so without the flag two callers both find no task
+  and start next to each other, and an unload during the await could still
+  create one. `running` covers the active import from validation through
+  postprocessing, the closed flag is re-checked after the await, and the
+  importer's own `reset_first` calls `runtime.reset(from_import=True)` while the
+  slot is held. The status sensor reads `running`, so it stays `importing` from
+  the start until the final notification after the slot is released.
 - A download token is resolved to its ticket **once**, and the ticket carries
   the export's **bytes**: a newer export retires the old link, while a ticket
   already taken keeps serving exactly its own bytes. A closed importer refuses
@@ -269,7 +272,8 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   cell. A cell's representative azimuth decides its 5 degree bucket, so on a grid
   not aligned to 5 degrees an edge can move by one bucket.
 - Exports are **in-memory downloads**: `export_csv` and `export_horizon` render
-  bytes on a worker thread and issue a `DownloadTicket` valid for ten minutes.
+  bytes on a worker thread and issue a `DownloadTicket` valid for ten minutes,
+  or until the config entry reloads or Home Assistant restarts.
   No export writes a file, and no export action or UI step accepts a path. The
   bytes travel with the ticket, so a newer export retires the old link while a
   ticket already taken keeps its bytes. The export actions are **admin-only**
