@@ -13,8 +13,8 @@
 - cards keep retry backoff across permanent entry errors, reload after a
   reconnect even with an older request open, preserve image-token reloads after
   a stale response, skip hidden-tab debounce requests, clear Duo/Trio readings
-  when cell size, grid or location mismatch, and keep sun-marker updates from
-  stacking stale timers.
+  when cell size, lattice or location do not match, and keep sun-marker
+  updates from stacking stale timers.
 - exports from a reloaded service are refused, dialogs and actions show
   translated export errors, image settings changed during a reconfigure are no
   longer overwritten, and a cancelled CSV upload leaves no temporary copy
