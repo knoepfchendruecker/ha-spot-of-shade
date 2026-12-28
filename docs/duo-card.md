@@ -13,10 +13,10 @@ orientations or import and export.
 
 ![The Spot of Shade Duo card: battery charge and discharge over the sun position, with per-channel statistics, reading markers and two legend ramps](images/card-duo-charge-discharge.png)
 
-*The duo card for battery charging and discharging: charge in teal, discharge
-in amber, mixed where both were measured at the same sun position. The two
-ramps show each channel's reference; the markers show the latest value and the
-cell maximum at the current sun position.*
+*The duo card for battery charging and discharging on a 2° grid: charge in
+teal, discharge in amber, mixed where both were measured at the same sun
+position. The two ramps show each channel's reference; the markers show the
+latest value and the cell maximum at the current sun position.*
 
 ## Adding the card
 

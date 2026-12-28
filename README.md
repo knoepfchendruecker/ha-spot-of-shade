@@ -31,8 +31,8 @@ off the morning light.
 
 ![The interactive card for BKW PV Input: measured power by sun position, with a colour legend and the sun marked by an open ring](docs/images/card-bkw-pv-input.png)
 
-*The interactive card for a PV input. Bright cells are the highest measured
-power at that sun position; the open ring marks the sun.*
+*The interactive card for a PV input on a 1° grid. Bright cells are the highest
+measured power at that sun position; the open ring marks the sun.*
 
 Over time, the picture forms a silhouette of what shades your solar panels:
 walls, trees, a railing. It is like an ultra-long-exposure photograph taken over
@@ -47,9 +47,9 @@ The heatmap is also available as a standard `image` entity, described under
 
 ![The grey-scale image entity of a solar forecast with compass labels below the picture](docs/images/image-entity-solar-forecast.png)
 
-*The standard image entity of a solar forecast: fixed grey-scale cells and
-compass labels, without the interactive card's colours, sun marker or hover
-details.*
+*The standard image entity of a solar forecast on a 3° grid: fixed grey-scale
+cells and compass labels, without the interactive card's colours, sun marker
+or hover details.*
 
 The image is black where nothing has been measured yet, and gets brighter the
 more power the installation delivered at that sun position. A shared heatmap says
@@ -95,8 +95,9 @@ You can also plot other data against the sun's position instead of a calendar:
 
 ![The Solar Forecast card: expected production by sun position](docs/images/card-solar-forecast.png)
 
-*A solar forecast service for the same installation: the pattern the forecast
-expects, not measured production. The open ring again marks the sun.*
+*A solar forecast service for the same installation, on a 3° grid: the pattern
+the forecast expects, not measured production. The open ring again marks the
+sun.*
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation and removal

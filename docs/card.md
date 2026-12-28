@@ -64,12 +64,12 @@ whole grid again.
 
 ![The same cropped card twice: linear on the left, boost low values on the right](images/card-bkw-pv-input-crop-brightness.png)
 
-*The same data and crop, `brightness: linear` on the left and `sqrt`
-(**Boost low values**) on the right. Linear shows the shadow pattern and the
-true share of the reference. Boost lifts low cells and makes diffuse light
-visible, even when it reaches only a small share of the reference. It also
-reduces the contrast between bright and weak periods, so the darker hours do
-not dominate the overall picture as strongly.*
+*The same data on the 1° grid and the same crop, `brightness: linear` on the
+left and `sqrt` (**Boost low values**) on the right. Linear shows the shadow
+pattern and the true share of the reference. Boost lifts low cells and makes
+diffuse light visible, even when it reaches only a small share of the
+reference. It also reduces the contrast between bright and weak periods, so
+the darker hours do not dominate the overall picture as strongly.*
 
 The inverter output card in the [worked example](how-it-works.md#example-forecast-pv-input-and-battery-output)
 uses `palette: viridis`; that section explains the battery and shading pattern
