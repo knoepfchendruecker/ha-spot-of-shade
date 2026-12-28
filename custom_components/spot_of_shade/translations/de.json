@@ -179,7 +179,7 @@
       },
       "export_horizon": {
         "title": "{name}: Horizont exportieren",
-        "description": "Schätzt den Produktionsbeginn für {name} aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht, und der Link gilt zehn Minuten.\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
+        "description": "Schätzt den Produktionsbeginn für {name} aus der aktuellen Heatmap und bietet das Ergebnis zum Download an. Die Integration speichert die Datei nicht.\n\nDer Horizont ist ein Langzeit-Schnappschuss. Lade erst dann einen neuen herunter, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat. Auch eine dünn besetzte Heatmap ergibt eine Kurve, aber mit vielen Abschnitten, die auf wenig Daten beruhen. Das Ergebnis nennt, wie viele Azimut-Abschnitte auswertbare Messwerte hatten.",
         "data": {
           "band_share": "Bandanteil",
           "peak_floor": "Spitzengrenze"
@@ -236,7 +236,7 @@
     "abort": {
       "import_started": "Der Import für {name} läuft im Hintergrund.",
       "csv_import_started": "Der CSV-Import für {name} läuft im Hintergrund.",
-      "csv_exported": "CSV für {name} bereit. Download (zehn Minuten gültig): {download}",
+      "csv_exported": "CSV für {name} bereit. Download: {download}",
       "horizon_exported": "Horizont für {name}: {measured} Azimut-Abschnitte mit auswertbaren Messwerten, {empty} ohne. In {thin} Abschnitten wurde unterhalb des gemeldeten Werts nicht oder kaum gemessen. Download: {download}",
       "data_reset": "Alle Messwerte von {name} wurden gelöscht. Die Heatmap beginnt wieder mit dem nächsten Wert des Sensors.",
       "reset_empty": "Für {name} waren keine Daten zum Löschen vorhanden.",
@@ -354,7 +354,7 @@
     },
     "export_csv": {
       "name": "CSV exportieren",
-      "description": "Liefert einen zehn Minuten gültigen Download-Link und den vorgeschlagenen Dateinamen für die aktuelle Heatmap als CSV. Die Integration speichert keine Datei.",
+      "description": "Liefert einen Download-Link und den vorgeschlagenen Dateinamen für die aktuelle Heatmap als CSV. Die Integration speichert keine Datei.",
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",
@@ -364,7 +364,7 @@
     },
     "export_horizon": {
       "name": "Horizont exportieren",
-      "description": "Schätzt den Produktionsbeginn aus der aktuellen Heatmap, je 5 Grad Azimut, und liefert einen zehn Minuten gültigen Download-Link, einen vorgeschlagenen Dateinamen und eine Zusammenfassung der Azimut-Abschnitte für eine tabgetrennte Datei. Die Integration speichert keine Datei. Der Horizont ist ein Langzeit-Schnappschuss; erzeuge ihn erst neu, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat.",
+      "description": "Schätzt den Produktionsbeginn aus der aktuellen Heatmap, je 5 Grad Azimut, und liefert einen Download-Link, einen vorgeschlagenen Dateinamen und eine Zusammenfassung der Azimut-Abschnitte für eine tabgetrennte Datei. Die Integration speichert keine Datei. Der Horizont ist ein Langzeit-Schnappschuss; erzeuge ihn erst neu, wenn die Heatmap aussagekräftige Messwerte dazugewonnen hat.",
       "fields": {
         "entry_id": {
           "name": "Spot-of-Shade-Dienst",

@@ -179,7 +179,7 @@
       },
       "export_horizon": {
         "title": "{name}: Export horizon",
-        "description": "Estimates the production onset for {name} from the current heatmap and offers the result as a download. The integration does not save the file, and the link is valid for ten minutes.\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
+        "description": "Estimates the production onset for {name} from the current heatmap and offers the result as a download. The integration does not save the file.\n\nThe horizon is a long-term snapshot. Download a new one only after the heatmap has gained meaningful measurements. A sparse heatmap still produces a curve, but one with many sections that rest on little data. The result reports how many azimuth sections had usable measurements.",
         "data": {
           "band_share": "Band share",
           "peak_floor": "Peak floor"
@@ -236,7 +236,7 @@
     "abort": {
       "import_started": "The import for {name} runs in the background.",
       "csv_import_started": "The CSV import for {name} runs in the background.",
-      "csv_exported": "CSV for {name} ready. Download (valid for ten minutes): {download}",
+      "csv_exported": "CSV for {name} ready. Download: {download}",
       "horizon_exported": "Horizon for {name}: {measured} azimuth sections with usable measurements, {empty} without. Little or no measurement exists below the reported value in {thin} sections. Download: {download}",
       "data_reset": "All measurements of {name} were deleted. The map starts over with the next value of the sensor.",
       "reset_empty": "There was no data to delete for {name}.",
@@ -354,7 +354,7 @@
     },
     "export_csv": {
       "name": "Export CSV",
-      "description": "Returns a ten-minute download link and the suggested download filename for the current heatmap as CSV. The integration does not save a file.",
+      "description": "Returns a download link and the suggested download filename for the current heatmap as CSV. The integration does not save a file.",
       "fields": {
         "entry_id": {
           "name": "Spot of Shade service",
@@ -364,7 +364,7 @@
     },
     "export_horizon": {
       "name": "Export horizon",
-      "description": "Estimates the production onset from the current heatmap, per 5 degrees of azimuth, and returns a ten-minute download link, a suggested filename and a summary of the azimuth sections for a tab-separated file. The integration does not save a file. The horizon is a long-term snapshot; regenerate it only after the heatmap has gained meaningful measurements.",
+      "description": "Estimates the production onset from the current heatmap, per 5 degrees of azimuth, and returns a download link, a suggested filename and a summary of the azimuth sections for a tab-separated file. The integration does not save a file. The horizon is a long-term snapshot; regenerate it only after the heatmap has gained meaningful measurements.",
       "fields": {
         "entry_id": {
           "name": "Spot of Shade service",

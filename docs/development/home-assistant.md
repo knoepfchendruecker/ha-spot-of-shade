@@ -47,7 +47,9 @@ looks the way it does.
   `TypeError: a coroutine was expected`.
 - Reconfigure flows must not schedule their own reload since 2026.12 when the
   integration registers an update listener: write the data and let the listener
-  reload (`async_update_entry` + `async_abort("reconfigure_successful")`).
+  reload (`async_update_entry` + `async_abort("reconfigure_successful")`). A
+  repaired entry that failed before registering its listener has no listener, so
+  its reconfigure flow schedules the one reload itself.
 - `process_uploaded_file` must run including its `with` block in the executor,
   otherwise Home Assistant deletes the upload on the event loop.
 - Statistics fill only the hours without raw data: an `elif` over the whole day
