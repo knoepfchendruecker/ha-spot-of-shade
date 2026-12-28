@@ -61,9 +61,8 @@ class BlockingGate:
     def hold(self, timeout: float | None = None) -> None:
         """Mark the worker as entered, then wait until the test releases it."""
         self._started.set()
-        assert self._released.wait(timeout or self.timeout), (
-            "blocking gate was not released"
-        )
+        limit = self.timeout if timeout is None else timeout
+        assert self._released.wait(limit), "blocking gate was not released"
 
     def wrap(self, function: Callable[..., Any]) -> Callable[..., Any]:
         """Return a callable that holds the gate before running ``function``."""
@@ -76,19 +75,16 @@ class BlockingGate:
         return wrapped
 
     async def wait_started(
-        self, hass: HomeAssistant, timeout: float = 5.0
+        self, hass: HomeAssistant, timeout: float | None = None
     ) -> None:
         """Wait off the event loop until the worker reaches the gate."""
-        assert await hass.async_add_executor_job(self._started.wait, timeout)
+        limit = self.timeout if timeout is None else timeout
+        assert await hass.async_add_executor_job(self._started.wait, limit), (
+            "worker did not reach the blocking gate"
+        )
 
     def release(self) -> None:
         self._released.set()
-
-    def __enter__(self) -> BlockingGate:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.release()
 
 
 def _power(watts: float, unit: str = "W") -> dict[str, str]:
