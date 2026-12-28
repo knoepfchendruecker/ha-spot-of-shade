@@ -37,4 +37,12 @@ if ! git diff --cached --quiet; then
   git diff --cached --check
 fi
 
+if [ "${OPENCODE_CHECK_FROM_HOOK:-}" != "1" ]; then
+  # Seed the pre-commit cache for the working tree so a following commit on
+  # the same content does not rerun the full check.
+  # shellcheck source=.githooks/check-cache.sh
+  source .githooks/check-cache.sh
+  opencode_check_record_cache
+fi
+
 echo "== ok"

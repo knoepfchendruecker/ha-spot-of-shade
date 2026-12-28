@@ -6,6 +6,8 @@
 # expensive rerun.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=.githooks/check-cache.sh
+source .githooks/check-cache.sh
 
 branch="$(git symbolic-ref --quiet --short HEAD || true)"
 if [ "$branch" = "main" ] && [ "${ALLOW_MAIN_COMMIT:-}" != "1" ]; then
@@ -22,7 +24,6 @@ if git diff --cached --unified=0 --no-color |
   exit 1
 fi
 
-CACHE_VERSION=1
 cache_file="$(git rev-parse --git-dir)/opencode-check-cache"
 
 # The check script reads the working tree. Only cache while it matches the
@@ -35,32 +36,15 @@ fi
 
 if [ "$cacheable" = true ]; then
   tree="$(git write-tree)"
-  fingerprint="$(
-    {
-      printf '%s\n' "$CACHE_VERSION" "$tree"
-      git hash-object scripts/check.sh
-      git hash-object .githooks/pre-commit
-      .venv/bin/python --version 2>&1
-      .venv/bin/python -c 'import importlib.metadata as m; print("\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions())))'
-      .venv-ha/bin/python --version 2>&1
-      .venv-ha/bin/python -c 'import importlib.metadata as m; print("\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions())))'
-      if command -v deno >/dev/null 2>&1; then
-        deno --version
-      else
-        echo "deno-missing"
-      fi
-      uvx ruff --version 2>/dev/null || echo "ruff-missing"
-      .venv-ha/bin/python -m mypy --version 2>/dev/null || echo "mypy-missing"
-    } | git hash-object --stdin
-  )"
+  fingerprint="$(opencode_check_fingerprint "$tree")"
   if [ -f "$cache_file" ] && [ "$(cat "$cache_file")" = "$fingerprint" ]; then
     echo "pre-commit: scripts/check.sh already passed for tree ${tree:0:12} (cached)"
     exit 0
   fi
 fi
 
-scripts/check.sh
+OPENCODE_CHECK_FROM_HOOK=1 scripts/check.sh
 
 if [ "$cacheable" = true ]; then
-  printf '%s\n' "$fingerprint" > "$cache_file"
+  printf '%s\n' "$fingerprint" > "$cache_file" || true
 fi
