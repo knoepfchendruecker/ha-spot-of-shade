@@ -188,12 +188,10 @@ illustration came out of Google Gemini, the artwork was cut out and prepared in 
 transparency; they replaced the PNG-writer motifs (`scripts/make_brand.py`, gone) -
 do not "regenerate" them, and keep the sizes: Home Assistant serves the brand folder
 for the integration since 2026.3 and the Marketplace reads it from the repository
-before an install. `logo.png` (512×256) and `logo@2x.png` (1024×512) put the
-wordmark **Spot of Shade** under the same motif; the wordmark was set for the rename
-(edge pixels un-premultiplied, otherwise a light fringe shows on a dark theme).
-The logo fills almost the whole 512×256 frame (12 px horizontal and 8 px vertical
-margin at `@2x`), because Home Assistant renders `logo.png` at 60×30 px in the
-device header; wide transparent margins make the wordmark unreadable there.
+before an install. Home Assistant falls back to `icon.png` for logo requests, so the
+brand folder ships no wide logo; the README shows the same icon as a small image
+beside its title. Wide and wordmark logo variants are kept as candidate material
+outside the integration.
 
 ## Dependencies
 
