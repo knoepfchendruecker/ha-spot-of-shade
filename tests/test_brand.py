@@ -25,11 +25,9 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SPEC = {
     "icon.png": (256, 256),
     "icon@2x.png": (512, 512),
-    "logo.png": (512, 256),
-    "logo@2x.png": (1024, 512),
 }
-#: Home Assistant needs these two; the doubled variants are optional
-REQUIRED = ("icon.png", "logo.png")
+#: Home Assistant needs the square icon; the doubled variant is optional
+REQUIRED = ("icon.png",)
 
 
 def _size(path: Path) -> tuple[int, int]:
