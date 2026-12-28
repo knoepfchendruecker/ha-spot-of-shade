@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable
+from functools import wraps
+from typing import Any
+
 import pytest
 
 pytest.importorskip(
@@ -43,6 +48,47 @@ ENTRY_DATA = {
 # the wall clock (the harness location is San Diego, where the sun is down most
 # of the day in UTC terms)
 NOON = "2026-06-21 12:00:00+00:00"
+
+
+class BlockingGate:
+    """Hold a worker at a chosen point and release it from the test."""
+
+    def __init__(self, timeout: float = 5.0) -> None:
+        self.timeout = timeout
+        self._started = threading.Event()
+        self._released = threading.Event()
+
+    def hold(self, timeout: float | None = None) -> None:
+        """Mark the worker as entered, then wait until the test releases it."""
+        self._started.set()
+        assert self._released.wait(timeout or self.timeout), (
+            "blocking gate was not released"
+        )
+
+    def wrap(self, function: Callable[..., Any]) -> Callable[..., Any]:
+        """Return a callable that holds the gate before running ``function``."""
+
+        @wraps(function)
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            self.hold()
+            return function(*args, **kwargs)
+
+        return wrapped
+
+    async def wait_started(
+        self, hass: HomeAssistant, timeout: float = 5.0
+    ) -> None:
+        """Wait off the event loop until the worker reaches the gate."""
+        assert await hass.async_add_executor_job(self._started.wait, timeout)
+
+    def release(self) -> None:
+        self._released.set()
+
+    def __enter__(self) -> BlockingGate:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.release()
 
 
 def _power(watts: float, unit: str = "W") -> dict[str, str]:

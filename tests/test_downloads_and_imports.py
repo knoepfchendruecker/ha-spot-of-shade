@@ -23,6 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 from support import (
     ENTRY_DATA,
     NOON,
+    BlockingGate,
     _entity_id,
     _setup_entry,
 )
@@ -521,7 +522,6 @@ async def test_two_csv_starts_cannot_share_the_import_slot(
     from custom_components.spot_of_shade.errors import BackfillError
     """The stat await must not open the slot for a second start."""
     import asyncio
-    import threading
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -532,12 +532,12 @@ async def test_two_csv_starts_cannot_share_the_import_slot(
         encoding="utf-8",
     )
 
-    release = threading.Event()
+    gate = BlockingGate()
     original = Path.exists
 
     def gated(self):
         if self == path:
-            release.wait(5)
+            gate.hold()
             return True
         return original(self)
 
@@ -546,7 +546,7 @@ async def test_two_csv_starts_cannot_share_the_import_slot(
     await asyncio.sleep(0)  # the first caller is now waiting for the stat
     second = asyncio.create_task(runtime.start_import_csv(path))
     await asyncio.sleep(0)
-    release.set()
+    gate.release()
 
     results = await asyncio.gather(first, second, return_exceptions=True)
     refused = [
@@ -569,7 +569,6 @@ async def test_a_cancel_during_the_csv_stat_starts_nothing(
     from custom_components.spot_of_shade.errors import BackfillError
     """A start that is still statting must not create a task after unload."""
     import asyncio
-    import threading
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -580,12 +579,12 @@ async def test_a_cancel_during_the_csv_stat_starts_nothing(
         encoding="utf-8",
     )
 
-    release = threading.Event()
+    gate = BlockingGate()
     original = Path.exists
 
     def gated(self):
         if self == path:
-            release.wait(5)
+            gate.hold()
             return True
         return original(self)
 
@@ -593,7 +592,7 @@ async def test_a_cancel_during_the_csv_stat_starts_nothing(
     starting = asyncio.create_task(runtime.start_import_csv(path))
     await asyncio.sleep(0)
     await runtime.imports.async_cancel()
-    release.set()
+    gate.release()
 
     with pytest.raises(BackfillError) as caught:
         await starting

@@ -13,7 +13,7 @@ pytest.importorskip(
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from support import _setup_entry
+from support import BlockingGate, _setup_entry
 
 from custom_components.spot_of_shade import messages
 from custom_components.spot_of_shade.heatmap import Grid
@@ -837,7 +837,6 @@ async def test_immediate_store_save_keeps_its_snapshot(
 ) -> None:
     """The immediate save copies on the loop before encoding in the worker."""
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade.codec import decode
     from custom_components.spot_of_shade.data import SpotOfShadeData
@@ -845,23 +844,19 @@ async def test_immediate_store_save_keeps_its_snapshot(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 111, at=dt_util.utcnow())
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_encode = SpotOfShadeData._encode
 
-    def blocking_encode(snapshot):
-        started.set()
-        assert release.wait(5)
-        return real_encode(snapshot)
-
-    monkeypatch.setattr(SpotOfShadeData, "_encode", staticmethod(blocking_encode))
+    monkeypatch.setattr(
+        SpotOfShadeData, "_encode", staticmethod(gate.wrap(real_encode))
+    )
     task = asyncio.create_task(runtime.data.async_save())
     try:
-        assert await hass.async_add_executor_job(started.wait, 5)
+        await gate.wait_started(hass)
         runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
         assert runtime.data.heatmap.reference == 999
     finally:
-        release.set()
+        gate.release()
     await task
     stored = hass_storage["spot_of_shade.testentry"]["data"]
     maxima, _counts = decode(stored["data"]["payload"], runtime.data.grid.size)
@@ -873,7 +868,6 @@ async def test_image_render_keeps_its_snapshot(
 ) -> None:
     """A sample arriving during the PNG worker render does not enter the picture."""
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import image as image_module
     from custom_components.spot_of_shade.heatmap import Heatmap
@@ -898,22 +892,15 @@ async def test_image_render_keeps_its_snapshot(
         hass.config.language,
         runtime.window,
     )
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_render = image_module._render
-
-    def blocking_render(*args):
-        started.set()
-        assert release.wait(5)
-        return real_render(*args)
-
-    monkeypatch.setattr(image_module, "_render", blocking_render)
+    monkeypatch.setattr(image_module, "_render", gate.wrap(real_render))
     task = asyncio.create_task(entity.async_image())
     try:
-        assert await hass.async_add_executor_job(started.wait, 5)
+        await gate.wait_started(hass)
         runtime.add_measurement(180, 30, 900, at=dt_util.utcnow())
     finally:
-        release.set()
+        gate.release()
     assert await task == expected
 
 
@@ -921,29 +908,21 @@ async def test_csv_export_keeps_its_snapshot(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import export
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 111, at=dt_util.utcnow())
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_csv = export.csv_bytes
-
-    def blocking_csv(heatmap):
-        started.set()
-        assert release.wait(5)
-        return real_csv(heatmap)
-
-    monkeypatch.setattr(export, "csv_bytes", blocking_csv)
+    monkeypatch.setattr(export, "csv_bytes", gate.wrap(real_csv))
     task = asyncio.create_task(runtime.async_export_csv())
     try:
-        assert await hass.async_add_executor_job(started.wait, 5)
+        await gate.wait_started(hass)
         runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
     finally:
-        release.set()
+        gate.release()
     _filename, url = await task
     ticket = runtime.export_ticket(url.split("token=", 1)[1])
     assert ticket is not None
@@ -956,7 +935,6 @@ async def test_horizon_export_keeps_its_snapshot(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import export
 
@@ -966,22 +944,15 @@ async def test_horizon_export_keeps_its_snapshot(
         runtime.add_measurement(180, elevation, 500, at=dt_util.utcnow())
     expected = export.render_horizon(export.copy_heatmap(runtime.data.heatmap))
     assert expected is not None
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_render = export.render_horizon
-
-    def blocking_render(heatmap, *args, **kwargs):
-        started.set()
-        assert release.wait(5)
-        return real_render(heatmap, *args, **kwargs)
-
-    monkeypatch.setattr(export, "render_horizon", blocking_render)
+    monkeypatch.setattr(export, "render_horizon", gate.wrap(real_render))
     task = asyncio.create_task(runtime.async_export_horizon())
     try:
-        assert await hass.async_add_executor_job(started.wait, 5)
+        await gate.wait_started(hass)
         runtime.add_measurement(100, 5, 500, at=dt_util.utcnow())
     finally:
-        release.set()
+        gate.release()
     summary, _filename, url = await task
     ticket = runtime.export_ticket(url.split("token=", 1)[1])
     assert ticket is not None
