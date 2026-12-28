@@ -47,16 +47,16 @@ share of the reference directly.
 ![The Solar Forecast card: expected production by sun position](images/card-solar-forecast.png)
 
 *Expected production by sun position from a solar forecast service for the
-installation.*
+installation, on a 3° grid.*
 
 ![The BKW PV Input card: measured production shaped by shading](images/card-bkw-pv-input.png)
 
-*Measured PV input before the battery: stored maxima over time, not the output
-of one day.*
+*Measured PV input before the battery on a 1° grid: stored maxima over time,
+not the output of one day.*
 
 ![The BKW Inverter Output card in the viridis palette](images/card-bkw-inverter-output.png)
 
-*Inverter output after the battery, in the viridis palette.*
+*Inverter output after the battery, in the viridis palette, on a 3° grid.*
 
 ### Reading the cards together
 
@@ -135,11 +135,12 @@ western side. That range is roughly what a person sees from the balcony. A
 
 ![The grey-scale image entity of the PV input cropped from 130° to 250° azimuth](images/image-entity-bkw-pv-input-crop.png)
 
-*The PV input with a manual crop of 130° to 250° azimuth.*
+*The PV input on a 1° grid with a manual crop of 130° to 250° azimuth.*
 
 The same crop reaches the card with `crop: auto`, which follows the service's
 window; `crop: full` shows the whole grid again.
 
 ![The interactive card of the PV input following the manual crop from 130° to 250° azimuth](images/card-bkw-pv-input-crop.png)
 
-*The card with `crop: auto`, following the service's manual crop.*
+*The card with `crop: auto`, following the service's manual crop; the grid
+stays 1°.*

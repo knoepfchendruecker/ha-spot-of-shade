@@ -16,10 +16,10 @@ independent and the stored data is unchanged.
 
 ![The Spot of Shade Trio card: battery charge, direct solar power and battery discharge over the sun position, with three colour ramps and readings](images/card-trio-charge-direct-discharge.png)
 
-*The trio card for a home battery: charging in bluish green, direct solar power
-in blue and discharging in vermillion, with the dominant channel shown in each
-cell. The three lines above the legend show each channel's latest reading; each
-ramp shows one channel's reference.*
+*The trio card for a home battery on a 2° grid: charging in bluish green,
+direct solar power in blue and discharging in vermillion, with the dominant
+channel shown in each cell. The three lines above the legend show each
+channel's latest reading; each ramp shows one channel's reference.*
 
 Typical use is a home battery: one service records charging, one records
 direct solar power used in the house and one records discharging, each fed by
