@@ -2,9 +2,9 @@
 
 `export_horizon` estimates a curve of **production onset** per 5° of azimuth: the
 lowest elevation at which the system produced enough to count. The service's
-settings menu offers two sliders and a download; the action returns a ten-minute
-download link (or until the service reloads or Home Assistant restarts) and
-takes the same two thresholds as optional parameters. The
+settings menu offers two sliders and a download; the action returns a download
+link valid for ten minutes, or until the service is reloaded or Home Assistant
+restarts, and takes the same two thresholds as optional parameters. The
 action example and a Downloader recipe for saving the link are in
 [Actions](actions.md); the recipe requires the separate Downloader integration
 to be installed and configured by the user.
