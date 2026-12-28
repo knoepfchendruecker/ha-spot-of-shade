@@ -36,13 +36,9 @@ class Importer:
         self._runtime = runtime
         self.task: asyncio.Task[Any] | None = None
         self.progress: dict[str, Any] | None = None
-        #: True from the guard to the created task. Without it, the ``await``
-        #: that validates the unit leaves a window in which a second caller
-        #: finds no task and starts a second import next to the first.
-        self._starting = False
         #: true from the moment an import takes the slot until its final
-        #: notification; keeps the status sensor on "importing" even while the
-        #: task is not assigned yet or is only doing its postprocessing
+        #: notification; covers the validation awaits before a task exists and
+        #: also keeps the status sensor on "importing" during postprocessing
         self._active = False
         #: set once the task is done before its last status notification; the
         #: task object itself is still running during that notification
@@ -53,14 +49,10 @@ class Importer:
 
     @property
     def running(self) -> bool:
-        return (
-            self._starting
-            or self._active
-            or (
-                self.task is not None
-                and not self.task.done()
-                and not self._finished
-            )
+        return self._active or (
+            self.task is not None
+            and not self.task.done()
+            and not self._finished
         )
 
     async def async_start_history(
@@ -82,7 +74,6 @@ class Importer:
         # Validate before touching anything: a refused import must not leave an
         # empty heatmap behind. The unit check is the authoritative one, so a
         # unitless sensor without statistics still fails before the reset.
-        self._starting = True
         self._active = True
         self._finished = False
         try:
@@ -91,13 +82,11 @@ class Importer:
                 runtime.hass, runtime.config.power_sensor
             )
         except BaseException:
-            self._starting = False
             self._active = False
             raise
         # everything from here to the created task is synchronous, so the slot
         # cannot be taken twice. reset() would ask running, so the importer
         # marks its own reset as internal.
-        self._starting = False
         if self._closed or runtime.removing:
             # the entry was unloaded or removed while the unit was resolved: a
             # reset or a task now would resurrect data and the store file
@@ -161,7 +150,6 @@ class Importer:
         # start slot and re-check the closed flag afterwards, exactly like the
         # history path: otherwise two callers can both start, or an unload during
         # the stat can still create an import.
-        self._starting = True
         self._active = True
         self._finished = False
         try:
@@ -169,14 +157,11 @@ class Importer:
             # one row) happens in the task before anything is reset
             exists = await runtime.hass.async_add_executor_job(path.exists)
         except OSError as err:
-            self._starting = False
             self._active = False
             raise BackfillError("file_unreadable", path=str(path)) from err
         except BaseException:
-            self._starting = False
             self._active = False
             raise
-        self._starting = False
         if self._closed or runtime.removing:
             # the entry was unloaded or removed while the path was checked
             self._active = False

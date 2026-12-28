@@ -560,16 +560,9 @@ async def async_import_csv(
     batch = await runtime.hass.async_add_executor_job(planner.next_batch)
     if not batch.ops and batch.exhausted:
         raise BackfillError("empty_file", path=str(path))
-    # the guarded runtime.reset() would refuse: the import that does the reset is
-    # the task calling it. Use the data layer and notify the entities. The
-    # standing value is marked as handled even when the map was already empty.
     if reset_first:
-        changed = runtime.data.reset()
-        runtime.async_skip_standing_value()
-        if changed:
-            # before the notify, so entities and cards see the empty window
-            runtime.async_refresh_suggestion()
-            runtime.async_notify()
+        # this import holds the slot, so its own reset is marked as internal
+        runtime.reset(from_import=True)
 
     tracker = _Progress(progress, 0, "csv")
     tracker.update(force=True)
