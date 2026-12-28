@@ -198,8 +198,9 @@ Two GitHub Actions run on pushes, pull requests, nightly and on demand:
 
 Neither workflow runs the tests; `scripts/check.sh` remains the test gate. The
 catalog requires both checks to pass without `ignore` and a full GitHub release
-after they pass. Because the Marketplace validation also checks the latest
-release once releases are published, start a run after publishing one.
+after they pass. Start a fresh validation run after publishing a release; the
+Marketplace validation then checks the latest release, and its license check
+reads the repository license metadata from the default branch.
 
 ## Brand assets
 

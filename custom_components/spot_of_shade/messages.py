@@ -25,7 +25,7 @@ NOTIFICATION_DIR = Path(__file__).parent / "notifications"
 _LOGGER = logging.getLogger(__name__)
 
 # per Home Assistant instance, not per process: two instances in one test run
-# must not share a translation cache
+# must not share the translation and notification caches
 _DATA_KEY = f"{DOMAIN}_messages"
 
 #: a file that does not exist, distinct from a file that contains JSON null
@@ -72,7 +72,7 @@ async def _read(
         missing.add(token)
         return None
     if not isinstance(data, dict):
-        _LOGGER.warning("%s does not contain a translation object", path.name)
+        _LOGGER.warning("%s does not contain a JSON object", path.name)
         missing.add(token)
         return None
     cache[language] = data
