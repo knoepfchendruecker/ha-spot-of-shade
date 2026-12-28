@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import shutil
 from array import array
@@ -56,6 +57,14 @@ class SpotOfShadeData:
             f"{DOMAIN}.{entry_id}",
             serialize_in_event_loop=False,
         )
+        #: serialise immediate saves and removal so an older snapshot cannot
+        #: overtake a newer scheduled one
+        self._save_lock = asyncio.Lock()
+        self._pending_generation = 0
+        self._pending_snapshot: (
+            tuple[dict[str, int], array[int], array[int], dict[str, Any]] | None
+        ) = None
+        self._removed = False
 
     # -- persistence ----------------------------------------------------------
     async def async_load(self, grid: Grid) -> None:
@@ -141,22 +150,80 @@ class SpotOfShadeData:
         }
 
     def async_schedule_save(self) -> None:
+        if self._removed:
+            return
         snapshot = self._snapshot()
+        self._pending_generation += 1
+        self._pending_snapshot = snapshot
         self._store.async_delay_save(lambda: self._encode(snapshot), SAVE_DELAY)
+
+    async def async_cancel_pending_save(self) -> None:
+        """Drop a scheduled snapshot and wait for a running store write.
+
+        Used when a runtime is discarded without a final save (failed setup,
+        removal): a pending delayed save must not write afterwards or leave a
+        timer behind.
+        """
+        async with self._save_lock:
+            self._pending_generation += 1
+            self._pending_snapshot = None
+            store = self._store
+            cleanup = getattr(store, "_async_cleanup_delay_listener", None)
+            if cleanup is not None:
+                cleanup()
+            data = getattr(store, "_data", None)
+            if isinstance(data, dict) and "data_func" in data:
+                store._data = None
+            write_lock = getattr(store, "_write_lock", None)
+            if write_lock is not None:
+                async with write_lock:
+                    pass
 
     async def async_save(self) -> None:
         # the immediate paths (unload, import flush) encode in a worker thread as
         # well; the snapshot itself is taken here, on the event loop
-        payload = await self.hass.async_add_executor_job(self._encode, self._snapshot())
-        await self._store.async_save(payload)
+        async with self._save_lock:
+            if self._removed:
+                return
+            generation = self._pending_generation
+            snapshot = self._snapshot()
+            payload = await self.hass.async_add_executor_job(
+                self._encode, snapshot
+            )
+            # A live sample that arrived while the worker encoded has asked
+            # for a newer delayed save. That request would otherwise be
+            # overwritten by this older snapshot, so persist the newest
+            # requested snapshot instead of discarding it.
+            while self._pending_generation != generation:
+                generation = self._pending_generation
+                snapshot = self._pending_snapshot or self._snapshot()
+                payload = await self.hass.async_add_executor_job(
+                    self._encode, snapshot
+                )
+            await self._store.async_save(payload)
+            if self._pending_generation == generation:
+                self._pending_snapshot = None
 
     async def async_remove_store(self) -> None:
         """Delete the storage file of this entry (used when the entry is removed).
 
         It has to be the same Store instance that filled it: a fresh one cannot
-        cancel a delayed write that is still pending.
+        cancel a delayed write that is still pending. A write that is already
+        running must finish before the file is unlinked, or it could recreate
+        the store afterwards.
         """
-        await self._store.async_remove()
+        async with self._save_lock:
+            self._removed = True
+            store = self._store
+            write_lock = getattr(store, "_write_lock", None)
+            if write_lock is not None:
+                # Wait for a running write without holding the lock while
+                # calling async_remove: Home Assistant 2026.11+ acquires this
+                # same non-reentrant lock inside Store.async_remove itself.
+                # The explicit wait still covers older Store versions.
+                async with write_lock:
+                    pass
+            await store.async_remove()
 
     # -- content --------------------------------------------------------------
     def add_sample(
