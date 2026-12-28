@@ -105,6 +105,33 @@ service at the moment of each measurement. The setup form is prefilled with
 Home Assistant's coordinates; a later move of the home location does not change
 that stored location. Only latitude and longitude enter the calculation.
 
+## How latitude shapes the picture
+
+The sun's path follows the stored installation location. Latitude sets how high
+the sun climbs and which part of the azimuth circle it crosses over the year, so
+the same sensor produces differently shaped heatmaps. The three pictures below
+are synthetic: every cell the sun reaches above the horizon between the June and
+December solstices is filled with a clear-sky value proportional to the sine of
+its elevation, on the same full-azimuth 3° grid, shown from −9° to 90° elevation
+with the same brightness scale. They show the geometry, not measurements from a
+real installation.
+
+![Synthetic yearly sun band for Iceland at 64 degrees north: a wide low arch over the south](images/sun-band-iceland.png)
+
+*Iceland (64° N): the sun stays low all year, so the band is a single wide, low
+arch over the south.*
+
+![Synthetic yearly sun band for Central Europe at 49 degrees north: a single arch over the south](images/sun-band-central-europe.png)
+
+*Central Europe (49° N): a single arch over the south; summer reaches about 64°,
+while the winter noon sun stays low.*
+
+![Synthetic yearly sun band at the equator: a broad bright cap near the top with dark north and south wedges](images/sun-band-equator.png)
+
+*Equator (0°): the sun crosses overhead during the year; the paths lie on both
+sides of the zenith, so the band fills a broad cap at the top with dark wedges
+to the north and south.*
+
 ## Image settings
 
 The image settings in the service's options only change how the picture is drawn,
