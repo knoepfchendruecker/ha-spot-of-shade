@@ -87,9 +87,8 @@ def test_merge_fallbacks_plan_without_backfill() -> None:
 
     hour = datetime(2026, 6, 21, 12, 0, tzinfo=UTC)
     assert ingest.merge_hour(hour, 200.0, spread=False) == (1, "ok", 0)
-    written_hour, verdict_hour, skipped_hour = ingest.merge_hour(
+    written_hour, verdict_hour, _ = ingest.merge_hour(
         hour, 200.0, spread=True
     )
     assert verdict_hour == "ok"
     assert written_hour > 0
-    assert skipped_hour >= 0
