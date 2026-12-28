@@ -45,12 +45,10 @@ that stored location. Only latitude and longitude enter the calculation.
 The sun's path follows the stored installation location. Latitude sets how high
 the sun climbs and which part of the azimuth circle it crosses over the year, so
 the same sensor produces differently shaped heatmaps. The three pictures below
-are synthetic: every cell the sun reaches above the horizon between the June and
-December solstices is filled with a value proportional to the sine of its
-elevation, on the same full-azimuth 3° grid, shown from −9° to 90° elevation.
-Brightness follows the same linear scale as the image entity, with each
-picture's brightest cell as white. They show the geometry, not measurements from
-a real installation.
+are synthetic, not measurements: each shows the part of the sky the sun crosses
+above the horizon between the June and December solstices, brighter at higher
+elevation. All three use the same grid and brightness scale, so only the
+latitude changes the shape.
 
 ![Synthetic yearly sun band for Iceland at 64 degrees north: a wide arch over the south](images/sun-band-iceland.png)
 
