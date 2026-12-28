@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from dataclasses import replace
@@ -251,6 +252,13 @@ def _retention_placeholders(hass: Any) -> dict[str, str]:
             dt_util.now().date() - timedelta(days=days)
         ).isoformat(),
     }
+
+
+def _unlink_uploaded_copy(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        _LOGGER.debug("Could not remove an uploaded CSV copy", exc_info=True)
 
 
 def _format_finished(value: str | None) -> str:
@@ -877,12 +885,10 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        entry = self._get_reconfigure_entry()
-        self._collected = {
-            key: value
-            for key, value in entry.data.items()
-            if key != CONF_INITIAL_IMPORT and key not in LEGACY_KEYS
-        }
+        # Only fields touched by this flow belong in _collected; _merged reads
+        # the current entry data underneath, so a parallel options change for
+        # labels or crop is not overwritten with the stale start snapshot.
+        self._collected = {}
         return await self.async_step_user()
 
     @staticmethod
@@ -1165,9 +1171,16 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 errors["base"] = "csv_failed"
             else:
                 try:
-                    stored = await self.hass.async_add_executor_job(
+                    copy_job = self.hass.async_add_executor_job(
                         store_uploaded_file, self.hass, upload_id
                     )
+                    try:
+                        stored = await asyncio.shield(copy_job)
+                    except asyncio.CancelledError:
+                        # The executor copy keeps running after our await is
+                        # cancelled; arrange for its result to be removed too.
+                        copy_job.add_done_callback(self._cleanup_cancelled_copy)
+                        raise
                     await runtime.start_import_csv(
                         stored,
                         cleanup=True,
@@ -1228,15 +1241,35 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
             description_placeholders=_with_name(self.config_entry.title),
         )
 
+    def _cleanup_cancelled_copy(self, future: Any) -> None:
+        """Remove an upload copy whose waiting flow task was cancelled."""
+        if future.cancelled():
+            return
+        try:
+            path = future.result()
+        except Exception:
+            return
+        if isinstance(path, Path):
+            self.hass.async_add_executor_job(_unlink_uploaded_copy, path)
+
     async def async_step_export_csv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if self._loaded_runtime is None:
+        runtime = self._loaded_runtime
+        if runtime is None:
             return self.async_abort(
                 reason="entry_not_loaded",
                 description_placeholders=_with_name(self.config_entry.title),
             )
-        filename, url = await self._runtime.async_export_csv()
+        try:
+            filename, url = await runtime.async_export_csv()
+        except BackfillError as err:
+            if err.translation_key == "entry_not_loaded":
+                return self.async_abort(
+                    reason="entry_not_loaded",
+                    description_placeholders=_with_name(self.config_entry.title),
+                )
+            raise
         return self.async_abort(
             reason="csv_exported",
             description_placeholders=_with_name(
@@ -1277,6 +1310,13 @@ class SpotOfShadeOptionsFlow(OptionsFlow):
                 # outside the slider ranges or not a number, submitted directly
                 errors["base"] = "threshold_range"
             except BackfillError as err:
+                if err.translation_key == "entry_not_loaded":
+                    return self.async_abort(
+                        reason="entry_not_loaded",
+                        description_placeholders=_with_name(
+                            self.config_entry.title
+                        ),
+                    )
                 errors["base"] = err.translation_key
             else:
                 return self.async_abort(

@@ -141,7 +141,10 @@ async def _import_history(hass: HomeAssistant, call: ServiceCall) -> None:
 
 async def _export_csv(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     runtime = _runtime_from_call(hass, call)
-    filename, url = await runtime.async_export_csv()
+    try:
+        filename, url = await runtime.async_export_csv()
+    except BackfillError as err:
+        raise _service_error(err) from err
     return {"filename": filename, "url": absolute_url(hass, url)}
 
 

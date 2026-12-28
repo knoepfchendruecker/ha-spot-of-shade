@@ -8,7 +8,8 @@ download the heatmap or horizon, and reset the data.
 Every action below takes the service's `entry_id`; see
 [Finding the service entry ID](#finding-the-service-entry-id).
 
-Exports return a download link valid for ten minutes. Saving the download is
+Exports return a download link valid for ten minutes, or until the service is
+reloaded or Home Assistant restarts. Saving the download is
 the caller's job, for example with Home Assistant's
 [Downloader](https://www.home-assistant.io/integrations/downloader/) integration
 or any other HTTP client. Downloader is a separate integration and is not
@@ -139,7 +140,7 @@ dialog.
 
 | Field | Type | Meaning | In the UI |
 | --- | --- | --- | --- |
-| `url` | string | Download link, valid for ten minutes | Download link |
+| `url` | string | Download link, valid for ten minutes or until the service reloads/restarts | Download link |
 | `filename` | string | Suggested name: `<service>-heatmap.csv` or `<service>-horizon.txt` | Link text |
 | `measured_sections` | integer | Azimuth sections with usable measurements (horizon only) | Summary |
 | `empty_sections` | integer | Azimuth sections without usable measurements (horizon only) | Summary |

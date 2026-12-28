@@ -222,6 +222,15 @@ class SpotOfShadeRuntime:
         self.async_notify()
 
     @property
+    def active(self) -> bool:
+        """Whether this runtime is the entry's current, running instance."""
+        return (
+            not self._stopped
+            and not self.removing
+            and getattr(self.entry, "runtime_data", None) is self
+        )
+
+    @property
     def window(self) -> Window:
         """The crop window the image and cards show."""
         return self.window_state.window
