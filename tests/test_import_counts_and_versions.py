@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from support import (
     ENTRY_DATA,
     NOON,
+    BlockingGate,
     _entity_id,
     _power,
     _setup_duo_entries,
@@ -213,7 +214,6 @@ async def test_csv_reset_first_refreshes_the_window_before_merging(
     hass: HomeAssistant, monkeypatch, tmp_path
 ) -> None:
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import backfill
     from custom_components.spot_of_shade.backfill import CsvBatch, CsvOp
@@ -225,8 +225,7 @@ async def test_csv_reset_first_refreshes_the_window_before_merging(
     runtime.async_refresh_suggestion()
     assert runtime.window.crops is True
 
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     calls = {"n": 0}
 
     def next_batch(planner):
@@ -242,8 +241,7 @@ async def test_csv_reset_first_refreshes_the_window_before_merging(
                 ],
                 exhausted=False,
             )
-        started.set()
-        release.wait(5)
+        gate.hold()
         return CsvBatch(ops=[], exhausted=True)
 
     monkeypatch.setattr(backfill.CsvPlanner, "next_batch", next_batch)
@@ -251,7 +249,7 @@ async def test_csv_reset_first_refreshes_the_window_before_merging(
     source.write_text("180,30,500\n", encoding="utf-8")
     await runtime.start_import_csv(source, reset_first=True)
     try:
-        await hass.async_add_executor_job(started.wait, 2)
+        await gate.wait_started(hass, timeout=2)
         assert runtime.import_running
         assert runtime.window.crops is False
         assert runtime.window.columns is None
@@ -259,7 +257,7 @@ async def test_csv_reset_first_refreshes_the_window_before_merging(
         assert runtime.suggestion is not None
         assert runtime.suggestion["kind"] == "unknown"
     finally:
-        release.set()
+        gate.release()
         for _ in range(100):
             if not runtime.import_running:
                 break
@@ -370,33 +368,30 @@ async def test_concurrent_exports_keep_the_newest_request_link(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import export
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     calls = {"n": 0}
 
     def slow_csv(heatmap):
         calls["n"] += 1
         if calls["n"] == 1:
-            started.set()
-            release.wait(5)
+            gate.hold()
         return b"azimuth,elevation,watt,count\n"
 
     monkeypatch.setattr(export, "csv_bytes", slow_csv)
     first = asyncio.create_task(runtime.async_export_csv())
     try:
-        await hass.async_add_executor_job(started.wait, 2)
+        await gate.wait_started(hass, timeout=2)
         second = asyncio.create_task(runtime.async_export_csv())
         await asyncio.sleep(0)
-        release.set()
+        gate.release()
         (_name1, url1), (_name2, url2) = await asyncio.gather(first, second)
     finally:
-        release.set()
+        gate.release()
 
     token1 = url1.split("token=", 1)[1]
     token2 = url2.split("token=", 1)[1]
@@ -408,32 +403,28 @@ async def test_export_racing_unload_is_refused(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import export
     from custom_components.spot_of_shade.errors import BackfillError
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
 
     def slow_csv(heatmap):
-        started.set()
-        release.wait(5)
         return b"azimuth,elevation,watt,count\n"
 
-    monkeypatch.setattr(export, "csv_bytes", slow_csv)
+    monkeypatch.setattr(export, "csv_bytes", gate.wrap(slow_csv))
     task = asyncio.create_task(runtime.async_export_csv())
     try:
-        await hass.async_add_executor_job(started.wait, 2)
+        await gate.wait_started(hass, timeout=2)
         assert await hass.config_entries.async_unload(entry.entry_id)
-        release.set()
+        gate.release()
         with pytest.raises(BackfillError) as caught:
             await task
         assert caught.value.translation_key == "entry_not_loaded"
     finally:
-        release.set()
+        gate.release()
         if not task.done():
             task.cancel()
 

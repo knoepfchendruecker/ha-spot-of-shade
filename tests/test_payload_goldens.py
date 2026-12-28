@@ -16,6 +16,7 @@ from datetime import datetime
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from support import (
+    BlockingGate,
     _setup_duo_entries,
     _setup_entry,
     _setup_trio_entries,
@@ -297,33 +298,24 @@ async def test_card_payload_keeps_its_snapshot(
     hass: HomeAssistant, hass_ws_client, monkeypatch
 ) -> None:
     """A live sample during the worker encoding stays out of the response."""
-    import threading
-
     from custom_components.spot_of_shade import ws
     from custom_components.spot_of_shade.codec import decode
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     runtime.add_measurement(180, 30, 111, at=dt_util.utcnow())
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_values = ws._card_values
-
-    def blocking_values(*args):
-        started.set()
-        assert release.wait(5)
-        return real_values(*args)
-
-    monkeypatch.setattr(ws, "_card_values", blocking_values)
+    monkeypatch.setattr(ws, "_card_values", gate.wrap(real_values))
     client = await hass_ws_client(hass)
     await client.send_json(
         {"id": 1, "type": "spot_of_shade/heatmap", "entry_id": entry.entry_id}
     )
     try:
-        assert await hass.async_add_executor_job(started.wait, 5)
+        await gate.wait_started(hass)
         runtime.add_measurement(180, 30, 999, at=dt_util.utcnow())
     finally:
-        release.set()
+        gate.release()
     result = (await client.receive_json())["result"]
     maxima, counts = decode(result["values"]["payload"], runtime.data.grid.size)
     index = runtime.data.grid.cell(180, 30)
@@ -418,7 +410,6 @@ async def test_version_and_pixel_version_transitions(hass: HomeAssistant) -> Non
 async def test_import_version_transitions(hass: HomeAssistant) -> None:
     """A successful import bumps the picture once; failed and cancelled do not."""
     import asyncio
-    import threading
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
@@ -452,16 +443,9 @@ async def test_import_version_transitions(hass: HomeAssistant) -> None:
     assert runtime.progress["phase"] == "failed"
     assert (data.version, data.pixel_version) == before
 
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     original = runtime.sun.at
-
-    def gated(when):
-        started.set()
-        release.wait(5)
-        return original(when)
-
-    runtime.sun.at = gated  # type: ignore[method-assign]
+    runtime.sun.at = gate.wrap(original)  # type: ignore[method-assign]
     timed = directory / "cancelled.csv"
     timed.write_text(
         f"{datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC).isoformat()},420\n",
@@ -469,15 +453,11 @@ async def test_import_version_transitions(hass: HomeAssistant) -> None:
     )
     before = (data.version, data.pixel_version)
     await runtime.start_import_csv(timed)
-    for _ in range(500):
-        if started.is_set():
-            break
-        await asyncio.sleep(0.005)
-    assert started.is_set()
+    await gate.wait_started(hass)
     try:
         await asyncio.wait_for(runtime.imports.async_cancel(), timeout=2)
     finally:
-        release.set()
+        gate.release()
         await asyncio.sleep(0.05)
     assert runtime.progress == {"phase": "cancelled"}
     assert (data.version, data.pixel_version) == before
@@ -488,15 +468,13 @@ async def test_live_sample_during_blocked_import_is_not_raised_by_estimate(
 ) -> None:
     """A live measurement in an initially empty cell stays protected."""
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import backfill
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     grid = runtime.data.grid
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_planner = backfill.CsvPlanner
 
     class GatedPlanner(real_planner):
@@ -507,8 +485,7 @@ async def test_live_sample_during_blocked_import_is_not_raised_by_estimate(
         def next_batch(self):
             self.calls += 1
             if self.calls == 2:
-                started.set()
-                assert release.wait(5)
+                gate.hold()
             return super().next_batch()
 
     monkeypatch.setattr(backfill, "CsvPlanner", GatedPlanner)
@@ -528,18 +505,14 @@ async def test_live_sample_during_blocked_import_is_not_raised_by_estimate(
     )
     await runtime.start_import_csv(source, spread_gaps=True)
     try:
-        for _ in range(500):
-            if started.is_set():
-                break
-            await asyncio.sleep(0.005)
-        assert started.is_set()
+        await gate.wait_started(hass)
         mid = second + (third - second) / 2
         azimuth, elevation = runtime.sun.at(mid)
         live_cell = grid.cell(azimuth, elevation)
         assert live_cell is not None
         assert runtime.add_measurement(azimuth, elevation, 300, at=mid)
     finally:
-        release.set()
+        gate.release()
     for _ in range(500):
         if not runtime.import_running:
             break
@@ -632,15 +605,13 @@ async def test_partially_merged_cancelled_import_keeps_sample_bumps_only(
     hass: HomeAssistant, monkeypatch
 ) -> None:
     import asyncio
-    import threading
 
     from custom_components.spot_of_shade import backfill
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     data = runtime.data
-    started = threading.Event()
-    release = threading.Event()
+    gate = BlockingGate()
     real_planner = backfill.CsvPlanner
 
     class GatedPlanner(real_planner):
@@ -651,8 +622,7 @@ async def test_partially_merged_cancelled_import_keeps_sample_bumps_only(
         def next_batch(self):
             self.calls += 1
             if self.calls == 2:
-                started.set()
-                assert release.wait(5)
+                gate.hold()
             return super().next_batch()
 
     monkeypatch.setattr(backfill, "CsvPlanner", GatedPlanner)
@@ -662,15 +632,11 @@ async def test_partially_merged_cancelled_import_keeps_sample_bumps_only(
 
     before = (data.version, data.pixel_version)
     await runtime.start_import_csv(path)
-    for _ in range(500):
-        if started.is_set():
-            break
-        await asyncio.sleep(0.005)
-    assert started.is_set()
+    await gate.wait_started(hass)
     try:
         await asyncio.wait_for(runtime.imports.async_cancel(), timeout=2)
     finally:
-        release.set()
+        gate.release()
         await asyncio.sleep(0.05)
 
     assert runtime.progress == {"phase": "cancelled"}

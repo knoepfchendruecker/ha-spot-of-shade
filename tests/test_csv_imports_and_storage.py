@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from support import (
     ENTRY_DATA,
     NOON,
+    BlockingGate,
     _power,
     _setup_entry,
 )
@@ -310,20 +311,11 @@ async def test_cancelling_an_import_does_not_wait_for_the_planner(
 ) -> None:
     """A cancelled import returns while its worker still plans a discarded batch."""
     import asyncio
-    import threading
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    started = threading.Event()
-    release = threading.Event()
-    original = runtime.sun.at
-
-    def gated(when):
-        started.set()
-        release.wait(5)
-        return original(when)
-
-    monkeypatch.setattr(runtime.sun, "at", gated)
+    gate = BlockingGate()
+    monkeypatch.setattr(runtime.sun, "at", gate.wrap(runtime.sun.at))
     start = datetime(2026, 6, 21, 10, 0, tzinfo=dt_util.UTC)
     import_dir = Path(hass.config.path("spot_of_shade", "imports"))
     import_dir.mkdir(parents=True, exist_ok=True)
@@ -331,16 +323,12 @@ async def test_cancelling_an_import_does_not_wait_for_the_planner(
     source.write_text(f"{start.isoformat()},420\n", encoding="utf-8")
 
     await runtime.start_import_csv(source)
-    for _ in range(500):
-        if started.is_set():
-            break
-        await asyncio.sleep(0.005)
-    assert started.is_set()
+    await gate.wait_started(hass)
 
     try:
         await asyncio.wait_for(runtime.imports.async_cancel(), timeout=2)
     finally:
-        release.set()
+        gate.release()
         await asyncio.sleep(0.05)
 
     assert not runtime.import_running
