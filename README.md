@@ -194,7 +194,10 @@ that is quiet by nature, and *Never* turns the check off.
 Required. Prefilled with Home Assistant's home coordinates, rounded to five
 decimals (about one metre) so the form does not carry long coordinate fractions.
 Change it if the panels stand somewhere else. The service stores its own copy,
-so moving the home location later does not shift an existing heatmap.
+so moving the home location later does not shift an existing heatmap. A few
+kilometres are accurate enough; latitude sets the shape of the yearly sun band,
+with [synthetic examples from Iceland, Central Europe and the
+equator](docs/how-it-works.md#how-latitude-shapes-the-picture).
 
 ### Image
 

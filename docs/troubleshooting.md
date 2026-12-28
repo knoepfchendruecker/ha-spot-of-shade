@@ -95,10 +95,11 @@ location the sun path was computed for. See [Data](data.md).
   source, such as an InfluxDB export; see [Import a CSV](import.md#import-a-csv).
 * **The heatmap has a very different shape than expected.** The sun's path
   follows the stored installation location, not the current home location. Near
-  the poles the path is flat or missing for months; near the equator the solstice
-  paths look different, and on a south-latitude grid the full azimuth circle
-  starts at south. Check the latitude and longitude under *Reconfigure →
-  Location* first; see [Location](../README.md#location).
+  the poles the path is flat or missing for months; near the equator it forms a
+  broad bright cap near the top with dark areas toward north and south, not one
+  single arc. Check the latitude and longitude under *Reconfigure → Location*
+  first; see [Location](../README.md#location) and
+  [How latitude shapes the picture](how-it-works.md#how-latitude-shapes-the-picture).
 * **There are dark cells below the horizon.** Hover or tap a cell to see whether
   it holds a measurement; an unmeasured cell shows the card background. Where one
   exists, a measured `0 W` is a real value and stays in the grid, and it does not
