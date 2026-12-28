@@ -151,7 +151,7 @@ class Exporter:
     def _ensure_loaded(self) -> None:
         runtime = self._runtime
         if (
-            runtime.removing
+            not runtime.active
             or runtime.entry.state is not ConfigEntryState.LOADED
         ):
             raise BackfillError(

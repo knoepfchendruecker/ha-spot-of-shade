@@ -1,6 +1,7 @@
 # Data
 
-An export from the UI or an action returns a ten-minute download link. The CSV
+An export from the UI or an action returns a download link valid for ten
+minutes, or until the service is reloaded or Home Assistant restarts. The CSV
 download is named `<service>-heatmap.csv` and the production onset is
 `<service>-horizon.txt`, both from the slug of the service name. One link per
 service is valid at a time; the next export replaces it.

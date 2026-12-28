@@ -339,6 +339,46 @@ async def test_export_horizon_is_admin_only(hass: HomeAssistant) -> None:
         )
 
 
+async def test_export_racing_a_reload_is_refused(
+    hass: HomeAssistant, freezer, monkeypatch
+) -> None:
+    """An old runtime must not issue a ticket once the entry reloaded."""
+    import asyncio
+
+    from support import NOON, BlockingGate
+
+    from custom_components.spot_of_shade import export
+    from custom_components.spot_of_shade.const import CONF_NAME
+    from custom_components.spot_of_shade.errors import BackfillError
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    runtime.add_measurement(180, 30, 100, at=dt_util.utcnow())
+    gate = BlockingGate()
+    real_render = export.csv_bytes
+    monkeypatch.setattr(export, "csv_bytes", gate.wrap(real_render))
+    task = asyncio.create_task(runtime.async_export_csv())
+    try:
+        await gate.wait_started(hass)
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_NAME: "Neu"}
+        )
+        await hass.async_block_till_done()
+        await hass.async_block_till_done()
+        assert entry.state.value == "loaded"
+        assert entry.runtime_data is not runtime
+    finally:
+        gate.release()
+    with pytest.raises(BackfillError) as caught:
+        await task
+    assert caught.value.translation_key == "entry_not_loaded"
+    assert entry.runtime_data.exporter.ticket is None
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_diagnostics_work_for_an_entry_without_a_runtime(
     hass: HomeAssistant,
 ) -> None:
