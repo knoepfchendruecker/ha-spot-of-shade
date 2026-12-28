@@ -959,3 +959,73 @@ async def test_horizon_export_keeps_its_snapshot(
     payload, _name = ticket.read()
     assert summary == expected[0]
     assert payload == expected[1]
+
+
+async def test_immediate_save_persists_a_newer_scheduled_snapshot(
+    hass: HomeAssistant, hass_storage, monkeypatch
+) -> None:
+    """A live sample scheduled during an immediate save must not be lost."""
+    import asyncio
+
+    from custom_components.spot_of_shade.codec import decode
+    from custom_components.spot_of_shade.data import SpotOfShadeData
+
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    data.add_sample(180, 30, 111, at=dt_util.utcnow(), schedule_save=False)
+    gate = BlockingGate()
+    real_encode = SpotOfShadeData._encode
+    monkeypatch.setattr(
+        SpotOfShadeData, "_encode", staticmethod(gate.wrap(real_encode))
+    )
+    task = asyncio.create_task(data.async_save())
+    try:
+        await gate.wait_started(hass)
+        # schedule_save=True is how the live sampler reports a new sample
+        data.add_sample(181, 31, 222, at=dt_util.utcnow())
+    finally:
+        gate.release()
+    await task
+    stored = hass_storage["spot_of_shade.testentry"]["data"]
+    maxima, _counts = decode(stored["data"]["payload"], data.grid.size)
+    assert max(maxima) == 222
+    assert data._store._delay_handle is None
+
+
+async def test_remove_waits_for_a_running_delayed_store_write(
+    hass: HomeAssistant, freezer, hass_storage, monkeypatch
+) -> None:
+    """Removing must not delete while a delayed write is still running."""
+    import asyncio
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    freezer.move_to("2026-06-21 12:00:00+00:00")
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    data = runtime.data
+    data.add_sample(180, 30, 111, at=dt_util.utcnow(), schedule_save=False)
+    release = asyncio.Event()
+    started = asyncio.Event()
+    real_write = data._store._async_write_data
+
+    async def gated_write(payload):
+        started.set()
+        await release.wait()
+        await real_write(payload)
+
+    monkeypatch.setattr(data._store, "_async_write_data", gated_write)
+    data.async_schedule_save()
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await started.wait()
+    remove = asyncio.create_task(data.async_remove_store())
+    try:
+        await asyncio.sleep(0)
+        assert not remove.done()
+    finally:
+        release.set()
+    await remove
+    await hass.async_block_till_done()
+    assert "spot_of_shade.testentry" not in hass_storage
