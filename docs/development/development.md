@@ -14,7 +14,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `png.py` | the picture's arithmetic and encoding: `image_size`, `encodable_scale` (the largest factor the writer accepts) and the 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
 | `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
 | `sunpos.py` | `SunPositioner` (astral) |
-| `planning.py` | Home Assistant free sun-path geometry and plan builders: line-cell walk, arc cells, cached sun, span and hour plans, used by `merge.py` and `backfill.py` |
+| `planning.py` | sun-path geometry and plan builders: line-cell walk, arc cells, cached sun, span and hour plans, used by `merge.py` and `backfill.py` |
 | `model.py` | `SpotOfShadeConfig` (validated, parses `entry.data`) |
 | `data.py` | `SpotOfShadeData`: store, load/regrid at startup |
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
