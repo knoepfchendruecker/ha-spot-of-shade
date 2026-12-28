@@ -1,6 +1,9 @@
 {
   "domain": "spot_of_shade",
   "name": "Spot of Shade",
+  "categories": [
+    "energy"
+  ],
   "codeowners": [
     "@knoepfchendruecker"
   ],

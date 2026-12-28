@@ -32,7 +32,9 @@ tests run without Home Assistant.
   `translations/de.json`; `translations/en.json` must also equal
   `strings.json`. The same file renders every message with sample placeholders,
   requires identical placeholder sets across the three files, and rejects a
-  German string that is still English unless `SAME_IN_BOTH` lists it.
+  German string that is still English unless `SAME_IN_BOTH` lists it. The
+  separate `notifications/en.json` and `notifications/de.json` carry the same
+  key and placeholder checks.
 - Home Assistant validates flow input through `probatio` schemas and selectors
   before a step handler runs. Tests for validation errors submit the payload
   the frontend sends through `hass.config_entries.flow.async_configure`, not

@@ -1,0 +1,17 @@
+{
+  "import_finished_history": {
+    "title": "Spot of Shade import finished for {name}",
+    "message": "Raw: {raw_usable} usable values, {raw_merged} merged, {raw_outside} outside the grid, {raw_limit} above the limit, {raw_unusable} unusable. Statistics: {lts_values} hourly values, {lts_hours} hours with {lts_cells} cells written, {lts_filled} filled cells skipped, {lts_outside} outside, {lts_limit} above the limit, {lts_unusable} unusable. {duration} s."
+  },
+  "import_finished_csv": {
+    "title": "Spot of Shade CSV import finished for {name}",
+    "message": "{csv_rows} rows read, {csv_derived} with derived position, {csv_cells} cells written, {csv_spread} spread cells, {csv_outside} outside the grid, {csv_limit} above the limit, {csv_unusable} unusable. {duration} s."
+  },
+  "import_failed": {
+    "title": "Spot of Shade import failed for {name}"
+  },
+  "value_over_limit": {
+    "title": "Power sensor of {name} above its limit",
+    "message": "The sensor {entity} reported {value} W, above the limit of {limit} W for {name}. Values above the limit are discarded. This warning disappears after 24 hours without another value above the limit."
+  }
+}
