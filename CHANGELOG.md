@@ -1,10 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-28)
 
 - heatmaps now store their cells in typed arrays, cutting in-memory use per
-  cell from 72 to 10 bytes; the resolution options show the smaller memory
-  figures.
+  cell from 72 to 10 bytes.
 - card reloads keep their current picture when a payload cannot be decoded,
   retry permanent entry errors with capped backoff instead of restarting on
   every state update, clear stale timers on grid or location mismatches, and
