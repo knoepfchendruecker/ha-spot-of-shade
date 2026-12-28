@@ -29,6 +29,9 @@ class WindowState:
         self.extent_info: dict[str, object] | None = None
         #: the same box as cells, for the live crop check
         self._extent: bounds.Extent | None = None
+        #: the used-cell threshold of the last refresh, to notice a reference
+        #: rise that makes former used cells fall back out of the extent
+        self._threshold: int | None = None
 
     def refresh(self, heatmap: Heatmap) -> bool:
         """Recompute the derived values; True when the crop window changed.
@@ -39,6 +42,10 @@ class WindowState:
         executor already.
         """
         before = self.window
+        reference = heatmap.reference
+        self._threshold = (
+            bounds.used_threshold(reference) if reference > 0 else None
+        )
         extent = bounds.measure(heatmap)
         self._extent = extent
         self.extent_info = None if extent is None else extent.as_dict()
@@ -71,8 +78,19 @@ class WindowState:
         index = grid.cell(azimuth, elevation)
         if index is None:
             return False
-        if not self._window_misses(grid, index) and (
-            not self._window_is_full() or self._inside_extent(grid, index)
+        reference = heatmap.reference
+        if reference <= 0:
+            # an all-zero map has no measured extent (measure() returns None), so
+            # refreshing cannot change the crop - and 0 W is still a measurement
+            return False
+        threshold = bounds.used_threshold(reference)
+        if self._threshold is not None and threshold != self._threshold:
+            # A higher reference raises the used-cell threshold: cells that
+            # were part of the extent can fall below it and the crop can shrink,
+            # even when the sample itself is inside the window.
+            return True
+        if not self._window_misses(grid, index) and self._inside_extent(
+            grid, index
         ):
             # A full window is the one case where "outside the window" cannot
             # happen: a fresh entry and a reset start there, and the crop could
@@ -82,12 +100,7 @@ class WindowState:
         # measure() looks at the stored (rounded) maximum and ignores cells below
         # its used_threshold(): a dim sample outside the window cannot move the
         # extent and would only repeat the same full-grid measurement
-        reference = heatmap.reference
-        if reference <= 0:
-            # an all-zero map has no measured extent (measure() returns None), so
-            # refreshing cannot change the crop - and 0 W is still a measurement
-            return False
-        return heatmap.maxima[index] >= bounds.used_threshold(reference)
+        return heatmap.maxima[index] >= threshold
 
     def _window_is_full(self) -> bool:
         """Whether the image shows the whole grid."""

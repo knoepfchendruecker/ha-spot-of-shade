@@ -117,11 +117,12 @@ def _compute_sun_paths(sun: SunPositioner, today: date) -> dict[str, Any]:
 async def _sun_paths(
     hass: HomeAssistant, runtime: SpotOfShadeRuntime, today: date
 ) -> dict[str, Any]:
+    zone = str(hass.config.time_zone or "")
     cached = runtime.sun_paths
-    if cached is not None and cached[0] == today:
-        return cached[1]
+    if cached is not None and cached[0] == today and cached[1] == zone:
+        return cached[2]
     paths = await hass.async_add_executor_job(_compute_sun_paths, runtime.sun, today)
-    runtime.sun_paths = (today, paths)
+    runtime.sun_paths = (today, zone, paths)
     return paths
 
 
@@ -164,6 +165,14 @@ async def ws_heatmap(
             today,
             window.columns,
             window.rows,
+            runtime.entry.title,
+            status_entity,
+            image_entity,
+            str(hass.config.time_zone or ""),
+            runtime.config.labels,
+            runtime.config.crop,
+            runtime.config.latitude,
+            runtime.config.longitude,
         )
         cached = runtime.card_payload
         if cached is not None and cached[0] == key:

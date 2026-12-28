@@ -36,7 +36,20 @@ _LOGGER = logging.getLogger(__name__)
 
 
 type CardKey = tuple[
-    int, int, int, date, tuple[int, int] | None, tuple[int, int] | None
+    int,
+    int,
+    int,
+    date,
+    tuple[int, int] | None,
+    tuple[int, int] | None,
+    str,
+    str | None,
+    str | None,
+    str,
+    str,
+    str,
+    float,
+    float,
 ]
 
 
@@ -65,8 +78,8 @@ class SpotOfShadeRuntime:
         #: the card payload cache and the lock that builds it once
         self.card_lock = asyncio.Lock()
         self.card_payload: tuple[CardKey, dict[str, Any]] | None = None
-        #: the sun paths for one local day, shared by all card payloads of the day
-        self.sun_paths: tuple[date, dict[str, Any]] | None = None
+        #: the sun paths for one local day/time zone, shared by card payloads
+        self.sun_paths: tuple[date, str, dict[str, Any]] | None = None
         self.limit_warning = LimitWarning(
             hass,
             entry,

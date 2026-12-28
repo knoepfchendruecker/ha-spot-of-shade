@@ -51,6 +51,36 @@ def test_refresh_derives_unknown_then_cropped_state() -> None:
     assert state.window_info["cropped"] is True
 
 
+def test_should_follow_notices_a_rising_reference() -> None:
+    """A higher reference raises the threshold and can shrink the crop."""
+    config = SpotOfShadeConfig.from_dict(
+        {
+            CONF_POWER_SENSOR: "sensor.pv",
+            CONF_LOCATION: {"latitude": 0.0, "longitude": 0.0},
+            CONF_CELL_SIZE: 1,
+            CONF_ELEVATION_MIN: -5,
+            CONF_CROP: "auto",
+        }
+    )
+    heatmap = Heatmap.empty(config.grid)
+    for azimuth in range(0, 360, 10):
+        for elevation in (-5, 30):
+            index = config.grid.cell(azimuth, elevation)
+            assert index is not None
+            heatmap.maxima[index] = 100
+            heatmap.counts[index] = 1
+    state = WindowState(config)
+    state.refresh(heatmap)
+    assert state.window.rows == (0, 95)
+
+    index = config.grid.cell(180, 30)
+    assert index is not None
+    heatmap.maxima[index] = 10000
+    assert state.should_follow(heatmap, 180, 30) is True
+    state.refresh(heatmap)
+    assert state.window.rows == (4, 95)
+
+
 def test_should_follow_only_applies_to_auto_crop() -> None:
     config = _config()
     heatmap = Heatmap.empty(config.grid)
