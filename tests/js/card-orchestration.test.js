@@ -67,9 +67,22 @@ function fakeCard(proto, overrides = {}) {
     _pinned: false,
     isConnected: true,
     _sourceReported: null,
+    _imageEntities: [],
+    _lastTokens: [],
     _tip: { hidden: false },
     _duoLegend: { hidden: false },
     _trioLegend: { hidden: false },
+    _cap: { hidden: false, textContent: "" },
+    _duoCap: { hidden: false, textContent: "" },
+    _trioCap: { hidden: false, textContent: "" },
+    _mkMax: { style: { display: "none" } },
+    _mkNow: { style: { display: "none" } },
+    _mtip: { hidden: false },
+    _stats: { textContent: "" },
+    _title: { textContent: "" },
+    _legend: { hidden: false, classList: { remove() {} } },
+    _hi: { textContent: "" },
+    _bar: { style: { background: "" } },
     _canvas: { width: 0, height: 0, getContext: () => null },
     _showMessage(message, error = false) {
       calls.messages.push([message, Boolean(error)]);
@@ -1062,6 +1075,10 @@ Deno.test("duo mismatch clears timers and image tokens", async () => {
       _refreshTimer: 22,
       _sunActive: true,
       _debounce: null,
+      _duoCap: { hidden: false, textContent: "old readings" },
+      _duoLegend: { hidden: false },
+      _mtipPinned: true,
+      _mtipFor: { old: true },
     });
     card._hass.callWS = () => Promise.reject({ code: "grid_mismatch" });
     await card._load();
@@ -1072,6 +1089,10 @@ Deno.test("duo mismatch clears timers and image tokens", async () => {
     equal(card._lastTokens, [], "image tokens cleared");
     equal(card._sourceReported, [null, null], "reported list cleared");
     assert(card._data === null && card._values === null, "data cleared");
+    assert(card._duoCap.hidden, "duo readings caption hidden");
+    equal(card._duoCap.textContent, "", "duo readings caption cleared");
+    assert(card._duoLegend.hidden, "duo legend hidden");
+    assert(!card._mtipPinned && card._mtipFor === null, "tooltip cleared");
     equal(calls.retries, 1, "retry remains scheduled");
   } finally {
     globalThis.clearTimeout = originalTimeout;
@@ -1092,7 +1113,7 @@ Deno.test("reconnecting with data requests a fresh load", () => {
     };
     const loads = [];
     const { card } = fakeCard(SpotOfShadeCard.prototype, {
-      _resize: {},
+      _resize: { disconnect() {} },
       _themeObserver: null,
       _data: { loaded: true },
       _load: (quiet) => {
@@ -1118,4 +1139,187 @@ Deno.test("detached cards do not start a load", async () => {
   };
   await card._load();
   assert(!called, "detached card makes no request");
+});
+
+Deno.test("permanent entry errors keep backing off", async () => {
+  const timers = [];
+  const originalTimeout = globalThis.setTimeout;
+  const originalClear = globalThis.clearTimeout;
+  try {
+    globalThis.setTimeout = (fn, ms) => {
+      const timer = { fn, ms };
+      timers.push(timer);
+      return timer;
+    };
+    globalThis.clearTimeout = () => {};
+    const { card } = fakeCard(SpotOfShadeCard.prototype);
+    delete card._resetForEntry;
+    delete card._scheduleRetry;
+    card._hass.callWS = () => Promise.reject({ code: "unauthorized" });
+    await card._load();
+    equal(card._retryAttempt, 1, "first failure");
+    equal(timers.map((timer) => timer.ms), [5000], "first delay");
+    card._retryTimer = null;
+    await card._load(true);
+    equal(timers.map((timer) => timer.ms).slice(0, 2), [5000, 10000]);
+    equal(card._retryAttempt, 2, "backoff continues after reset");
+  } finally {
+    globalThis.setTimeout = originalTimeout;
+    globalThis.clearTimeout = originalClear;
+  }
+});
+
+Deno.test("reconnect during an open load starts a fresh load", async () => {
+  const originalDocument = globalThis.document;
+  try {
+    globalThis.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      documentElement: null,
+      body: null,
+    };
+    const requests = [];
+    const { card } = fakeCard(SpotOfShadeCard.prototype, {
+      _resize: { disconnect() {} },
+      _themeObserver: null,
+      _data: null,
+      _entryId: "entry",
+      _sunActive: false,
+      _debounce: null,
+      _sunTimer: null,
+      _refreshTimer: null,
+      _mtipPinned: false,
+      _mtipFor: null,
+      _mtip: { hidden: true },
+      _resetForEntry: SpotOfShadeCard.prototype._resetForEntry,
+    });
+    card._hass.callWS = () => {
+      const request = deferred();
+      requests.push(request);
+      return request.promise;
+    };
+    card._decode = () =>
+      Promise.resolve({
+        maxima: new Uint32Array([1]),
+        counts: new Uint16Array([1]),
+      });
+    const first = card._load(true);
+    assert(card._loading, "first load in flight");
+    assert(requests.length === 1, "first request sent");
+    card.isConnected = false;
+    card.disconnectedCallback();
+    assert(!card._loading, "disconnect releases the loading flag");
+    card.isConnected = true;
+    card._resize = { disconnect() {} };
+    card.connectedCallback();
+    equal(requests.length, 2, "reconnect starts a fresh load");
+    assert(card._loading, "second load in flight");
+    requests[0].resolve(DATA);
+    await first;
+    assert(card._loading, "stale finally does not clear the new load");
+    assert(card._data === null, "stale response ignored");
+    requests[1].resolve(DATA);
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    assert(card._data === DATA, "fresh response stored");
+    assert(!card._loading, "fresh load finished");
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});
+
+Deno.test("token change during a load keeps a reload scheduled", async () => {
+  const timers = [];
+  const originalTimeout = globalThis.setTimeout;
+  const originalClear = globalThis.clearTimeout;
+  const originalDocument = globalThis.document;
+  try {
+    globalThis.setTimeout = (fn, ms) => {
+      const timer = { fn, ms };
+      timers.push(timer);
+      return timer;
+    };
+    globalThis.clearTimeout = () => {};
+    globalThis.document = { visibilityState: "visible" };
+    const request = deferred();
+    let calls = 0;
+    const { card } = fakeCard(SpotOfShadeCard.prototype, {
+      _imageEntity: "image.a",
+      _lastToken: "t1",
+      _hass: {
+        language: "en",
+        states: { "image.a": { state: "t1" } },
+        callWS: () => {
+          calls += 1;
+          return request.promise;
+        },
+      },
+    });
+    card._decode = () =>
+      Promise.resolve({
+        maxima: new Uint32Array([1]),
+        counts: new Uint16Array([1]),
+      });
+    const loading = card._load(true);
+    card._hass.states["image.a"] = { state: "t2" };
+    request.resolve({ ...DATA, image_entity: "image.a" });
+    await loading;
+    equal(card._lastToken, "t2", "token stored");
+    equal(timers.length, 1, "token reload scheduled");
+    equal(timers[0].ms, 2000, "debounce delay");
+    globalThis.document.visibilityState = "hidden";
+    timers[0].fn();
+    assert(calls === 1, "hidden debounce does not request");
+  } finally {
+    globalThis.setTimeout = originalTimeout;
+    globalThis.clearTimeout = originalClear;
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});
+
+Deno.test("sun timer stops invalidating old ticks", async () => {
+  const timers = [];
+  const originalTimeout = globalThis.setTimeout;
+  const originalClear = globalThis.clearTimeout;
+  const originalDocument = globalThis.document;
+  try {
+    globalThis.setTimeout = (fn, ms) => {
+      const timer = { fn, ms };
+      timers.push(timer);
+      return timer;
+    };
+    globalThis.clearTimeout = () => {};
+    globalThis.document = { visibilityState: "visible" };
+    const tick = deferred();
+    const { card } = fakeCard(SpotOfShadeCard.prototype, {
+      _sunTimer: null,
+      _sunActive: true,
+      _sunGeneration: 0,
+      _sunTick: () => tick.promise,
+    });
+    card._scheduleSunTick();
+    equal(timers.length, 1, "sun timer scheduled");
+    timers[0].fn();
+    card._stopTimers();
+    tick.resolve();
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    equal(timers.length, 1, "stopped timer does not schedule another");
+    const { card: detached } = fakeCard(SpotOfShadeCard.prototype, {
+      isConnected: false,
+    });
+    let called = false;
+    detached._hass.callWS = () => {
+      called = true;
+      return Promise.resolve({});
+    };
+    await detached._sunTickMany(["e1"]);
+    assert(!called, "detached sun batch makes no request");
+  } finally {
+    globalThis.setTimeout = originalTimeout;
+    globalThis.clearTimeout = originalClear;
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
 });

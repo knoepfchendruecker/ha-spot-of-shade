@@ -135,6 +135,7 @@ export class SpotOfShadeCard extends HTMLElementBase {
     this._fetchSeq = 0;
     this._debounce = null;
     this._sunTimer = null;
+    this._sunGeneration = 0;
     this._refreshTimer = null;
     this._pinned = false;
     this._plot = null;
@@ -305,6 +306,9 @@ export class SpotOfShadeCard extends HTMLElementBase {
 
   disconnectedCallback() {
     this._generation += 1;
+    // The in-flight request is invalidated by the generation check; clearing
+    // the loading flag lets a reconnect start a fresh load immediately.
+    this._loading = false;
     this._stopTimers();
     this._clearRetryTimer();
     this._retryPending = false;
@@ -374,12 +378,12 @@ export class SpotOfShadeCard extends HTMLElementBase {
     if (!this._loading) this._load();
   }
 
-  _resetForEntry(entryId) {
+  _resetForEntry(entryId, keepRetryAttempt = false) {
     this._generation += 1;
     this._fetchSeq += 1;
     this._stopTimers();
     this._clearRetryTimer();
-    this._retryAttempt = 0;
+    if (!keepRetryAttempt) this._retryAttempt = 0;
     this._retryPending = false;
     this._loading = false;
     this._entryId = entryId;
@@ -426,6 +430,10 @@ export class SpotOfShadeCard extends HTMLElementBase {
     const generation = this._generation;
     const entryId = this._entryId;
     const seq = ++this._fetchSeq;
+    const imageEntityAtStart = this._imageEntity;
+    const tokenAtStart = imageEntityAtStart
+      ? this._hass.states[imageEntityAtStart]?.state
+      : null;
     this._loading = true;
     if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
@@ -451,9 +459,15 @@ export class SpotOfShadeCard extends HTMLElementBase {
       // grid/window with old arrays or suppress its own error message
       this._data = data;
       this._imageEntity = data.image_entity;
-      this._lastToken = this._imageEntity
+      const currentToken = this._imageEntity
         ? this._hass.states[this._imageEntity]?.state
         : null;
+      this._lastToken = currentToken;
+      const tokenAdvanced = Boolean(
+        currentToken &&
+          currentToken !== tokenAtStart &&
+          imageEntityAtStart === this._imageEntity
+      );
       this._values = values;
       this._error = null;
       this._clearRetryTimer();
@@ -463,12 +477,13 @@ export class SpotOfShadeCard extends HTMLElementBase {
       this._updateChrome();
       this._draw();
       this._startTimers();
+      if (tokenAdvanced) this._scheduleTokenReload();
       this._sunTick();
     } catch (err) {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(entryId);
+        this._resetForEntry(entryId, true);
         this._showMessage(this._errorText(err), true);
         this._scheduleRetry();
         return;
@@ -477,10 +492,17 @@ export class SpotOfShadeCard extends HTMLElementBase {
       else this._hideMessage();
       this._scheduleRetry();
     } finally {
-      this._loading = false;
-      if (this._retryPending && this.isConnected && !this._retryTimer) {
-        this._retryPending = false;
-        this._load(true);
+      if (seq === this._fetchSeq) {
+        this._loading = false;
+        if (
+          this._retryPending &&
+          generation === this._generation &&
+          this.isConnected &&
+          !this._retryTimer
+        ) {
+          this._retryPending = false;
+          this._load(true);
+        }
       }
     }
   }
@@ -514,6 +536,16 @@ export class SpotOfShadeCard extends HTMLElementBase {
     }, delay);
   }
 
+  _scheduleTokenReload() {
+    if (!this.isConnected || document.visibilityState !== "visible") return;
+    if (this._debounce) clearTimeout(this._debounce);
+    this._debounce = setTimeout(() => {
+      this._debounce = null;
+      if (document.visibilityState !== "visible") return;
+      this._load(true);
+    }, 2000);
+  }
+
   _startTimers() {
     if (!this.isConnected) return;
     this._stopTimers();
@@ -526,6 +558,7 @@ export class SpotOfShadeCard extends HTMLElementBase {
 
   _stopTimers() {
     this._sunActive = false;
+    this._sunGeneration += 1;
     if (this._sunTimer) clearTimeout(this._sunTimer);
     if (this._refreshTimer) clearInterval(this._refreshTimer);
     if (this._debounce) clearTimeout(this._debounce);
@@ -544,11 +577,20 @@ export class SpotOfShadeCard extends HTMLElementBase {
   }
 
   _scheduleSunTick() {
-    if (!this.isConnected || !this._sunActive) return;
+    if (!this.isConnected || !this._sunActive || this._sunTimer) return;
+    const generation = this._sunGeneration;
     this._sunTimer = setTimeout(() => {
       this._sunTimer = null;
+      if (!this.isConnected || !this._sunActive) return;
       Promise.resolve(this._sunTick()).finally(() => {
-        if (this.isConnected && this._sunActive) this._scheduleSunTick();
+        if (
+          this.isConnected &&
+          this._sunActive &&
+          generation === this._sunGeneration &&
+          !this._sunTimer
+        ) {
+          this._scheduleSunTick();
+        }
       });
     }, this._sunDelayMs());
   }
@@ -565,14 +607,12 @@ export class SpotOfShadeCard extends HTMLElementBase {
     const token = this._hass.states[this._imageEntity]?.state;
     if (imageTokenChanged(token, this._lastToken)) {
       this._lastToken = token;
-      if (document.visibilityState !== "visible") return;
-      if (this._debounce) clearTimeout(this._debounce);
-      this._debounce = setTimeout(() => this._load(true), 2000);
+      this._scheduleTokenReload();
     }
   }
 
   async _sunTick() {
-    if (!this._entryId || !this._hass) return;
+    if (!this._entryId || !this._hass || !this.isConnected) return;
     if (document.visibilityState !== "visible") return;
     const generation = this._generation;
     const entryId = this._entryId;
@@ -600,7 +640,9 @@ export class SpotOfShadeCard extends HTMLElementBase {
   }
 
   async _sunTickMany(entryIds) {
-    if (!this._entryId || !this._hass || !entryIds.length) return;
+    if (!this._entryId || !this._hass || !entryIds.length || !this.isConnected) {
+      return;
+    }
     if (document.visibilityState !== "visible") return;
     const generation = this._generation;
     const result = await this._sunBatchOrFallback(entryIds);

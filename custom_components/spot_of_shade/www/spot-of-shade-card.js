@@ -1085,6 +1085,7 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     this._fetchSeq = 0;
     this._debounce = null;
     this._sunTimer = null;
+    this._sunGeneration = 0;
     this._refreshTimer = null;
     this._pinned = false;
     this._plot = null;
@@ -1248,6 +1249,7 @@ var SpotOfShadeCard = class extends HTMLElementBase {
   }
   disconnectedCallback() {
     this._generation += 1;
+    this._loading = false;
     this._stopTimers();
     this._clearRetryTimer();
     this._retryPending = false;
@@ -1308,12 +1310,12 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     }
     if (!this._loading) this._load();
   }
-  _resetForEntry(entryId) {
+  _resetForEntry(entryId, keepRetryAttempt = false) {
     this._generation += 1;
     this._fetchSeq += 1;
     this._stopTimers();
     this._clearRetryTimer();
-    this._retryAttempt = 0;
+    if (!keepRetryAttempt) this._retryAttempt = 0;
     this._retryPending = false;
     this._loading = false;
     this._entryId = entryId;
@@ -1358,6 +1360,8 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     const generation = this._generation;
     const entryId = this._entryId;
     const seq = ++this._fetchSeq;
+    const imageEntityAtStart = this._imageEntity;
+    const tokenAtStart = imageEntityAtStart ? this._hass.states[imageEntityAtStart]?.state : null;
     this._loading = true;
     if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
@@ -1381,7 +1385,11 @@ var SpotOfShadeCard = class extends HTMLElementBase {
       if (!this.isConnected) return;
       this._data = data;
       this._imageEntity = data.image_entity;
-      this._lastToken = this._imageEntity ? this._hass.states[this._imageEntity]?.state : null;
+      const currentToken = this._imageEntity ? this._hass.states[this._imageEntity]?.state : null;
+      this._lastToken = currentToken;
+      const tokenAdvanced = Boolean(
+        currentToken && currentToken !== tokenAtStart && imageEntityAtStart === this._imageEntity
+      );
       this._values = values;
       this._error = null;
       this._clearRetryTimer();
@@ -1391,12 +1399,13 @@ var SpotOfShadeCard = class extends HTMLElementBase {
       this._updateChrome();
       this._draw();
       this._startTimers();
+      if (tokenAdvanced) this._scheduleTokenReload();
       this._sunTick();
     } catch (err) {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(entryId);
+        this._resetForEntry(entryId, true);
         this._showMessage(this._errorText(err), true);
         this._scheduleRetry();
         return;
@@ -1405,10 +1414,12 @@ var SpotOfShadeCard = class extends HTMLElementBase {
       else this._hideMessage();
       this._scheduleRetry();
     } finally {
-      this._loading = false;
-      if (this._retryPending && this.isConnected && !this._retryTimer) {
-        this._retryPending = false;
-        this._load(true);
+      if (seq === this._fetchSeq) {
+        this._loading = false;
+        if (this._retryPending && generation === this._generation && this.isConnected && !this._retryTimer) {
+          this._retryPending = false;
+          this._load(true);
+        }
       }
     }
   }
@@ -1437,6 +1448,15 @@ var SpotOfShadeCard = class extends HTMLElementBase {
       this._load(true);
     }, delay);
   }
+  _scheduleTokenReload() {
+    if (!this.isConnected || document.visibilityState !== "visible") return;
+    if (this._debounce) clearTimeout(this._debounce);
+    this._debounce = setTimeout(() => {
+      this._debounce = null;
+      if (document.visibilityState !== "visible") return;
+      this._load(true);
+    }, 2e3);
+  }
   _startTimers() {
     if (!this.isConnected) return;
     this._stopTimers();
@@ -1448,6 +1468,7 @@ var SpotOfShadeCard = class extends HTMLElementBase {
   }
   _stopTimers() {
     this._sunActive = false;
+    this._sunGeneration += 1;
     if (this._sunTimer) clearTimeout(this._sunTimer);
     if (this._refreshTimer) clearInterval(this._refreshTimer);
     if (this._debounce) clearTimeout(this._debounce);
@@ -1464,11 +1485,15 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     return sunTickSeconds(plot.cell / grid.cell_size) * 1e3;
   }
   _scheduleSunTick() {
-    if (!this.isConnected || !this._sunActive) return;
+    if (!this.isConnected || !this._sunActive || this._sunTimer) return;
+    const generation = this._sunGeneration;
     this._sunTimer = setTimeout(() => {
       this._sunTimer = null;
+      if (!this.isConnected || !this._sunActive) return;
       Promise.resolve(this._sunTick()).finally(() => {
-        if (this.isConnected && this._sunActive) this._scheduleSunTick();
+        if (this.isConnected && this._sunActive && generation === this._sunGeneration && !this._sunTimer) {
+          this._scheduleSunTick();
+        }
       });
     }, this._sunDelayMs());
   }
@@ -1484,13 +1509,11 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     const token = this._hass.states[this._imageEntity]?.state;
     if (imageTokenChanged(token, this._lastToken)) {
       this._lastToken = token;
-      if (document.visibilityState !== "visible") return;
-      if (this._debounce) clearTimeout(this._debounce);
-      this._debounce = setTimeout(() => this._load(true), 2e3);
+      this._scheduleTokenReload();
     }
   }
   async _sunTick() {
-    if (!this._entryId || !this._hass) return;
+    if (!this._entryId || !this._hass || !this.isConnected) return;
     if (document.visibilityState !== "visible") return;
     const generation = this._generation;
     const entryId = this._entryId;
@@ -1515,7 +1538,9 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     );
   }
   async _sunTickMany(entryIds) {
-    if (!this._entryId || !this._hass || !entryIds.length) return;
+    if (!this._entryId || !this._hass || !entryIds.length || !this.isConnected) {
+      return;
+    }
     if (document.visibilityState !== "visible") return;
     const generation = this._generation;
     const result = await this._sunBatchOrFallback(entryIds);
@@ -2260,8 +2285,8 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
     }
     if (!this._loading) this._load();
   }
-  _resetForEntry(entryId) {
-    super._resetForEntry(entryId);
+  _resetForEntry(entryId, keepRetryAttempt = false) {
+    super._resetForEntry(entryId, keepRetryAttempt);
     this._valuesSecond = null;
     this._imageEntities = [];
     this._lastTokens = [];
@@ -2285,10 +2310,7 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
       this._lastTokens
     );
     this._lastTokens = tokens;
-    if (!changed) return;
-    if (document.visibilityState !== "visible") return;
-    if (this._debounce) clearTimeout(this._debounce);
-    this._debounce = setTimeout(() => this._load(true), 2e3);
+    if (changed) this._scheduleTokenReload();
   }
   async _load(quiet = false) {
     if (!this._entryId || !this._hass || this._loading || !this.isConnected) {
@@ -2297,6 +2319,12 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
     const generation = this._generation;
     const entryKey = this._entryId;
     const seq = ++this._fetchSeq;
+    const priorTokens = new Map(
+      (this._imageEntities || []).map((entity) => [
+        entity,
+        entity ? this._hass.states[entity]?.state : null
+      ])
+    );
     this._loading = true;
     if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
@@ -2320,9 +2348,16 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
       if (!this.isConnected) return;
       this._data = data;
       this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
-      this._lastTokens = this._imageEntities.map(
+      const currentTokens = this._imageEntities.map(
         (entity) => entity ? this._hass.states[entity]?.state : null
       );
+      this._lastTokens = currentTokens;
+      const tokenAdvanced = this._imageEntities.some((entity, index) => {
+        if (!priorTokens.has(entity)) return false;
+        const old = priorTokens.get(entity);
+        const now = currentTokens[index];
+        return Boolean(now && now !== old);
+      });
       this._values = decoded[0];
       this._valuesSecond = decoded[1];
       this._error = null;
@@ -2333,12 +2368,13 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
       this._updateChrome();
       this._draw();
       this._startTimers();
+      if (tokenAdvanced) this._scheduleTokenReload();
       this._sunTick();
     } catch (err) {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(entryKey);
+        this._resetForEntry(entryKey, true);
         this._showMessage(this._errorText(err), true);
         this._scheduleRetry();
         return;
@@ -2354,6 +2390,7 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
         this._pinned = false;
         this._tip.hidden = true;
         this._duoLegend.hidden = true;
+        this._clearDuoReadings();
         this._syncLegendBlock();
         const context = this._canvas.getContext("2d");
         if (context) {
@@ -2367,10 +2404,12 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
       else this._hideMessage();
       this._scheduleRetry();
     } finally {
-      this._loading = false;
-      if (this._retryPending && this.isConnected && !this._retryTimer) {
-        this._retryPending = false;
-        this._load(true);
+      if (seq === this._fetchSeq) {
+        this._loading = false;
+        if (this._retryPending && generation === this._generation && this.isConnected && !this._retryTimer) {
+          this._retryPending = false;
+          this._load(true);
+        }
       }
     }
   }
@@ -2478,7 +2517,10 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
     this._cap.hidden = true;
     this._mkMax.style.display = "none";
     this._mkNow.style.display = "none";
-    if (this._duoCap) this._duoCap.hidden = true;
+    if (this._duoCap) {
+      this._duoCap.hidden = true;
+      this._duoCap.textContent = "";
+    }
     for (const mark of this._duoMarkers || []) mark.style.display = "none";
     for (const scale of this._duoScales || []) {
       scale.classList.remove("has-max", "has-latest");
@@ -2813,8 +2855,8 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
     }
     if (!this._loading) this._load();
   }
-  _resetForEntry(entryId) {
-    super._resetForEntry(entryId);
+  _resetForEntry(entryId, keepRetryAttempt = false) {
+    super._resetForEntry(entryId, keepRetryAttempt);
     this._valuesSecond = null;
     this._valuesThird = null;
     this._imageEntities = [];
@@ -2839,10 +2881,7 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
       this._lastTokens
     );
     this._lastTokens = tokens;
-    if (!changed) return;
-    if (document.visibilityState !== "visible") return;
-    if (this._debounce) clearTimeout(this._debounce);
-    this._debounce = setTimeout(() => this._load(true), 2e3);
+    if (changed) this._scheduleTokenReload();
   }
   async _load(quiet = false) {
     if (!this._entryId || !this._hass || this._loading || !this.isConnected) {
@@ -2851,6 +2890,12 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
     const generation = this._generation;
     const entryKey = this._entryId;
     const seq = ++this._fetchSeq;
+    const priorTokens = new Map(
+      (this._imageEntities || []).map((entity) => [
+        entity,
+        entity ? this._hass.states[entity]?.state : null
+      ])
+    );
     this._loading = true;
     if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
@@ -2874,9 +2919,16 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
       if (!this.isConnected) return;
       this._data = data;
       this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
-      this._lastTokens = this._imageEntities.map(
+      const currentTokens = this._imageEntities.map(
         (entity) => entity ? this._hass.states[entity]?.state : null
       );
+      this._lastTokens = currentTokens;
+      const tokenAdvanced = this._imageEntities.some((entity, index) => {
+        if (!priorTokens.has(entity)) return false;
+        const old = priorTokens.get(entity);
+        const now = currentTokens[index];
+        return Boolean(now && now !== old);
+      });
       this._values = decoded[0];
       this._valuesSecond = decoded[1];
       this._valuesThird = decoded[2];
@@ -2888,12 +2940,13 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
       this._updateChrome();
       this._draw();
       this._startTimers();
+      if (tokenAdvanced) this._scheduleTokenReload();
       this._sunTick();
     } catch (err) {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(entryKey);
+        this._resetForEntry(entryKey, true);
         this._showMessage(this._errorText(err), true);
         this._scheduleRetry();
         return;
@@ -2910,6 +2963,7 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
         this._pinned = false;
         this._tip.hidden = true;
         this._trioLegend.hidden = true;
+        this._clearTrioReadings();
         this._syncLegendBlock();
         const context = this._canvas.getContext("2d");
         if (context) {
@@ -2923,10 +2977,12 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
       else this._hideMessage();
       this._scheduleRetry();
     } finally {
-      this._loading = false;
-      if (this._retryPending && this.isConnected && !this._retryTimer) {
-        this._retryPending = false;
-        this._load(true);
+      if (seq === this._fetchSeq) {
+        this._loading = false;
+        if (this._retryPending && generation === this._generation && this.isConnected && !this._retryTimer) {
+          this._retryPending = false;
+          this._load(true);
+        }
       }
     }
   }
@@ -3038,7 +3094,10 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
     this._cap.hidden = true;
     this._mkMax.style.display = "none";
     this._mkNow.style.display = "none";
-    if (this._trioCap) this._trioCap.hidden = true;
+    if (this._trioCap) {
+      this._trioCap.hidden = true;
+      this._trioCap.textContent = "";
+    }
     for (const mark of this._trioMarkers || []) mark.style.display = "none";
     for (const scale of this._trioScales || []) {
       scale.classList.remove("has-max", "has-latest");
