@@ -287,9 +287,10 @@ root `AGENTS.md` only summarizes the ones a reviewer checks first.
   keeps its dusk band.
   `measure()` runs on the event loop at setup, after an import and after a
   reset, and for a live sample only when the auto window must follow it: a
-  sample outside the window, or outside the stored extent while the window is
-  still full. It walks the maxima once and costs a few milliseconds at bin 1;
-  measurements inside the window do not trigger it.
+  sample outside the window, outside the stored extent while the window is
+  still full, or a sample that raises the reference enough to change the
+  used-cell threshold. It walks the maxima once and costs a few milliseconds at
+  bin 1; other measurements inside the window and extent do not trigger it.
 - The counters in the store are typed (`stats.Stats`); `to_dict()` writes the
   nested import record (`counts.raw`/`counts.lts`/`counts.csv`, `window` or
   `file`/`row_times`), `at` as an ISO string and `watt` as `int`, and

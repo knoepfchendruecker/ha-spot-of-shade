@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- failed setups stop their started runtime and remove their listeners, a
-  repaired entry reloads after reconfigure, and diagnostics still work for
-  entries that failed before the runtime existed.
+- failed setups stop their started background work and remove their listeners,
+  a repaired entry reloads after reconfigure, and diagnostics still work for
+  entries that failed before setup completed.
 - store saves keep a newer scheduled snapshot when an immediate save races it,
   and removing an entry waits for a running write before deleting its file.
 - the status sensor reports `importing` from the start of an import until its
@@ -13,11 +13,12 @@
 - cards keep retry backoff across permanent entry errors, reload after a
   reconnect even with an older request open, preserve image-token reloads after
   a stale response, skip hidden-tab debounce requests, clear duo/trio readings
-  on mismatch errors, and keep sun ticks to one generation-safe chain.
-- exports from replaced runtimes are refused, export errors in dialogs and
-  actions are localized, parallel options changes survive reconfigure, and
-  cancelled upload copies are removed; export links end on a reload or restart.
-- automatic crops refresh when a rising reference changes the used-cell
+  on mismatch errors, and keep sun-marker updates from stacking stale timers.
+- exports from a reloaded service are refused, dialogs and actions show
+  translated export errors, parallel options changes survive reconfigure, and a
+  cancelled CSV upload leaves no temporary copy behind; export links end on a
+  reload or restart.
+- the automatic crop refreshes when a rising reference changes the used-cell
   threshold, a failed limit notification is retried on the next over-limit
   value, and card payloads refresh on title, entity id, time zone or
   presentation changes.
