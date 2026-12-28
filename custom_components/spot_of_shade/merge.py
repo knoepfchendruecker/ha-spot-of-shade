@@ -13,15 +13,9 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
 
 from .heatmap import Grid
-
-if TYPE_CHECKING:
-    from .backfill import HourPlan, SpanPlan
-
-#: a value says nothing about a longer gap than this, so the arc stops here
-SPREAD_LIMIT = timedelta(hours=1)
+from .planning import SPREAD_LIMIT, HourPlan, SpanPlan, plan_hour, plan_span
 
 
 def classify_measurement(
@@ -151,9 +145,7 @@ class Ingest:
         sun was.
         """
         if plan is None:
-            from .backfill import _plan_span
-
-            plan = _plan_span(self.grid, self.sun, start, end, watt)
+            plan = plan_span(self.grid, self.sun, start, end, watt)
         azimuth, elevation = plan.azimuth, plan.elevation
         written = 0
         arc = 0
@@ -221,9 +213,7 @@ class Ingest:
         """
         if plan is None or (plan.midpoint is None) != spread:
             # a plan built for the other mode does not describe this merge
-            from .backfill import _plan_hour
-
-            plan = _plan_hour(self.grid, self.sun, hour_start, spread=spread)
+            plan = plan_hour(self.grid, self.sun, hour_start, spread=spread)
         if not spread:
             midpoint = plan.midpoint
             if midpoint is None:  # defensive; the rebuilt plan always has one

@@ -96,6 +96,6 @@ looks the way it does.
 - Tests: `tests/conftest.py` registers the integration directory as the package
   `spot_of_shade` so the Home Assistant free modules stay importable without
   `homeassistant`. Tests that need Home Assistant (modules importing `HomeAssistant` or `hass`
-  fixtures, plus the merge-policy tests whose inline fallback imports
-  `backfill.py`, with shared helpers in `tests/support.py`) need
-  `pytest-homeassistant-custom-component`.
+  fixtures, with shared helpers in `tests/support.py`) need
+  `pytest-homeassistant-custom-component`; the merge-policy tests need only
+  `astral` for `SunPositioner`.
