@@ -157,8 +157,8 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
     if (!this._loading) this._load();
   }
 
-  _resetForEntry(entryId) {
-    super._resetForEntry(entryId);
+  _resetForEntry(entryId, keepRetryAttempt = false) {
+    super._resetForEntry(entryId, keepRetryAttempt);
     this._valuesSecond = null;
     this._imageEntities = [];
     this._lastTokens = [];
@@ -183,10 +183,7 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
       this._lastTokens,
     );
     this._lastTokens = tokens;
-    if (!changed) return;
-    if (document.visibilityState !== "visible") return;
-    if (this._debounce) clearTimeout(this._debounce);
-    this._debounce = setTimeout(() => this._load(true), 2000);
+    if (changed) this._scheduleTokenReload();
   }
 
   async _load(quiet = false) {
@@ -196,6 +193,12 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
     const generation = this._generation;
     const entryKey = this._entryId;
     const seq = ++this._fetchSeq;
+    const priorTokens = new Map(
+      (this._imageEntities || []).map((entity) => [
+        entity,
+        entity ? this._hass.states[entity]?.state : null,
+      ]),
+    );
     this._loading = true;
     if (!quiet) this._showMessage(strings(this._hass).loading);
     try {
@@ -219,9 +222,16 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
       if (!this.isConnected) return;
       this._data = data;
       this._imageEntities = (data.channels || []).map((ch) => ch.image_entity);
-      this._lastTokens = this._imageEntities.map((entity) =>
+      const currentTokens = this._imageEntities.map((entity) =>
         entity ? this._hass.states[entity]?.state : null
       );
+      this._lastTokens = currentTokens;
+      const tokenAdvanced = this._imageEntities.some((entity, index) => {
+        if (!priorTokens.has(entity)) return false;
+        const old = priorTokens.get(entity);
+        const now = currentTokens[index];
+        return Boolean(now && now !== old);
+      });
       this._values = decoded[0];
       this._valuesSecond = decoded[1];
       this._error = null;
@@ -232,12 +242,13 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
       this._updateChrome();
       this._draw();
       this._startTimers();
+      if (tokenAdvanced) this._scheduleTokenReload();
       this._sunTick();
     } catch (err) {
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       const code = this._errorCode(err);
       if (code === "not_found" || code === "unauthorized") {
-        this._resetForEntry(entryKey);
+        this._resetForEntry(entryKey, true);
         this._showMessage(this._errorText(err), true);
         this._scheduleRetry();
         return;
@@ -257,6 +268,7 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
         this._pinned = false;
         this._tip.hidden = true;
         this._duoLegend.hidden = true;
+        this._clearDuoReadings();
         this._syncLegendBlock();
         const context = this._canvas.getContext("2d");
         if (context) {
@@ -270,10 +282,17 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
       else this._hideMessage();
       this._scheduleRetry();
     } finally {
-      this._loading = false;
-      if (this._retryPending && this.isConnected && !this._retryTimer) {
-        this._retryPending = false;
-        this._load(true);
+      if (seq === this._fetchSeq) {
+        this._loading = false;
+        if (
+          this._retryPending &&
+          generation === this._generation &&
+          this.isConnected &&
+          !this._retryTimer
+        ) {
+          this._retryPending = false;
+          this._load(true);
+        }
       }
     }
   }
@@ -405,7 +424,10 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
     this._cap.hidden = true;
     this._mkMax.style.display = "none";
     this._mkNow.style.display = "none";
-    if (this._duoCap) this._duoCap.hidden = true;
+    if (this._duoCap) {
+      this._duoCap.hidden = true;
+      this._duoCap.textContent = "";
+    }
     for (const mark of this._duoMarkers || []) mark.style.display = "none";
     for (const scale of this._duoScales || []) {
       scale.classList.remove("has-max", "has-latest");
