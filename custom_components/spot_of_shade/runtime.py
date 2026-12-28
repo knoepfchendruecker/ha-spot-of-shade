@@ -405,8 +405,8 @@ class SpotOfShadeRuntime:
         """
         self.sampler.skip(self.hass.states.get(self.config.power_sensor))
 
-    def reset(self) -> bool:
-        if self.import_running:
+    def reset(self, *, from_import: bool = False) -> bool:
+        if self.import_running and not from_import:
             # clearing the grid under a running import would silently refill it
             raise BackfillError("already_running")
         changed = self.data.reset()

@@ -716,3 +716,93 @@ async def test_notification_text_does_not_block_the_loop(
 
     assert executor.called  # the file was read off the loop
     assert "X" in text
+
+
+async def test_status_is_importing_from_the_start_of_a_history_import(
+    hass: HomeAssistant, freezer, monkeypatch
+) -> None:
+    """The status must not wait for the first progress report."""
+    import asyncio
+
+    from custom_components.spot_of_shade import backfill, recorder
+
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    assert sensor_id is not None
+    gate = asyncio.Event()
+    release = asyncio.Event()
+
+    async def raw_waiting(hass_, sensor, start, end):
+        gate.set()
+        await release.wait()
+        return []
+
+    async def unit(hass_, entity_id):
+        return 1.0
+
+    def validate(hass_, start, end):
+        now = dt_util.utcnow()
+        return now - timedelta(days=1), now
+
+    monkeypatch.setattr(recorder, "recorder_available", lambda hass_: True)
+    monkeypatch.setattr(recorder, "validate_import_window", validate)
+    monkeypatch.setattr(recorder, "async_unit_factor", unit)
+    monkeypatch.setattr(backfill, "async_raw_states", raw_waiting)
+    monkeypatch.setattr(
+        backfill,
+        "async_statistics",
+        lambda *args, **kwargs: asyncio.sleep(0, result=[]),
+    )
+    await runtime.start_import_history(dt_util.utcnow() - timedelta(hours=1))
+    await gate.wait()
+    assert runtime.import_running is True
+    assert runtime.progress is not None
+    assert hass.states.get(sensor_id).state == "importing"
+    release.set()
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+    assert runtime.progress is None
+    assert hass.states.get(sensor_id).state == "empty"
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_status_leaves_importing_after_success_and_failure(
+    hass: HomeAssistant, freezer
+) -> None:
+    """After the import task ends the status reflects the stored data again."""
+    freezer.move_to(NOON)
+    entry = await _setup_entry(hass)
+    runtime = entry.runtime_data
+    sensor_id = _entity_id(hass, "sensor", "testentry_status")
+    assert sensor_id is not None
+
+    directory = Path(hass.config.path("spot_of_shade", "imports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    good = directory / "good.csv"
+    good.write_text("180,30,100\n", encoding="utf-8")
+    await runtime.start_import_csv(good)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+    assert runtime.progress is None
+    assert hass.states.get(sensor_id).state == "recording"
+
+    empty = directory / "empty.csv"
+    empty.write_text("", encoding="utf-8")
+    await runtime.start_import_csv(empty)
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if not runtime.import_running:
+            break
+    await hass.async_block_till_done()
+    assert runtime.progress is not None
+    assert runtime.progress["phase"] == "failed"
+    assert hass.states.get(sensor_id).state == "recording"

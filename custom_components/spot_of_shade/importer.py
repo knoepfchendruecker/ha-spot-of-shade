@@ -40,13 +40,28 @@ class Importer:
         #: that validates the unit leaves a window in which a second caller
         #: finds no task and starts a second import next to the first.
         self._starting = False
+        #: true from the moment an import takes the slot until its final
+        #: notification; keeps the status sensor on "importing" even while the
+        #: task is not assigned yet or is only doing its postprocessing
+        self._active = False
+        #: set once the task is done before its last status notification; the
+        #: task object itself is still running during that notification
+        self._finished = False
         #: set by async_cancel: nothing may start or reset after an unload or a
         #: removal, even when the caller is still waiting for the unit
         self._closed = False
 
     @property
     def running(self) -> bool:
-        return self._starting or (self.task is not None and not self.task.done())
+        return (
+            self._starting
+            or self._active
+            or (
+                self.task is not None
+                and not self.task.done()
+                and not self._finished
+            )
+        )
 
     async def async_start_history(
         self,
@@ -68,6 +83,8 @@ class Importer:
         # empty heatmap behind. The unit check is the authoritative one, so a
         # unitless sensor without statistics still fails before the reset.
         self._starting = True
+        self._active = True
+        self._finished = False
         try:
             start, end = recorder.validate_import_window(runtime.hass, start, end)
             unit = await recorder.async_unit_factor(
@@ -75,39 +92,45 @@ class Importer:
             )
         except BaseException:
             self._starting = False
+            self._active = False
             raise
         # everything from here to the created task is synchronous, so the slot
-        # cannot be taken twice. reset() asks running, which is why the flag has
-        # to be down before it.
+        # cannot be taken twice. reset() would ask running, so the importer
+        # marks its own reset as internal.
         self._starting = False
         if self._closed or runtime.removing:
             # the entry was unloaded or removed while the unit was resolved: a
             # reset or a task now would resurrect data and the store file
+            self._active = False
             raise BackfillError(
                 "entry_not_loaded", entry_id=runtime.entry.entry_id
             )
-        if reset_first:
-            # Drop what is there, so maxima from a coarser grid cannot survive
-            # as brighter cells in a finer one.
-            runtime.reset()
-        self.progress = {"phase": "queued", "source": "history"}
-        runtime.async_notify()
-        self.task = runtime.entry.async_create_background_task(
-            runtime.hass,
-            self._async_run(
-                backfill.async_import_history(
-                    runtime,
-                    start=start,
-                    end=end,
-                    include_lts=include_lts,
-                    spread_hours=spread_hours,
-                    fill_only=fill_only,
-                    progress=self._async_progress,
-                    unit=unit,
-                )
-            ),
-            name=f"{DOMAIN} import history",
-        )
+        try:
+            if reset_first:
+                # Drop what is there, so maxima from a coarser grid cannot survive
+                # as brighter cells in a finer one.
+                runtime.reset(from_import=True)
+            self.progress = {"phase": "queued", "source": "history"}
+            runtime.async_notify()
+            self.task = runtime.entry.async_create_background_task(
+                runtime.hass,
+                self._async_run(
+                    backfill.async_import_history(
+                        runtime,
+                        start=start,
+                        end=end,
+                        include_lts=include_lts,
+                        spread_hours=spread_hours,
+                        fill_only=fill_only,
+                        progress=self._async_progress,
+                        unit=unit,
+                    )
+                ),
+                name=f"{DOMAIN} import history",
+            )
+        except BaseException:
+            self._active = False
+            raise
 
     async def start_csv(
         self,
@@ -139,41 +162,51 @@ class Importer:
         # history path: otherwise two callers can both start, or an unload during
         # the stat can still create an import.
         self._starting = True
+        self._active = True
+        self._finished = False
         try:
             # a fast UX guard only; the authoritative check (readable, at least
             # one row) happens in the task before anything is reset
             exists = await runtime.hass.async_add_executor_job(path.exists)
         except OSError as err:
             self._starting = False
+            self._active = False
             raise BackfillError("file_unreadable", path=str(path)) from err
         except BaseException:
             self._starting = False
+            self._active = False
             raise
         self._starting = False
         if self._closed or runtime.removing:
             # the entry was unloaded or removed while the path was checked
+            self._active = False
             raise BackfillError(
                 "entry_not_loaded", entry_id=runtime.entry.entry_id
             )
         if not exists:
+            self._active = False
             raise BackfillError("file_missing", path=str(path))
-        self.progress = {"phase": "queued", "source": "csv"}
-        runtime.async_notify()
-        self.task = runtime.entry.async_create_background_task(
-            runtime.hass,
-            self._async_run(
-                backfill.async_import_csv(
-                    runtime,
-                    path,
-                    progress=self._async_progress,
-                    reset_first=reset_first,
-                    spread_gaps=spread_gaps,
-                    fill_only=fill_only,
+        try:
+            self.progress = {"phase": "queued", "source": "csv"}
+            runtime.async_notify()
+            self.task = runtime.entry.async_create_background_task(
+                runtime.hass,
+                self._async_run(
+                    backfill.async_import_csv(
+                        runtime,
+                        path,
+                        progress=self._async_progress,
+                        reset_first=reset_first,
+                        spread_gaps=spread_gaps,
+                        fill_only=fill_only,
+                    ),
+                    cleanup_path=path if cleanup else None,
                 ),
-                cleanup_path=path if cleanup else None,
-            ),
-            name=f"{DOMAIN} import csv",
-        )
+                name=f"{DOMAIN} import csv",
+            )
+        except BaseException:
+            self._active = False
+            raise
 
     async def async_cancel(self) -> None:
         """Stop a running import and wait until it has flushed.
@@ -202,16 +235,24 @@ class Importer:
         self, coroutine: Any, cleanup_path: Path | None = None
     ) -> None:
         """Run the import and remove a temporary upload copy in every outcome."""
+        success = False
         try:
-            await self._async_run_inner(coroutine)
+            success = await self._async_run_inner(coroutine)
         finally:
-            if cleanup_path is not None:
-                try:
-                    await self._async_remove_file(cleanup_path)
-                except Exception:
-                    _LOGGER.debug("Cleanup failed", exc_info=True)
+            try:
+                if cleanup_path is not None:
+                    try:
+                        await self._async_remove_file(cleanup_path)
+                    except Exception:
+                        _LOGGER.debug("Cleanup failed", exc_info=True)
+            finally:
+                self._active = False
+                self._finished = True
+                if success:
+                    self.progress = None
+                self._runtime.async_notify()
 
-    async def _async_run_inner(self, coroutine: Any) -> None:
+    async def _async_run_inner(self, coroutine: Any) -> bool:
         runtime = self._runtime
         try:
             await coroutine
@@ -240,9 +281,12 @@ class Importer:
                     runtime.hass, key, **getattr(err, "placeholders", {})
                 ),
             )
+            return False
         else:
             record = runtime.data.stats.last_import
-            self.progress = None
+            # keep the finished progress payload while the postprocessing
+            # (flush, notification, analysis) still runs; _async_run clears it
+            # only together with the final notification
             await self._async_flush_partial()
             # not through the analysis: that one may return None or fail, and the
             # data changed either way.  Before the notify, so a listener already
@@ -286,6 +330,7 @@ class Importer:
                     duration=str(round_half_away(record.duration if record else 0.0)),
                 )
             await runtime.async_refresh_analysis()
+            return True
 
     async def async_discard_file(self, path: Path) -> None:
         """Public cleanup for a copy that never became an import."""
