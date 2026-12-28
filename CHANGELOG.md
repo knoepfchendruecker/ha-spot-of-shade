@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-28)
 
 - failed setups stop their started background work and remove their listeners,
   a repaired entry reloads after reconfigure, and diagnostics still work for
