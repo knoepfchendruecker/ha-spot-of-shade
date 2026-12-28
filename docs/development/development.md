@@ -14,11 +14,12 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `png.py` | the picture's arithmetic and encoding: `image_size`, `encodable_scale` (the largest factor the writer accepts) and the 8-bit grey-scale PNG with nearest-neighbour scaling, stdlib only |
 | `sampling.py` | cadence analysis: median interval, p95 azimuth jump, coverage simulation → bin recommendation |
 | `sunpos.py` | `SunPositioner` (astral) |
+| `planning.py` | sun-path geometry and plan builders: line-cell walk, arc cells, cached sun, span and hour plans, used by `merge.py` and `backfill.py` |
 | `model.py` | `SpotOfShadeConfig` (validated, parses `entry.data`) |
 | `data.py` | `SpotOfShadeData`: store, load/regrid at startup |
 | `stats.py` | `Stats`, `SampleRecord`, `ImportRecord`: typed view of the counters next to the heatmap, tolerant `from_dict()`, `to_dict()` reproduces the stored shape |
 | `analysis.py` | builds the observer and runs `async_analyze` (recorder timestamps → `sampling.analyze`) |
-| `backfill.py` | the import pipeline: planning and batch orchestration for raw history, hourly statistics and CSV, upload storage |
+| `backfill.py` | the import pipeline: batch planning and orchestration for raw history, hourly statistics and CSV, upload storage |
 | `merge.py` | `Ingest` and `classify_measurement`: the merge policy for measured and estimated values (protected cells, import-owned competition, CSV spans and hourly arcs) |
 | `font.py` | 5x7 bitmap font (digits, N/E/O/S/W, degree sign), text width and drawing, compass letters per language |
 | `horizon.py` | `estimate()` (apparent horizon from the maxima, 5° buckets, median filtered) |

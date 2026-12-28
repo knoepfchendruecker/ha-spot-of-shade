@@ -1,8 +1,7 @@
 """Merge-policy tests for the Home Assistant free import core.
 
-The inline fallback plan builders reach the backfill pipeline, which imports
-Home Assistant; the harness-only file keeps those tests working.  A small
-HA-free contract test lives in test_merge_core.py.
+The sun-path cases use astral's ``SunPositioner``; the merge code itself never
+imports the backfill pipeline or Home Assistant.
 """
 
 from __future__ import annotations
@@ -11,10 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-pytest.importorskip(
-    "pytest_homeassistant_custom_component",
-    reason="install pytest-homeassistant-custom-component (see README)",
-)
+pytest.importorskip("astral", reason="astral ships with Home Assistant")
 
 from spot_of_shade.heatmap import Grid
 from spot_of_shade.merge import Ingest

@@ -13,7 +13,7 @@ pytest.importorskip(
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.spot_of_shade import backfill
+from custom_components.spot_of_shade import backfill, planning
 from custom_components.spot_of_shade.heatmap import Grid
 
 
@@ -88,6 +88,6 @@ def test_a_hour_plan_of_the_other_mode_is_rebuilt() -> None:
         return True
 
     ingest = backfill.Ingest(grid=Grid(), sun=sun, add=add)
-    wrong = backfill._plan_hour(Grid(), sun, hour, spread=False)
+    wrong = planning.plan_hour(Grid(), sun, hour, spread=False)
     assert ingest.merge_hour(hour, 500.0, spread=True, plan=wrong) == (1, "ok", 0)
     assert added == [500.0]

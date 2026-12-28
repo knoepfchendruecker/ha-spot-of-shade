@@ -15,10 +15,11 @@ tests run without Home Assistant.
 - `tests/conftest.py` registers `custom_components/spot_of_shade` as the package
   `spot_of_shade`, so the Home Assistant free modules stay importable without
   `homeassistant`.
-- Tests that need the harness (modules using `HomeAssistant` or `hass` fixtures,
-  plus the merge-policy tests whose inline fallback imports `backfill.py`, with
-  shared helpers in `tests/support.py`) are skipped without it; everything else
-  must stay runnable in the 3.13 environment.
+- Tests that need the harness (modules using `HomeAssistant` or `hass`
+  fixtures, with shared helpers in `tests/support.py`) are skipped without it;
+  everything else must stay runnable in the 3.13 environment. The merge-policy
+  tests in `test_import_merge.py` use `astral` for `SunPositioner` and skip
+  without it.
 - Sampling tests freeze the clock at `NOON` and give the entry a fixed location:
   the harness home is San Diego, where the sun is below the elevation window
   during most UTC hours, and two values set at the same frozen instant share
