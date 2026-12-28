@@ -3,25 +3,26 @@
 ## 0.5.1 (2026-12-28)
 
 - failed setups stop their started background work and remove their listeners,
-  a repaired entry reloads after reconfigure, and diagnostics still work for
-  entries that failed before setup completed.
+  a repaired service reloads after reconfigure, and diagnostics still work for
+  services that failed before setup completed.
 - store saves keep a newer scheduled snapshot when an immediate save races it,
-  and removing an entry waits for a running write before deleting its file.
+  and removing a service waits for a running write before deleting its file.
 - the status sensor reports `importing` from the start of an import until its
   final notification, and import progress stays consistent through
   postprocessing.
 - cards keep retry backoff across permanent entry errors, reload after a
   reconnect even with an older request open, preserve image-token reloads after
-  a stale response, skip hidden-tab debounce requests, clear duo/trio readings
-  on mismatch errors, and keep sun-marker updates from stacking stale timers.
+  a stale response, skip hidden-tab debounce requests, clear Duo/Trio readings
+  when cell size, grid or location mismatch, and keep sun-marker updates from
+  stacking stale timers.
 - exports from a reloaded service are refused, dialogs and actions show
-  translated export errors, parallel options changes survive reconfigure, and a
-  cancelled CSV upload leaves no temporary copy behind; export links end on a
-  reload or restart.
-- the automatic crop refreshes when a rising reference changes the used-cell
-  threshold, a failed limit notification is retried on the next over-limit
-  value, and card payloads refresh on title, entity id, time zone or
-  presentation changes.
+  translated export errors, image settings changed during a reconfigure are no
+  longer overwritten, and a cancelled CSV upload leaves no temporary copy
+  behind; export links end on a reload or restart.
+- the automatic crop now shrinks when a brighter peak raises the image's white
+  point and pushes dim cells out of the measured area, a failed limit
+  notification is retried on the next over-limit value, and card payloads
+  refresh on title, entity id, time zone or presentation changes.
 
 ## 0.5.0 (2026-12-28)
 
