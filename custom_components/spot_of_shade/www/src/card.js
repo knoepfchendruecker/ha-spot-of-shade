@@ -176,6 +176,11 @@ export class SpotOfShadeCard extends HTMLElementBase {
     this._sunOutside = false;
     this._drawing = this.shadowRoot.querySelector(".drawing");
     this._canvas = this.shadowRoot.querySelector("canvas");
+    // The sun marker samples its ring with getImageData on every draw; keep
+    // this canvas CPU-backed so repeated readbacks do not warn.
+    this._ctx = this._canvas.getContext("2d", {
+      willReadFrequently: true,
+    });
     this._tip = this.shadowRoot.querySelector(".tip");
     this._legend = this.shadowRoot.querySelector(".legend");
     this._bar = this.shadowRoot.querySelector(".bar");
@@ -414,9 +419,8 @@ export class SpotOfShadeCard extends HTMLElementBase {
     this._mtipPinned = false;
     this._mtipFor = null;
     this._syncLegendBlock();
-    const context = this._canvas.getContext("2d");
-    if (context) {
-      context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+    if (this._ctx) {
+      this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
     }
   }
 
@@ -938,7 +942,8 @@ export class SpotOfShadeCard extends HTMLElementBase {
     this._canvas.height = Math.round(cssHeight * dpr);
     this._canvas.style.height = `${cssHeight}px`;
 
-    const ctx = this._canvas.getContext("2d");
+    const ctx = this._ctx;
+    if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 

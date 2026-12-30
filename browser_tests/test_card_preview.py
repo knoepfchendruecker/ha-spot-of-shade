@@ -71,10 +71,13 @@ class CardPreviewTest(unittest.TestCase):
         url = f"http://127.0.0.1:{server.server_port}{PREVIEW_PATH}"
         page_errors: list[str] = []
         info_messages: list[str] = []
+        page_warnings: list[str] = []
 
         def record_console(message: ConsoleMessage) -> None:
             if message.type == "info":
                 info_messages.append(message.text)
+            elif message.type == "warning":
+                page_warnings.append(message.text)
 
         try:
             with sync_playwright() as playwright:
@@ -112,6 +115,16 @@ class CardPreviewTest(unittest.TestCase):
                     tip = page.locator("spot-of-shade-card .tip")
                     tip.wait_for(state="visible", timeout=2_000)
                     self.assertIn("W", tip.text_content() or "")
+                    self.assertEqual(
+                        [
+                            warning
+                            for warning in page_warnings
+                            if "getImageData" in warning
+                            or "willReadFrequently" in warning
+                        ],
+                        [],
+                        page_warnings,
+                    )
                     self.assertEqual(page_errors, [])
                 finally:
                     browser.close()

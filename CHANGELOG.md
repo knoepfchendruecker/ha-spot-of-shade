@@ -5,6 +5,8 @@
 - the browser console greeting shows the card API version; a mismatch with the
   integration logs both versions and whether to update the integration or
   hard-reload a stale card script.
+- the cards no longer log repeated canvas readback warnings in the browser
+  console while drawing the sun marker.
 
 ## 0.5.1 (2026-12-28)
 
