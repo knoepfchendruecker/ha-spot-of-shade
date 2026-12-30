@@ -387,7 +387,15 @@ Deno.test("single card load guards stale answers and errors", async () => {
   };
   const decoded = { maxima: new Uint32Array([1]), counts: new Uint16Array([1]) };
   card._decode = () => Promise.resolve(decoded);
-  await card._load();
+  const successWarnings = [];
+  const successWarn = console.warn;
+  console.warn = (...args) => successWarnings.push(args.join(" "));
+  try {
+    await card._load();
+  } finally {
+    console.warn = successWarn;
+  }
+  equal(successWarnings, [], "matching API version does not warn");
   equal(
     requests,
     [{ type: "spot_of_shade/heatmap", entry_id: "entry" }],
@@ -454,31 +462,48 @@ Deno.test("single card load guards stale answers and errors", async () => {
     "a detached card ignores its answer",
   );
 
-  const old = await (async () => {
-    const { card: other, calls: otherCalls } = fakeCard(
-      SpotOfShadeCard.prototype,
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    const old = await (async () => {
+      const { card: other, calls: otherCalls } = fakeCard(
+        SpotOfShadeCard.prototype,
+      );
+      other._hass.callWS = () => Promise.resolve({ api_version: 3 });
+      await other._load();
+      return otherCalls;
+    })();
+    equal(
+      old.messages.at(-1),
+      [STRINGS.en.apiTooOld, true],
+      "older API shows the too-old text",
     );
-    other._hass.callWS = () => Promise.resolve({ api_version: 3 });
-    await other._load();
-    return otherCalls;
-  })();
-  equal(
-    old.messages.at(-1),
-    [STRINGS.en.apiTooOld, true],
-    "older API shows the too-old text",
-  );
-  const newer = await (async () => {
-    const { card: other, calls: otherCalls } = fakeCard(
-      SpotOfShadeCard.prototype,
+    const newer = await (async () => {
+      const { card: other, calls: otherCalls } = fakeCard(
+        SpotOfShadeCard.prototype,
+      );
+      other._hass.callWS = () => Promise.resolve({ api_version: 5 });
+      await other._load();
+      return otherCalls;
+    })();
+    equal(
+      newer.messages.at(-1),
+      [STRINGS.en.apiTooNew, true],
+      "newer API shows the too-new text",
     );
-    other._hass.callWS = () => Promise.resolve({ api_version: 5 });
-    await other._load();
-    return otherCalls;
-  })();
+  } finally {
+    console.warn = originalWarn;
+  }
   equal(
-    newer.messages.at(-1),
-    [STRINGS.en.apiTooNew, true],
-    "newer API shows the too-new text",
+    warnings,
+    [
+      "Spot of Shade card: integration reports API 3, card requires API 4. " +
+        "Update the integration.",
+      "Spot of Shade card: card script supports API 4, integration reports " +
+        "API 5. Hard-reload the page to load the current card script.",
+    ],
+    "single card API mismatches warn in the console",
   );
 
   for (const code of ["not_found", "unauthorized"]) {
@@ -807,20 +832,41 @@ Deno.test("trio card load requests three entries and handles failures", async ()
 });
 
 Deno.test("duo and trio show API version messages", async () => {
-  for (const [proto, entryId] of [
-    [SpotOfShadeDuoCard.prototype, "e1|e2"],
-    [SpotOfShadeTrioCard.prototype, "e1|e2|e3"],
-  ]) {
-    for (const version of [3, 5]) {
-      const { card, calls } = fakeCard(proto, { _entryId: entryId });
-      card._hass.callWS = () => Promise.resolve({ api_version: version });
-      await card._load();
-      const text =
-        version === 3 ? STRINGS.en.apiTooOld : STRINGS.en.apiTooNew;
-      equal(calls.messages.at(-1), [text, true], `API version ${version}`);
-      assert(!card._loading, `API version ${version} clears loading`);
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    for (const [proto, entryId] of [
+      [SpotOfShadeDuoCard.prototype, "e1|e2"],
+      [SpotOfShadeTrioCard.prototype, "e1|e2|e3"],
+    ]) {
+      for (const version of [3, 5]) {
+        const { card, calls } = fakeCard(proto, { _entryId: entryId });
+        card._hass.callWS = () => Promise.resolve({ api_version: version });
+        await card._load();
+        const text =
+          version === 3 ? STRINGS.en.apiTooOld : STRINGS.en.apiTooNew;
+        equal(calls.messages.at(-1), [text, true], `API version ${version}`);
+        assert(!card._loading, `API version ${version} clears loading`);
+      }
     }
+  } finally {
+    console.warn = originalWarn;
   }
+  equal(
+    warnings,
+    [
+      "Spot of Shade card: integration reports API 3, card requires API 4. " +
+        "Update the integration.",
+      "Spot of Shade card: card script supports API 4, integration reports " +
+        "API 5. Hard-reload the page to load the current card script.",
+      "Spot of Shade card: integration reports API 3, card requires API 4. " +
+        "Update the integration.",
+      "Spot of Shade card: card script supports API 4, integration reports " +
+        "API 5. Hard-reload the page to load the current card script.",
+    ],
+    "duo and trio API mismatches warn in the console",
+  );
 });
 
 Deno.test("card error text methods resolve grid hints for duo and trio", () => {

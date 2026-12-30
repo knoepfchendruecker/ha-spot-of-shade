@@ -8,7 +8,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import ConsoleMessage, Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 PREVIEW_PATH = "/dev/card-preview.html"
@@ -70,16 +70,30 @@ class CardPreviewTest(unittest.TestCase):
         thread.start()
         url = f"http://127.0.0.1:{server.server_port}{PREVIEW_PATH}"
         page_errors: list[str] = []
+        info_messages: list[str] = []
+
+        def record_console(message: ConsoleMessage) -> None:
+            if message.type == "info":
+                info_messages.append(message.text)
+
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(headless=True)
                 try:
                     page = browser.new_page(viewport={"width": 900, "height": 700})
                     page.on("pageerror", lambda error: page_errors.append(str(error)))
+                    page.on("console", record_console)
                     page.goto(url, wait_until="domcontentloaded")
 
                     _wait_until_painted_or_message(page)
 
+                    self.assertTrue(
+                        any(
+                            "SPOT-OF-SHADE-CARD" in text and "API 4" in text
+                            for text in info_messages
+                        ),
+                        info_messages,
+                    )
                     message = page.locator("spot-of-shade-card .msg")
                     self.assertFalse(
                         message.is_visible(), message.text_content() or ""

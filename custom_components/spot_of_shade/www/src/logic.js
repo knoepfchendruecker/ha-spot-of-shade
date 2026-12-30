@@ -322,6 +322,24 @@ export function apiVersionState(version) {
   return "ok";
 }
 
+/** Console warning for a card API mismatch, or null when the versions agree. */
+export function apiMismatchWarning(state, supported, received) {
+  if (state !== "old" && state !== "new") return null;
+  const integration =
+    Number.isFinite(received) ? `API ${received}` : "no valid API version";
+  if (state === "old") {
+    return (
+      `Spot of Shade card: integration reports ${integration}, ` +
+      `card requires API ${supported}. Update the integration.`
+    );
+  }
+  return (
+    `Spot of Shade card: card script supports API ${supported}, ` +
+    `integration reports ${integration}. ` +
+    "Hard-reload the page to load the current card script."
+  );
+}
+
 export function sourceAge(reported, now = Date.now()) {
   if (!reported) return null;
   const at = Date.parse(reported);
