@@ -2,10 +2,9 @@
 
 ## Unreleased
 
-- the cards name their API version in the browser console and warn with both
-  versions when the loaded card script and the integration do not match; a
-  stale card script asks for a hard reload and an outdated integration asks for
-  an update.
+- the browser console greeting shows the card API version; a mismatch with the
+  integration logs both versions and whether to update the integration or
+  hard-reload a stale card script.
 
 ## 0.5.1 (2026-12-28)
 

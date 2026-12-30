@@ -110,11 +110,11 @@ the official binary for your platform from the esbuild 0.28.2 release (or use
 Homebrew while its formula matches that version) and keep it on `PATH` or point
 `ESBUILD` at it. `scripts/check.sh` fails when esbuild is missing or its version
 differs. The bundle is unminified ESM, carries no source map and must never be
-edited by hand. The console greeting names the card API version from
-`API_VERSION` in `www/src/constants.js`. When the integration payload reports a
-different or invalid version, the card logs the reported value alongside the
-required card API version and the next step; if the card script is the stale
-side, the warning asks for a hard-reload.
+edited by hand. The browser console greeting names the card API version from
+`API_VERSION` in `www/src/constants.js`. On a mismatch the card keeps its
+localized message in view, and the console logs the reported value, the
+required card API version and the next step: update an outdated integration or
+hard-reload a stale card script.
 
 Tested against the current stable Home Assistant (the reference instance runs
 2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness
