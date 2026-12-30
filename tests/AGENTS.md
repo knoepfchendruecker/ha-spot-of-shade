@@ -52,10 +52,10 @@ tests run without Home Assistant.
   contract and the load/start guards run without a DOM. The load tests use
   prototype objects with stubbed rendering methods; do not add a DOM shim
   there. The optional Playwright smoke test in `browser_tests/` checks bundle
-  loading, canvas painting and one hover tooltip against `dev/card-preview.html`.
-  Beyond that smoke test, other painting details, pointer and keyboard
-  handling, themes, resize observers and editor persistence still need a manual
-  browser check when those paths change.
+  loading, canvas painting without repeated `getImageData` warnings and one
+  hover tooltip against `dev/card-preview.html`. Beyond that smoke test, other
+  painting details, pointer and keyboard handling, themes, resize observers and
+  editor persistence still need a manual browser check when those paths change.
   `tests/js/card-editor-contract.test.js` renders the editor templates in both
   languages and reads `_render`/`_changed` via `Function.prototype.toString`,
   so the Deno test command needs no read permission.

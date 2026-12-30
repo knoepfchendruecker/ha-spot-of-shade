@@ -265,9 +265,8 @@ export class SpotOfShadeTrioCard extends SpotOfShadeCard {
         this._trioLegend.hidden = true;
         this._clearTrioReadings();
         this._syncLegendBlock();
-        const context = this._canvas.getContext("2d");
-        if (context) {
-          context.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        if (this._ctx) {
+          this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
         }
         this._showMessage(this._errorText(err), true);
         this._scheduleRetry();
