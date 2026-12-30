@@ -11,7 +11,6 @@ import {
   duoReferences,
   duoGradient,
   readingFromState,
-  apiVersionState,
   sourceAge,
   cardConfig,
   statusEntities,
@@ -208,15 +207,7 @@ export class SpotOfShadeDuoCard extends SpotOfShadeCard {
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
-      const apiState = apiVersionState(data?.api_version);
-      if (apiState === "old") {
-        this._showMessage(strings(this._hass).apiTooOld, true);
-        return;
-      }
-      if (apiState === "new") {
-        this._showMessage(strings(this._hass).apiTooNew, true);
-        return;
-      }
+      if (this._showApiMismatch(data?.api_version)) return;
       const decoded = await this._decode(data);
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;

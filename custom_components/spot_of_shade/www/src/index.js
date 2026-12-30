@@ -2,7 +2,7 @@
 // customCards metadata. The delivered bundle is generated from these sources.
 
 import {
-  CARD_VERSION,
+  API_VERSION,
 } from "./constants.js";
 import {
   STRINGS,
@@ -57,7 +57,7 @@ if (typeof customElements !== "undefined") {
   });
 
   console.info(
-    `%c SPOT-OF-SHADE-CARD %c ${CARD_VERSION} `,
+    `%c SPOT-OF-SHADE-CARD %c API ${API_VERSION} `,
     "color: #fff; background: #596f80; font-weight: 700;",
     "color: #596f80; background: #fff; font-weight: 700;"
   );

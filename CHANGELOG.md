@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- the browser console greeting shows the card API version; a mismatch with the
+  integration logs both versions and whether to update the integration or
+  hard-reload a stale card script.
+
 ## 0.5.1 (2026-12-28)
 
 - failed setups stop their started background work and remove their listeners,

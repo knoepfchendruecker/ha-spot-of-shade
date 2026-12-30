@@ -1,6 +1,5 @@
 // Card constants and palettes.
 
-export const CARD_VERSION = "0.1.1";
 export const API_VERSION = 4;
 /** a "latest" reading older than this no longer claims to be current */
 export const READING_MAX_AGE = 30 * 60;

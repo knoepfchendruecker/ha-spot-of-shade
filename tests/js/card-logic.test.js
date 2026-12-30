@@ -8,6 +8,7 @@ import {
   TRIO_COLORS
 } from "../../custom_components/spot_of_shade/www/src/constants.js";
 import {
+  apiMismatchWarning,
   apiVersionState,
   azimuthLabel,
   azimuthLabels,
@@ -291,6 +292,29 @@ Deno.test("apiVersionState accepts only the known card API version", () => {
   equal(apiVersionState(0), "old", "missing/old");
   equal(apiVersionState(undefined), "old", "undefined");
   equal(apiVersionState(5), "new", "newer than this card");
+});
+
+Deno.test("apiMismatchWarning names the versions and the next step", () => {
+  equal(apiMismatchWarning("ok", 4, 4), null, "matching versions");
+  equal(apiMismatchWarning("other", 4, 9), null, "unknown state");
+  equal(
+    apiMismatchWarning("old", 4, 3),
+    "Spot of Shade card: integration reports API 3, card requires API 4. " +
+      "Update the integration.",
+    "older integration",
+  );
+  equal(
+    apiMismatchWarning("old", 4, undefined),
+    "Spot of Shade card: integration reports no valid API version, " +
+      "card requires API 4. Update the integration.",
+    "missing integration API",
+  );
+  equal(
+    apiMismatchWarning("new", 4, 5),
+    "Spot of Shade card: card script supports API 4, integration reports " +
+      "API 5. Hard-reload the page to load the current card script.",
+    "newer integration",
+  );
 });
 
 Deno.test("cellReading keeps a measured zero and drops never-measured cells", () => {

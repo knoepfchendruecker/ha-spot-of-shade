@@ -2,7 +2,6 @@
 // deno-lint-ignore-file no-var no-empty
 
 // custom_components/spot_of_shade/www/src/constants.js
-var CARD_VERSION = "0.1.1";
 var API_VERSION = 4;
 var READING_MAX_AGE = 30 * 60;
 var READING_MODES = ["none", "latest", "max", "both"];
@@ -503,6 +502,14 @@ function apiVersionState(version) {
   if (!Number.isFinite(version) || version < API_VERSION) return "old";
   if (version > API_VERSION) return "new";
   return "ok";
+}
+function apiMismatchWarning(state, supported, received) {
+  if (state !== "old" && state !== "new") return null;
+  const integration = Number.isFinite(received) ? `API ${received}` : "no valid API version";
+  if (state === "old") {
+    return `Spot of Shade card: integration reports ${integration}, card requires API ${supported}. Update the integration.`;
+  }
+  return `Spot of Shade card: card script supports API ${supported}, integration reports ${integration}. Hard-reload the page to load the current card script.`;
 }
 function sourceAge(reported, now = Date.now()) {
   if (!reported) return null;
@@ -1371,15 +1378,7 @@ var SpotOfShadeCard = class extends HTMLElementBase {
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
-      const apiState = apiVersionState(data?.api_version);
-      if (apiState === "old") {
-        this._showMessage(strings(this._hass).apiTooOld, true);
-        return;
-      }
-      if (apiState === "new") {
-        this._showMessage(strings(this._hass).apiTooNew, true);
-        return;
-      }
+      if (this._showApiMismatch(data?.api_version)) return;
       const values = await this._decode(data);
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
@@ -2167,6 +2166,17 @@ var SpotOfShadeCard = class extends HTMLElementBase {
     this._tip.style.left = `${left}px`;
     this._tip.style.top = `${top}px`;
   }
+  _showApiMismatch(version) {
+    const state = apiVersionState(version);
+    if (state === "ok") return false;
+    const warning = apiMismatchWarning(state, API_VERSION, version);
+    if (warning) console.warn(warning);
+    this._showMessage(
+      state === "old" ? strings(this._hass).apiTooOld : strings(this._hass).apiTooNew,
+      true
+    );
+    return true;
+  }
   _showMessage(message, error = false) {
     this._msg.textContent = message;
     this._msg.hidden = false;
@@ -2334,15 +2344,7 @@ var SpotOfShadeDuoCard = class extends SpotOfShadeCard {
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
-      const apiState = apiVersionState(data?.api_version);
-      if (apiState === "old") {
-        this._showMessage(strings(this._hass).apiTooOld, true);
-        return;
-      }
-      if (apiState === "new") {
-        this._showMessage(strings(this._hass).apiTooNew, true);
-        return;
-      }
+      if (this._showApiMismatch(data?.api_version)) return;
       const decoded = await this._decode(data);
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
@@ -2905,15 +2907,7 @@ var SpotOfShadeTrioCard = class extends SpotOfShadeCard {
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
-      const apiState = apiVersionState(data?.api_version);
-      if (apiState === "old") {
-        this._showMessage(strings(this._hass).apiTooOld, true);
-        return;
-      }
-      if (apiState === "new") {
-        this._showMessage(strings(this._hass).apiTooNew, true);
-        return;
-      }
+      if (this._showApiMismatch(data?.api_version)) return;
       const decoded = await this._decode(data);
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
@@ -3895,7 +3889,7 @@ if (typeof customElements !== "undefined") {
     preview: true
   });
   console.info(
-    `%c SPOT-OF-SHADE-CARD %c ${CARD_VERSION} `,
+    `%c SPOT-OF-SHADE-CARD %c API ${API_VERSION} `,
     "color: #fff; background: #596f80; font-weight: 700;",
     "color: #596f80; background: #fff; font-weight: 700;"
   );

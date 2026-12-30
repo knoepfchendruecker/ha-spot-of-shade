@@ -43,7 +43,7 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `http.py` | card module served with cache revalidation, and signed export download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes, or until the entry reloads or Home Assistant restarts); the module URL is registered with the frontend as an extra module during setup |
 | `ws.py` | read-only WebSocket API for the Lovelace cards: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `spot_of_shade/duo` and `spot_of_shade/trio` return the combined union of two or three entries; `spot_of_shade/sun` returns one position or a small batch for a shared marker tick; `CARD_API_VERSION` gates the contract |
 | `www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
-| `www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write`; `CARD_VERSION` is its own version, independent of `manifest.json`, shown in the console greeting |
+| `www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write` |
 | `messages.py` | reads the integration's own `notifications/<language>.json` for texts Home Assistant does not translate itself (notifications) and `translations/<language>.json` for exception messages |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
@@ -110,7 +110,11 @@ the official binary for your platform from the esbuild 0.28.2 release (or use
 Homebrew while its formula matches that version) and keep it on `PATH` or point
 `ESBUILD` at it. `scripts/check.sh` fails when esbuild is missing or its version
 differs. The bundle is unminified ESM, carries no source map and must never be
-edited by hand; `CARD_VERSION` stays in `www/src/constants.js`.
+edited by hand. The browser console greeting names the card API version from
+`API_VERSION` in `www/src/constants.js`. On a mismatch the card keeps its
+localized message in view, and the console logs the reported value, the
+required card API version and the next step: update an outdated integration or
+hard-reload a stale card script.
 
 Tested against the current stable Home Assistant (the reference instance runs
 2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness

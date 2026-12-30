@@ -1,6 +1,7 @@
 // The single card and shared rendering base.
 
 import {
+  API_VERSION,
   READING_MODES,
   SUN_MARKER,
   BEARINGS,
@@ -20,6 +21,7 @@ import {
   readingFromState,
   labelsMode,
   apiVersionState,
+  apiMismatchWarning,
   sourceAge,
   cardConfig,
   statusEntities,
@@ -443,15 +445,7 @@ export class SpotOfShadeCard extends HTMLElementBase {
       });
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
-      const apiState = apiVersionState(data?.api_version);
-      if (apiState === "old") {
-        this._showMessage(strings(this._hass).apiTooOld, true);
-        return;
-      }
-      if (apiState === "new") {
-        this._showMessage(strings(this._hass).apiTooNew, true);
-        return;
-      }
+      if (this._showApiMismatch(data?.api_version)) return;
       const values = await this._decode(data);
       if (generation !== this._generation || seq !== this._fetchSeq) return;
       if (!this.isConnected) return;
@@ -1364,6 +1358,20 @@ export class SpotOfShadeCard extends HTMLElementBase {
     );
     this._tip.style.left = `${left}px`;
     this._tip.style.top = `${top}px`;
+  }
+
+  _showApiMismatch(version) {
+    const state = apiVersionState(version);
+    if (state === "ok") return false;
+    const warning = apiMismatchWarning(state, API_VERSION, version);
+    if (warning) console.warn(warning);
+    this._showMessage(
+      state === "old"
+        ? strings(this._hass).apiTooOld
+        : strings(this._hass).apiTooNew,
+      true,
+    );
+    return true;
   }
 
   _showMessage(message, error = false) {
