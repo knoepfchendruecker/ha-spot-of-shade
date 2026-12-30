@@ -2,6 +2,7 @@
 # Everything that has to pass before a commit.
 #
 # One command on purpose: the steps that get skipped are the ones typed by hand.
+# The card browser smoke test is optional because it needs Playwright's browser.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,9 +23,16 @@ else
   echo "deno not on PATH - skipped (see docs/development/development.md)"
 fi
 
+echo "== card browser smoke"
+if [ -x .venv-browser/bin/python ]; then
+  scripts/check-browser.sh
+else
+  echo ".venv-browser not installed - skipped (see docs/development/development.md)"
+fi
+
 echo "== ruff"
 # the rule set lives in pyproject.toml ([tool.ruff.lint]), not here
-uvx ruff check custom_components/spot_of_shade tests scripts
+uvx ruff check custom_components/spot_of_shade tests browser_tests scripts
 
 echo "== mypy (strict)"
 # the settings live in pyproject.toml ([tool.mypy]); the HA environment is needed

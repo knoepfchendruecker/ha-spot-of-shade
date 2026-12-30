@@ -1,11 +1,11 @@
 # Monthly updates for the development tools.
 #
 # The integration has no runtime requirements (manifest "requirements": []), so
-# this only watches requirements_test.txt, the repository's only pip manifest. The Home Assistant harness is kept out
-# of the `dev-tools` group on purpose: its version pins Home Assistant itself, so
-# a bump is a deliberate upgrade that runs through scripts/check.sh - and the
-# comment in requirements_test.txt names the pinned Home Assistant version, which
-# has to move with it.
+# this only watches requirements_test.txt and requirements_browser.txt. The Home
+# Assistant harness is kept out of the `dev-tools` group on purpose: its version
+# pins Home Assistant itself, so a bump is a deliberate upgrade that runs through
+# scripts/check.sh - and the comment in requirements_test.txt names the pinned
+# Home Assistant version, which has to move with it.
 #
 # The GitHub Actions workflows run only the Marketplace validation and hassfest
 # checks, not the tests: a pull request from here is a reminder, not a verified

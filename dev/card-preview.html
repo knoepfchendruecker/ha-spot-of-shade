@@ -130,7 +130,7 @@
     const { maxima, counts } = build();
     const reference = maxima.reduce((best, value) => Math.max(best, value), 0);
     const payload = {
-      api_version: 2,
+      api_version: 4,
       entry_id: "preview",
       title: "BKW Solar Input (preview)",
       status_entity: "sensor.preview_status",

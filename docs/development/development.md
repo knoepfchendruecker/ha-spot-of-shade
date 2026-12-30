@@ -75,7 +75,7 @@ uv venv --python 3.14 .venv-ha
 uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
-scripts/check.sh                # both suites, bundle freshness, card tests, ruff, mypy and whitespace
+scripts/check.sh                # both suites, bundle freshness, card tests, browser smoke, ruff, mypy and whitespace
 ```
 
 The card's logic tests need [Deno](https://deno.com/):
@@ -85,6 +85,21 @@ without it the step prints the skip. `scripts/coverage-js.sh` shows the card
 source modules' coverage as a view, not a gate, like `scripts/coverage.sh` does
 for Python; Deno writes the summary, `lcov.info` and an HTML report into
 `${TMPDIR:-/tmp}/spot_of_shade-deno-coverage`.
+
+The optional card browser smoke test uses Playwright with Playwright-managed
+Chromium in a separate virtualenv:
+
+```bash
+uv venv --python 3.13 .venv-browser
+uv pip install --python .venv-browser/bin/python -r requirements_browser.txt
+.venv-browser/bin/python -m playwright install chromium
+scripts/check-browser.sh
+```
+
+`scripts/check.sh` runs the browser smoke test when `.venv-browser` exists and
+otherwise prints a skip. The test opens `dev/card-preview.html` through a local
+HTTP server; the same page can be opened by hand from a static server in the
+repository root for visual inspection.
 
 The card bundle is built from `www/src/index.js` with **esbuild 0.28.2**:
 `scripts/build-card.sh --write` rebuilds `www/spot-of-shade-card.js`, and
@@ -103,7 +118,7 @@ pins Home Assistant 2026.10.4 through `pytest-homeassistant-custom-component`.
 Home Assistant 2026.3+ runs on Python 3.14, so the HA harness needs a 3.14
 virtualenv; the Home Assistant free modules also run on 3.13.
 
-Both virtualenvs are in `.gitignore`.
+All virtualenvs are in `.gitignore`.
 
 The lint rule set lives in `pyproject.toml` (`[tool.ruff.lint]`), not in
 `scripts/check.sh`: pyflakes and syntax as the floor, plus line length, bugbear,
@@ -166,8 +181,13 @@ languages and pins the intentionally identical entries in
 both languages and keeps their fields, option values and read-back methods in
 sync with the config constants (`tests/js/card-editor-contract.test.js`).
 Everything that paints or listens - canvas, pointer and keyboard handling,
-theme and resize observers, editor DOM and persistence - has no unit test, so
-look at the card in a browser after touching it.
+theme and resize observers, editor DOM and persistence - has no unit test.
+`browser_tests/test_card_preview.py` covers the bundle with Playwright against
+the synthetic single-card fixture in `dev/card-preview.html`: it requires the
+canvas to be painted without an error message and a measured-cell tooltip to
+appear on hover. It does not cover Home Assistant integration, duo or trio,
+themes or editor persistence; look at the card in a browser after touching
+those paths.
 
 ## README for the Marketplace
 
@@ -218,8 +238,8 @@ candidate material outside the integration.
 ## Dependencies
 
 Dependabot (`.github/dependabot.yml`) checks monthly against
-`requirements_test.txt` (the repository's only pip manifest) and opens a pull
-request only when an update exists. The Home Assistant harness stays outside the
+`requirements_test.txt` and `requirements_browser.txt` and opens pull requests
+when updates exist. The Home Assistant harness stays outside the
 `dev-tools` group: its version pins Home Assistant itself, so a bump is a
 deliberate upgrade - move the version named in the comment in
 `requirements_test.txt`, run `scripts/check.sh`, and review it like any other
