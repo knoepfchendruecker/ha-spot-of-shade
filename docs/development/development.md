@@ -238,12 +238,12 @@ candidate material outside the integration.
 ## Dependencies
 
 Dependabot (`.github/dependabot.yml`) checks monthly against
-`requirements_test.txt` and `requirements_browser.txt` and opens pull requests
-when updates exist. The Home Assistant harness stays outside the
-`dev-tools` group: its version pins Home Assistant itself, so a bump is a
-deliberate upgrade - move the version named in the comment in
-`requirements_test.txt`, run `scripts/check.sh`, and review it like any other
-change. The GitHub Actions workflows run only the Marketplace validation and
+`requirements_test.txt` and `requirements_browser.txt`, watches GitHub Actions
+versions, and opens pull requests when updates exist. The Home Assistant
+harness stays outside the `dev-tools` group: its version pins Home Assistant
+itself, so a bump is a deliberate upgrade - move the version named in the
+comment in `requirements_test.txt`, run `scripts/check.sh`, and review it like
+any other change. The GitHub Actions workflows run only the Marketplace validation and
 hassfest checks, not the tests, so a Dependabot pull request is a reminder, not a
 verified update; run `scripts/check.sh` on it.
 
