@@ -209,7 +209,8 @@ anchors.
 
 ## Marketplace validation
 
-Two GitHub Actions run on pushes, pull requests, nightly and on demand:
+Two GitHub Actions run on pushes to `main`, pull requests, nightly and on
+demand:
 
 - `validate.yaml` runs the Marketplace validation action (`hacs/action`,
   `category: integration`). It checks the repository metadata and structure the
