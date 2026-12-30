@@ -27,7 +27,9 @@ def _wait_until_painted_or_message(page: Page) -> None:
           const root = card && card.shadowRoot;
           if (!root) return false;
           const message = root.querySelector(".msg");
-          if (message && !message.hidden) return true;
+          if (message && !message.hidden && message.classList.contains("error")) {
+            return true;
+          }
           const canvas = root.querySelector("canvas");
           if (!canvas || !canvas.width || !canvas.height) return false;
           const context = canvas.getContext("2d");
@@ -88,8 +90,8 @@ class CardPreviewTest(unittest.TestCase):
 
                     canvas = page.locator("spot-of-shade-card canvas")
                     box = canvas.bounding_box()
-                    self.assertIsNotNone(box)
-                    assert box is not None
+                    if box is None:
+                        self.fail("card canvas has no layout box")
                     canvas.hover(
                         position={"x": box["width"] / 2, "y": box["height"] / 2}
                     )

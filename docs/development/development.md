@@ -75,7 +75,7 @@ uv venv --python 3.14 .venv-ha
 uv pip install --python .venv-ha/bin/python -r requirements_test.txt
 .venv-ha/bin/python -m pytest tests             # the whole suite with HA
 
-scripts/check.sh                # both suites, bundle freshness, card tests, ruff, mypy and whitespace
+scripts/check.sh                # both suites, bundle freshness, card tests, browser smoke, ruff, mypy and whitespace
 ```
 
 The card's logic tests need [Deno](https://deno.com/):
@@ -86,8 +86,8 @@ source modules' coverage as a view, not a gate, like `scripts/coverage.sh` does
 for Python; Deno writes the summary, `lcov.info` and an HTML report into
 `${TMPDIR:-/tmp}/spot_of_shade-deno-coverage`.
 
-The optional card browser smoke test uses Playwright and its bundled Chromium
-in a separate virtualenv:
+The optional card browser smoke test uses Playwright with Playwright-managed
+Chromium in a separate virtualenv:
 
 ```bash
 uv venv --python 3.13 .venv-browser
@@ -238,8 +238,8 @@ candidate material outside the integration.
 ## Dependencies
 
 Dependabot (`.github/dependabot.yml`) checks monthly against
-`requirements_test.txt` (the repository's only pip manifest) and opens a pull
-request only when an update exists. The Home Assistant harness stays outside the
+`requirements_test.txt` and `requirements_browser.txt` and opens pull requests
+when updates exist. The Home Assistant harness stays outside the
 `dev-tools` group: its version pins Home Assistant itself, so a bump is a
 deliberate upgrade - move the version named in the comment in
 `requirements_test.txt`, run `scripts/check.sh`, and review it like any other
