@@ -112,8 +112,9 @@ Homebrew while its formula matches that version) and keep it on `PATH` or point
 differs. The bundle is unminified ESM, carries no source map and must never be
 edited by hand. The console greeting names the card API version from
 `API_VERSION` in `www/src/constants.js`. When the integration payload reports a
-different version, the card logs both versions with the next step; a stale card
-script tells the user to hard-reload.
+different or invalid version, the card logs the reported value alongside the
+required card API version and the next step; if the card script is the stale
+side, the warning asks for a hard-reload.
 
 Tested against the current stable Home Assistant (the reference instance runs
 2026.12); `hacs.json` requires 2026.11.0 as the install floor, and the harness
