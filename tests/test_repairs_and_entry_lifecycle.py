@@ -38,8 +38,6 @@ from custom_components.spot_of_shade.const import (
     DOMAIN,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -62,7 +60,7 @@ async def test_repair_issue_when_sensor_disappears(hass: HomeAssistant) -> None:
     # a vanished entity needs action; only the silence check is a warning
     assert issue.severity is ir.IssueSeverity.ERROR
 
-    hass.states.async_set("sensor.pv", "100", _power(100))
+    hass.states.async_set("sensor.pv", "100", _power())
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
     await hass.async_block_till_done()
     assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}") is None
@@ -74,7 +72,7 @@ async def test_repair_issue_when_sensor_is_silent(hass: HomeAssistant) -> None:
 
     entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 24})
     runtime = entry.runtime_data
-    hass.states.async_set("sensor.pv", "200", _power(200))
+    hass.states.async_set("sensor.pv", "200", _power())
     await hass.async_block_till_done()
 
     runtime.sampler.seed(
@@ -161,7 +159,7 @@ async def test_never_removes_an_existing_stale_issue(
 
     freezer.move_to(NOON)
     entry = await _setup_entry(hass, data={**ENTRY_DATA, CONF_STALE_AFTER: 24})
-    hass.states.async_set("sensor.pv", "200", _power(200))
+    hass.states.async_set("sensor.pv", "200", _power())
     await hass.async_block_till_done()
     # no further write: the state keeps NOON as last_updated, so a reload seeds
     # the same old silence again - only the threshold can keep the issue away
@@ -247,7 +245,7 @@ async def test_options_reset_and_export(hass: HomeAssistant, freezer) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "650", _power(650))
+    hass.states.async_set("sensor.pv", "650", _power())
     await hass.async_block_till_done()
 
     export = await hass.config_entries.options.async_init(entry.entry_id)
@@ -315,7 +313,7 @@ async def test_image_proxy_serves_the_heatmap(hass: HomeAssistant, hass_client) 
     # a real pause keeps the auth token valid and gives the state a new
     # last_changed, so the change is a measurement (not the seeded standing value)
     await asyncio.sleep(0.01)
-    hass.states.async_set("sensor.pv", "820", _power(820))
+    hass.states.async_set("sensor.pv", "820", _power())
     await hass.async_block_till_done()
 
     image_id = _entity_id(hass, "image", "testentry_heatmap")

@@ -27,8 +27,6 @@ from custom_components.spot_of_shade.const import (
     DOMAIN,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -83,13 +81,13 @@ async def test_sampling_records_maximum(hass: HomeAssistant, freezer) -> None:
 
     # the value standing at setup is not a measurement; a later change is
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "420", _power(420))
+    hass.states.async_set("sensor.pv", "420", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
     assert runtime.data.heatmap.reference == 420
 
     freezer.tick(timedelta(seconds=61))
-    hass.states.async_set("sensor.pv", "260", _power(260))
+    hass.states.async_set("sensor.pv", "260", _power())
     await hass.async_block_till_done()
     # a minute of sun travel may reach the neighbouring cell, but the maximum
     # of the first cell must survive
@@ -108,10 +106,10 @@ async def test_sampling_skips_values_faster_than_the_geometry(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "300", _power(300))
+    hass.states.async_set("sensor.pv", "300", _power())
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=10))
-    hass.states.async_set("sensor.pv", "310", _power(310))
+    hass.states.async_set("sensor.pv", "310", _power())
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.sample_count == 1
@@ -136,12 +134,12 @@ async def test_max_power_discards_outliers(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "900", _power(900))
+    hass.states.async_set("sensor.pv", "900", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 0
 
     freezer.tick(timedelta(seconds=61))
-    hass.states.async_set("sensor.pv", "250", _power(250))
+    hass.states.async_set("sensor.pv", "250", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
@@ -163,7 +161,7 @@ async def test_image_renders_png(hass: HomeAssistant) -> None:
 
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    hass.states.async_set("sensor.pv", "800", _power(800))
+    hass.states.async_set("sensor.pv", "800", _power())
     await hass.async_block_till_done()
 
     payload = await hass.async_add_executor_job(_render, runtime.data.heatmap, 1)

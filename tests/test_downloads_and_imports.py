@@ -38,8 +38,6 @@ from custom_components.spot_of_shade.const import (
     DOMAIN,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -70,7 +68,7 @@ async def test_download_serves_the_exported_file(
 
 
 async def test_export_tickets_are_unique_per_entry(
-    hass: HomeAssistant, hass_client, freezer
+    hass: HomeAssistant, hass_client
 ) -> None:
     """Same-named entries share a download name; their links stay scoped."""
     for name in ("sensor.pv_a", "sensor.pv_b"):

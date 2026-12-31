@@ -38,8 +38,6 @@ from custom_components.spot_of_shade.const import (
 )
 from custom_components.spot_of_shade.stats import ImportRecord
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -48,7 +46,7 @@ def _enable_custom_integrations(enable_custom_integrations):
 
 
 async def test_config_flow_creates_entry(hass: HomeAssistant) -> None:
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
@@ -120,7 +118,7 @@ async def test_location_step_rejects_an_empty_selection(hass: HomeAssistant) -> 
 
     # clearing the map in the browser submits an empty mapping; it must reach
     # the step's localized error instead of voluptuous' raw key paths
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     started = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )
@@ -140,7 +138,7 @@ async def test_location_step_rejects_an_empty_selection(hass: HomeAssistant) -> 
 async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
     hass: HomeAssistant,
 ) -> None:
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
@@ -173,7 +171,7 @@ async def test_the_sensor_step_asks_how_long_a_sensor_may_be_silent(
 async def test_a_new_entry_south_of_the_equator_starts_at_south(
     hass: HomeAssistant,
 ) -> None:
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
@@ -297,7 +295,7 @@ async def test_the_import_steps_keep_their_own_switch(hass: HomeAssistant) -> No
     assert CONF_SPREAD_HOURS not in keys
 
     # the wizard's own history step carried the same corruption
-    hass.states.async_set("sensor.pv2", "0", _power(0))
+    hass.states.async_set("sensor.pv2", "0", _power())
     wizard = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )

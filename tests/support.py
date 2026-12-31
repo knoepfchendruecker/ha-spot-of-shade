@@ -87,7 +87,7 @@ class BlockingGate:
         self._released.set()
 
 
-def _power(watts: float, unit: str = "W") -> dict[str, str]:
+def _power(unit: str = "W") -> dict[str, str]:
     return {"unit_of_measurement": unit}
 
 
@@ -95,7 +95,7 @@ async def _setup_entry(
     hass: HomeAssistant, data: dict | None = None
 ) -> MockConfigEntry:
     assert await async_setup_component(hass, "persistent_notification", {})
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     entry = MockConfigEntry(
         domain=DOMAIN, data=data or ENTRY_DATA, title="Ost", entry_id="testentry"
     )
@@ -117,8 +117,8 @@ async def _setup_duo_entries(
 ) -> tuple[MockConfigEntry, MockConfigEntry]:
     """Two loaded services on the same home, one per direction."""
     assert await async_setup_component(hass, "persistent_notification", {})
-    hass.states.async_set("sensor.pv_charge", "0", _power(0))
-    hass.states.async_set("sensor.pv_discharge", "0", _power(0))
+    hass.states.async_set("sensor.pv_charge", "0", _power())
+    hass.states.async_set("sensor.pv_discharge", "0", _power())
     entries = []
     for entry_id, title, sensor, extra in (
         ("chargeentry", "Laden", "sensor.pv_charge", first_data),
@@ -144,9 +144,9 @@ async def _setup_trio_entries(
 ) -> tuple[MockConfigEntry, MockConfigEntry, MockConfigEntry]:
     """Three loaded services on the same home for the trio card."""
     assert await async_setup_component(hass, "persistent_notification", {})
-    hass.states.async_set("sensor.pv_charge", "0", _power(0))
-    hass.states.async_set("sensor.pv_direct", "0", _power(0))
-    hass.states.async_set("sensor.pv_discharge", "0", _power(0))
+    hass.states.async_set("sensor.pv_charge", "0", _power())
+    hass.states.async_set("sensor.pv_direct", "0", _power())
+    hass.states.async_set("sensor.pv_discharge", "0", _power())
     entries = []
     for index, (entry_id, title, sensor) in enumerate(
         (
