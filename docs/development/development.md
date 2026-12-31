@@ -7,6 +7,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 
 ## Architecture map
 
+Paths in the `File` column are relative to `custom_components/spot_of_shade/`.
+
 | File | Purpose |
 | --- | --- |
 | `heatmap.py` | `Grid` (azimuth arc with wrap, elevation bins anchored at the lower bound, bin width 1–5°) and `Heatmap` (maximum plus count per cell, brightness, regridding, export rows) |
@@ -67,6 +69,7 @@ serve the same file once per device.
 ## Environment and commands
 
 ```bash
+git config core.hooksPath .githooks    # once per clone: enables the pre-commit hook
 uv venv --python 3.13 .venv
 uv pip install --python .venv/bin/python pytest
 .venv/bin/python -m pytest                     # logic tests, no HA
@@ -101,8 +104,8 @@ otherwise prints a skip. The test opens `dev/card-preview.html` through a local
 HTTP server; the same page can be opened by hand from a static server in the
 repository root for visual inspection.
 
-The card bundle is built from `www/src/index.js` with **esbuild 0.28.2**:
-`scripts/build-card.sh --write` rebuilds `www/spot-of-shade-card.js`, and
+The card bundle is built from `custom_components/spot_of_shade/www/src/index.js` with **esbuild 0.28.2**:
+`scripts/build-card.sh --write` rebuilds `custom_components/spot_of_shade/www/spot-of-shade-card.js`, and
 `scripts/build-card.sh --check` (part of `scripts/check.sh`) verifies the exact
 esbuild version and fails when the checked-in bundle differs from a fresh
 build. esbuild is a development tool only, not a runtime dependency. Install
@@ -111,7 +114,7 @@ Homebrew while its formula matches that version) and keep it on `PATH` or point
 `ESBUILD` at it. `scripts/check.sh` fails when esbuild is missing or its version
 differs. The bundle is unminified ESM, carries no source map and must never be
 edited by hand. The browser console greeting names the card API version from
-`API_VERSION` in `www/src/constants.js`. On a mismatch the card keeps its
+`API_VERSION` in `custom_components/spot_of_shade/www/src/constants.js`. On a mismatch the card keeps its
 localized message in view, and the console logs the reported value, the
 required card API version and the next step: update an outdated integration or
 hard-reload a stale card script.
@@ -189,9 +192,10 @@ theme and resize observers, editor DOM and persistence - has no unit test.
 `browser_tests/test_card_preview.py` covers the bundle with Playwright against
 the synthetic single-card fixture in `dev/card-preview.html`: it checks the
 API-version console greeting, a painted canvas, no visible error message or
-page errors, no `getImageData` readback warnings and a measured-cell tooltip
-on hover. It does not cover Home Assistant integration, duo or trio, themes or
-editor persistence; look at the card in a browser after touching those paths.
+page errors, no `getImageData` or `willReadFrequently` readback warnings and a measured-cell tooltip
+on hover. It does not cover Home Assistant integration, duo or trio, themes,
+keyboard handling, resize observers or editor persistence; look at the card in
+a browser after touching those paths.
 
 ## README for the Marketplace
 
