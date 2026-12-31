@@ -12,8 +12,6 @@ import sys
 import types
 from pathlib import Path
 
-import pytest
-
 INTEGRATION_DIR = (
     Path(__file__).resolve().parents[1] / "custom_components" / "spot_of_shade"
 )
@@ -22,8 +20,3 @@ if "spot_of_shade" not in sys.modules:
     package = types.ModuleType("spot_of_shade")
     package.__path__ = [str(INTEGRATION_DIR)]  # type: ignore[attr-defined]
     sys.modules["spot_of_shade"] = package
-
-
-@pytest.fixture(name="integration_dir")
-def integration_dir_fixture() -> Path:
-    return INTEGRATION_DIR
