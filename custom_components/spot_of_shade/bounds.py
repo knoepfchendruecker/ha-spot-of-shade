@@ -488,10 +488,6 @@ class Suggestion:
     kind: str  # "pv", "mixed" or "unknown"
     clipped: tuple[str, ...] = field(default=())
 
-    @property
-    def is_full_circle(self) -> bool:
-        return self.azimuth_min % 360 == self.azimuth_max % 360
-
     def as_dict(self) -> dict[str, object]:
         return {
             "azimuth_min": self.azimuth_min,

@@ -187,11 +187,11 @@ sync with the config constants (`tests/js/card-editor-contract.test.js`).
 Everything that paints or listens - canvas, pointer and keyboard handling,
 theme and resize observers, editor DOM and persistence - has no unit test.
 `browser_tests/test_card_preview.py` covers the bundle with Playwright against
-the synthetic single-card fixture in `dev/card-preview.html`: it requires the
-canvas to be painted without an error message and a measured-cell tooltip to
-appear on hover. It does not cover Home Assistant integration, duo or trio,
-themes or editor persistence; look at the card in a browser after touching
-those paths.
+the synthetic single-card fixture in `dev/card-preview.html`: it checks the
+API-version console greeting, a painted canvas, no visible error message or
+page errors, no `getImageData` readback warnings and a measured-cell tooltip
+on hover. It does not cover Home Assistant integration, duo or trio, themes or
+editor persistence; look at the card in a browser after touching those paths.
 
 ## README for the Marketplace
 

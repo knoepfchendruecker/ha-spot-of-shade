@@ -285,7 +285,6 @@ def test_suggest_keeps_a_full_circle_whole() -> None:
     )
     suggestion = bounds.suggest(latitude=BERLIN, extent=extent, grid=grid)
     assert (suggestion.azimuth_min, suggestion.azimuth_max) == (0, 360)
-    assert suggestion.is_full_circle
 
 
 def test_measure_marks_a_full_circle() -> None:
