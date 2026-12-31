@@ -131,7 +131,6 @@ STEP_HISTORY = "history"
 
 CONF_IMPORT_NOW = "import_now"
 DEFAULT_IMPORT_DAYS = 365
-LEGACY_KEYS = ("sample_interval",)
 
 
 def _as_int(value: Any, default: int) -> int:
@@ -306,7 +305,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
             base = {
                 key: value
                 for key, value in self._get_reconfigure_entry().data.items()
-                if key != CONF_INITIAL_IMPORT and key not in LEGACY_KEYS
+                if key != CONF_INITIAL_IMPORT
             }
         base.update(self._collected)
         return base
@@ -389,7 +388,7 @@ class SpotOfShadeConfigFlow(ConfigFlow, domain=DOMAIN):
         data = {
             key: value
             for key, value in self._merged().items()
-            if key != CONF_INITIAL_IMPORT and key not in LEGACY_KEYS
+            if key != CONF_INITIAL_IMPORT
         }
         if self._pending_import is not None:
             data[CONF_INITIAL_IMPORT] = self._pending_import
