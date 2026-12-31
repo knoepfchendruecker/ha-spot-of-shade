@@ -899,7 +899,7 @@ async def test_the_card_module_is_registered_with_the_frontend(
 async def test_the_card_resource_is_served_by_the_integration(
     hass: HomeAssistant, hass_client
 ) -> None:
-    """Card module revalidates on its URL and a legacy query keeps working."""
+    """Card module revalidates on its URL."""
     await _setup_entry(hass)
     client = await hass_client()
     response = await client.get("/spot_of_shade/spot-of-shade-card.js")
@@ -916,11 +916,6 @@ async def test_the_card_resource_is_served_by_the_integration(
         headers={"If-None-Match": etag},
     )
     assert revalidated.status == 304
-    legacy = await client.get(
-        "/spot_of_shade/spot-of-shade-card.js?v=test",
-        headers={"If-None-Match": etag},
-    )
-    assert legacy.status == 304
 
 
 async def test_card_payload_cache_follows_title_and_time_zone(

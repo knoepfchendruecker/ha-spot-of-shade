@@ -26,8 +26,6 @@ SPEC = {
     "icon.png": (256, 256),
     "icon@2x.png": (512, 512),
 }
-#: Home Assistant needs the square icon; the doubled variant is optional
-REQUIRED = ("icon.png",)
 
 
 def _size(path: Path) -> tuple[int, int]:
@@ -38,16 +36,8 @@ def _size(path: Path) -> tuple[int, int]:
     return width, height
 
 
-@pytest.mark.parametrize("name", REQUIRED)
-def test_the_required_brand_pictures_exist(name: str) -> None:
-    assert (BRAND / name).is_file(), f"brand/{name} is missing"
-
-
 @pytest.mark.parametrize("name", sorted(SPEC))
 def test_a_brand_picture_has_the_specified_size(name: str) -> None:
     path = BRAND / name
-    if not path.is_file():
-        if name in REQUIRED:
-            pytest.fail(f"brand/{name} is missing")
-        pytest.skip(f"brand/{name} is optional and not in this tree")
+    assert path.is_file(), f"brand/{name} is missing"
     assert _size(path) == SPEC[name], f"brand/{name} has the wrong size"
