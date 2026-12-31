@@ -8,8 +8,8 @@ COVERAGE_FILE="${TMPDIR:-/tmp}/spot_of_shade-coverage"
 export COVERAGE_FILE PYTHONDONTWRITEBYTECODE=1
 rm -f "$COVERAGE_FILE"
 
-# `.venv-ha` runs every test file: the logic files only skip when the harness is
-# missing, so one interpreter is enough
+# `.venv-ha` has the Home Assistant harness, so every test runs there; the
+# Home Assistant dependent modules skip when the harness is missing.
 .venv-ha/bin/python -m pytest tests -q -p no:cacheprovider \
   --cov=custom_components/spot_of_shade --cov-report=
 .venv-ha/bin/python -m coverage report -m
