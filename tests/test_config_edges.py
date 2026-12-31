@@ -42,8 +42,6 @@ from custom_components.spot_of_shade.const import (
     CONF_POWER_SENSOR,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
