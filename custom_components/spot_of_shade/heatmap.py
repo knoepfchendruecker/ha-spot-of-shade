@@ -197,9 +197,6 @@ class Grid:
         )
         return azimuth, elevation
 
-    def iter_cells(self) -> Iterator[int]:
-        yield from range(self.size)
-
 
 def window_reference(
     maxima: Sequence[int],
