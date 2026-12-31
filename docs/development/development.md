@@ -7,6 +7,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 
 ## Architecture map
 
+Paths in the `File` column are relative to `custom_components/spot_of_shade/`.
+
 | File | Purpose |
 | --- | --- |
 | `heatmap.py` | `Grid` (azimuth arc with wrap, elevation bins anchored at the lower bound, bin width 1–5°) and `Heatmap` (maximum plus count per cell, brightness, regridding, export rows) |
@@ -42,8 +44,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | card module served with cache revalidation, and signed export download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes, or until the entry reloads or Home Assistant restarts); the module URL is registered with the frontend as an extra module during setup |
 | `ws.py` | read-only WebSocket API for the Lovelace cards: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `spot_of_shade/duo` and `spot_of_shade/trio` return the combined union of two or three entries; `spot_of_shade/sun` returns one position or a small batch for a shared marker tick; `CARD_API_VERSION` gates the contract |
-| `custom_components/spot_of_shade/www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
-| `custom_components/spot_of_shade/www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write` |
+| `www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
+| `www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write` |
 | `messages.py` | reads the integration's own `notifications/<language>.json` for texts Home Assistant does not translate itself (notifications) and `translations/<language>.json` for exception messages |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
