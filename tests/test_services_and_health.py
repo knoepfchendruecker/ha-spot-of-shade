@@ -44,8 +44,6 @@ from custom_components.spot_of_shade.const import (
     DOMAIN,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -141,7 +139,7 @@ async def test_log_says_when_the_sensor_is_lost_and_comes_back(
         assert lines() == ["Power sensor sensor.pv is missing"]
 
         caplog.clear()
-        hass.states.async_set("sensor.pv", "0", _power(0))
+        hass.states.async_set("sensor.pv", "0", _power())
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=244))
         await hass.async_block_till_done()
         assert lines() == ["Power sensor sensor.pv is available again"]
@@ -531,7 +529,7 @@ async def test_removing_an_entry_removes_its_store(
 
     # the direct remove path also stopped the state listener and its save
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 0
     freezer.tick(timedelta(seconds=61))
@@ -549,7 +547,7 @@ async def test_removing_a_failed_setup_entry_through_ha_stops_listeners(
         raise RuntimeError("platform setup failed")
 
     monkeypatch.setattr(hass.config_entries, "async_forward_entry_setups", fail_forward)
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     entry = MockConfigEntry(
         domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="bootfail"
     )
@@ -562,7 +560,7 @@ async def test_removing_a_failed_setup_entry_through_ha_stops_listeners(
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 0
     assert f"spot_of_shade.{entry.entry_id}" not in hass_storage
@@ -631,7 +629,7 @@ async def test_live_max_power_warning_is_one_episode_notification(
     # The source already sent 0 W at setup; a new over-limit report starts one
     # warning episode with the limit and value.
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "200", _power(200))
+    hass.states.async_set("sensor.pv", "200", _power())
     # The warning is created by a background task; wait for it before reading.
     await hass.async_block_till_done(wait_background_tasks=True)
     note = notes().get(note_id)
@@ -645,7 +643,7 @@ async def test_live_max_power_warning_is_one_episode_notification(
 
     persistent_notification.async_dismiss(hass, note_id)
     freezer.tick(timedelta(hours=1))
-    hass.states.async_set("sensor.pv", "250", _power(250))
+    hass.states.async_set("sensor.pv", "250", _power())
     await hass.async_block_till_done()
     assert note_id not in notes()
 
@@ -654,7 +652,7 @@ async def test_live_max_power_warning_is_one_episode_notification(
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "300", _power(300))
+    hass.states.async_set("sensor.pv", "300", _power())
     await hass.async_block_till_done(wait_background_tasks=True)
     assert note_id in notes()
 
@@ -1064,7 +1062,7 @@ async def test_failed_setup_stops_the_runtime_and_leaves_no_timer(
         raise RuntimeError("platform setup failed")
 
     monkeypatch.setattr(hass.config_entries, "async_forward_entry_setups", fail_forward)
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     entry = MockConfigEntry(
         domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="bootfail"
     )
@@ -1075,7 +1073,7 @@ async def test_failed_setup_stops_the_runtime_and_leaves_no_timer(
     assert runtime is not None
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass, dt_util.utcnow())
@@ -1106,7 +1104,7 @@ async def test_reload_after_failed_setup_stops_the_old_runtime(
     monkeypatch.setattr(
         hass.config_entries, "async_forward_entry_setups", fail_once
     )
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     entry = MockConfigEntry(
         domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="bootreload"
     )
@@ -1123,7 +1121,7 @@ async def test_reload_after_failed_setup_stops_the_old_runtime(
     assert old._stopped is True
 
     freezer.tick(timedelta(seconds=61))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert old.data.heatmap.filled_cells == 0
     assert new.data.heatmap.filled_cells == 1
@@ -1155,7 +1153,7 @@ async def test_reconfigure_after_failed_setup_reloads_the_repaired_entry(
     monkeypatch.setattr(
         hass.config_entries, "async_forward_entry_setups", fail_once
     )
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     entry = MockConfigEntry(
         domain=DOMAIN, data=ENTRY_DATA, title="Ost", entry_id="repair"
     )

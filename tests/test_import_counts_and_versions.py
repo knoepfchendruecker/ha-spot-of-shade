@@ -31,8 +31,6 @@ from custom_components.spot_of_shade.const import (
     DOMAIN,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -193,7 +191,7 @@ async def test_reset_clears_the_sampler_spacing_clock(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
@@ -203,7 +201,7 @@ async def test_reset_clears_the_sampler_spacing_clock(
 
     # only 19 s after the pre-reset sample, but the fresh map must take it
     freezer.tick(timedelta(seconds=10))
-    hass.states.async_set("sensor.pv", "600", _power(600))
+    hass.states.async_set("sensor.pv", "600", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
     assert runtime.data.stats.last_sample is not None
@@ -308,7 +306,7 @@ async def test_negative_measurement_is_zero_in_cell_and_last_sample(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "-100", _power(-100))
+    hass.states.async_set("sensor.pv", "-100", _power())
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.filled_cells == 1
@@ -334,7 +332,7 @@ async def test_sensor_health_changes_update_status_and_issues_immediately(
     assert status_id is not None
     registry = ir.async_get(hass)
 
-    hass.states.async_set("sensor.pv", "unavailable", _power(0))
+    hass.states.async_set("sensor.pv", "unavailable", _power())
     await hass.async_block_till_done()
     status = hass.states.get(status_id)
     assert status is not None and status.state == "sensor_unavailable"
@@ -346,7 +344,7 @@ async def test_sensor_health_changes_update_status_and_issues_immediately(
     assert registry.async_get_issue(DOMAIN, f"sensor_missing_{entry.entry_id}")
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "120", _power(120))
+    hass.states.async_set("sensor.pv", "120", _power())
     await hass.async_block_till_done()
     status = hass.states.get(status_id)
     assert status is not None and status.state == "recording"
@@ -458,7 +456,7 @@ async def test_unload_cancels_the_limit_warning_task_before_it_notifies(
     monkeypatch.setattr(messages, "message", slow_message)
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "200", _power(200))
+    hass.states.async_set("sensor.pv", "200", _power())
     await asyncio.wait_for(started.wait(), 2)
     assert runtime.limit_warning.task is not None
 

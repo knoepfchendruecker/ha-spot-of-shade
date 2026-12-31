@@ -32,8 +32,6 @@ from custom_components.spot_of_shade.const import (
     DOMAIN,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -249,14 +247,14 @@ async def test_a_csv_reset_does_not_reread_the_standing_value(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
     # refused by the minimum spacing, so the sampler still marks the 500 W value;
     # after the reset the standing 600 W must not slip into the fresh map
     freezer.tick(timedelta(seconds=5))
-    hass.states.async_set("sensor.pv", "600", _power(600))
+    hass.states.async_set("sensor.pv", "600", _power())
     await hass.async_block_till_done()
 
     start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
@@ -401,7 +399,7 @@ async def test_a_measurement_outside_the_window_widens_the_crop(
     assert runtime.window.columns == (0, 5)
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
 
     assert runtime.window.columns != (0, 5)
@@ -441,7 +439,7 @@ async def test_a_dim_sample_outside_the_window_is_not_refreshed(
     runtime.async_refresh_suggestion = lambda: calls.append(1)
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "1", _power(1))
+    hass.states.async_set("sensor.pv", "1", _power())
     await hass.async_block_till_done()
     # the sample reached the sampler, so the missing refresh is the USED_SHARE gate
     assert runtime.data.heatmap.filled_cells == 2
@@ -463,7 +461,7 @@ async def test_auto_crop_follows_a_fresh_live_entry(
     assert runtime.window == bounds.Window()  # empty map, no extent yet
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "800", _power(800))
+    hass.states.async_set("sensor.pv", "800", _power())
     await hass.async_block_till_done()
 
     assert runtime.window != bounds.Window()
@@ -516,7 +514,7 @@ async def test_zero_watt_samples_do_not_refresh_the_crop(
     hass.states.async_set("sensor.pv", "unavailable")
     await hass.async_block_till_done()
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "0", _power(0))
+    hass.states.async_set("sensor.pv", "0", _power())
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.filled_cells == 1
@@ -569,13 +567,13 @@ async def test_an_unsupported_unit_is_reported_as_a_repair_issue(
     registry = ir.async_get(hass)
     issue_id = f"unsupported_unit_{entry.entry_id}"
 
-    hass.states.async_set("sensor.pv", "1.2", _power(1.2, "MW"))
+    hass.states.async_set("sensor.pv", "1.2", _power("MW"))
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
     assert registry.async_get_issue(DOMAIN, issue_id) is not None
 
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
@@ -642,14 +640,14 @@ async def test_an_unsupported_unit_issue_follows_the_unit(
     registry = ir.async_get(hass)
     issue_id = f"unsupported_unit_{entry.entry_id}"
 
-    hass.states.async_set("sensor.pv", "1", _power(1, "MW"))
+    hass.states.async_set("sensor.pv", "1", _power("MW"))
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
     issue = registry.async_get_issue(DOMAIN, issue_id)
     assert issue.translation_placeholders["unit"] == "MW"
 
-    hass.states.async_set("sensor.pv", "1", _power(1, "BTU"))
+    hass.states.async_set("sensor.pv", "1", _power("BTU"))
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
@@ -657,7 +655,7 @@ async def test_an_unsupported_unit_issue_follows_the_unit(
     assert issue.translation_placeholders["unit"] == "BTU"
 
     # a missing sensor is reported by the missing issue, not by this one
-    hass.states.async_set("sensor.pv", "unavailable", _power(0))
+    hass.states.async_set("sensor.pv", "unavailable", _power())
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
@@ -684,7 +682,7 @@ async def test_a_rounded_sample_at_the_threshold_is_shown(
 
     # 99.6 is stored as 100, which reaches the 2 % threshold of 5000
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "99.6", _power(99.6))
+    hass.states.async_set("sensor.pv", "99.6", _power())
     await hass.async_block_till_done()
     assert calls
 

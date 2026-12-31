@@ -180,7 +180,7 @@ def test_query_statistic_unit_reads_the_metadata(monkeypatch) -> None:
     assert answer({}) is None
 
 
-async def test_async_unit_factor_prefers_the_state(monkeypatch) -> None:
+async def test_async_unit_factor_prefers_the_state() -> None:
     def hass_with(unit):
         return SimpleNamespace(
             states=SimpleNamespace(

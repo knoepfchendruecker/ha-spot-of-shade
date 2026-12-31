@@ -42,8 +42,6 @@ from custom_components.spot_of_shade.const import (
 )
 from custom_components.spot_of_shade.stats import ImportRecord
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -285,7 +283,7 @@ async def test_the_standing_value_is_not_a_measurement(
 
     freezer.move_to(NOON)
     # a sensor whose last value is three hours old when the entry is set up
-    hass.states.async_set("sensor.pv", "300", _power(300))
+    hass.states.async_set("sensor.pv", "300", _power())
     recorded_at = dt_util.utcnow()
     freezer.tick(timedelta(hours=3))
 
@@ -305,7 +303,7 @@ async def test_the_standing_value_is_not_a_measurement(
     # the next real change is recorded at its own timestamp, not at "now"
     freezer.tick(timedelta(seconds=1))
     changed_at = dt_util.utcnow()
-    hass.states.async_set("sensor.pv", "450", _power(450))
+    hass.states.async_set("sensor.pv", "450", _power())
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.filled_cells == 1
@@ -324,13 +322,13 @@ async def test_an_attribute_update_is_not_a_new_measurement(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "300", _power(300))
+    hass.states.async_set("sensor.pv", "300", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.sample_count == 1
 
     freezer.tick(timedelta(seconds=61))
     # same 300 W, but the attributes change (a poll, a forecast, a unit note)
-    hass.states.async_set("sensor.pv", "300", {**_power(300), "forecast": 1})
+    hass.states.async_set("sensor.pv", "300", {**_power(), "forecast": 1})
     await hass.async_block_till_done()
 
     assert runtime.data.heatmap.sample_count == 1
@@ -347,14 +345,14 @@ async def test_a_reset_does_not_reread_the_standing_value(
     runtime = entry.runtime_data
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
     # a change inside the minimum spacing is not accepted; its timestamp must not
     # leak into the fresh map through the reset
     freezer.tick(timedelta(seconds=5))
-    hass.states.async_set("sensor.pv", "600", _power(600))
+    hass.states.async_set("sensor.pv", "600", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
@@ -367,7 +365,7 @@ async def test_a_reset_does_not_reread_the_standing_value(
     assert runtime.data.heatmap.filled_cells == 0
 
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "650", _power(650))
+    hass.states.async_set("sensor.pv", "650", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
@@ -469,7 +467,7 @@ async def test_download_token_expiry_and_rotation(
 ) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
-    hass.states.async_set("sensor.pv", "250", _power(250))
+    hass.states.async_set("sensor.pv", "250", _power())
     await hass.async_block_till_done()
 
     client = await hass_client()

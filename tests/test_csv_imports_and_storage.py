@@ -32,8 +32,6 @@ from custom_components.spot_of_shade.const import (
     CONF_LOCATION,
 )
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations):
@@ -418,7 +416,7 @@ async def test_reset_clears_data(hass: HomeAssistant, freezer) -> None:
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "500", _power(500))
+    hass.states.async_set("sensor.pv", "500", _power())
     await hass.async_block_till_done()
     assert runtime.data.heatmap.filled_cells == 1
 
@@ -434,7 +432,7 @@ async def test_regrid_on_configuration_change(
     entry = await _setup_entry(hass)
     runtime = entry.runtime_data
     freezer.tick(timedelta(seconds=1))
-    hass.states.async_set("sensor.pv", "700", _power(700))
+    hass.states.async_set("sensor.pv", "700", _power())
     await hass.async_block_till_done()
     await runtime.data.async_save()
 
