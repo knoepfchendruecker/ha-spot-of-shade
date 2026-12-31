@@ -42,8 +42,8 @@ Behavioral rules live in the root `AGENTS.md`; test-harness detail in
 | `config_flow.py` | wizard (five steps: sensor, location, image, resolution with the measured cadence, history), reconfigure (the grid, including its bounds, plus a note about the stored grid), options menu; `recommended_scale` derives the factor, option labels carry the final size and the memory |
 | `http.py` | card module served with cache revalidation, and signed export download (`/api/spot_of_shade/export/<entry_id>?token=…`, valid for ten minutes, or until the entry reloads or Home Assistant restarts); the module URL is registered with the frontend as an extra module during setup |
 | `ws.py` | read-only WebSocket API for the Lovelace cards: the stored maxima/counts through the store codec, the window, counters, `sun_paths` and the current sun position; `spot_of_shade/duo` and `spot_of_shade/trio` return the combined union of two or three entries; `spot_of_shade/sun` returns one position or a small batch for a shared marker tick; `CARD_API_VERSION` gates the contract |
-| `www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
-| `www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write` |
+| `custom_components/spot_of_shade/www/src/` | source modules of the Lovelace card: constants, strings, DOM-free logic, payload decoder, single/duo/trio cards, editors and the registration entry point |
+| `custom_components/spot_of_shade/www/spot-of-shade-card.js` | generated bundle of the Lovelace cards loaded by Home Assistant (single, duo and trio cards with their editors); served by the integration with `Cache-Control: no-cache` revalidation; never edit by hand, rebuild with `scripts/build-card.sh --write` |
 | `messages.py` | reads the integration's own `notifications/<language>.json` for texts Home Assistant does not translate itself (notifications) and `translations/<language>.json` for exception messages |
 | `csvimport.py` | tolerant CSV parser (BOM, CRLF, `;`, decimal comma). Rows are `Row`: a place triple, or a moment plus watt - two columns mean the position is derived from the timestamp (`moment()`: ISO 8601 incl. nine fractional digits, or an epoch in s/ms/µs/ns, chosen by plausibility; a naive timestamp is UTC) |
 | `values.py` | state → watts (`W`, `kW` or unitless as W), timestamps out of state objects |
@@ -67,6 +67,7 @@ serve the same file once per device.
 ## Environment and commands
 
 ```bash
+git config core.hooksPath .githooks    # once per clone: enables the pre-commit hook
 uv venv --python 3.13 .venv
 uv pip install --python .venv/bin/python pytest
 .venv/bin/python -m pytest                     # logic tests, no HA
@@ -101,8 +102,8 @@ otherwise prints a skip. The test opens `dev/card-preview.html` through a local
 HTTP server; the same page can be opened by hand from a static server in the
 repository root for visual inspection.
 
-The card bundle is built from `www/src/index.js` with **esbuild 0.28.2**:
-`scripts/build-card.sh --write` rebuilds `www/spot-of-shade-card.js`, and
+The card bundle is built from `custom_components/spot_of_shade/www/src/index.js` with **esbuild 0.28.2**:
+`scripts/build-card.sh --write` rebuilds `custom_components/spot_of_shade/www/spot-of-shade-card.js`, and
 `scripts/build-card.sh --check` (part of `scripts/check.sh`) verifies the exact
 esbuild version and fails when the checked-in bundle differs from a fresh
 build. esbuild is a development tool only, not a runtime dependency. Install
@@ -111,7 +112,7 @@ Homebrew while its formula matches that version) and keep it on `PATH` or point
 `ESBUILD` at it. `scripts/check.sh` fails when esbuild is missing or its version
 differs. The bundle is unminified ESM, carries no source map and must never be
 edited by hand. The browser console greeting names the card API version from
-`API_VERSION` in `www/src/constants.js`. On a mismatch the card keeps its
+`API_VERSION` in `custom_components/spot_of_shade/www/src/constants.js`. On a mismatch the card keeps its
 localized message in view, and the console logs the reported value, the
 required card API version and the next step: update an outdated integration or
 hard-reload a stale card script.
@@ -189,9 +190,10 @@ theme and resize observers, editor DOM and persistence - has no unit test.
 `browser_tests/test_card_preview.py` covers the bundle with Playwright against
 the synthetic single-card fixture in `dev/card-preview.html`: it checks the
 API-version console greeting, a painted canvas, no visible error message or
-page errors, no `getImageData` readback warnings and a measured-cell tooltip
-on hover. It does not cover Home Assistant integration, duo or trio, themes or
-editor persistence; look at the card in a browser after touching those paths.
+page errors, no `getImageData` or `willReadFrequently` readback warnings and a measured-cell tooltip
+on hover. It does not cover Home Assistant integration, duo or trio, themes,
+keyboard handling, resize observers or editor persistence; look at the card in
+a browser after touching those paths.
 
 ## README for the Marketplace
 
